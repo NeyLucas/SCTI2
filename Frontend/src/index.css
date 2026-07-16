@@ -1,0 +1,92 @@
+@import "tailwindcss";
+
+@theme {
+  --color-primary: var(--color-primary);
+  --color-primary-foreground: var(--color-primary-foreground);
+  --color-primary-hover: var(--color-primary-hover);
+  
+  --color-success: var(--color-success);
+  --color-success-foreground: var(--color-success-foreground);
+  
+  --color-warning: var(--color-warning);
+  --color-warning-foreground: var(--color-warning-foreground);
+  
+  --color-destructive: var(--color-destructive);
+  --color-destructive-foreground: var(--color-destructive-foreground);
+
+  --color-foreground: var(--color-foreground);
+  --color-background: var(--color-background);
+  
+  --color-card: var(--color-card);
+  --color-card-foreground: var(--color-card-foreground);
+  
+  --color-border: var(--color-border);
+  --color-input: var(--color-input);
+  
+  --color-muted: var(--color-muted);
+  --color-muted-foreground: var(--color-muted-foreground);
+}
+
+@layer base {
+  :root {
+    --color-primary: #2F2B8C;
+    --color-primary-foreground: #ffffff;
+    --color-primary-hover: #47458C;
+    
+    --color-success: #1C8C43;
+    --color-success-foreground: #ffffff;
+    
+    --color-warning: #d97706;
+    --color-warning-foreground: #ffffff;
+    
+    --color-destructive: #ef4444;
+    --color-destructive-foreground: #ffffff;
+
+    --color-foreground: #0D0D0D;
+    --color-background: #e8f6f8;
+    
+    --color-card: #ffffff;
+    --color-card-foreground: #0D0D0D;
+    
+    --color-border: #cbd5e1;
+    --color-input: #cbd5e1;
+    
+    --color-muted: #f1f5f9;
+    --color-muted-foreground: #64748b;
+  }
+
+  .dark {
+    --color-primary: #047857;
+    --color-primary-foreground: #ffffff;
+    --color-primary-hover: #064e3b;
+    
+    --color-success: #059669;
+    --color-success-foreground: #ffffff;
+    
+    --color-warning: #f59e0b;
+    --color-warning-foreground: #ffffff;
+    
+    --color-destructive: #ef4444;
+    --color-destructive-foreground: #ffffff;
+
+    --color-foreground: #e2e8f0;
+    --color-background: #020617;
+    
+    --color-card: #0f172a;
+    --color-card-foreground: #e2e8f0;
+    
+    --color-border: #1e293b;
+    --color-input: #1e293b;
+    
+    --color-muted: #1e293b;
+    --color-muted-foreground: #94a3b8;
+  }
+
+  * {
+    @apply border-border;
+  }
+  body {
+    @apply bg-background text-foreground;
+    font-feature-settings: "rlig" 1, "calt" 1;
+  }
+}
