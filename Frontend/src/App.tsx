@@ -1,4 +1,6 @@
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { Toaster } from 'sonner';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AppLayout } from './components/layout/AppLayout';
 import { ThemeProvider } from './components/theme-provider';
 import { Login } from './pages/Login';
@@ -20,11 +22,21 @@ import { Settings } from './pages/Settings';
 import { Profile } from './pages/Profile';
 import { Reminders } from './pages/Reminders';
 
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      refetchOnWindowFocus: false,
+      retry: 1,
+    },
+  },
+});
+
 export default function App() {
   return (
     <ThemeProvider defaultTheme="light" storageKey="serrana-theme">
-      <BrowserRouter>
-        <Routes>
+      <QueryClientProvider client={queryClient}>
+        <BrowserRouter>
+          <Routes>
           <Route path="/login" element={<Login />} />
           
           <Route element={<AppLayout />}>
@@ -58,7 +70,9 @@ export default function App() {
             <Route path="*" element={<div className="p-8 text-center text-muted-foreground mt-20"><h2>Página em construção</h2></div>} />
           </Route>
         </Routes>
-      </BrowserRouter>
+        </BrowserRouter>
+        <Toaster position="top-right" richColors />
+      </QueryClientProvider>
     </ThemeProvider>
   );
 }

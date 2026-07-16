@@ -9,5 +9,6 @@ Este arquivo contém todas as decisões-chave do projeto SCTI 2. Eu devo consult
 - **Comunicação Tempo Real (Recados):** Adotou-se o uso de WebSockets (via socket.io) para atualizações imediatas, ao invés de Polling periódico.
 - **Segurança (Rede):** Como a ferramenta vai rodar apenas na LAN (internamente), HTTP simples foi aprovado (sem exigência de SSL).
 - **Banco de Dados:** PostgreSQL com Prisma ORM rodando via Podman (no desenvolvimento via Bazzite).
+- **Execução de Comandos (Distrobox):** Toda execução de comandos Node/NPM/Prisma deve ser feita DENTRO do ambiente isolado (Distrobox `scti-dev`), utilizando o comando `distrobox enter scti-dev -- <comando>` ou similar, visto que o host imutável não possui essas ferramentas globais (exceto Git e Podman).
 
 > **Aviso ao Agente:** Todo novo framework inserido, regra de linting peculiar ou padrão arquitetural diferente adotado durante o desenvolvimento, deverá ser documentado aqui.
