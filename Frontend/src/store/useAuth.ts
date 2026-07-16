@@ -10,8 +10,9 @@ interface User {
 
 interface AuthState {
   user: User | null;
+  token: string | null;
   isAuthenticated: boolean;
-  login: (user: User) => void;
+  login: (user: User, token: string) => void;
   logout: () => void;
 }
 
@@ -23,7 +24,8 @@ export const useAuth = create<AuthState>((set) => ({
     role: 'Admin',
     avatar: 'https://api.dicebear.com/7.x/avataaars/svg?seed=Felix'
   },
+  token: 'mock-token-para-desenvolvimento',
   isAuthenticated: true, // Auto login for preview purposes
-  login: (user) => set({ user, isAuthenticated: true }),
-  logout: () => set({ user: null, isAuthenticated: false }),
+  login: (user, token) => set({ user, token, isAuthenticated: true }),
+  logout: () => set({ user: null, token: null, isAuthenticated: false }),
 }));
