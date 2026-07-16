@@ -10,6 +10,8 @@ Sistema para organização e controle da equipe de TI da Serrana Distribuidora.
 
 ## Requisitos de Ambiente (Linux - Bazzite)
 
+> **Nota para Windows Server / Windows 10/11:** Pule para a seção de Windows logo abaixo se for rodar o ambiente no seu trabalho.
+
 O projeto será desenvolvido utilizando um ambiente Linux com Bazzite OS (Imutável). Para não poluir o sistema base, utilizaremos contêineres e Distrobox.
 
 ### 1. Distrobox
@@ -41,7 +43,11 @@ nvm use 20
 ```
 
 ### 3. Banco de Dados (PostgreSQL via Compose)
-Para rodar o banco de dados de forma simples e persistente, criamos um arquivo `compose.yaml`. Basta usar o Podman Compose (ou Docker Compose) no host do Bazzite:
+Para rodar o banco de dados de forma simples e segura, criamos um arquivo `compose.yaml`. Por segurança, as credenciais não ficam mais no código.
+
+1. Faça uma cópia do arquivo `.env.example` renomeando-o para `.env` na raiz do projeto.
+2. Troque a senha lá dentro para algo seguro.
+3. Suba o banco (o Compose vai ler o `.env` automaticamente):
 
 ```bash
 # Iniciar o banco de dados em background
@@ -49,14 +55,28 @@ podman-compose up -d
 # (ou docker-compose up -d)
 ```
 
-Para visualizar e gerenciar o banco de dados, recomendamos a utilização do **DBeaver** (pode ser instalado via Flatpak na loja de aplicativos do Bazzite).
+Para visualizar e gerenciar o banco de dados, recomendamos a utilização do **DBeaver** (conecte no `localhost:5432` usando as credenciais que você colocou no arquivo `.env`).
 
-**Credenciais do Banco:**
-- **Host:** `localhost`
-- **Porta:** `5432`
-- **Usuário:** `admin`
-- **Senha:** `admin`
-- **Database:** `scti`
+## Requisitos de Ambiente (Windows - Trabalho)
+
+Para rodar este mesmo ambiente no Windows Server ou Windows da sua empresa, o processo é bem semelhante e ainda mais fácil usando as ferramentas oficiais:
+
+### 1. Node.js
+Baixe o instalador oficial do Node.js (versão 20 LTS) diretamente do site [nodejs.org](https://nodejs.org). Instale-o normalmente (Next, Next, Install). Isso também instalará o `npm`.
+
+### 2. Banco de Dados
+A maneira mais recomendada para Windows (sem Docker) é:
+- Baixar o instalador oficial do [PostgreSQL para Windows](https://www.postgresql.org/download/windows/).
+- Durante a instalação, ele pedirá para definir a senha do superusuário (`postgres`). Anote-a bem.
+- **DBeaver:** Baixe o instalador do [DBeaver](https://dbeaver.io/) para gerenciar seu banco graficamente.
+- Abra o DBeaver, conecte-se no PostgreSQL e crie um banco chamado `scti_db`.
+
+*(Alternativa com Docker)*: Se o Windows tiver Docker Desktop instalado, você só precisa renomear o `.env.example` para `.env` e rodar `docker-compose up -d` no PowerShell/CMD, igualzinho no Linux.
+
+### 3. Repositório e Variáveis
+Após clonar o repositório pelo Git:
+- Crie a pasta `uploads` na raiz do projeto: `mkdir uploads`
+- Copie `.env.example` para `.env` e ajuste com as senhas que você configurou no Postgres.
 
 ### 4. Pasta de Uploads (Desenvolvimento)
 Como decidimos armazenar os uploads fisicamente no disco e não no banco, você precisará ter um diretório local para simular a pasta de produção. Você pode criá-la agora na raiz do projeto:
