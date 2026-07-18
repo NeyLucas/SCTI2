@@ -11,9 +11,13 @@ model User {
   name      String
   email     String   @unique
   password  String
-  role      Role     @default(USER)
+  role      Role     @default(APRENDIZ)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+
+  requestedTasks Task[]     @relation("RequestedTasks")
+  assignedTasks  Task[]     @relation("AssignedTasks")
+  reminders      Reminder[]
 }
 
 model AppSetting {
@@ -25,7 +29,65 @@ model AppSetting {
   updatedAt   DateTime @updatedAt
 }
 
+enum TaskStatus {
+  TODO
+  IN_PROGRESS
+  AWAITING_CONFIRMATION
+  ARCHIVED
+}
+
+enum TaskPriority {
+  LOW
+  MEDIUM
+  HIGH
+  URGENT
+}
+
+model Task {
+  id          String       @id @default(uuid())
+  title       String
+  description String?
+  status      TaskStatus   @default(TODO)
+  priority    TaskPriority @default(MEDIUM)
+
+  requesterId String
+  assigneeId  String
+
+  requestedAt DateTime  @default(now())
+  startedAt   DateTime?
+  completedAt DateTime?
+  updatedAt   DateTime  @updatedAt
+
+  requester   User             @relation("RequestedTasks", fields: [requesterId], references: [id])
+  assignee    User             @relation("AssignedTasks", fields: [assigneeId], references: [id])
+  attachments TaskAttachment[]
+}
+
+model TaskAttachment {
+  id        String   @id @default(uuid())
+  taskId    String
+  fileUrl   String
+  fileName  String
+  createdAt DateTime @default(now())
+
+  task Task @relation(fields: [taskId], references: [id], onDelete: Cascade)
+}
+
+model Reminder {
+  id        String   @id @default(uuid())
+  title     String
+  date      DateTime
+  userId    String
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
 enum Role {
-  USER
   ADMIN
+  SUPERVISOR
+  ASSISTENTE
+  AUXILIAR
+  ESTAGIARIO
+  APRENDIZ
 }

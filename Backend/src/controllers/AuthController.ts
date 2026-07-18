@@ -58,7 +58,7 @@ export const register = async (req: Request, res: Response) => {
 
   // Verifica se é o primeiro usuário do sistema. Se for, torna ADMIN.
   const totalUsers = await prisma.user.count();
-  const role = totalUsers === 0 ? 'ADMIN' : 'USER';
+  const role = totalUsers === 0 ? 'ADMIN' : 'APRENDIZ';
 
   const hashedPassword = await bcrypt.hash(password, 10);
 

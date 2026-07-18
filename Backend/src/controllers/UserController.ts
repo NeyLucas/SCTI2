@@ -7,7 +7,7 @@ const createUserSchema = z.object({
   name: z.string().min(2),
   email: z.string().email(),
   password: z.string().min(6),
-  role: z.enum(['ADMIN', 'USER']),
+  role: z.enum(['ADMIN', 'SUPERVISOR', 'ASSISTENTE', 'AUXILIAR', 'ESTAGIARIO', 'APRENDIZ']),
 });
 
 export const listUsers = async (req: Request, res: Response) => {
