@@ -28,7 +28,7 @@ export function Profile() {
         login({
           ...user,
           avatar: imageUrl
-        });
+        }, useAuth.getState().token || '');
       }
     }
   };

@@ -15,8 +15,8 @@ model User {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  requestedTasks Task[]     @relation("RequestedTasks")
-  assignedTasks  Task[]     @relation("AssignedTasks")
+  requestedTasks TaskRequest[] @relation("RequestedTasks")
+  assignedTasks  Task[]        @relation("AssignedTasks")
   reminders      Reminder[]
 }
 
@@ -43,34 +43,45 @@ enum TaskPriority {
   URGENT
 }
 
-model Task {
+model TaskRequest {
   id          String       @id @default(uuid())
   title       String
   description String?
-  status      TaskStatus   @default(TODO)
   priority    TaskPriority @default(MEDIUM)
 
   requesterId String
-  assigneeId  String
-
-  requestedAt DateTime  @default(now())
-  startedAt   DateTime?
-  completedAt DateTime?
-  updatedAt   DateTime  @updatedAt
+  requestedAt      DateTime  @default(now())
+  editedAt         DateTime?
+  groupCompletedAt DateTime?
+  updatedAt        DateTime  @updatedAt
 
   requester   User             @relation("RequestedTasks", fields: [requesterId], references: [id])
-  assignee    User             @relation("AssignedTasks", fields: [assigneeId], references: [id])
+  tasks       Task[]
   attachments TaskAttachment[]
+}
+
+model Task {
+  id              String       @id @default(uuid())
+  status          TaskStatus   @default(TODO)
+  
+  requestId       String
+  assigneeId      String
+
+  statusUpdatedAt DateTime  @default(now())
+  completedAt     DateTime?
+
+  request  TaskRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  assignee User        @relation("AssignedTasks", fields: [assigneeId], references: [id])
 }
 
 model TaskAttachment {
   id        String   @id @default(uuid())
-  taskId    String
+  requestId String
   fileUrl   String
   fileName  String
   createdAt DateTime @default(now())
 
-  task Task @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  request TaskRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
 }
 
 model Reminder {

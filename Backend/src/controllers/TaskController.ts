@@ -1,19 +1,35 @@
 import { Request, Response } from 'express';
 import { prisma } from '../server';
 import { AuthRequest } from '../middlewares/authMiddleware';
+import fs from 'fs';
+import path from 'path';
 
-// Puxa as tarefas atribuídas ao usuário logado (Kanban)
+// Puxa as tarefas do Kanban do técnico logado
 export const getBoardTasks = async (req: AuthRequest, res: Response) => {
   try {
     const userId = req.user?.userId;
+    
+    const oneDayAgo = new Date();
+    oneDayAgo.setDate(oneDayAgo.getDate() - 1);
+
     const tasks = await prisma.task.findMany({
-      where: { assigneeId: userId },
-      include: {
-        requester: { select: { id: true, name: true, role: true } },
-        assignee: { select: { id: true, name: true } },
-        attachments: true
+      where: { 
+        assigneeId: userId,
+        OR: [
+          { status: { not: 'ARCHIVED' } },
+          { status: 'ARCHIVED', statusUpdatedAt: { gte: oneDayAgo } }
+        ]
       },
-      orderBy: { priority: 'desc' }
+      include: {
+        request: {
+          include: {
+            requester: { select: { id: true, name: true, role: true } },
+            attachments: true
+          }
+        },
+        assignee: { select: { id: true, name: true } },
+      },
+      orderBy: { request: { priority: 'desc' } }
     });
     res.json(tasks);
   } catch (error) {
@@ -21,26 +37,30 @@ export const getBoardTasks = async (req: AuthRequest, res: Response) => {
   }
 };
 
-// Puxa as tarefas que o usuário logado solicitou (Aba "Minhas Solicitações")
+// Puxa as Demandas que o usuário logado solicitou (Aba "Minhas Solicitações")
 export const getRequestedTasks = async (req: AuthRequest, res: Response) => {
   try {
     const userId = req.user?.userId;
-    const tasks = await prisma.task.findMany({
+    const requests = await prisma.taskRequest.findMany({
       where: { requesterId: userId },
       include: {
         requester: { select: { id: true, name: true } },
-        assignee: { select: { id: true, name: true, role: true } },
+        tasks: {
+          include: {
+            assignee: { select: { id: true, name: true, role: true } }
+          }
+        },
         attachments: true
       },
       orderBy: { requestedAt: 'desc' }
     });
-    res.json(tasks);
+    res.json(requests);
   } catch (error) {
     res.status(500).json({ error: 'Erro ao buscar tarefas solicitadas.' });
   }
 };
 
-// Criar nova tarefa (com suporte a array de assignees para clonagem)
+// Criar nova Demanda Pai-Filho
 export const createTask = async (req: AuthRequest, res: Response) => {
   try {
     const requesterId = req.user?.userId;
@@ -49,69 +69,57 @@ export const createTask = async (req: AuthRequest, res: Response) => {
     const { title, description, priority, assigneeIds } = req.body;
     let files = req.files as Express.Multer.File[];
 
-    if (!Array.isArray(assigneeIds) || assigneeIds.length === 0) {
+    if (!assigneeIds || (Array.isArray(assigneeIds) && assigneeIds.length === 0)) {
       return res.status(400).json({ error: 'É necessário pelo menos um destinatário.' });
     }
 
-    // Criar uma tarefa para cada assignee (Clonagem)
-    const createdTasks = await Promise.all(
-      assigneeIds.map(async (assigneeId: string) => {
-        const task = await prisma.task.create({
-          data: {
-            title,
-            description,
-            priority,
-            requesterId,
-            assigneeId,
-          }
-        });
+    const arrAssigneeIds = Array.isArray(assigneeIds) ? assigneeIds : [assigneeIds];
 
-        // Anexar arquivos (se houver)
-        if (files && files.length > 0) {
-          await Promise.all(
-            files.map(file => prisma.taskAttachment.create({
-              data: {
-                taskId: task.id,
-                fileName: file.originalname,
-                fileUrl: `/uploads/${file.filename}`
-              }
-            }))
-          );
+    const taskRequest = await prisma.taskRequest.create({
+      data: {
+        title,
+        description,
+        priority,
+        requesterId,
+        tasks: {
+          create: arrAssigneeIds.map((id: string) => ({
+            assigneeId: id
+          }))
+        },
+        attachments: {
+          create: files?.map(file => ({
+            fileName: file.originalname,
+            fileUrl: `/uploads/${file.filename}`
+          })) || []
         }
-        return task;
-      })
-    );
+      },
+      include: { tasks: true, attachments: true }
+    });
 
-    res.status(201).json(createdTasks);
+    res.status(201).json(taskRequest);
   } catch (error) {
     console.error(error);
-    res.status(500).json({ error: 'Erro ao criar tarefa(s).' });
+    res.status(500).json({ error: 'Erro ao criar demanda.' });
   }
 };
 
-// Atualiza o status da tarefa (Mover no Kanban)
+// Atualiza o status da Tarefa Filha (Mover no Kanban)
 export const updateTaskStatus = async (req: AuthRequest, res: Response) => {
   try {
     const id = req.params.id;
     const { status } = req.body;
     const userId = req.user?.userId;
 
-    const task = await prisma.task.findUnique({ where: { id: id as string } });
+    const task = await prisma.task.findUnique({ where: { id: id as string }, include: { request: true } });
     if (!task) return res.status(404).json({ error: 'Tarefa não encontrada.' });
 
-    // Apenas o assignee ou requester pode alterar
-    if (task.assigneeId !== userId && task.requesterId !== userId) {
+    if (task.assigneeId !== userId && task.request.requesterId !== userId) {
       return res.status(403).json({ error: 'Sem permissão para alterar esta tarefa.' });
-    }
-
-    const updateData: any = { status };
-    if (status === 'IN_PROGRESS' && task.status === 'TODO') {
-      updateData.startedAt = new Date();
     }
 
     const updatedTask = await prisma.task.update({
       where: { id: id as string },
-      data: updateData
+      data: { status, statusUpdatedAt: new Date() }
     });
 
     res.json(updatedTask);
@@ -120,16 +128,16 @@ export const updateTaskStatus = async (req: AuthRequest, res: Response) => {
   }
 };
 
-// Solicitante confirma a conclusão
+// Solicitante confirma UMA Tarefa Filha
 export const confirmTask = async (req: AuthRequest, res: Response) => {
   try {
     const id = req.params.id;
     const userId = req.user?.userId;
 
-    const task = await prisma.task.findUnique({ where: { id: id as string } });
+    const task = await prisma.task.findUnique({ where: { id: id as string }, include: { request: true } });
     if (!task) return res.status(404).json({ error: 'Tarefa não encontrada.' });
 
-    if (task.requesterId !== userId) {
+    if (task.request.requesterId !== userId) {
       return res.status(403).json({ error: 'Apenas o solicitante pode confirmar a conclusão.' });
     }
 
@@ -141,12 +149,214 @@ export const confirmTask = async (req: AuthRequest, res: Response) => {
       where: { id: id as string },
       data: {
         status: 'ARCHIVED',
+        statusUpdatedAt: new Date(),
         completedAt: new Date()
       }
     });
 
+    // Check se todas as filhas estão completas para marcar o pai
+    const allTasks = await prisma.task.findMany({ where: { requestId: task.requestId } });
+    const allCompleted = allTasks.every(t => t.status === 'ARCHIVED');
+    if (allCompleted) {
+      await prisma.taskRequest.update({
+        where: { id: task.requestId },
+        data: { groupCompletedAt: new Date() }
+      });
+    }
+
     res.json(updatedTask);
   } catch (error) {
     res.status(500).json({ error: 'Erro ao confirmar tarefa.' });
+  }
+};
+
+// Confirma todas as tarefas filhas de uma Request que estão AWAITING_CONFIRMATION
+export const confirmRequestAll = async (req: AuthRequest, res: Response) => {
+  try {
+    const requestId = req.params.id as string;
+    const userId = req.user?.userId;
+
+    const request = await prisma.taskRequest.findUnique({ where: { id: requestId }, include: { tasks: true } });
+    if (!request) return res.status(404).json({ error: 'Demanda não encontrada.' });
+
+    if (request.requesterId !== userId) {
+      return res.status(403).json({ error: 'Apenas o solicitante pode confirmar a conclusão.' });
+    }
+
+    // Atualiza todas que estao AWAITING_CONFIRMATION
+    await prisma.task.updateMany({
+      where: { requestId, status: 'AWAITING_CONFIRMATION' },
+      data: {
+        status: 'ARCHIVED',
+        statusUpdatedAt: new Date(),
+        completedAt: new Date()
+      }
+    });
+
+    // Verifica se completou tudo
+    const allTasks = await prisma.task.findMany({ where: { requestId } });
+    const allCompleted = allTasks.every(t => t.status === 'ARCHIVED');
+    if (allCompleted) {
+      await prisma.taskRequest.update({
+        where: { id: requestId },
+        data: { groupCompletedAt: new Date() }
+      });
+    }
+
+    res.json({ success: true });
+  } catch (error) {
+    res.status(500).json({ error: 'Erro ao confirmar demandas.' });
+  }
+};
+
+// Puxa o histórico de tarefas concluídas do técnico
+export const getHistoryTasks = async (req: AuthRequest, res: Response) => {
+  try {
+    const userId = req.user?.userId;
+    const tasks = await prisma.task.findMany({
+      where: { 
+        assigneeId: userId,
+        status: 'ARCHIVED'
+      },
+      include: {
+        request: {
+          include: {
+            requester: { select: { id: true, name: true, role: true } },
+            attachments: true
+          }
+        },
+        assignee: { select: { id: true, name: true } },
+      },
+      orderBy: { completedAt: 'desc' }
+    });
+    res.json(tasks);
+  } catch (error) {
+    res.status(500).json({ error: 'Erro ao buscar histórico de tarefas.' });
+  }
+};
+
+// Edita a Demanda (Request Pai)
+export const editTask = async (req: AuthRequest, res: Response) => {
+  try {
+    const id = req.params.id;
+    const userId = req.user?.userId;
+    const { title, description, priority, assigneeIds, retainedAttachmentIds } = req.body;
+    let files = req.files as Express.Multer.File[];
+
+    const request = await prisma.taskRequest.findUnique({ 
+      where: { id: id as string },
+      include: { tasks: true, attachments: true } 
+    });
+    if (!request) return res.status(404).json({ error: 'Demanda não encontrada.' });
+    if (request.requesterId !== userId) {
+      return res.status(403).json({ error: 'Apenas o solicitante pode editar esta demanda.' });
+    }
+
+    // 1. Atualizar campos básicos
+    await prisma.taskRequest.update({
+      where: { id: id as string },
+      data: { title, description, priority, editedAt: new Date() },
+    });
+
+    // 2. Gerenciar Responsáveis (Assignees)
+    let newAssignees: string[] = [];
+    if (assigneeIds) {
+      newAssignees = Array.isArray(assigneeIds) ? assigneeIds : [assigneeIds];
+      const currentAssignees = request.tasks.map(t => t.assigneeId);
+      
+      const toRemove = currentAssignees.filter(id => !newAssignees.includes(id));
+      const toAdd = newAssignees.filter(id => !currentAssignees.includes(id));
+
+      if (toRemove.length > 0) {
+        await prisma.task.deleteMany({
+          where: { requestId: id as string, assigneeId: { in: toRemove } }
+        });
+      }
+      if (toAdd.length > 0) {
+        await prisma.task.createMany({
+          data: toAdd.map((assigneeId: string) => ({
+            requestId: id as string,
+            assigneeId
+          }))
+        });
+      }
+    }
+
+    // 3. Gerenciar Anexos
+    let retainedList: string[] = [];
+    if (retainedAttachmentIds) {
+      retainedList = Array.isArray(retainedAttachmentIds) ? retainedAttachmentIds : [retainedAttachmentIds];
+    }
+    const toDeleteFiles = request.attachments.filter((att: any) => !retainedList.includes(att.id));
+
+    // Apagar arquivos do disco e do banco
+    for (const file of toDeleteFiles) {
+      try {
+        const filePath = path.join(__dirname, '../../', file.fileUrl);
+        if (fs.existsSync(filePath)) {
+          fs.unlinkSync(filePath);
+        }
+      } catch (err) {
+        console.error('Falha ao apagar arquivo físico:', err);
+      }
+    }
+
+    if (toDeleteFiles.length > 0) {
+      await prisma.taskAttachment.deleteMany({
+        where: { id: { in: toDeleteFiles.map((f: any) => f.id) } }
+      });
+    }
+
+    // Adicionar os novos
+    if (files && files.length > 0) {
+      await prisma.taskAttachment.createMany({
+        data: files.map((file: any) => ({
+          requestId: id as string,
+          fileName: file.originalname,
+          fileUrl: `/uploads/${file.filename}`
+        }))
+      });
+    }
+
+    res.json({ success: true });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ error: 'Erro ao editar demanda.' });
+  }
+};
+
+// Apaga a Demanda e filhos (Cascade)
+export const deleteTask = async (req: AuthRequest, res: Response) => {
+  try {
+    const id = req.params.id;
+    const userId = req.user?.userId;
+
+    const request = await prisma.taskRequest.findUnique({ 
+      where: { id: id as string },
+      include: { attachments: true }
+    });
+    
+    if (!request) return res.status(404).json({ error: 'Demanda não encontrada.' });
+    if (request.requesterId !== userId) {
+      return res.status(403).json({ error: 'Apenas o solicitante pode apagar esta demanda.' });
+    }
+
+    // Apagar arquivos físicos
+    for (const file of request.attachments) {
+      try {
+        const filePath = path.join(__dirname, '../../', file.fileUrl);
+        if (fs.existsSync(filePath)) {
+          fs.unlinkSync(filePath);
+        }
+      } catch (err) {
+        console.error('Falha ao apagar arquivo físico:', err);
+      }
+    }
+
+    await prisma.taskRequest.delete({ where: { id: id as string } });
+    res.status(204).send();
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ error: 'Erro ao apagar demanda.' });
   }
 };
