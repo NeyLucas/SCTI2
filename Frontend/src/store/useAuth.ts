@@ -4,7 +4,7 @@ interface User {
   id: string;
   name: string;
   email: string;
-  role: 'Admin' | 'Supervisor' | 'Assistente' | 'Estagiário' | 'Aprendiz';
+  role: 'ADMIN' | 'USER';
   avatar?: string;
 }
 
@@ -16,16 +16,23 @@ interface AuthState {
   logout: () => void;
 }
 
-export const useAuth = create<AuthState>((set) => ({
-  user: {
-    id: '1',
-    name: 'Administrador TI',
-    email: 'admin@serrana.com.br',
-    role: 'Admin',
-    avatar: 'https://api.dicebear.com/7.x/avataaars/svg?seed=Felix'
-  },
-  token: 'mock-token-para-desenvolvimento',
-  isAuthenticated: true, // Auto login for preview purposes
-  login: (user, token) => set({ user, token, isAuthenticated: true }),
-  logout: () => set({ user: null, token: null, isAuthenticated: false }),
-}));
+export const useAuth = create<AuthState>((set) => {
+  const token = localStorage.getItem('token');
+  const user = localStorage.getItem('user');
+
+  return {
+    user: user ? JSON.parse(user) : null,
+    token: token ? token : null,
+    isAuthenticated: !!token,
+    login: (user, token) => {
+      localStorage.setItem('token', token);
+      localStorage.setItem('user', JSON.stringify(user));
+      set({ user, token, isAuthenticated: true });
+    },
+    logout: () => {
+      localStorage.removeItem('token');
+      localStorage.removeItem('user');
+      set({ user: null, token: null, isAuthenticated: false });
+    },
+  };
+});

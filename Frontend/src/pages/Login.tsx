@@ -7,7 +7,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { motion, useAnimation } from "framer-motion";
 
 import { useAuth } from "@/store/useAuth";
-import { MOCK_USERS } from "@/mocks/db";
+import { api } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -89,24 +89,31 @@ export function Login() {
     }
   });
 
-  const onSubmit = (data: LoginForm) => {
+  const onSubmit = async (data: LoginForm) => {
     setIsLoading(true);
-    // Simulate network request
-    setTimeout(() => {
-      setIsLoading(false);
-      // Simulate checking user
-      const user = MOCK_USERS.find(u => u.email === data.email);
-      if (user) {
-        login({
-          ...user,
-          role: user.role as 'Admin' | 'Supervisor' | 'Assistente' | 'Estagiário' | 'Aprendiz',
-          avatar: '' // Limpa o avatar mockado para usar a inicial por padrão
-        });
-        navigate("/");
+    try {
+      const response = await api.post('/auth/login', {
+        email: data.email,
+        password: data.password
+      });
+
+      const { user, token } = response.data;
+      
+      login({
+        ...user,
+        avatar: '' // Limpa o avatar mockado para usar a inicial por padrão
+      }, token);
+      
+      navigate("/");
+    } catch (error: any) {
+      if (error.response?.status === 401) {
+        alert("Credenciais inválidas");
       } else {
-        alert("Credenciais inválidas no mock (use admin@serrana.com.br)");
+        alert("Erro de conexão com o servidor");
       }
-    }, 1000);
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   return (
