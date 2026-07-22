@@ -24,7 +24,29 @@ async function main() {
     },
   });
 
-  console.log({ admin });
+  const tech1 = await prisma.user.upsert({
+    where: { email: 'joao.tecnico@serrana.com.br' },
+    update: {},
+    create: {
+      name: 'João (Técnico)',
+      email: 'joao.tecnico@serrana.com.br',
+      password: hashedPassword,
+      role: 'ASSISTENTE',
+    },
+  });
+
+  const tech2 = await prisma.user.upsert({
+    where: { email: 'maria.tecnica@serrana.com.br' },
+    update: {},
+    create: {
+      name: 'Maria (Técnica)',
+      email: 'maria.tecnica@serrana.com.br',
+      password: hashedPassword,
+      role: 'AUXILIAR',
+    },
+  });
+
+  console.log({ admin, tech1, tech2 });
 }
 
 main()
