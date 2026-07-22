@@ -136,13 +136,19 @@ export default function RequestedTasksTable({ requests, onConfirmTask, onConfirm
     return true;
   });
 
-  // Sort filtered requests: Awaiting first, then by date desc
+  // Sort filtered requests: Awaiting first, then In Progress, then Completed
   const sortedRequests = [...filteredRequests].sort((a, b) => {
-    const aAwaiting = !a.groupCompletedAt && a.tasks?.some(t => t.status === 'AWAITING_CONFIRMATION') ? 1 : 0;
-    const bAwaiting = !b.groupCompletedAt && b.tasks?.some(t => t.status === 'AWAITING_CONFIRMATION') ? 1 : 0;
+    const getScore = (req: TaskRequest) => {
+      if (req.groupCompletedAt) return 3; // Concluído (Menor prioridade)
+      if (req.tasks?.some(t => t.status === 'AWAITING_CONFIRMATION')) return 1; // Aguardando Aprovação (Maior prioridade)
+      return 2; // Em andamento ou sem responsável
+    };
+
+    const scoreA = getScore(a);
+    const scoreB = getScore(b);
     
-    if (aAwaiting !== bAwaiting) {
-      return bAwaiting - aAwaiting;
+    if (scoreA !== scoreB) {
+      return scoreA - scoreB;
     }
     
     return new Date(b.requestedAt).getTime() - new Date(a.requestedAt).getTime();
