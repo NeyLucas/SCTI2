@@ -4,10 +4,13 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Badge } from '@/components/ui/badge';
 import { format, parseISO } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
-import { Paperclip, CheckCircle, MoreVertical, Edit, Trash2, ChevronDown, ChevronRight, Copy, Check } from 'lucide-react';
+import { ChevronDown, ChevronRight, CheckCircle, Edit, Trash2, MoreVertical, Copy, Paperclip, Eye, Check } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import { Input } from '@/components/ui/input';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import RequestDetailsModal from './RequestDetailsModal';
 
 interface RequestedTasksTableProps {
   requests: TaskRequest[];
@@ -20,6 +23,16 @@ interface RequestedTasksTableProps {
 export default function RequestedTasksTable({ requests, onConfirmTask, onConfirmRequestAll, onEdit, onDelete }: RequestedTasksTableProps) {
   const [expandedRows, setExpandedRows] = useState<Record<string, boolean>>({});
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [selectedRequest, setSelectedRequest] = useState<TaskRequest | null>(null);
+  const [isModalOpen, setIsModalOpen] = useState(false);
+
+  // Filters State
+  const [search, setSearch] = useState('');
+  const [priorityFilter, setPriorityFilter] = useState('ALL');
+  const [statusFilter, setStatusFilter] = useState('ALL');
+  const [assigneeFilter, setAssigneeFilter] = useState('ALL');
+  const [startDate, setStartDate] = useState('');
+  const [endDate, setEndDate] = useState('');
 
   const toggleRow = (id: string) => {
     setExpandedRows(prev => ({ ...prev, [id]: !prev[id] }));
@@ -33,17 +46,18 @@ export default function RequestedTasksTable({ requests, onConfirmTask, onConfirm
   };
 
   const getStatusBadge = (status: string) => {
-    switch(status) {
+    switch (status) {
       case 'TODO': return <Badge variant="secondary">A Fazer</Badge>;
       case 'IN_PROGRESS': return <Badge className="bg-yellow-500/10 text-yellow-500 border-yellow-500/20">Em Progresso</Badge>;
-      case 'AWAITING_CONFIRMATION': return <Badge className="bg-blue-500/10 text-blue-500 border-blue-500/20">Aguardando Confirmação</Badge>;
+      case 'AWAITING_CONFIRMATION': return <Badge className="bg-blue-500/10 text-blue-500 border-blue-500/20">Aguardando Aprovação</Badge>;
+      case 'DONE': return <Badge className="bg-emerald-500/10 text-emerald-500 border-emerald-500/20">Confirmado</Badge>;
       case 'ARCHIVED': return <Badge className="bg-green-500/10 text-green-500 border-green-500/20">Concluído</Badge>;
       default: return <Badge variant="outline">{status}</Badge>;
     }
   };
 
   const getPriorityBadge = (priority: string) => {
-    switch(priority) {
+    switch (priority) {
       case 'URGENT': return <span className="text-red-500 font-medium text-xs">Urgente</span>;
       case 'HIGH': return <span className="text-orange-500 font-medium text-xs">Alta</span>;
       case 'MEDIUM': return <span className="text-yellow-500 font-medium text-xs">Média</span>;
@@ -68,180 +82,320 @@ export default function RequestedTasksTable({ requests, onConfirmTask, onConfirm
     const tasks = request.tasks || [];
     if (tasks.length === 0) return <Badge variant="outline">Sem responsáveis</Badge>;
     if (isAllAwaiting(tasks)) {
-      return <Badge className="bg-blue-500/10 text-blue-500 border-blue-500/20">Aguardando Aprovação Final</Badge>;
+      return <Badge className="bg-blue-500/10 text-blue-500 border-blue-500/20">Aguardando Aprovação</Badge>;
     }
     return <Badge className="bg-yellow-500/10 text-yellow-500 border-yellow-500/20">Em Andamento</Badge>;
   };
 
-  return (
-    <div className="rounded-md border bg-card overflow-x-auto">
-      <Table>
-        <TableHeader>
-          <TableRow>
-            <TableHead className="w-[40px]"></TableHead>
-            <TableHead className="w-[300px]">Título</TableHead>
-            <TableHead>Prioridade</TableHead>
-            <TableHead>Status Global</TableHead>
-            <TableHead>Criação</TableHead>
-            <TableHead>Conclusão (Total)</TableHead>
-            <TableHead className="text-right">Ações</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {requests.length === 0 ? (
-            <TableRow>
-              <TableCell colSpan={7} className="text-center py-8 text-muted-foreground">
-                Você não possui tarefas solicitadas no momento.
-              </TableCell>
-            </TableRow>
-          ) : (
-            requests.map((request) => (
-              <React.Fragment key={request.id}>
-                {/* Main Row */}
-                <TableRow className="cursor-pointer hover:bg-muted/50" onClick={() => toggleRow(request.id)}>
-                  <TableCell>
-                    <Button variant="ghost" size="sm" className="h-6 w-6 p-0">
-                      {expandedRows[request.id] ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
-                    </Button>
-                  </TableCell>
-                  <TableCell className="font-medium">
-                    <div className="flex flex-col gap-1">
-                      <div className="flex items-center gap-2">
-                        <span>{request.title}</span>
-                        {request.attachments && request.attachments.length > 0 && (
-                          <TooltipProvider>
-                            <Tooltip delayDuration={300}>
-                              <TooltipTrigger asChild>
-                                <Badge variant="outline" className="text-[10px] gap-1 cursor-help px-1.5 py-0">
-                                  <Paperclip className="w-3 h-3" />
-                                  {request.attachments.length}
-                                </Badge>
-                              </TooltipTrigger>
-                              <TooltipContent className="bg-popover text-popover-foreground z-50 border shadow-md">
-                                <ul className="text-xs list-disc list-inside">
-                                  {request.attachments.map(att => (
-                                    <li key={att.id}>{att.fileName}</li>
-                                  ))}
-                                </ul>
-                              </TooltipContent>
-                            </Tooltip>
-                          </TooltipProvider>
-                        )}
-                      </div>
-                      
-                      <div className="flex items-center gap-1 text-[10px] text-muted-foreground/70">
-                        <span title={request.id}>ID: {request.id.substring(0, 8)}...</span>
-                        <button onClick={(e) => handleCopyId(request.id, e)} className="hover:text-primary transition-colors">
-                          {copiedId === request.id ? <Check className="w-3 h-3 text-green-500" /> : <Copy className="w-3 h-3" />}
-                        </button>
-                      </div>
-                      <p className="text-xs text-muted-foreground font-normal line-clamp-1">{request.description}</p>
-                    </div>
-                  </TableCell>
-                  
-                  <TableCell>{getPriorityBadge(request.priority)}</TableCell>
-                  <TableCell>{getGroupStatus(request)}</TableCell>
-                  
-                  <TableCell className="text-muted-foreground text-xs">
-                    {format(parseISO(request.requestedAt), "dd MMM, HH:mm", { locale: ptBR })}
-                  </TableCell>
-                  <TableCell className="text-muted-foreground text-xs">
-                    {request.groupCompletedAt ? format(parseISO(request.groupCompletedAt), "dd MMM, HH:mm", { locale: ptBR }) : '-'}
-                  </TableCell>
-                  
-                  <TableCell className="text-right">
-                    <div className="flex items-center justify-end gap-2" onClick={e => e.stopPropagation()}>
-                      {isAllAwaiting(request.tasks || []) && !request.groupCompletedAt && (
-                        <Button size="sm" className="bg-green-600 hover:bg-green-700 h-7 text-xs" onClick={() => onConfirmRequestAll(request.id)}>
-                          <CheckCircle className="w-3 h-3 mr-1" />
-                          Confirmar Tudo
-                        </Button>
-                      )}
+  // Helper to get global status string for filtering
+  const getGroupStatusString = (request: TaskRequest) => {
+    if (request.groupCompletedAt) return 'CONCLUIDO';
+    const tasks = request.tasks || [];
+    if (tasks.length === 0) return 'SEM_RESPONSAVEL';
+    if (isAllAwaiting(tasks)) return 'AGUARDANDO';
+    return 'EM_ANDAMENTO';
+  };
 
-                      <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                          <Button variant="ghost" size="sm" className="h-7 w-7 p-0">
-                            <MoreVertical className="w-4 h-4" />
-                          </Button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end" className="bg-card">
-                          <DropdownMenuItem onClick={() => onEdit && onEdit(request)} className="cursor-pointer">
-                            <Edit className="w-4 h-4 mr-2" />
-                            Editar Grupo
-                          </DropdownMenuItem>
-                          <DropdownMenuItem onClick={() => onDelete && onDelete(request.id)} className="cursor-pointer text-red-500 focus:text-red-500">
-                            <Trash2 className="w-4 h-4 mr-2" />
-                            Excluir Demanda
-                          </DropdownMenuItem>
-                        </DropdownMenuContent>
-                      </DropdownMenu>
-                    </div>
-                  </TableCell>
-                </TableRow>
-                
-                {/* Expanded Sub-table */}
-                {expandedRows[request.id] && request.tasks && (
-                  <TableRow className="bg-muted/10 border-b">
-                    <TableCell colSpan={7} className="p-0">
-                      <div className="pl-[50px] pr-4 py-3">
-                        <h5 className="text-xs font-semibold uppercase text-muted-foreground mb-2">Trabalhos Individuais</h5>
-                        <div className="rounded border bg-background overflow-hidden">
-                          <Table>
-                            <TableHeader className="bg-muted/30">
-                              <TableRow>
-                                <TableHead className="h-8 text-xs w-[200px]">Responsável</TableHead>
-                                <TableHead className="h-8 text-xs">Status</TableHead>
-                                <TableHead className="h-8 text-xs">Atualização</TableHead>
-                                <TableHead className="h-8 text-xs">Conclusão</TableHead>
-                                <TableHead className="h-8 text-xs text-right">Ação</TableHead>
-                              </TableRow>
-                            </TableHeader>
-                            <TableBody>
-                              {request.tasks.map(task => (
-                                <TableRow key={task.id}>
-                                  <TableCell className="py-2">
-                                    <div className="flex items-center gap-2">
-                                      <div className="w-5 h-5 rounded-full bg-primary/10 flex items-center justify-center text-[10px] font-bold text-primary">
-                                        {task.assignee?.name?.charAt(0).toUpperCase()}
-                                      </div>
-                                      <span className="text-xs">{task.assignee?.name}</span>
-                                    </div>
-                                  </TableCell>
-                                  <TableCell className="py-2">{getStatusBadge(task.status)}</TableCell>
-                                  <TableCell className="py-2 text-muted-foreground text-xs">
-                                    {task.statusUpdatedAt ? format(parseISO(task.statusUpdatedAt), "dd MMM, HH:mm", { locale: ptBR }) : '-'}
-                                  </TableCell>
-                                  <TableCell className="py-2 text-muted-foreground text-xs">
-                                    {task.completedAt ? format(parseISO(task.completedAt), "dd MMM, HH:mm", { locale: ptBR }) : '-'}
-                                  </TableCell>
-                                  <TableCell className="py-2 text-right">
-                                    {task.status === 'AWAITING_CONFIRMATION' && (
-                                      <Button size="sm" variant="outline" className="h-6 text-[10px] border-green-500 text-green-600 hover:bg-green-50" onClick={() => onConfirmTask(task.id)}>
-                                        <CheckCircle className="w-3 h-3 mr-1" /> Aprovar
-                                      </Button>
-                                    )}
-                                  </TableCell>
-                                </TableRow>
-                              ))}
-                              {request.tasks.length === 0 && (
-                                <TableRow>
-                                  <TableCell colSpan={5} className="text-center text-xs text-muted-foreground py-4">
-                                    Nenhum responsável atribuído.
-                                  </TableCell>
-                                </TableRow>
-                              )}
-                            </TableBody>
-                          </Table>
+  // Unique assignees for filter
+  const allAssignees = Array.from(new Set(
+    requests.flatMap(r => r.tasks?.map(t => t.assignee?.id).filter(Boolean) as string[])
+  )).map(id => {
+    const task = requests.flatMap(r => r.tasks || []).find(t => t.assignee?.id === id);
+    return task?.assignee;
+  });
+
+  // Filtered requests
+  const filteredRequests = requests.filter(request => {
+    // 1. Search (Title / Description)
+    const term = search.toLowerCase();
+    const matchSearch = request.title.toLowerCase().includes(term) || (request.description || '').toLowerCase().includes(term);
+    if (!matchSearch) return false;
+
+    // 2. Priority
+    if (priorityFilter !== 'ALL' && request.priority !== priorityFilter) return false;
+
+    // 3. Status Global
+    if (statusFilter !== 'ALL' && getGroupStatusString(request) !== statusFilter) return false;
+
+    // 4. Assignee
+    if (assigneeFilter !== 'ALL') {
+      const hasAssignee = request.tasks?.some(t => t.assignee?.id === assigneeFilter);
+      if (!hasAssignee) return false;
+    }
+
+    // 5. Date Range
+    if (startDate) {
+      if (new Date(request.requestedAt) < new Date(startDate)) return false;
+    }
+    if (endDate) {
+      const end = new Date(endDate);
+      end.setHours(23, 59, 59, 999);
+      if (new Date(request.requestedAt) > end) return false;
+    }
+
+    return true;
+  });
+
+  return (
+    <div className="space-y-4 w-full">
+      {/* Filtros */}
+      <div className="flex flex-wrap items-center gap-3 bg-muted/20 p-3 rounded-lg border">
+        <Input
+          placeholder="Buscar título ou descrição..."
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          className="flex-[2] min-w-[250px] h-9 text-xs"
+        />
+        <Select value={assigneeFilter} onValueChange={setAssigneeFilter}>
+          <SelectTrigger className="flex-[1.5] min-w-[180px] h-9 text-xs">
+            <SelectValue placeholder="Responsável" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="ALL">Todos os Responsáveis</SelectItem>
+            {allAssignees.map(user => user && (
+              <SelectItem key={user.id} value={user.id}>{user.name}</SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <Select value={priorityFilter} onValueChange={setPriorityFilter}>
+          <SelectTrigger className="flex-1 min-w-[140px] h-9 text-xs">
+            <SelectValue placeholder="Prioridade" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="ALL">Todas Prioridades</SelectItem>
+            <SelectItem value="URGENT">Urgente</SelectItem>
+            <SelectItem value="HIGH">Alta</SelectItem>
+            <SelectItem value="MEDIUM">Média</SelectItem>
+            <SelectItem value="LOW">Baixa</SelectItem>
+          </SelectContent>
+        </Select>
+        <Select value={statusFilter} onValueChange={setStatusFilter}>
+          <SelectTrigger className="flex-1 min-w-[140px] h-9 text-xs">
+            <SelectValue placeholder="Status" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="ALL">Todos os Status</SelectItem>
+            <SelectItem value="EM_ANDAMENTO">Em Andamento</SelectItem>
+            <SelectItem value="AGUARDANDO">Aguardando Aprovação</SelectItem>
+            <SelectItem value="CONCLUIDO">Concluído</SelectItem>
+          </SelectContent>
+        </Select>
+        <div className="flex items-center gap-2">
+          <Input
+            type="date"
+            value={startDate}
+            onChange={e => setStartDate(e.target.value)}
+            className="w-[135px] h-9 text-xs"
+            title="Data Inicial"
+          />
+          <Input
+            type="date"
+            value={endDate}
+            onChange={e => setEndDate(e.target.value)}
+            className="w-[135px] h-9 text-xs"
+            title="Data Final"
+          />
+        </div>
+      </div>
+
+      <div className="rounded-md border bg-card overflow-x-auto">
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead className="w-[40px]"></TableHead>
+              <TableHead className="w-[300px]">Título</TableHead>
+              <TableHead className="w-[120px]">Prioridade</TableHead>
+              <TableHead className="w-[160px]">Status Global</TableHead>
+              <TableHead className="w-[120px]">Criação</TableHead>
+              <TableHead className="w-[140px]">Conclusão (Total)</TableHead>
+              <TableHead className="w-[80px] text-right">Ações</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {filteredRequests.length === 0 ? (
+              <TableRow>
+                <TableCell colSpan={7} className="text-center py-8 text-muted-foreground">
+                  Nenhuma solicitação encontrada para os filtros atuais.
+                </TableCell>
+              </TableRow>
+            ) : (
+              filteredRequests.map((request) => (
+                <React.Fragment key={request.id}>
+                  {/* Main Row */}
+                  <TableRow className="cursor-pointer hover:bg-muted/50" onClick={() => toggleRow(request.id)}>
+                    <TableCell>
+                      <Button variant="ghost" size="sm" className="h-6 w-6 p-0">
+                        {expandedRows[request.id] ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
+                      </Button>
+                    </TableCell>
+                    <TableCell className="font-medium">
+                      <div className="flex flex-col gap-1">
+                        <div className="flex items-center gap-2">
+                          <span>{request.title}</span>
+                          {request.attachments && request.attachments.length > 0 && (
+                            <TooltipProvider>
+                              <Tooltip delayDuration={300}>
+                                <TooltipTrigger asChild>
+                                  <Badge variant="outline" className="text-[10px] gap-1 cursor-help px-1.5 py-0">
+                                    <Paperclip className="w-3 h-3" />
+                                    {request.attachments.length}
+                                  </Badge>
+                                </TooltipTrigger>
+                                <TooltipContent className="bg-white dark:bg-zinc-800 text-foreground z-50 border shadow-md p-2 rounded-md">
+                                  <ul className="text-xs list-disc list-inside">
+                                    {request.attachments.map(att => (
+                                      <li key={att.id}>{att.fileName}</li>
+                                    ))}
+                                  </ul>
+                                </TooltipContent>
+                              </Tooltip>
+                            </TooltipProvider>
+                          )}
                         </div>
+
+                        <div className="flex items-center gap-1 text-[10px] text-muted-foreground/70">
+                          <span title={request.id}>ID: {request.id.substring(0, 8)}...</span>
+                          <button onClick={(e) => handleCopyId(request.id, e)} className="hover:text-primary transition-colors">
+                            {copiedId === request.id ? <Check className="w-3 h-3 text-green-500" /> : <Copy className="w-3 h-3" />}
+                          </button>
+                        </div>
+                        <p className="text-xs text-muted-foreground font-normal line-clamp-1">{request.description}</p>
+                      </div>
+                    </TableCell>
+
+                    <TableCell>{getPriorityBadge(request.priority)}</TableCell>
+                    <TableCell>{getGroupStatus(request)}</TableCell>
+
+                    <TableCell className="text-muted-foreground text-xs">
+                      {format(parseISO(request.requestedAt), "dd MMM, HH:mm", { locale: ptBR })}
+                    </TableCell>
+                    <TableCell className="text-muted-foreground text-xs">
+                      {request.groupCompletedAt ? format(parseISO(request.groupCompletedAt), "dd MMM, HH:mm", { locale: ptBR }) : '-'}
+                    </TableCell>
+
+                    <TableCell className="text-right">
+                      <div className="flex items-center justify-end gap-2" onClick={e => e.stopPropagation()}>
+
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <Button variant="ghost" size="sm" className="h-7 w-7 p-0">
+                              <MoreVertical className="w-4 h-4" />
+                            </Button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="end" className="bg-card">
+                            <DropdownMenuItem 
+                              onClick={() => {
+                                setSelectedRequest(request);
+                                setIsModalOpen(true);
+                              }} 
+                              className="cursor-pointer"
+                            >
+                              <Eye className="w-4 h-4 mr-2" />
+                              Detalhes
+                            </DropdownMenuItem>
+                            <DropdownMenuItem onClick={() => onEdit && onEdit(request)} className="cursor-pointer">
+                              <Edit className="w-4 h-4 mr-2" />
+                              Editar Grupo
+                            </DropdownMenuItem>
+                            <DropdownMenuItem onClick={() => onDelete && onDelete(request.id)} className="cursor-pointer text-red-500 focus:text-red-500">
+                              <Trash2 className="w-4 h-4 mr-2" />
+                              Excluir Demanda
+                            </DropdownMenuItem>
+                          </DropdownMenuContent>
+                        </DropdownMenu>
                       </div>
                     </TableCell>
                   </TableRow>
-                )}
-              </React.Fragment>
-            ))
-          )}
-        </TableBody>
-      </Table>
+
+                  {/* Expanded Sub-table */}
+                  {expandedRows[request.id] && request.tasks && (
+                    <TableRow className="bg-muted/10 border-b">
+                      <TableCell colSpan={7} className="p-0">
+                        <div className="pl-[50px] pr-4 py-3">
+                          <div className="mx-auto w-full max-w-[850px]">
+                            <h5 className="text-xs font-semibold uppercase text-muted-foreground mb-2">Trabalhos Individuais</h5>
+                            <div className="rounded border bg-background overflow-hidden">
+                              <Table>
+                              <TableHeader className="bg-muted/30">
+                                <TableRow>
+                                  <TableHead className="h-8 text-xs w-[250px]">Responsável</TableHead>
+                                  <TableHead className="h-8 text-xs w-[200px]">Status</TableHead>
+                                  <TableHead className="h-8 text-xs w-[150px]">Atualização</TableHead>
+                                  <TableHead className="h-8 text-xs w-[150px]">Conclusão</TableHead>
+                                  <TableHead className="h-8 text-xs w-[100px] text-right">Ação</TableHead>
+                                </TableRow>
+                              </TableHeader>
+                              <TableBody>
+                                {request.tasks.map(task => (
+                                  <TableRow key={task.id}>
+                                    <TableCell className="py-2">
+                                      <div className="flex items-center gap-2">
+                                        <div className="w-5 h-5 rounded-full bg-primary/10 flex items-center justify-center text-[10px] font-bold text-primary">
+                                          {task.assignee?.name?.charAt(0).toUpperCase()}
+                                        </div>
+                                        <span className="text-xs">{task.assignee?.name}</span>
+                                      </div>
+                                    </TableCell>
+                                    <TableCell className="py-2">{getStatusBadge(task.status)}</TableCell>
+                                    <TableCell className="py-2 text-muted-foreground text-xs">
+                                      {task.statusUpdatedAt ? format(parseISO(task.statusUpdatedAt), "dd MMM, HH:mm", { locale: ptBR }) : '-'}
+                                    </TableCell>
+                                    <TableCell className="py-2 text-muted-foreground text-xs">
+                                      {task.completedAt ? format(parseISO(task.completedAt), "dd MMM, HH:mm", { locale: ptBR }) : '-'}
+                                    </TableCell>
+                                    <TableCell className="py-2 text-right">
+                                      {task.status === 'AWAITING_CONFIRMATION' && (
+                                        <Button 
+                                          size="sm" 
+                                          variant="outline" 
+                                          className="h-6 text-[10px] border-green-500 text-green-600 hover:bg-green-50" 
+                                          onClick={(e) => {
+                                            e.stopPropagation();
+                                            onConfirmTask(task.id);
+                                          }}
+                                        >
+                                          <CheckCircle className="w-3 h-3 mr-1" /> Aprovar
+                                        </Button>
+                                      )}
+                                    </TableCell>
+                                  </TableRow>
+                                ))}
+                                {request.tasks.length === 0 && (
+                                  <TableRow>
+                                    <TableCell colSpan={5} className="text-center text-xs text-muted-foreground py-4">
+                                      Nenhum responsável atribuído.
+                                    </TableCell>
+                                  </TableRow>
+                                )}
+                              </TableBody>
+                            </Table>
+                          </div>
+                          
+                          {isAllAwaiting(request.tasks || []) && !request.groupCompletedAt && (
+                            <div className="mt-4 flex justify-center">
+                              <Button size="sm" className="bg-green-600 hover:bg-green-700" onClick={() => onConfirmRequestAll(request.id)}>
+                                <CheckCircle className="w-4 h-4 mr-2" />
+                                Aprovar Tudo
+                              </Button>
+                            </div>
+                          )}
+
+                          </div>
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  )}
+                </React.Fragment>
+              ))
+            )}
+          </TableBody>
+        </Table>
+      </div>
+      <RequestDetailsModal 
+        request={selectedRequest} 
+        open={isModalOpen} 
+        onOpenChange={setIsModalOpen} 
+      />
     </div>
   );
 }

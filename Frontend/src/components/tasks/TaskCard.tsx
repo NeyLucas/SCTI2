@@ -63,9 +63,14 @@ export default function TaskCard({ task, isOverlay, onClick }: TaskCardProps) {
       } ${!isOverlay && isDragging ? 'opacity-30' : 'opacity-100'}`}
     >
       <div className="flex justify-between items-start mb-2">
-        <Badge variant="outline" className={`text-[10px] font-semibold px-2 py-0 border ${getPriorityColor(request.priority)}`}>
-          {getPriorityLabel(request.priority)}
-        </Badge>
+        <div className="flex flex-col gap-1 items-start">
+          <Badge variant="outline" className={`text-[10px] font-semibold px-2 py-0 border ${getPriorityColor(request.priority)}`}>
+            {getPriorityLabel(request.priority)}
+          </Badge>
+          {task.status === 'DONE' && (
+            <Badge className="bg-emerald-500/10 text-emerald-600 border-emerald-500/20 text-[9px] px-1.5 py-0">Confirmado - Aguardando grupo</Badge>
+          )}
+        </div>
         {request.priority === 'URGENT' && (
           <AlertCircle className="w-4 h-4 text-red-500 animate-pulse" />
         )}

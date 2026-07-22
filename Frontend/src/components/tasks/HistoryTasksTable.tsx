@@ -1,16 +1,58 @@
+import React, { useState } from 'react';
 import { Task } from '@/types';
+import { Input } from '@/components/ui/input';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
 import { format, parseISO } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
+import TaskDetailsModal from './TaskDetailsModal';
 
 interface HistoryTasksTableProps {
   tasks: Task[];
 }
 
 export default function HistoryTasksTable({ tasks }: HistoryTasksTableProps) {
+  const [search, setSearch] = useState('');
+  const [priorityFilter, setPriorityFilter] = useState('ALL');
+  const [requesterFilter, setRequesterFilter] = useState('ALL');
+  const [startDate, setStartDate] = useState('');
+  const [endDate, setEndDate] = useState('');
+  const [selectedTask, setSelectedTask] = useState<Task | null>(null);
+  const [isModalOpen, setIsModalOpen] = useState(false);
+
+  // Extract unique requesters
+  const allRequesters = Array.from(new Set(
+    tasks.map(t => t.request?.requester?.id).filter(Boolean) as string[]
+  )).map(id => tasks.find(t => t.request?.requester?.id === id)?.request?.requester);
+
+  // Filter tasks
+  const filteredTasks = tasks.filter(task => {
+    // 1. Search
+    const term = search.toLowerCase();
+    const matchSearch = (task.request?.title || '').toLowerCase().includes(term) || (task.request?.description || '').toLowerCase().includes(term);
+    if (!matchSearch) return false;
+
+    // 2. Priority
+    if (priorityFilter !== 'ALL' && task.request?.priority !== priorityFilter) return false;
+
+    // 3. Requester
+    if (requesterFilter !== 'ALL' && task.request?.requester?.id !== requesterFilter) return false;
+
+    // 4. Date Range (Completed At)
+    if (startDate && task.completedAt) {
+      if (new Date(task.completedAt) < new Date(startDate)) return false;
+    }
+    if (endDate && task.completedAt) {
+      const end = new Date(endDate);
+      end.setHours(23, 59, 59, 999);
+      if (new Date(task.completedAt) > end) return false;
+    }
+
+    return true;
+  });
   const getPriorityBadge = (priority: string) => {
-    switch(priority) {
+    switch (priority) {
       case 'URGENT': return <span className="text-red-500 font-medium text-xs">Urgente</span>;
       case 'HIGH': return <span className="text-orange-500 font-medium text-xs">Alta</span>;
       case 'MEDIUM': return <span className="text-yellow-500 font-medium text-xs">Média</span>;
@@ -20,55 +62,118 @@ export default function HistoryTasksTable({ tasks }: HistoryTasksTableProps) {
   };
 
   return (
-    <div className="rounded-md border bg-card overflow-x-auto">
-      <Table>
-        <TableHeader>
-          <TableRow>
-            <TableHead className="w-[250px]">Título</TableHead>
-            <TableHead>Solicitante</TableHead>
-            <TableHead>Prioridade</TableHead>
-            <TableHead>Status</TableHead>
-            <TableHead>Criação</TableHead>
-            <TableHead>Conclusão</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {tasks.length === 0 ? (
+    <div className="space-y-4 w-full">
+      {/* Filtros */}
+      <div className="flex flex-wrap items-center gap-3 bg-muted/20 p-3 rounded-lg border">
+        <Input
+          placeholder="Buscar título ou descrição..."
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          className="flex-[2] min-w-[250px] h-9 text-xs"
+        />
+        <Select value={requesterFilter} onValueChange={setRequesterFilter}>
+          <SelectTrigger className="flex-[1.5] min-w-[180px] h-9 text-xs">
+            <SelectValue placeholder="Solicitante" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="ALL">Todos os Solicitantes</SelectItem>
+            {allRequesters.map(req => req && (
+              <SelectItem key={req.id} value={req.id}>{req.name}</SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <Select value={priorityFilter} onValueChange={setPriorityFilter}>
+          <SelectTrigger className="flex-1 min-w-[140px] h-9 text-xs">
+            <SelectValue placeholder="Prioridade" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="ALL">Todas Prioridades</SelectItem>
+            <SelectItem value="URGENT">Urgente</SelectItem>
+            <SelectItem value="HIGH">Alta</SelectItem>
+            <SelectItem value="MEDIUM">Média</SelectItem>
+            <SelectItem value="LOW">Baixa</SelectItem>
+          </SelectContent>
+        </Select>
+        <div className="flex items-center gap-2">
+          <Input
+            type="date"
+            value={startDate}
+            onChange={e => setStartDate(e.target.value)}
+            className="w-[135px] h-9 text-xs"
+            title="Conclusão - Início"
+          />
+          <Input
+            type="date"
+            value={endDate}
+            onChange={e => setEndDate(e.target.value)}
+            className="w-[135px] h-9 text-xs"
+            title="Conclusão - Fim"
+          />
+        </div>
+      </div>
+
+      <div className="rounded-md border bg-card overflow-x-auto">
+        <Table>
+          <TableHeader>
             <TableRow>
-              <TableCell colSpan={6} className="text-center py-8 text-muted-foreground">
-                Você não possui histórico de tarefas.
-              </TableCell>
+              <TableHead className="w-[250px]">Título</TableHead>
+              <TableHead className="w-[200px]">Solicitante</TableHead>
+              <TableHead className="w-[120px]">Prioridade</TableHead>
+              <TableHead className="w-[120px]">Status</TableHead>
+              <TableHead className="w-[120px]">Criação</TableHead>
+              <TableHead className="w-[120px]">Conclusão</TableHead>
             </TableRow>
-          ) : (
-            tasks.map((task) => (
-              <TableRow key={task.id}>
-                <TableCell className="font-medium">
-                  {task.request?.title}
-                  <p className="text-xs text-muted-foreground font-normal line-clamp-1 mt-1">{task.request?.description}</p>
-                </TableCell>
-                <TableCell>
-                  <div className="flex items-center gap-2">
-                    <div className="w-6 h-6 rounded-full bg-primary/10 border border-primary/20 flex items-center justify-center text-[10px] font-bold text-primary">
-                      {task.request?.requester?.name?.charAt(0).toUpperCase()}
-                    </div>
-                    <span className="text-sm truncate max-w-[100px]">{task.request?.requester?.name}</span>
-                  </div>
-                </TableCell>
-                <TableCell>{getPriorityBadge(task.request?.priority || 'MEDIUM')}</TableCell>
-                <TableCell>
-                  <Badge className="bg-green-500/10 text-green-500 border-green-500/20">Concluído</Badge>
-                </TableCell>
-                <TableCell className="text-muted-foreground text-xs">
-                  {task.request?.requestedAt ? format(parseISO(task.request.requestedAt), "dd MMM, HH:mm", { locale: ptBR }) : '-'}
-                </TableCell>
-                <TableCell className="text-muted-foreground text-xs">
-                  {task.completedAt ? format(parseISO(task.completedAt), "dd MMM, HH:mm", { locale: ptBR }) : '-'}
+          </TableHeader>
+          <TableBody>
+            {filteredTasks.length === 0 ? (
+              <TableRow>
+                <TableCell colSpan={6} className="text-center py-8 text-muted-foreground">
+                  Nenhuma tarefa concluída encontrada para estes filtros.
                 </TableCell>
               </TableRow>
-            ))
-          )}
-        </TableBody>
-      </Table>
+            ) : (
+              filteredTasks.map((task) => (
+                <TableRow 
+                  key={task.id} 
+                  className="cursor-pointer hover:bg-muted/50 transition-colors"
+                  onClick={() => {
+                    setSelectedTask(task);
+                    setIsModalOpen(true);
+                  }}
+                >
+                  <TableCell className="font-medium">
+                    {task.request?.title}
+                    <p className="text-xs text-muted-foreground font-normal line-clamp-1 mt-1">{task.request?.description}</p>
+                  </TableCell>
+                  <TableCell>
+                    <div className="flex items-center gap-2">
+                      <div className="w-6 h-6 rounded-full bg-primary/10 border border-primary/20 flex items-center justify-center text-[10px] font-bold text-primary">
+                        {task.request?.requester?.name?.charAt(0).toUpperCase()}
+                      </div>
+                      <span className="text-sm truncate max-w-[150px]">{task.request?.requester?.name}</span>
+                    </div>
+                  </TableCell>
+                  <TableCell>{getPriorityBadge(task.request?.priority || 'MEDIUM')}</TableCell>
+                  <TableCell>
+                    <Badge className="bg-green-500/10 text-green-500 border-green-500/20">Concluído</Badge>
+                  </TableCell>
+                  <TableCell className="text-muted-foreground text-xs">
+                    {format(parseISO(task.request?.requestedAt || task.statusUpdatedAt), "dd MMM, HH:mm", { locale: ptBR })}
+                  </TableCell>
+                  <TableCell className="text-muted-foreground text-xs">
+                    {task.completedAt ? format(parseISO(task.completedAt), "dd MMM, HH:mm", { locale: ptBR }) : '-'}
+                  </TableCell>
+                </TableRow>
+              ))
+            )}
+          </TableBody>
+        </Table>
+      </div>
+      <TaskDetailsModal 
+        task={selectedTask} 
+        open={isModalOpen} 
+        onOpenChange={setIsModalOpen} 
+      />
     </div>
   );
 }

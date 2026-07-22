@@ -27,8 +27,7 @@ interface KanbanBoardProps {
 const COLUMNS: { id: TaskStatus; title: string }[] = [
   { id: 'TODO', title: 'A Fazer' },
   { id: 'IN_PROGRESS', title: 'Em Progresso' },
-  { id: 'AWAITING_CONFIRMATION', title: 'Aguardando Confirmação' },
-  { id: 'ARCHIVED', title: 'Concluído' }
+  { id: 'AWAITING_CONFIRMATION', title: 'Concluído' }
 ];
 
 export default function KanbanBoard({ tasks, onTaskMove }: KanbanBoardProps) {
@@ -65,7 +64,8 @@ export default function KanbanBoard({ tasks, onTaskMove }: KanbanBoardProps) {
     const overTask = tasks.find(t => t.id === overId);
     
     // Se soltou em cima de outra tarefa, pega o status dela. Se soltou na coluna, pega o ID da coluna.
-    const newStatus = overTask ? overTask.status : (COLUMNS.find(c => c.id === overId)?.id as TaskStatus);
+    let newStatus = overTask ? overTask.status : (COLUMNS.find(c => c.id === overId)?.id as TaskStatus);
+    if (newStatus === 'DONE') newStatus = 'AWAITING_CONFIRMATION';
 
     if (draggedTask && newStatus && draggedTask.status !== newStatus) {
       onTaskMove(taskId, newStatus);
@@ -93,7 +93,7 @@ export default function KanbanBoard({ tasks, onTaskMove }: KanbanBoardProps) {
             <KanbanColumn 
               key={col.id}
               column={col} 
-              tasks={tasks.filter(t => t.status === col.id)}
+              tasks={tasks.filter(t => t.status === col.id || (col.id === 'AWAITING_CONFIRMATION' && t.status === 'DONE'))}
               onTaskClick={handleTaskClick}
             />
           ))}

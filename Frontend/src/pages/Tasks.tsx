@@ -124,23 +124,29 @@ export function Tasks() {
 
         <div className="mt-4 flex-1">
           <TabsContent value="board" className="m-0 h-full">
-            <KanbanBoard tasks={boardTasks} onTaskMove={handleTaskMove} />
+            <div className="mx-auto w-full max-w-[1250px] h-full">
+              <KanbanBoard tasks={boardTasks} onTaskMove={handleTaskMove} />
+            </div>
           </TabsContent>
 
           <TabsContent value="requests" className="m-0">
-            <RequestedTasksTable 
-              requests={requestedTasks} 
-              onConfirmTask={handleConfirmTask} 
-              onConfirmRequestAll={handleConfirmRequestAll}
-              onEdit={handleEditRequestClick}
-              onDelete={handleDeleteRequest}
-            />
+            <div className="mx-auto w-full max-w-[1250px]">
+              <RequestedTasksTable 
+                requests={requestedTasks} 
+                onConfirmTask={handleConfirmTask} 
+                onConfirmRequestAll={handleConfirmRequestAll}
+                onEdit={handleEditRequestClick}
+                onDelete={handleDeleteRequest}
+              />
+            </div>
           </TabsContent>
 
           <TabsContent value="history" className="m-0">
-            <HistoryTasksTable 
-              tasks={historyTasks} 
-            />
+            <div className="mx-auto w-full max-w-[1250px]">
+              <HistoryTasksTable 
+                tasks={historyTasks} 
+              />
+            </div>
           </TabsContent>
         </div>
       </Tabs>

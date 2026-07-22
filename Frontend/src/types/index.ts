@@ -9,7 +9,7 @@ export interface User {
 }
 
 export type TaskPriority = 'LOW' | 'MEDIUM' | 'HIGH' | 'URGENT';
-export type TaskStatus = 'TODO' | 'IN_PROGRESS' | 'AWAITING_CONFIRMATION' | 'ARCHIVED';
+export type TaskStatus = 'TODO' | 'IN_PROGRESS' | 'AWAITING_CONFIRMATION' | 'DONE' | 'ARCHIVED';
 
 export interface TaskAttachment {
   id: string;

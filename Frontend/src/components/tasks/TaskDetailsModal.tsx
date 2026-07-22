@@ -40,7 +40,8 @@ export default function TaskDetailsModal({ task, open, onOpenChange }: TaskDetai
     switch(status) {
       case 'TODO': return 'A Fazer';
       case 'IN_PROGRESS': return 'Em Progresso';
-      case 'AWAITING_CONFIRMATION': return 'Aguardando Confirmação';
+      case 'AWAITING_CONFIRMATION': return 'Aguardando Aprovação';
+      case 'DONE': return 'Confirmado - Aguardando grupo';
       case 'ARCHIVED': return 'Concluído';
       default: return status;
     }
@@ -56,27 +57,60 @@ export default function TaskDetailsModal({ task, open, onOpenChange }: TaskDetai
   // A pasta /uploads fica na raiz (http://localhost:3000/uploads)
   const apiBaseUrl = (import.meta.env.VITE_API_URL || 'http://localhost:3000/api').replace(/\/api\/?$/, '');
 
+  const getPriorityBadgeClass = (priority: string) => {
+    switch(priority) {
+      case 'URGENT': return 'border-red-500/50 bg-red-500/10 text-red-500';
+      case 'HIGH': return 'border-orange-500/50 bg-orange-500/10 text-orange-500';
+      case 'MEDIUM': return 'border-yellow-500/50 bg-yellow-500/10 text-yellow-500';
+      case 'LOW': return 'border-blue-500/50 bg-blue-500/10 text-blue-500';
+      default: return 'border-border bg-background';
+    }
+  };
+
+  const getStatusBadgeClass = (status: string) => {
+    switch(status) {
+      case 'TODO': return 'bg-secondary text-secondary-foreground border-border';
+      case 'IN_PROGRESS': return 'bg-yellow-500/10 text-yellow-500 border-yellow-500/20';
+      case 'AWAITING_CONFIRMATION': return 'bg-blue-500/10 text-blue-500 border-blue-500/20';
+      case 'DONE': return 'bg-emerald-500/10 text-emerald-500 border-emerald-500/20';
+      case 'ARCHIVED': return 'bg-green-500/10 text-green-500 border-green-500/20';
+      default: return 'border-border bg-background';
+    }
+  };
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-[700px] max-h-[90vh] overflow-y-auto">
-        <DialogHeader>
-          <div className="flex items-center justify-between mt-2 mr-6">
-            <DialogTitle className="text-xl">{request.title}</DialogTitle>
-            <div className="flex items-center gap-1 text-xs text-muted-foreground bg-muted px-2 py-1 rounded-md">
-              <span title={request.id}>ID: {request.id.substring(0, 8)}...</span>
-              <button onClick={handleCopyId} className="ml-1 hover:text-primary transition-colors" title="Copiar ID Completo">
-                {copied ? <Check className="w-3 h-3 text-green-500" /> : <Copy className="w-3 h-3" />}
-              </button>
+      <DialogContent className="max-w-2xl bg-card border-border text-card-foreground shadow-2xl p-0 overflow-hidden">
+        
+        <div className="bg-muted/30 px-6 py-4 border-b">
+          <div className="flex items-center justify-between mb-2">
+            <div className="flex items-center gap-3">
+              <Badge variant="outline" className={`font-semibold px-2.5 py-0.5 border ${getPriorityBadgeClass(request.priority)}`}>
+                {getPriorityLabel(request.priority)}
+              </Badge>
+              <Badge variant="outline" className={`font-medium px-2.5 py-0.5 border ${getStatusBadgeClass(task.status)}`}>
+                {getStatusLabel(task.status)}
+              </Badge>
+            </div>
+            
+            <div className="flex items-center gap-2 pr-6">
+              <span className="text-xs text-muted-foreground font-mono bg-muted/50 px-2 py-1 rounded">
+                ID: {request.id.split('-')[0]}
+              </span>
+              <Button variant="ghost" size="sm" className="h-7 w-7 p-0" onClick={handleCopyId} title="Copiar ID">
+                {copied ? <Check className="w-3.5 h-3.5 text-green-500" /> : <Copy className="w-3.5 h-3.5 text-muted-foreground" />}
+              </Button>
             </div>
           </div>
-          <DialogDescription className="flex items-center gap-2 mt-2">
-            <Badge variant="outline">{getStatusLabel(task.status)}</Badge>
-            <Badge variant="outline" className="text-muted-foreground">{getPriorityLabel(request.priority)}</Badge>
-          </DialogDescription>
-        </DialogHeader>
+          <DialogHeader>
+            <DialogTitle className="text-xl font-bold leading-tight mt-1 text-left">
+              {request.title}
+            </DialogTitle>
+          </DialogHeader>
+        </div>
 
-        <div className="space-y-6 mt-4">
-          <div className="bg-muted/30 p-4 rounded-lg">
+        <div className="p-6 space-y-6 max-h-[70vh] overflow-y-auto">
+          <div>
             <h4 className="text-sm font-semibold mb-2 flex items-center gap-2">
               <Calendar className="w-4 h-4" /> Detalhes da Solicitação
             </h4>

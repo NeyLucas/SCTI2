@@ -33,6 +33,7 @@ enum TaskStatus {
   TODO
   IN_PROGRESS
   AWAITING_CONFIRMATION
+  DONE
   ARCHIVED
 }
 
