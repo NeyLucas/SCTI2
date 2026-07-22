@@ -34,6 +34,10 @@ export default function RequestedTasksTable({ requests, onConfirmTask, onConfirm
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
 
+  // Pagination State
+  const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize, setPageSize] = useState(5);
+
   const toggleRow = (id: string) => {
     setExpandedRows(prev => ({ ...prev, [id]: !prev[id] }));
   };
@@ -144,6 +148,16 @@ export default function RequestedTasksTable({ requests, onConfirmTask, onConfirm
     return new Date(b.requestedAt).getTime() - new Date(a.requestedAt).getTime();
   });
 
+  // Pagination Logic
+  const totalPages = Math.ceil(sortedRequests.length / pageSize);
+  const startIndex = (currentPage - 1) * pageSize;
+  const paginatedRequests = sortedRequests.slice(startIndex, startIndex + pageSize);
+
+  // Reset page when filters change
+  React.useEffect(() => {
+    setCurrentPage(1);
+  }, [search, priorityFilter, statusFilter, assigneeFilter, startDate, endDate, pageSize]);
+
   return (
     <div className="space-y-4 w-full">
       {/* Filtros */}
@@ -220,14 +234,14 @@ export default function RequestedTasksTable({ requests, onConfirmTask, onConfirm
             </TableRow>
           </TableHeader>
           <TableBody>
-            {sortedRequests.length === 0 ? (
+            {paginatedRequests.length === 0 ? (
               <TableRow>
                 <TableCell colSpan={7} className="text-center py-8 text-muted-foreground">
                   Nenhuma solicitação encontrada para os filtros atuais.
                 </TableCell>
               </TableRow>
             ) : (
-              sortedRequests.map((request) => (
+              paginatedRequests.map((request) => (
                 <React.Fragment key={request.id}>
                   {/* Main Row */}
                   <TableRow className="cursor-pointer hover:bg-muted/50" onClick={() => toggleRow(request.id)}>
@@ -301,14 +315,18 @@ export default function RequestedTasksTable({ requests, onConfirmTask, onConfirm
                               <Eye className="w-4 h-4 mr-2" />
                               Detalhes
                             </DropdownMenuItem>
-                            <DropdownMenuItem onClick={() => onEdit && onEdit(request)} className="cursor-pointer">
-                              <Edit className="w-4 h-4 mr-2" />
-                              Editar Grupo
-                            </DropdownMenuItem>
-                            <DropdownMenuItem onClick={() => onDelete && onDelete(request.id)} className="cursor-pointer text-red-500 focus:text-red-500">
-                              <Trash2 className="w-4 h-4 mr-2" />
-                              Excluir Demanda
-                            </DropdownMenuItem>
+                            {!request.groupCompletedAt && (
+                              <>
+                                <DropdownMenuItem onClick={() => onEdit && onEdit(request)} className="cursor-pointer">
+                                  <Edit className="w-4 h-4 mr-2" />
+                                  Editar Grupo
+                                </DropdownMenuItem>
+                                <DropdownMenuItem onClick={() => onDelete && onDelete(request.id)} className="cursor-pointer text-red-500 focus:text-red-500">
+                                  <Trash2 className="w-4 h-4 mr-2" />
+                                  Excluir Demanda
+                                </DropdownMenuItem>
+                              </>
+                            )}
                           </DropdownMenuContent>
                         </DropdownMenu>
                       </div>
@@ -399,6 +417,54 @@ export default function RequestedTasksTable({ requests, onConfirmTask, onConfirm
           </TableBody>
         </Table>
       </div>
+
+      {/* Pagination Controls */}
+      {totalPages > 1 && (
+        <div className="flex items-center justify-between bg-muted/20 px-4 py-3 rounded-lg border">
+          <div className="flex items-center gap-2 text-xs text-muted-foreground">
+            <span>Mostrar</span>
+            <Select value={pageSize.toString()} onValueChange={(v) => setPageSize(Number(v))}>
+              <SelectTrigger className="h-7 w-[70px] text-xs">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="5">5</SelectItem>
+                <SelectItem value="10">10</SelectItem>
+                <SelectItem value="20">20</SelectItem>
+                <SelectItem value="50">50</SelectItem>
+              </SelectContent>
+            </Select>
+            <span>por página</span>
+          </div>
+
+          <div className="flex items-center gap-2 text-xs">
+            <span className="text-muted-foreground">
+              Página {currentPage} de {totalPages}
+            </span>
+            <div className="flex items-center gap-1">
+              <Button 
+                variant="outline" 
+                size="sm" 
+                className="h-7 px-2" 
+                disabled={currentPage === 1}
+                onClick={() => setCurrentPage(prev => Math.max(1, prev - 1))}
+              >
+                Anterior
+              </Button>
+              <Button 
+                variant="outline" 
+                size="sm" 
+                className="h-7 px-2" 
+                disabled={currentPage === totalPages}
+                onClick={() => setCurrentPage(prev => Math.min(totalPages, prev + 1))}
+              >
+                Próxima
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
+
       <RequestDetailsModal 
         request={selectedRequest} 
         open={isModalOpen} 

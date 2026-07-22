@@ -6,6 +6,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Badge } from '@/components/ui/badge';
 import { format, parseISO } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
+import { Button } from '@/components/ui/button';
 import TaskDetailsModal from './TaskDetailsModal';
 
 interface HistoryTasksTableProps {
@@ -20,6 +21,10 @@ export default function HistoryTasksTable({ tasks }: HistoryTasksTableProps) {
   const [endDate, setEndDate] = useState('');
   const [selectedTask, setSelectedTask] = useState<Task | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
+
+  // Pagination State
+  const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize, setPageSize] = useState(5);
 
   // Extract unique requesters
   const allRequesters = Array.from(new Set(
@@ -51,6 +56,17 @@ export default function HistoryTasksTable({ tasks }: HistoryTasksTableProps) {
 
     return true;
   });
+
+  // Pagination Logic
+  const totalPages = Math.ceil(filteredTasks.length / pageSize);
+  const startIndex = (currentPage - 1) * pageSize;
+  const paginatedTasks = filteredTasks.slice(startIndex, startIndex + pageSize);
+
+  // Reset page when filters change
+  React.useEffect(() => {
+    setCurrentPage(1);
+  }, [search, priorityFilter, requesterFilter, startDate, endDate, pageSize]);
+
   const getPriorityBadge = (priority: string) => {
     switch (priority) {
       case 'URGENT': return <span className="text-red-500 font-medium text-xs">Urgente</span>;
@@ -125,14 +141,14 @@ export default function HistoryTasksTable({ tasks }: HistoryTasksTableProps) {
             </TableRow>
           </TableHeader>
           <TableBody>
-            {filteredTasks.length === 0 ? (
+            {paginatedTasks.length === 0 ? (
               <TableRow>
                 <TableCell colSpan={6} className="text-center py-8 text-muted-foreground">
                   Nenhuma tarefa concluída encontrada para estes filtros.
                 </TableCell>
               </TableRow>
             ) : (
-              filteredTasks.map((task) => (
+              paginatedTasks.map((task) => (
                 <TableRow 
                   key={task.id} 
                   className="cursor-pointer hover:bg-muted/50 transition-colors"
@@ -169,6 +185,54 @@ export default function HistoryTasksTable({ tasks }: HistoryTasksTableProps) {
           </TableBody>
         </Table>
       </div>
+
+      {/* Pagination Controls */}
+      {totalPages > 1 && (
+        <div className="flex items-center justify-between bg-muted/20 px-4 py-3 rounded-lg border">
+          <div className="flex items-center gap-2 text-xs text-muted-foreground">
+            <span>Mostrar</span>
+            <Select value={pageSize.toString()} onValueChange={(v) => setPageSize(Number(v))}>
+              <SelectTrigger className="h-7 w-[70px] text-xs">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="5">5</SelectItem>
+                <SelectItem value="10">10</SelectItem>
+                <SelectItem value="20">20</SelectItem>
+                <SelectItem value="50">50</SelectItem>
+              </SelectContent>
+            </Select>
+            <span>por página</span>
+          </div>
+
+          <div className="flex items-center gap-2 text-xs">
+            <span className="text-muted-foreground">
+              Página {currentPage} de {totalPages}
+            </span>
+            <div className="flex items-center gap-1">
+              <Button 
+                variant="outline" 
+                size="sm" 
+                className="h-7 px-2" 
+                disabled={currentPage === 1}
+                onClick={() => setCurrentPage(prev => Math.max(1, prev - 1))}
+              >
+                Anterior
+              </Button>
+              <Button 
+                variant="outline" 
+                size="sm" 
+                className="h-7 px-2" 
+                disabled={currentPage === totalPages}
+                onClick={() => setCurrentPage(prev => Math.min(totalPages, prev + 1))}
+              >
+                Próxima
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
+
       <TaskDetailsModal 
         task={selectedTask} 
         open={isModalOpen} 
