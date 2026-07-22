@@ -85,7 +85,7 @@ export default function RequestDetailsModal({ request, open, onOpenChange }: Req
               {getGroupStatus()}
             </div>
             
-            <div className="flex items-center gap-2 pr-6">
+            <div className="flex items-center gap-2 pr-12">
               <span className="text-xs text-muted-foreground font-mono bg-muted/50 px-2 py-1 rounded">
                 ID: {request.id.split('-')[0]}
               </span>

@@ -326,12 +326,27 @@ export const editTask = async (req: AuthRequest, res: Response) => {
 
     // 4. Recalcular o status global do grupo
     const remainingTasks = await prisma.task.findMany({ where: { requestId: id as string } });
-    const allCompleted = remainingTasks.length > 0 && remainingTasks.every(t => t.status === 'ARCHIVED');
+    const allCompleted = remainingTasks.length > 0 && remainingTasks.every(t => t.status === 'DONE' || t.status === 'ARCHIVED');
     
-    await prisma.taskRequest.update({
-      where: { id: id as string },
-      data: { groupCompletedAt: allCompleted ? new Date() : null }
-    });
+    if (allCompleted) {
+      await prisma.task.updateMany({
+        where: { requestId: id as string },
+        data: { status: 'ARCHIVED' }
+      });
+      await prisma.taskRequest.update({
+        where: { id: id as string },
+        data: { groupCompletedAt: new Date() }
+      });
+    } else {
+      await prisma.taskRequest.update({
+        where: { id: id as string },
+        data: { groupCompletedAt: null }
+      });
+      await prisma.task.updateMany({
+        where: { requestId: id as string, status: 'ARCHIVED' },
+        data: { status: 'DONE' }
+      });
+    }
 
     res.json({ success: true });
   } catch (error) {
