@@ -4,6 +4,21 @@ import { AuthRequest } from '../middlewares/authMiddleware';
 import fs from 'fs';
 import path from 'path';
 
+// Helper to delete physical files when a request is fully completed
+const deletePhysicalAttachments = async (requestId: string) => {
+  try {
+    const attachments = await prisma.taskAttachment.findMany({ where: { requestId } });
+    for (const file of attachments) {
+      const filePath = path.join(__dirname, '../../', file.fileUrl);
+      if (fs.existsSync(filePath)) {
+        fs.unlinkSync(filePath);
+      }
+    }
+  } catch (error) {
+    console.error('Falha ao apagar arquivos físicos no encerramento:', error);
+  }
+};
+
 // Puxa as tarefas do Kanban do técnico logado
 export const getBoardTasks = async (req: AuthRequest, res: Response) => {
   try {
@@ -165,6 +180,8 @@ export const confirmTask = async (req: AuthRequest, res: Response) => {
         where: { id: task.requestId },
         data: { groupCompletedAt: new Date() }
       });
+      // Delete physical files
+      await deletePhysicalAttachments(task.requestId);
     }
 
     res.json(updatedTask);
@@ -207,6 +224,8 @@ export const confirmRequestAll = async (req: AuthRequest, res: Response) => {
         where: { id: requestId },
         data: { groupCompletedAt: new Date() }
       });
+      // Delete physical files
+      await deletePhysicalAttachments(requestId);
     }
 
     res.json({ success: true });
@@ -337,6 +356,8 @@ export const editTask = async (req: AuthRequest, res: Response) => {
         where: { id: id as string },
         data: { groupCompletedAt: new Date() }
       });
+      // Delete physical files
+      await deletePhysicalAttachments(id as string);
     } else {
       await prisma.taskRequest.update({
         where: { id: id as string },

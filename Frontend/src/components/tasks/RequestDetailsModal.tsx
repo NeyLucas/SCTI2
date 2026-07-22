@@ -43,11 +43,9 @@ export default function RequestDetailsModal({ request, open, onOpenChange }: Req
     }
   };
 
-  const isAllAwaiting = (tasks: Task[]) => {
+  const hasAwaitingTask = (tasks: Task[]) => {
     if (!tasks || tasks.length === 0) return false;
-    const hasAwaiting = tasks.some(t => t.status === 'AWAITING_CONFIRMATION');
-    const hasActive = tasks.some(t => t.status === 'TODO' || t.status === 'IN_PROGRESS');
-    return hasAwaiting && !hasActive;
+    return tasks.some(t => t.status === 'AWAITING_CONFIRMATION');
   };
 
   const getGroupStatus = () => {
@@ -56,7 +54,7 @@ export default function RequestDetailsModal({ request, open, onOpenChange }: Req
     }
     const tasks = request.tasks || [];
     if (tasks.length === 0) return <Badge variant="outline">Sem responsáveis</Badge>;
-    if (isAllAwaiting(tasks)) {
+    if (hasAwaitingTask(tasks)) {
       return <Badge className="bg-blue-500/10 text-blue-500 border-blue-500/20">Aguardando Aprovação</Badge>;
     }
     return <Badge className="bg-yellow-500/10 text-yellow-500 border-yellow-500/20">Em Andamento</Badge>;

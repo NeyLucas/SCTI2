@@ -66,13 +66,9 @@ export default function RequestedTasksTable({ requests, onConfirmTask, onConfirm
     }
   };
 
-  const isAllAwaiting = (tasks: Task[]) => {
+  const hasAwaitingTask = (tasks: Task[]) => {
     if (!tasks || tasks.length === 0) return false;
-    // Check if at least one is awaiting and none are TODO or IN_PROGRESS
-    // Or simpler: all are either ARCHIVED or AWAITING, and at least one is AWAITING
-    const hasAwaiting = tasks.some(t => t.status === 'AWAITING_CONFIRMATION');
-    const hasActive = tasks.some(t => t.status === 'TODO' || t.status === 'IN_PROGRESS');
-    return hasAwaiting && !hasActive;
+    return tasks.some(t => t.status === 'AWAITING_CONFIRMATION');
   };
 
   const getGroupStatus = (request: TaskRequest) => {
@@ -81,7 +77,7 @@ export default function RequestedTasksTable({ requests, onConfirmTask, onConfirm
     }
     const tasks = request.tasks || [];
     if (tasks.length === 0) return <Badge variant="outline">Sem responsáveis</Badge>;
-    if (isAllAwaiting(tasks)) {
+    if (hasAwaitingTask(tasks)) {
       return <Badge className="bg-blue-500/10 text-blue-500 border-blue-500/20">Aguardando Aprovação</Badge>;
     }
     return <Badge className="bg-yellow-500/10 text-yellow-500 border-yellow-500/20">Em Andamento</Badge>;
@@ -92,7 +88,7 @@ export default function RequestedTasksTable({ requests, onConfirmTask, onConfirm
     if (request.groupCompletedAt) return 'CONCLUIDO';
     const tasks = request.tasks || [];
     if (tasks.length === 0) return 'SEM_RESPONSAVEL';
-    if (isAllAwaiting(tasks)) return 'AGUARDANDO';
+    if (hasAwaitingTask(tasks)) return 'AGUARDANDO';
     return 'EM_ANDAMENTO';
   };
 
@@ -134,6 +130,18 @@ export default function RequestedTasksTable({ requests, onConfirmTask, onConfirm
     }
 
     return true;
+  });
+
+  // Sort filtered requests: Awaiting first, then by date desc
+  const sortedRequests = [...filteredRequests].sort((a, b) => {
+    const aAwaiting = !a.groupCompletedAt && a.tasks?.some(t => t.status === 'AWAITING_CONFIRMATION') ? 1 : 0;
+    const bAwaiting = !b.groupCompletedAt && b.tasks?.some(t => t.status === 'AWAITING_CONFIRMATION') ? 1 : 0;
+    
+    if (aAwaiting !== bAwaiting) {
+      return bAwaiting - aAwaiting;
+    }
+    
+    return new Date(b.requestedAt).getTime() - new Date(a.requestedAt).getTime();
   });
 
   return (
@@ -212,14 +220,14 @@ export default function RequestedTasksTable({ requests, onConfirmTask, onConfirm
             </TableRow>
           </TableHeader>
           <TableBody>
-            {filteredRequests.length === 0 ? (
+            {sortedRequests.length === 0 ? (
               <TableRow>
                 <TableCell colSpan={7} className="text-center py-8 text-muted-foreground">
                   Nenhuma solicitação encontrada para os filtros atuais.
                 </TableCell>
               </TableRow>
             ) : (
-              filteredRequests.map((request) => (
+              sortedRequests.map((request) => (
                 <React.Fragment key={request.id}>
                   {/* Main Row */}
                   <TableRow className="cursor-pointer hover:bg-muted/50" onClick={() => toggleRow(request.id)}>
@@ -371,7 +379,7 @@ export default function RequestedTasksTable({ requests, onConfirmTask, onConfirm
                             </Table>
                           </div>
                           
-                          {isAllAwaiting(request.tasks || []) && !request.groupCompletedAt && (
+                          {hasAwaitingTask(request.tasks || []) && !request.groupCompletedAt && (
                             <div className="mt-4 flex justify-center">
                               <Button size="sm" className="bg-green-600 hover:bg-green-700" onClick={() => onConfirmRequestAll(request.id)}>
                                 <CheckCircle className="w-4 h-4 mr-2" />
