@@ -50,7 +50,7 @@ export default function RequestedTasksTable({ requests, onConfirmTask, onConfirm
       case 'TODO': return <Badge variant="secondary">A Fazer</Badge>;
       case 'IN_PROGRESS': return <Badge className="bg-yellow-500/10 text-yellow-500 border-yellow-500/20">Em Progresso</Badge>;
       case 'AWAITING_CONFIRMATION': return <Badge className="bg-blue-500/10 text-blue-500 border-blue-500/20">Aguardando Aprovação</Badge>;
-      case 'DONE': return <Badge className="bg-emerald-500/10 text-emerald-500 border-emerald-500/20">Confirmado</Badge>;
+      case 'DONE': return <Badge className="bg-emerald-500/10 text-emerald-500 border-emerald-500/20">Aprovado</Badge>;
       case 'ARCHIVED': return <Badge className="bg-green-500/10 text-green-500 border-green-500/20">Concluído</Badge>;
       default: return <Badge variant="outline">{status}</Badge>;
     }
@@ -379,7 +379,7 @@ export default function RequestedTasksTable({ requests, onConfirmTask, onConfirm
                             </Table>
                           </div>
                           
-                          {hasAwaitingTask(request.tasks || []) && !request.groupCompletedAt && (
+                          {(request.tasks?.filter(t => t.status === 'AWAITING_CONFIRMATION').length || 0) > 1 && !request.groupCompletedAt && (
                             <div className="mt-4 flex justify-center">
                               <Button size="sm" className="bg-green-600 hover:bg-green-700" onClick={() => onConfirmRequestAll(request.id)}>
                                 <CheckCircle className="w-4 h-4 mr-2" />

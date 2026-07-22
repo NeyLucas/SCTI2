@@ -41,7 +41,7 @@ export default function TaskDetailsModal({ task, open, onOpenChange }: TaskDetai
       case 'TODO': return 'A Fazer';
       case 'IN_PROGRESS': return 'Em Progresso';
       case 'AWAITING_CONFIRMATION': return 'Aguardando Aprovação';
-      case 'DONE': return 'Confirmado - Aguardando grupo';
+      case 'DONE': return 'Aprovado - Aguardando grupo';
       case 'ARCHIVED': return 'Concluído';
       default: return status;
     }

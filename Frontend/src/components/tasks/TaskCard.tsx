@@ -68,7 +68,7 @@ export default function TaskCard({ task, isOverlay, onClick }: TaskCardProps) {
             {getPriorityLabel(request.priority)}
           </Badge>
           {task.status === 'DONE' && (
-            <Badge className="bg-emerald-500/10 text-emerald-600 border-emerald-500/20 text-[9px] px-1.5 py-0">Confirmado - Aguardando grupo</Badge>
+            <Badge className="bg-emerald-500/10 text-emerald-600 border-emerald-500/20 text-[9px] px-1.5 py-0">Aprovado - Aguardando grupo</Badge>
           )}
         </div>
         {request.priority === 'URGENT' && (

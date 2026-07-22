@@ -203,14 +203,14 @@ export const confirmRequestAll = async (req: AuthRequest, res: Response) => {
       return res.status(403).json({ error: 'Apenas o solicitante pode confirmar a conclusão.' });
     }
 
-    // Atualiza todas que estao AWAITING_CONFIRMATION ou DONE
+    // Atualiza todas que estao AWAITING_CONFIRMATION
     await prisma.task.updateMany({
       where: { 
         requestId, 
-        status: { in: ['AWAITING_CONFIRMATION', 'DONE'] }
+        status: { in: ['AWAITING_CONFIRMATION'] }
       },
       data: {
-        status: 'ARCHIVED',
+        status: 'DONE',
         statusUpdatedAt: new Date(),
         completedAt: new Date()
       }
@@ -218,8 +218,14 @@ export const confirmRequestAll = async (req: AuthRequest, res: Response) => {
 
     // Verifica se completou tudo
     const allTasks = await prisma.task.findMany({ where: { requestId } });
-    const allCompleted = allTasks.every(t => t.status === 'ARCHIVED');
+    const allCompleted = allTasks.every(t => t.status === 'DONE' || t.status === 'ARCHIVED');
+    
     if (allCompleted) {
+      await prisma.task.updateMany({
+        where: { requestId: requestId },
+        data: { status: 'ARCHIVED' }
+      });
+      
       await prisma.taskRequest.update({
         where: { id: requestId },
         data: { groupCompletedAt: new Date() }
