@@ -1,10 +1,11 @@
-import { Request, Response } from 'express';
-import { prisma } from '../lib/prisma';
+import { Response } from 'express';
+import { prisma } from '../server';
+import { AuthRequest } from '../middlewares/authMiddleware';
 
 export class ReminderController {
-  async getReminders(req: Request, res: Response) {
+  async getReminders(req: AuthRequest, res: Response) {
     try {
-      const userId = req.user?.id;
+      const userId = req.user?.userId;
       if (!userId) {
         return res.status(401).json({ error: 'Não autorizado' });
       }
@@ -24,9 +25,9 @@ export class ReminderController {
     }
   }
 
-  async createReminder(req: Request, res: Response) {
+  async createReminder(req: AuthRequest, res: Response) {
     try {
-      const userId = req.user?.id;
+      const userId = req.user?.userId;
       const { title } = req.body;
 
       if (!userId) return res.status(401).json({ error: 'Não autorizado' });
@@ -47,15 +48,14 @@ export class ReminderController {
     }
   }
 
-  async updateReminder(req: Request, res: Response) {
+  async updateReminder(req: AuthRequest, res: Response) {
     try {
-      const userId = req.user?.id;
-      const { id } = req.params;
+      const userId = req.user?.userId;
+      const { id } = req.params as { id: string };
       const { title, done } = req.body;
 
       if (!userId) return res.status(401).json({ error: 'Não autorizado' });
 
-      // Verifies if the reminder exists and belongs to the user
       const existing = await prisma.reminder.findFirst({
         where: { id, userId }
       });
@@ -79,10 +79,10 @@ export class ReminderController {
     }
   }
 
-  async deleteReminder(req: Request, res: Response) {
+  async deleteReminder(req: AuthRequest, res: Response) {
     try {
-      const userId = req.user?.id;
-      const { id } = req.params;
+      const userId = req.user?.userId;
+      const { id } = req.params as { id: string };
 
       if (!userId) return res.status(401).json({ error: 'Não autorizado' });
 

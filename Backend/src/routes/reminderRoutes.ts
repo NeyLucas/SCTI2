@@ -1,11 +1,11 @@
 import { Router } from 'express';
 import { ReminderController } from '../controllers/ReminderController';
-import { authMiddleware } from '../middlewares/authMiddleware';
+import { requireAuth } from '../middlewares/authMiddleware';
 
 const router = Router();
 const reminderController = new ReminderController();
 
-router.use(authMiddleware);
+router.use(requireAuth);
 
 router.get('/', reminderController.getReminders);
 router.post('/', reminderController.createReminder);

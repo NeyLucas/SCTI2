@@ -1,18 +1,16 @@
-import { Request, Response } from 'express';
-import { prisma } from '../lib/prisma';
+import { Response } from 'express';
+import { prisma } from '../server';
+import { AuthRequest } from '../middlewares/authMiddleware';
 
 export class DashboardController {
-  async getStats(req: Request, res: Response) {
+  async getStats(req: AuthRequest, res: Response) {
     try {
-      const userId = req.user?.id;
+      const userId = req.user?.userId;
       if (!userId) {
         return res.status(401).json({ error: 'Não autorizado' });
       }
 
-      // Parallel queries for stats
       const [tasksCount, remindersCount] = await Promise.all([
-        // Tarefas na fila de atendimento do usuário atual 
-        // (Status != DONE e Status != ARCHIVED)
         prisma.task.count({
           where: {
             assigneeId: userId,
@@ -21,8 +19,6 @@ export class DashboardController {
             }
           }
         }),
-
-        // Lembretes ativos do usuário atual
         prisma.reminder.count({
           where: {
             userId: userId,
@@ -31,7 +27,6 @@ export class DashboardController {
         })
       ]);
 
-      // Valores provisórios até as fases 5 e 6 serem integradas
       const articlesCount = 42;
       const inventoryCount = 46;
 

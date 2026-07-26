@@ -11,10 +11,10 @@ Este documento serve como nosso mapa principal do projeto. Trabalhamos iterativa
 - [x] Integração da página de Login.
 - [x] Gestão de Usuários.
 
-### Fase 3: Dashboard e Produtividade (Em Andamento)
+### Fase 3: Dashboard e Produtividade (Concluída)
 - [x] Tarefas (Kanban, Solicitações, Histórico)
-- [ ] Modelar e Integrar Lembretes (`Reminders.tsx`).
-- [ ] Integrar as estatísticas gerais na tela principal (`Dashboard.tsx`).
+- [x] Modelar e Integrar Lembretes (`Reminders.tsx`).
+- [x] Integrar as estatísticas gerais na tela principal (`Dashboard.tsx`).
 
 ### Fase 4: Comunicação (WebSockets)
 - [ ] Instalar e configurar o `Socket.io` no Backend.
