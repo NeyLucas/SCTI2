@@ -16,10 +16,10 @@ export default function KanbanColumn({ column, tasks, onTaskClick }: KanbanColum
   });
 
   return (
-    <div className="flex flex-col flex-shrink-0 w-80 bg-muted/30 rounded-xl overflow-hidden border border-border/50">
-      <div className="p-4 bg-muted/50 border-b border-border/50 flex items-center justify-between">
+    <div className="flex flex-col flex-shrink-0 w-80 bg-card rounded-xl overflow-hidden border shadow-sm">
+      <div className="p-4 bg-muted/50 border-b flex items-center justify-between">
         <h3 className="font-semibold text-sm text-foreground">{column.title}</h3>
-        <span className="text-xs text-muted-foreground bg-background px-2 py-0.5 rounded-full border border-border">
+        <span className="text-xs text-muted-foreground bg-background px-2 py-0.5 rounded-full border">
           {tasks.length}
         </span>
       </div>

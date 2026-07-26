@@ -167,7 +167,7 @@ export default function RequestedTasksTable({ requests, onConfirmTask, onConfirm
   return (
     <div className="space-y-4 w-full">
       {/* Filtros */}
-      <div className="flex flex-wrap items-center gap-3 bg-muted/20 p-3 rounded-lg border">
+      <div className="flex flex-wrap items-center gap-3 bg-card shadow-sm p-3 rounded-lg border">
         <Input
           placeholder="Buscar título ou descrição..."
           value={search}
@@ -426,7 +426,7 @@ export default function RequestedTasksTable({ requests, onConfirmTask, onConfirm
 
       {/* Pagination Controls */}
       {totalPages > 1 && (
-        <div className="flex items-center justify-between bg-muted/20 px-4 py-3 rounded-lg border">
+        <div className="flex items-center justify-between bg-card shadow-sm px-4 py-3 rounded-lg border">
           <div className="flex items-center gap-2 text-xs text-muted-foreground">
             <span>Mostrar</span>
             <Select value={pageSize.toString()} onValueChange={(v) => setPageSize(Number(v))}>
