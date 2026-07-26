@@ -107,16 +107,16 @@ export function Tasks() {
       </div>
 
       <Tabs value={activeTab} onValueChange={setActiveTab} className="flex-1 flex flex-col">
-        <TabsList className="grid w-full sm:w-[600px] grid-cols-3">
-          <TabsTrigger value="board" className="gap-2">
+        <TabsList className="grid w-full sm:w-[600px] grid-cols-3 bg-card shadow-sm border p-1 rounded-lg h-auto">
+          <TabsTrigger value="board" className="gap-2 py-2.5 data-[state=active]:bg-primary/10 data-[state=active]:text-primary data-[state=active]:shadow-none rounded-md">
             <LayoutDashboard className="w-4 h-4" />
             Meu Quadro
           </TabsTrigger>
-          <TabsTrigger value="requests" className="gap-2">
+          <TabsTrigger value="requests" className="gap-2 py-2.5 data-[state=active]:bg-primary/10 data-[state=active]:text-primary data-[state=active]:shadow-none rounded-md">
             <Send className="w-4 h-4" />
             Minhas Solicitações
           </TabsTrigger>
-          <TabsTrigger value="history" className="gap-2">
+          <TabsTrigger value="history" className="gap-2 py-2.5 data-[state=active]:bg-primary/10 data-[state=active]:text-primary data-[state=active]:shadow-none rounded-md">
             <Archive className="w-4 h-4" />
             Histórico
           </TabsTrigger>
