@@ -1,13 +1,15 @@
 import { Router } from 'express';
-import { getReminders, createReminder, deleteReminder } from '../controllers/ReminderController';
-import { requireAuth } from '../middlewares/authMiddleware';
+import { ReminderController } from '../controllers/ReminderController';
+import { authMiddleware } from '../middlewares/authMiddleware';
 
-const reminderRoutes = Router();
+const router = Router();
+const reminderController = new ReminderController();
 
-reminderRoutes.use(requireAuth);
+router.use(authMiddleware);
 
-reminderRoutes.get('/', getReminders);
-reminderRoutes.post('/', createReminder);
-reminderRoutes.delete('/:id', deleteReminder);
+router.get('/', reminderController.getReminders);
+router.post('/', reminderController.createReminder);
+router.put('/:id', reminderController.updateReminder);
+router.delete('/:id', reminderController.deleteReminder);
 
-export default reminderRoutes;
+export default router;

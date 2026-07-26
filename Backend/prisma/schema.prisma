@@ -89,6 +89,7 @@ model Reminder {
   id        String   @id @default(uuid())
   title     String
   date      DateTime
+  done      Boolean  @default(false)
   userId    String
   createdAt DateTime @default(now())
 

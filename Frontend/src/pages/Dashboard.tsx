@@ -1,34 +1,54 @@
-import { MOCK_NOTICES, MOCK_TASKS, MOCK_REMINDERS, MOCK_USERS, MOCK_INVENTORY } from "@/mocks/db";
-import { NoticeBoard } from "@/components/dashboard/NoticeBoard";
-import { QuickResources } from "@/components/dashboard/QuickResources";
-import { QuickMessage } from "@/components/dashboard/QuickMessage";
-import { StatsCards } from "@/components/dashboard/StatsCards";
+import { StatsCards } from '@/components/dashboard/StatsCards';
+import { NoticeBoard } from '@/components/dashboard/NoticeBoard';
+import { QuickResources } from '@/components/dashboard/QuickResources';
+import { QuickMessage } from '@/components/dashboard/QuickMessage';
+import { DashboardService, DashboardStats } from '@/services/dashboardService';
+import { useQuery } from '@tanstack/react-query';
+import { MOCK_NOTICES, MOCK_USERS } from "@/mocks/db";
 
 export function Dashboard() {
+  const { data: stats, isLoading } = useQuery<DashboardStats>({
+    queryKey: ['dashboardStats'],
+    queryFn: DashboardService.getStats
+  });
+
   const activeNotices = MOCK_NOTICES.filter(n => n.active);
-  const totalInventoryItems = MOCK_INVENTORY.reduce((acc, item) => acc + item.quantityAvailable + item.quantityDefective, 0);
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-500 flex flex-col lg:h-[calc(100vh-6rem)] lg:min-h-[700px]">
+    <div className="space-y-6 animate-in fade-in duration-500 h-full flex flex-col min-h-0">
       <div className="shrink-0">
         <h1 className="text-3xl font-bold tracking-tight text-foreground">Dashboard</h1>
         <p className="text-muted-foreground mt-2">Visão geral da infraestrutura e atividades.</p>
       </div>
+      
+      <div className="grid grid-cols-12 gap-6 flex-1 min-h-0">
+        
+        {/* Painel Esquerdo: Avisos */}
+        <div className="col-span-12 xl:col-span-7 flex flex-col min-h-0 h-[500px] xl:h-auto">
+          <NoticeBoard activeNotices={activeNotices} />
+        </div>
 
-      <div className="grid gap-5 lg:grid-cols-12 flex-1 xl:min-h-0">
-        <NoticeBoard activeNotices={activeNotices} />
-
-        <div className="col-span-12 lg:col-span-5 xl:col-span-3 flex flex-col lg:grid lg:grid-rows-5 gap-5 lg:h-[600px] xl:h-full xl:min-h-0">
+        {/* Painel Central: Recursos (3 cards) e Recado (2 cards) - Total 5 rows no XL */}
+        <div className="col-span-12 xl:col-span-3 grid grid-rows-1 xl:grid-rows-5 gap-6 xl:h-full min-h-0">
           <QuickResources />
           <QuickMessage users={MOCK_USERS} />
         </div>
 
-        <StatsCards 
-          tasksCount={MOCK_TASKS.filter(t => t.status !== 'done').length}
-          remindersCount={MOCK_REMINDERS.filter(r => !r.done).length}
-          articlesCount={42}
-          inventoryCount={totalInventoryItems}
-        />
+        {/* Painel Direito: Estatísticas (4 rows) */}
+        {isLoading ? (
+          <div className="col-span-12 xl:col-span-2 grid grid-cols-2 lg:grid-cols-4 xl:grid-cols-1 xl:grid-rows-4 gap-5 xl:h-full xl:min-h-0">
+             {[1, 2, 3, 4].map(i => (
+               <div key={i} className="animate-pulse bg-card border rounded-xl h-24 xl:h-auto w-full"></div>
+             ))}
+          </div>
+        ) : (
+          <StatsCards 
+            tasksCount={stats?.tasksCount || 0}
+            remindersCount={stats?.remindersCount || 0}
+            articlesCount={stats?.articlesCount || 42}
+            inventoryCount={stats?.inventoryCount || 46}
+          />
+        )}
       </div>
     </div>
   );

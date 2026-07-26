@@ -1,15 +1,28 @@
 import { api } from '../lib/api';
-import { Reminder } from '../types';
 
-export const reminderService = {
+export interface Reminder {
+  id: string;
+  title: string;
+  date: string;
+  done: boolean;
+  userId: string;
+  createdAt: string;
+}
+
+export const ReminderService = {
   getReminders: async (): Promise<Reminder[]> => {
-    const { data } = await api.get('/reminders');
-    return data;
+    const response = await api.get('/reminders');
+    return response.data;
+  },
+  
+  createReminder: async (title: string): Promise<Reminder> => {
+    const response = await api.post('/reminders', { title });
+    return response.data;
   },
 
-  createReminder: async (title: string, date: string): Promise<Reminder> => {
-    const { data } = await api.post('/reminders', { title, date });
-    return data;
+  updateReminder: async (id: string, data: { title?: string, done?: boolean }): Promise<Reminder> => {
+    const response = await api.put(`/reminders/${id}`, data);
+    return response.data;
   },
 
   deleteReminder: async (id: string): Promise<void> => {

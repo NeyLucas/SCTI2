@@ -2,34 +2,58 @@ import { Plus, Trash2, CheckCircle2, Circle } from "lucide-react";
 import { format, parseISO } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { useState } from "react";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { ReminderService, Reminder } from "@/services/reminderService";
 
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { MOCK_REMINDERS } from "@/mocks/db";
 
 export function Reminders() {
-  const [reminders, setReminders] = useState(MOCK_REMINDERS);
   const [newTask, setNewTask] = useState('');
+  const queryClient = useQueryClient();
 
-  const toggleReminder = (id: string) => {
-    setReminders(reminders.map(r => r.id === id ? { ...r, done: !r.done } : r));
+  const { data: reminders = [], isLoading } = useQuery<Reminder[]>({
+    queryKey: ['reminders'],
+    queryFn: ReminderService.getReminders
+  });
+
+  const createMutation = useMutation({
+    mutationFn: (title: string) => ReminderService.createReminder(title),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['reminders'] });
+      queryClient.invalidateQueries({ queryKey: ['dashboardStats'] });
+      setNewTask('');
+    }
+  });
+
+  const updateMutation = useMutation({
+    mutationFn: ({ id, done }: { id: string, done: boolean }) => ReminderService.updateReminder(id, { done }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['reminders'] });
+      queryClient.invalidateQueries({ queryKey: ['dashboardStats'] });
+    }
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: (id: string) => ReminderService.deleteReminder(id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['reminders'] });
+      queryClient.invalidateQueries({ queryKey: ['dashboardStats'] });
+    }
+  });
+
+  const toggleReminder = (id: string, currentDone: boolean) => {
+    updateMutation.mutate({ id, done: !currentDone });
   };
 
   const addReminder = () => {
     if (!newTask.trim()) return;
-    const newRem = {
-      id: Date.now().toString(),
-      title: newTask,
-      date: new Date().toISOString(),
-      done: false
-    };
-    setReminders([newRem, ...reminders]);
-    setNewTask('');
+    createMutation.mutate(newTask);
   };
 
   const removeReminder = (id: string) => {
-    setReminders(reminders.filter(r => r.id !== id));
+    deleteMutation.mutate(id);
   };
 
   return (
@@ -52,8 +76,9 @@ export function Reminders() {
               onChange={(e) => setNewTask(e.target.value)}
               onKeyDown={(e) => e.key === 'Enter' && addReminder()}
               className="h-12 text-base shadow-sm"
+              disabled={createMutation.isPending}
             />
-            <Button onClick={addReminder} className="h-12 px-6">
+            <Button onClick={addReminder} disabled={createMutation.isPending} className="h-12 px-6">
               <Plus className="w-5 h-5 mr-2" />
               Adicionar
             </Button>
@@ -69,19 +94,23 @@ export function Reminders() {
           </span>
         </h3>
         
-        {reminders.length === 0 ? (
+        {isLoading ? (
+          <div className="text-center p-12 text-muted-foreground border border-dashed rounded-xl border-border">
+            Carregando lembretes...
+          </div>
+        ) : reminders.length === 0 ? (
           <div className="text-center p-12 text-muted-foreground border border-dashed rounded-xl border-border">
             Nenhum lembrete cadastrado.
           </div>
         ) : (
           <div className="grid gap-3">
-            {reminders.sort((a, b) => Number(a.done) - Number(b.done)).map((reminder) => (
+            {reminders.map((reminder) => (
               <div 
                 key={reminder.id} 
                 className={`flex items-center justify-between p-4 rounded-xl border transition-all ${reminder.done ? 'bg-muted/50 border-transparent opacity-70' : 'bg-card border-border shadow-sm hover:border-primary/50'}`}
               >
                 <div className="flex items-center gap-4 flex-1">
-                  <button onClick={() => toggleReminder(reminder.id)} className="shrink-0 text-muted-foreground hover:text-primary transition-colors">
+                  <button onClick={() => toggleReminder(reminder.id, reminder.done)} className="shrink-0 text-muted-foreground hover:text-primary transition-colors">
                     {reminder.done ? <CheckCircle2 className="w-6 h-6 text-success" /> : <Circle className="w-6 h-6" />}
                   </button>
                   <div>
