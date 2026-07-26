@@ -4,15 +4,12 @@ import { QuickResources } from '@/components/dashboard/QuickResources';
 import { QuickMessage } from '@/components/dashboard/QuickMessage';
 import { DashboardService, DashboardStats } from '@/services/dashboardService';
 import { useQuery } from '@tanstack/react-query';
-import { MOCK_NOTICES, MOCK_USERS } from "@/mocks/db";
 
 export function Dashboard() {
   const { data: stats, isLoading } = useQuery<DashboardStats>({
     queryKey: ['dashboardStats'],
     queryFn: DashboardService.getStats
   });
-
-  const activeNotices = MOCK_NOTICES.filter(n => n.active);
 
   return (
     <div className="space-y-6 animate-in fade-in duration-500 h-full flex flex-col min-h-0">
@@ -25,13 +22,13 @@ export function Dashboard() {
         
         {/* Painel Esquerdo: Avisos */}
         <div className="col-span-12 xl:col-span-7 flex flex-col min-h-0 h-[500px] xl:h-auto">
-          <NoticeBoard activeNotices={activeNotices} />
+          <NoticeBoard />
         </div>
 
         {/* Painel Central: Recursos (3 cards) e Recado (2 cards) - Total 5 rows no XL */}
         <div className="col-span-12 xl:col-span-3 grid grid-rows-1 xl:grid-rows-5 gap-6 xl:h-full min-h-0">
           <QuickResources />
-          <QuickMessage users={MOCK_USERS} />
+          <QuickMessage />
         </div>
 
         {/* Painel Direito: Estatísticas (4 rows) */}

@@ -1,0 +1,109 @@
+import { Response } from 'express';
+import { prisma } from '../server';
+import { AuthRequest } from '../middlewares/authMiddleware';
+import { getIO } from '../lib/socket';
+
+export class MessageController {
+  async getMessages(req: AuthRequest, res: Response) {
+    try {
+      const userId = req.user?.userId;
+      const otherUserId = req.query.userId as string;
+
+      if (!userId || !otherUserId) {
+        return res.status(400).json({ error: 'Parâmetros inválidos' });
+      }
+
+      // Fetch messages between these two users
+      const messages = await prisma.message.findMany({
+        where: {
+          OR: [
+            { senderId: userId, receiverId: otherUserId },
+            { senderId: otherUserId, receiverId: userId }
+          ]
+        },
+        orderBy: { createdAt: 'asc' },
+        include: {
+          sender: { select: { id: true, name: true } }
+        }
+      });
+
+      return res.json(messages);
+    } catch (error) {
+      console.error('Error fetching messages:', error);
+      return res.status(500).json({ error: 'Erro ao buscar mensagens' });
+    }
+  }
+
+  async sendMessage(req: AuthRequest, res: Response) {
+    try {
+      const senderId = req.user?.userId;
+      const { receiverId, content } = req.body;
+
+      if (!senderId) return res.status(401).json({ error: 'Não autorizado' });
+      if (!receiverId || !content) return res.status(400).json({ error: 'Dados inválidos' });
+
+      const message = await prisma.message.create({
+        data: {
+          content,
+          senderId,
+          receiverId
+        },
+        include: {
+          sender: { select: { id: true, name: true } }
+        }
+      });
+
+      // Emit to receiver's socket room
+      const io = getIO();
+      io.to(receiverId).emit('newMessage', message);
+      io.to(senderId).emit('newMessage', message); // send back to sender's other devices
+
+      return res.status(201).json(message);
+    } catch (error) {
+      console.error('Error sending message:', error);
+      return res.status(500).json({ error: 'Erro ao enviar mensagem' });
+    }
+  }
+
+  async pinMessage(req: AuthRequest, res: Response) {
+    try {
+      const userId = req.user?.userId;
+      const { id } = req.params as { id: string };
+
+      if (!userId) return res.status(401).json({ error: 'Não autorizado' });
+
+      const message = await prisma.message.findUnique({ where: { id } });
+      if (!message) return res.status(404).json({ error: 'Mensagem não encontrada' });
+
+      let dataToUpdate = {};
+      let isPinned = false;
+
+      if (message.senderId === userId) {
+        dataToUpdate = { pinnedBySender: !message.pinnedBySender };
+        isPinned = !message.pinnedBySender;
+      } else if (message.receiverId === userId) {
+        dataToUpdate = { pinnedByReceiver: !message.pinnedByReceiver };
+        isPinned = !message.pinnedByReceiver;
+      } else {
+        return res.status(403).json({ error: 'Não permitido' });
+      }
+
+      const updated = await prisma.message.update({
+        where: { id },
+        data: dataToUpdate,
+        include: {
+          sender: { select: { id: true, name: true } }
+        }
+      });
+
+      // Notify the user who pinned it (so UI can update)
+      const io = getIO();
+      io.to(userId).emit('messagePinned', updated);
+
+      return res.json(updated);
+    } catch (error) {
+      console.error('Error pinning message:', error);
+      return res.status(500).json({ error: 'Erro ao fixar mensagem' });
+    }
+  }
+}

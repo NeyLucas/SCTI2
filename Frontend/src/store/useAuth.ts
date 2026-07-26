@@ -16,9 +16,15 @@ interface AuthState {
   logout: () => void;
 }
 
+import { connectSocket, disconnectSocket } from '../lib/socket';
+
 export const useAuth = create<AuthState>((set) => {
   const token = localStorage.getItem('token');
   const user = localStorage.getItem('user');
+
+  if (token) {
+    connectSocket(token);
+  }
 
   return {
     user: user ? JSON.parse(user) : null,
@@ -27,11 +33,13 @@ export const useAuth = create<AuthState>((set) => {
     login: (user, token) => {
       localStorage.setItem('token', token);
       localStorage.setItem('user', JSON.stringify(user));
+      connectSocket(token);
       set({ user, token, isAuthenticated: true });
     },
     logout: () => {
       localStorage.removeItem('token');
       localStorage.removeItem('user');
+      disconnectSocket();
       set({ user: null, token: null, isAuthenticated: false });
     },
   };

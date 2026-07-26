@@ -18,6 +18,9 @@ model User {
   requestedTasks TaskRequest[] @relation("RequestedTasks")
   assignedTasks  Task[]        @relation("AssignedTasks")
   reminders      Reminder[]
+  notices        Notice[]
+  sentMessages   Message[]     @relation("SentMessages")
+  receivedMessages Message[]   @relation("ReceivedMessages")
 }
 
 model AppSetting {
@@ -103,4 +106,31 @@ enum Role {
   AUXILIAR
   ESTAGIARIO
   APRENDIZ
+}
+
+model Notice {
+  id        String   @id @default(uuid())
+  title     String
+  content   String
+  priority  TaskPriority @default(MEDIUM)
+  active    Boolean  @default(true)
+  authorId  String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  author User @relation(fields: [authorId], references: [id])
+}
+
+model Message {
+  id               String   @id @default(uuid())
+  content          String
+  senderId         String
+  receiverId       String
+  read             Boolean  @default(false)
+  pinnedBySender   Boolean  @default(false)
+  pinnedByReceiver Boolean  @default(false)
+  createdAt        DateTime @default(now())
+
+  sender   User @relation("SentMessages", fields: [senderId], references: [id])
+  receiver User @relation("ReceivedMessages", fields: [receiverId], references: [id])
 }

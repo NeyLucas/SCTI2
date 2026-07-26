@@ -16,11 +16,12 @@ Este documento serve como nosso mapa principal do projeto. Trabalhamos iterativa
 - [x] Modelar e Integrar Lembretes (`Reminders.tsx`).
 - [x] Integrar as estatísticas gerais na tela principal (`Dashboard.tsx`).
 
-### Fase 4: Comunicação (WebSockets)
-- [ ] Instalar e configurar o `Socket.io` no Backend.
-- [ ] Modelar as tabelas `Notice` (Avisos) e `Message` (Recados/Chat).
-- [ ] Integrar a tela de Avisos (`Notices.tsx`).
-- [ ] Integrar a tela de Recados (`Messages.tsx`) com WebSocket no React.
+### Fase 4: Sistema de Comunicação e Socket.io (Concluída)
+- [x] Integração do WebSocket.
+- [x] Implementação do Mural de Avisos com Socket.io.
+- [x] Implementação do Chat de Recados (efêmero) com mensagens fixadas.
+- [x] Sincronização e Cron para exclusão de mensagens. (`Notices.tsx`).
+- [x] Integrar a tela de Recados (`Messages.tsx`) com WebSocket no React.
 
 ### Fase 5: Gestão de Recursos de TI (Core)
 - [ ] Modelar e criar APIs para `Wifi`, `Password`, `IP`, `NetworkResource` e `Inventory`.
