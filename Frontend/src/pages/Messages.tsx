@@ -1,8 +1,8 @@
-import { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useLocation } from 'react-router-dom';
 import { useQuery, useQueryClient, useMutation } from '@tanstack/react-query';
 import { useAuth } from '@/store/useAuth';
-import api from '@/services/api';
+import { api } from '@/lib/api';
 import { messageService, Message } from '@/services/messageService';
 import { getSocket } from '@/lib/socket';
 import { Card, CardHeader, CardTitle, CardContent, CardDescription } from '@/components/ui/card';

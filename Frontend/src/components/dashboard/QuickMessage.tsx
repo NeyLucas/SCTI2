@@ -2,7 +2,7 @@ import { useNavigate } from 'react-router-dom';
 import { Send } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { useQuery } from '@tanstack/react-query';
-import api from '@/services/api';
+import { api } from '@/lib/api';
 import { useAuth } from '@/store/useAuth';
 
 interface User {
