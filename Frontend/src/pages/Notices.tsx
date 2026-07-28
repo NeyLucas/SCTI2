@@ -206,7 +206,7 @@ export function Notices() {
       className={`flex flex-col relative overflow-hidden transition-all hover:shadow-md cursor-pointer ${notice.pinned ? 'bg-primary/5 ring-1 ring-primary/20' : ''}`}
       onClick={() => setSelectedNotice(notice)}
     >
-      <div className={`absolute top-0 left-0 w-1 h-full ${notice.priority === 'URGENT' ? 'bg-purple-500' : notice.priority === 'HIGH' ? 'bg-destructive' : notice.priority === 'MEDIUM' ? 'bg-warning' : 'bg-success'}`} />
+      <div className={`absolute top-0 left-0 w-1 h-full ${notice.priority === 'URGENT' ? 'bg-destructive' : notice.priority === 'HIGH' ? 'bg-purple-500' : notice.priority === 'MEDIUM' ? 'bg-warning' : 'bg-success'}`} />
       
       <CardHeader className="pb-3 relative z-10">
         <div className="flex justify-between items-start gap-4 mb-2">
@@ -416,11 +416,11 @@ export function Notices() {
       </div>
 
       <Tabs defaultValue="active" className="w-full">
-        <TabsList className="mb-4">
-          <TabsTrigger value="active" className="flex gap-2">
+        <TabsList className="grid w-full sm:w-[400px] grid-cols-2 bg-card shadow-sm border p-1 rounded-lg h-auto mb-4">
+          <TabsTrigger value="active" className="gap-2 py-2.5 data-[state=active]:bg-primary/10 data-[state=active]:text-primary data-[state=active]:shadow-none rounded-md">
             <Bell className="w-4 h-4" /> Avisos Ativos
           </TabsTrigger>
-          <TabsTrigger value="history" className="flex gap-2">
+          <TabsTrigger value="history" className="gap-2 py-2.5 data-[state=active]:bg-primary/10 data-[state=active]:text-primary data-[state=active]:shadow-none rounded-md">
             <History className="w-4 h-4" /> Meu Histórico
           </TabsTrigger>
         </TabsList>
