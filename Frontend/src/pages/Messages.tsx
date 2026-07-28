@@ -390,7 +390,7 @@ export function Messages() {
                                             <video src={url} controls className="max-h-[85vh] w-auto object-contain rounded-md" />
                                           )}
                                         </div>
-                                        <div className="absolute top-4 right-4 flex gap-2">
+                                        <div className="absolute top-4 right-14 flex gap-2">
                                           <a href={url} download={att.fileName} target="_blank" rel="noopener noreferrer" className="bg-background/80 hover:bg-background p-2 rounded-full text-foreground shadow-sm transition-colors backdrop-blur-sm">
                                             <Download className="w-5 h-5" />
                                           </a>
