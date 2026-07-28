@@ -34,7 +34,7 @@ export function Messages() {
     queryKey: ['users'],
     queryFn: async () => {
       const response = await api.get('/users');
-      return response.data.users.filter((u: User) => u.id !== currentUser?.id);
+      return response.data.users || response.data;
     }
   });
 
@@ -124,7 +124,9 @@ export function Messages() {
   };
 
   const selectedUser = users.find(u => u.id === selectedUserId);
-  const filteredUsers = users.filter(u => u.name.toLowerCase().includes(searchTerm.toLowerCase()));
+  const filteredUsers = users
+    .filter(u => u.id !== currentUser?.id)
+    .filter(u => u.name.toLowerCase().includes(searchTerm.toLowerCase()));
   
   const isPinnedByMe = (m: Message) => {
     return (m.senderId === currentUser?.id && m.pinnedBySender) || 
@@ -215,18 +217,25 @@ export function Messages() {
                     Nenhum recado com {selectedUser.name}
                   </div>
                 ) : (
-                  (activeTab === 'all' ? messages : pinnedMessages).map(msg => {
+                  (activeTab === 'all' ? messages : pinnedMessages).map((msg, index, array) => {
                     const isMine = msg.senderId === currentUser?.id;
                     const pinned = isPinnedByMe(msg);
+                    const msgDate = new Date(msg.createdAt);
+                    const prevMsgDate = index > 0 ? new Date(array[index - 1].createdAt) : null;
+                    const showDateDivider = !prevMsgDate || msgDate.toDateString() !== prevMsgDate.toDateString();
+
                     return (
-                      <div key={msg.id} className={`flex flex-col max-w-[80%] ${isMine ? 'self-end items-end' : 'self-start items-start'}`}>
-                        <div className="flex items-center gap-2 mb-1">
-                          <span className="text-[10px] text-muted-foreground">
-                            {format(new Date(msg.createdAt), "dd/MM HH:mm", { locale: ptBR })}
-                          </span>
-                        </div>
-                        <div className={`group relative p-3 rounded-2xl text-sm ${isMine ? 'bg-primary text-primary-foreground rounded-br-sm' : 'bg-card border border-border text-foreground rounded-bl-sm'}`}>
-                          {msg.content}
+                      <React.Fragment key={msg.id}>
+                        {showDateDivider && (
+                          <div className="flex justify-center my-4">
+                            <span className="bg-muted px-3 py-1 rounded-full text-xs text-muted-foreground font-medium">
+                              {format(msgDate, "dd 'de' MMMM", { locale: ptBR })}
+                            </span>
+                          </div>
+                        )}
+                        <div className={`flex flex-col max-w-[80%] group ${isMine ? 'self-end items-end' : 'self-start items-start'}`}>
+                          <div className={`group relative p-3 rounded-2xl text-sm ${isMine ? 'bg-primary text-primary-foreground rounded-br-sm' : 'bg-card border border-border text-foreground rounded-bl-sm'}`}>
+                            {msg.content}
                           
                           {msg.attachments && msg.attachments.length > 0 && (
                             <div className="mt-2 flex flex-col gap-1">
@@ -254,9 +263,15 @@ export function Messages() {
                             <Pin className={`w-4 h-4 ${pinned ? 'fill-current' : ''}`} />
                           </button>
                         </div>
+                        <div className="flex items-center gap-2 mt-1">
+                          <span className="text-[10px] text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity">
+                            {format(msgDate, "HH:mm")}
+                          </span>
+                        </div>
                       </div>
-                    );
-                  })
+                    </React.Fragment>
+                  );
+                })
                 )}
                 {activeTab === 'pinned' && pinnedMessages.length === 0 && (
                   <div className="flex-1 flex flex-col items-center justify-center text-muted-foreground text-sm mt-8">
