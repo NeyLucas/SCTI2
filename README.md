@@ -1,86 +1,137 @@
-# SCTI 2 - Serrana Distribuidora
+# SCTI - Sistema de Controle de Tarefas e Interações
 
-Sistema para organização e controle da equipe de TI da Serrana Distribuidora.
+O SCTI é uma aplicação robusta Full-Stack composta por um Frontend em React (Vite) e um Backend em Node.js (Express) conectado a um banco de dados PostgreSQL via Prisma ORM.
 
-## Arquitetura do Sistema
+Este guia fornecerá um passo a passo detalhado para instalar, configurar e rodar o projeto em ambientes **Windows** e **Linux**, além de explicar como rodar a infraestrutura de Banco de Dados de forma conteinerizada (via Docker) ou nativa.
 
-- **Frontend & Backend:** Node.js, NPM, React, TypeScript, Vite e Express.js (API REST e WebSockets para tempo real), com Prisma ORM.
-- **Banco de Dados:** PostgreSQL.
-- **Armazenamento de Arquivos:** Sistema de arquivos local (arquivos físicos são salvos em pasta, o banco guarda apenas o link/caminho).
+---
 
-## Requisitos de Ambiente (Linux - Bazzite)
+## 🛠️ Pré-requisitos
 
-> **Nota para Windows Server / Windows 10/11:** Pule para a seção de Windows logo abaixo se for rodar o ambiente no seu trabalho.
+Antes de iniciar, você precisará ter instalado na sua máquina (seja Windows ou Linux):
 
-O projeto será desenvolvido utilizando um ambiente Linux com Bazzite OS (Imutável). Para não poluir o sistema base, utilizaremos contêineres e Distrobox.
+1. **Node.js** (Versão 18 ou superior) - [Download Node.js](https://nodejs.org/)
+2. **Git** - Para clonar o repositório.
+3. **Docker e Docker Compose** *(Recomendado)* - Para rodar o banco de dados sem precisar instalar o PostgreSQL no sistema.
+   - *Se não quiser usar Docker, instale o **PostgreSQL** nativamente no seu sistema operacional.*
 
-### 1. Distrobox
-Recomendamos criar uma box baseada no Ubuntu 24.04, que possui pacotes estáveis e atualizados.
+---
 
-```bash
-# Criar a distrobox
-distrobox create --name scti-dev --image ubuntu:24.04
+## ⚙️ 1. Configurando as Variáveis de Ambiente (.env)
 
-# Entrar na distrobox
-distrobox enter scti-dev
+O sistema requer chaves de segurança e credenciais de banco de dados para funcionar. 
+
+1. Acesse a pasta `Backend/` e crie um arquivo chamado `.env`.
+2. Preencha este arquivo com as seguintes variáveis obrigatórias:
+
+```env
+# URL de conexão com o banco de dados (Ajuste o usuário, senha e porta se necessário)
+DATABASE_URL="postgresql://scti_admin:admin@localhost:5432/scti_db?schema=public"
+
+# Porta onde o servidor Node.js irá rodar
+PORT=3000
+
+# Chave secreta de autenticação JWT (Não compartilhe esta chave no ambiente de Produção)
+JWT_SECRET="insira-sua-chave-secreta-forte-aqui-ou-gere-uma-nova"
 ```
 
-### 2. Ferramentas Necessárias dentro do Distrobox
-Dentro da sua distrobox, instale as seguintes ferramentas:
+> **Dica:** Caso vá usar o **Docker** para o banco de dados, crie também um arquivo `.env` na **Raiz do Projeto** para alimentar o `compose.yaml`:
+> ```env
+> POSTGRES_USER=scti_admin
+> POSTGRES_PASSWORD=admin
+> POSTGRES_DB=scti_db
+> ```
 
+---
+
+## 🗄️ 2. Subindo o Banco de Dados
+
+Existem duas formas de rodar o banco de dados PostgreSQL. Escolha apenas **UMA** delas:
+
+### Opção A: Usando Docker (Recomendado e mais fácil)
+Esta opção funciona exatamente igual no Windows e no Linux. O Docker irá isolar e gerenciar o banco para você.
+
+1. Abra o terminal na raiz do projeto.
+2. Execute o comando para baixar e subir o banco em background:
+   ```bash
+   docker compose up -d
+   ```
+3. O banco de dados estará rodando na porta `5432` automaticamente.
+
+### Opção B: Instalação Nativa (Sem Docker)
+Se você estiver em um Windows Server sem suporte a Docker ou preferir instalar manualmente:
+
+**No Windows:**
+1. Baixe o instalador no site oficial do PostgreSQL.
+2. Siga o *Wizard* de instalação e defina uma senha para o superusuário (`postgres`).
+3. Abra o programa **pgAdmin** ou o **SQL Shell (psql)** e crie um banco de dados chamado `scti_db` e um usuário conforme colocado no seu `.env`.
+
+**No Linux (Ubuntu/Debian):**
+1. Instale o pacote:
+   ```bash
+   sudo apt update
+   sudo apt install postgresql postgresql-contrib
+   ```
+2. Acesse o usuário postgres e crie o banco/usuário:
+   ```bash
+   sudo -u postgres psql
+   CREATE DATABASE scti_db;
+   CREATE USER scti_admin WITH ENCRYPTED PASSWORD 'admin';
+   GRANT ALL PRIVILEGES ON DATABASE scti_db TO scti_admin;
+   \q
+   ```
+
+---
+
+## 🚀 3. Rodando a Aplicação (Passo a Passo)
+
+Agora que o banco de dados está rodando, vamos iniciar o Backend e o Frontend. O processo é o mesmo para Windows e Linux, variando apenas o terminal utilizado (Powershell/CMD no Windows vs Bash/Zsh no Linux).
+
+### 3.1. Instalando Dependências e Preparando o Banco
+
+Abra o terminal na **raiz do projeto** e instale as dependências root (se houver), ou vá direto para o Backend.
+
+**Preparando o Backend:**
 ```bash
-# Atualizar repositórios
-sudo apt update && sudo apt upgrade -y
+cd Backend
+npm install
 
-# Instalar Git e Curl
-sudo apt install git curl -y
+# Rodar as migrações do Prisma para criar as tabelas no banco de dados recém-criado
+npx prisma migrate dev
 
-# Instalar Node.js (via NVM recomendado)
-curl -o- https://raw.githubusercontent.com/nvm-sh/nvm/v0.39.7/install.sh | bash
-source ~/.bashrc
-nvm install 20
-nvm use 20
+# Iniciar o servidor Backend de desenvolvimento
+npm run dev
 ```
+> O servidor deverá exibir: `🚀 Servidor rodando na porta 3000`
 
-### 3. Banco de Dados (PostgreSQL via Compose)
-Para rodar o banco de dados de forma simples e segura, criamos um arquivo `compose.yaml`. Por segurança, as credenciais não ficam mais no código.
-
-1. Faça uma cópia do arquivo `.env.example` renomeando-o para `.env` na raiz do projeto.
-2. Troque a senha lá dentro para algo seguro.
-3. Suba o banco (o Compose vai ler o `.env` automaticamente):
-
+**Preparando o Frontend:**
+Abra **outra aba do terminal** (mantenha o backend rodando) e execute:
 ```bash
-# Iniciar o banco de dados em background
-podman-compose up -d
-# (ou docker-compose up -d)
+cd Frontend
+npm install
+
+# Iniciar o servidor Frontend de desenvolvimento
+npm run dev
 ```
+> O Frontend estará disponível na URL: `http://localhost:5173`
 
-Para visualizar e gerenciar o banco de dados, recomendamos a utilização do **DBeaver** (conecte no `localhost:5432` usando as credenciais que você colocou no arquivo `.env`).
+---
 
-## Requisitos de Ambiente (Windows - Trabalho)
+## 🛠️ Comandos Úteis e Manutenção
 
-Para rodar este mesmo ambiente no Windows Server ou Windows da sua empresa, o processo é bem semelhante e ainda mais fácil usando as ferramentas oficiais:
+- **Painel Visual do Banco de Dados:** 
+  Para visualizar as tabelas de forma interativa, entre na pasta do backend e rode:
+  ```bash
+  cd Backend
+  npx prisma studio
+  ```
+- **Parando o Docker (se usou a Opção A):**
+  Na raiz do projeto:
+  ```bash
+  docker compose down
+  ```
 
-### 1. Node.js
-Baixe o instalador oficial do Node.js (versão 20 LTS) diretamente do site [nodejs.org](https://nodejs.org). Instale-o normalmente (Next, Next, Install). Isso também instalará o `npm`.
-
-### 2. Banco de Dados
-A maneira mais recomendada para Windows (sem Docker) é:
-- Baixar o instalador oficial do [PostgreSQL para Windows](https://www.postgresql.org/download/windows/).
-- Durante a instalação, ele pedirá para definir a senha do superusuário (`postgres`). Anote-a bem.
-- **DBeaver:** Baixe o instalador do [DBeaver](https://dbeaver.io/) para gerenciar seu banco graficamente.
-- Abra o DBeaver, conecte-se no PostgreSQL e crie um banco chamado `scti_db`.
-
-*(Alternativa com Docker)*: Se o Windows tiver Docker Desktop instalado, você só precisa renomear o `.env.example` para `.env` e rodar `docker-compose up -d` no PowerShell/CMD, igualzinho no Linux.
-
-### 3. Repositório e Variáveis
-Após clonar o repositório pelo Git:
-- Crie a pasta `uploads` na raiz do projeto: `mkdir uploads`
-- Copie `.env.example` para `.env` e ajuste com as senhas que você configurou no Postgres.
-
-### 4. Pasta de Uploads (Desenvolvimento)
-Como decidimos armazenar os uploads fisicamente no disco e não no banco, você precisará ter um diretório local para simular a pasta de produção. Você pode criá-la agora na raiz do projeto:
-
-```bash
-mkdir uploads
-```
+## 📝 Notas sobre Deploy em Produção (Windows Server)
+Ao enviar para Produção em um **Windows Server**:
+1. Não utilize `npm run dev`. O Frontend deve ser construído rodando `npm run build` na pasta `Frontend`. Os arquivos finais ficarão na pasta `dist/` e podem ser servidos por um NGINX, IIS, ou pelo próprio Express.
+2. O Backend deve ser transpilado (`npx tsc`) e rodado através do arquivo gerado (`node dist/server.js`) utilizando um gerenciador de processos como o **PM2** para que ele não pare de funcionar quando você fechar o terminal do Windows Server.
