@@ -15,6 +15,17 @@ export function AudioPlayer({ src, fileName = "audio" }: AudioPlayerProps) {
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
 
+  useEffect(() => {
+    const handleAudioPlay = (e: CustomEvent) => {
+      if (e.detail !== src && isPlaying) {
+        audioRef.current?.pause();
+        setIsPlaying(false);
+      }
+    };
+    window.addEventListener('audioPlay', handleAudioPlay as EventListener);
+    return () => window.removeEventListener('audioPlay', handleAudioPlay as EventListener);
+  }, [src, isPlaying]);
+
   const handleLoadedMetadata = () => {
     const audio = audioRef.current;
     if (!audio) return;
@@ -60,12 +71,32 @@ export function AudioPlayer({ src, fileName = "audio" }: AudioPlayerProps) {
       audioRef.current.pause();
       setIsPlaying(false);
     } else {
+      window.dispatchEvent(new CustomEvent('audioPlay', { detail: src }));
       audioRef.current.play().then(() => {
         setIsPlaying(true);
       }).catch(err => {
         console.error("Error playing audio:", err);
         setIsPlaying(false);
       });
+    }
+  };
+
+  const handleDownload = async (e: React.MouseEvent<HTMLAnchorElement>) => {
+    e.preventDefault();
+    try {
+      const response = await fetch(src);
+      const blob = await response.blob();
+      const blobUrl = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = blobUrl;
+      a.download = fileName || 'audio.webm';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      window.URL.revokeObjectURL(blobUrl);
+    } catch (err) {
+      console.error('Failed to download', err);
+      window.open(src, '_blank');
     }
   };
 
@@ -128,10 +159,8 @@ export function AudioPlayer({ src, fileName = "audio" }: AudioPlayerProps) {
       {fileName && (
         <a 
           href={src} 
-          download={fileName}
-          target="_blank" 
-          rel="noopener noreferrer" 
-          className="p-2 rounded-full transition-colors shrink-0 text-primary-foreground/80 hover:text-primary-foreground hover:bg-primary-foreground/20"
+          onClick={handleDownload}
+          className="p-2 rounded-full transition-colors shrink-0 text-primary-foreground/80 hover:text-primary-foreground hover:bg-primary-foreground/20 cursor-pointer"
           title="Baixar áudio"
         >
           <Download className="w-4 h-4" />

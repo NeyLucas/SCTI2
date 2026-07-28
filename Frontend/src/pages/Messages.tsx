@@ -158,8 +158,9 @@ export function Messages() {
       mediaRecorder.onstop = () => {
         const audioBlob = new Blob(audioChunksRef.current, { type: 'audio/webm' });
         const audioFile = new File([audioBlob], `Audio_${format(new Date(), 'yyyyMMdd_HHmmss')}.webm`, { type: 'audio/webm' });
-        setAttachments([audioFile]);
-        setPreviewMedia({ url: URL.createObjectURL(audioBlob), type: 'audio', file: audioFile });
+        if (selectedUserId) {
+          sendMessageMutation.mutate({ content: '', files: [audioFile] });
+        }
         stream.getTracks().forEach(track => track.stop());
       };
 
