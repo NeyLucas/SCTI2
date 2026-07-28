@@ -89,7 +89,7 @@ export function AudioPlayer({ src, fileName = "audio" }: AudioPlayerProps) {
   };
 
   return (
-    <div className="flex items-center gap-3 bg-primary text-primary-foreground p-2 rounded-xl w-64 max-w-full shadow-md">
+    <div className="flex items-center gap-3 bg-primary text-primary-foreground p-2 rounded-xl w-64 max-w-full">
       <audio 
         ref={audioRef} 
         src={src} 
@@ -117,14 +117,13 @@ export function AudioPlayer({ src, fileName = "audio" }: AudioPlayerProps) {
           max="100" 
           value={progress || 0}
           onChange={handleSeek}
-          className="w-full h-1.5 bg-primary-foreground/30 rounded-full appearance-none cursor-pointer"
-          style={{ accentColor: 'var(--color-primary-foreground)' }}
+          className="w-full h-1.5 bg-primary-foreground/30 rounded-full appearance-none cursor-pointer [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:w-3 [&::-webkit-slider-thumb]:h-3 [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-primary-foreground [&::-moz-range-thumb]:w-3 [&::-moz-range-thumb]:h-3 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:bg-primary-foreground [&::-moz-range-thumb]:border-0"
         />
+        <div className="flex justify-between items-center text-[10px] text-primary-foreground/80 font-medium">
+          <span>{formatTime(currentTime)}</span>
+          <span>{formatTime(duration)}</span>
+        </div>
       </div>
-
-      <span className="text-xs font-medium w-10 text-right opacity-90 shrink-0">
-        {formatTime(currentTime)}
-      </span>
 
       {fileName && (
         <a 
