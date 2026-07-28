@@ -13,13 +13,26 @@ export class MessageController {
         return res.status(400).json({ error: 'Parâmetros inválidos' });
       }
 
-      // Fetch messages between these two users
+      // Threshold for ephemeral messages
+      const setting = await prisma.appSetting.findUnique({
+        where: { key: 'MESSAGE_RETENTION_HOURS' }
+      });
+      const retentionHours = setting ? parseInt(setting.value, 10) : 24;
+      const expirationThreshold = new Date();
+      expirationThreshold.setHours(expirationThreshold.getHours() - retentionHours);
+
+      // Fetch messages between these two users (excluding expired and unpinned)
       const messages = await prisma.message.findMany({
         where: {
           OR: [
             { senderId: userId, receiverId: otherUserId },
             { senderId: otherUserId, receiverId: userId }
-          ]
+          ],
+          NOT: {
+            createdAt: { lt: expirationThreshold },
+            pinnedBySender: false,
+            pinnedByReceiver: false
+          }
         },
         orderBy: { createdAt: 'asc' },
         include: {
