@@ -12,7 +12,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, Dialog
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Plus, Bell, Calendar, User as UserIcon, Pin, Paperclip, Trash2, Edit3, Download, History, X } from 'lucide-react';
+import { Plus, Bell, Calendar, User as UserIcon, Pin, Paperclip, Trash2, Edit3, Download, History, X, UploadCloud } from 'lucide-react';
 import { format, addDays } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 
@@ -352,44 +352,48 @@ export function Notices() {
 
                 <div className="space-y-2 pt-2 border-t border-border">
                   <Label>Anexos (Máx 5MB por arquivo)</Label>
-                  <div className="flex items-center gap-2">
-                    <Button type="button" variant="outline" onClick={() => fileInputRef.current?.click()} className="w-full">
-                      <Paperclip className="w-4 h-4 mr-2" />
-                      Selecionar Arquivos
-                    </Button>
+                  
+                  {existingAttachments.length > 0 && (
+                    <div className="mb-4 space-y-2">
+                      <span className="text-xs font-semibold text-muted-foreground uppercase">Já anexados (salvos)</span>
+                      <div className="flex flex-wrap gap-2">
+                        {existingAttachments.map((file, i) => (
+                          <div key={file.id} className="flex items-center bg-secondary/50 px-2 py-1 rounded text-xs border">
+                            <Paperclip className="w-3 h-3 mr-1 opacity-50" />
+                            <span className="truncate max-w-[150px]">{file.fileName}</span>
+                            <button type="button" onClick={() => handleRemoveExistingFile(i)} className="ml-2 text-red-500 hover:text-red-700" title="Apagar este anexo">
+                              <X className="w-3 h-3" />
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  <div className="border-2 border-dashed rounded-md p-4 flex flex-col items-center justify-center text-muted-foreground bg-muted/10 relative">
                     <input 
                       type="file" 
                       multiple 
-                      className="hidden" 
-                      ref={fileInputRef} 
-                      onChange={handleFileChange}
+                      onChange={handleFileChange} 
+                      className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
                     />
+                    <UploadCloud className="w-8 h-8 mb-2" />
+                    <span className="text-sm font-medium">Clique ou arraste novos arquivos aqui</span>
                   </div>
-                  
-                  {(files.length > 0 || existingAttachments.length > 0) && (
-                    <div className="mt-3 flex flex-col gap-2">
-                      {existingAttachments.map((file, i) => (
-                        <div key={file.id} className="flex items-center justify-between p-2.5 rounded-md bg-muted/30 border border-border text-sm">
-                          <div className="flex items-center gap-2 truncate pr-4">
-                            <Paperclip className="w-4 h-4 text-muted-foreground shrink-0"/>
-                            <span className="truncate text-foreground/90">{file.fileName}</span>
+
+                  {files.length > 0 && (
+                    <div className="mt-2 space-y-2">
+                      <span className="text-xs font-semibold text-muted-foreground uppercase">Novos arquivos a enviar</span>
+                      <div className="flex flex-wrap gap-2">
+                        {files.map((file, i) => (
+                          <div key={`new-${i}`} className="flex items-center bg-muted px-2 py-1 rounded text-xs border border-primary/20">
+                            <span className="truncate max-w-[150px]">{file.name}</span>
+                            <button type="button" onClick={() => handleRemoveFile(i)} className="ml-2 text-red-500 hover:text-red-700">
+                              <X className="w-3 h-3" />
+                            </button>
                           </div>
-                          <Button type="button" variant="ghost" size="icon" className="h-7 w-7 text-destructive hover:bg-destructive/10 shrink-0" onClick={() => handleRemoveExistingFile(i)}>
-                            <Trash2 className="w-4 h-4" />
-                          </Button>
-                        </div>
-                      ))}
-                      {files.map((file, i) => (
-                        <div key={`new-${i}`} className="flex items-center justify-between p-2.5 rounded-md bg-muted/30 border border-border text-sm">
-                          <div className="flex items-center gap-2 truncate pr-4">
-                            <Paperclip className="w-4 h-4 text-muted-foreground shrink-0"/>
-                            <span className="truncate text-foreground/90">{file.name} <span className="text-muted-foreground text-xs">(Novo)</span></span>
-                          </div>
-                          <Button type="button" variant="ghost" size="icon" className="h-7 w-7 text-destructive hover:bg-destructive/10 shrink-0" onClick={() => handleRemoveFile(i)}>
-                            <Trash2 className="w-4 h-4" />
-                          </Button>
-                        </div>
-                      ))}
+                        ))}
+                      </div>
                     </div>
                   )}
                 </div>
@@ -455,77 +459,88 @@ export function Notices() {
 
       {/* DETALHES DO AVISO (MODAL) */}
       <Dialog open={!!selectedNotice} onOpenChange={(open) => !open && setSelectedNotice(null)}>
-        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto p-6">
+        <DialogContent className="max-w-2xl bg-card border-border text-card-foreground shadow-2xl p-0 overflow-hidden">
           {selectedNotice && (
-            <div className="flex flex-col gap-6">
-              <div>
-                <div className="flex items-center justify-between mb-3">
-                  <div className="flex gap-2">
-                    <Badge variant="outline" className={`${getPriorityColor(selectedNotice.priority)} px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider border`}>
+            <>
+              <div className="bg-muted/30 px-6 py-4 border-b">
+                <div className="flex items-center justify-between mb-2">
+                  <div className="flex items-center gap-3">
+                    <Badge variant="outline" className={`font-semibold px-2.5 py-0.5 border ${getPriorityColor(selectedNotice.priority)}`}>
                       {getPriorityLabel(selectedNotice.priority)}
                     </Badge>
                     {selectedNotice.pinned && (
-                      <Badge variant="default" className="px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-primary flex gap-1">
-                        <Pin className="w-3 h-3" /> Fixado
+                      <Badge variant="default" className="font-semibold px-2.5 py-0.5 border bg-primary text-primary-foreground flex gap-1">
+                        <Pin className="w-3.5 h-3.5" /> Fixado
                       </Badge>
                     )}
                   </div>
-                  <div className="text-xs text-muted-foreground font-mono">
-                    ID: {selectedNotice.id.substring(0, 8)}
+                  
+                  <div className="flex items-center gap-2 pr-12">
+                    <span className="text-xs text-muted-foreground font-mono bg-muted/50 px-2 py-1 rounded">
+                      ID: {selectedNotice.id.substring(0, 8)}
+                    </span>
                   </div>
                 </div>
-                <h2 className="text-2xl font-bold tracking-tight">{selectedNotice.title}</h2>
-              </div>
-              
-              <div className="h-px bg-border w-full" />
-
-              <div>
-                <h4 className="text-sm font-semibold flex items-center gap-2 mb-4 text-foreground">
-                  <Calendar className="w-4 h-4" /> Detalhes do Aviso
-                </h4>
-                <div className="grid grid-cols-2 gap-4">
-                  <div className="flex flex-col gap-1">
-                    <span className="text-xs text-muted-foreground">Autor</span>
-                    <span className="text-sm font-medium">{selectedNotice.author.name}</span>
-                  </div>
-                  <div className="flex flex-col gap-1">
-                    <span className="text-xs text-muted-foreground">Prioridade</span>
-                    <span className="text-sm font-medium">{getPriorityLabel(selectedNotice.priority)}</span>
-                  </div>
-                  <div className="flex flex-col gap-1">
-                    <span className="text-xs text-muted-foreground">Criado em</span>
-                    <span className="text-sm font-medium">{format(new Date(selectedNotice.createdAt), "dd 'de' MMMM, HH:mm", { locale: ptBR })}</span>
-                  </div>
-                  <div className="flex flex-col gap-1">
-                    <span className="text-xs text-muted-foreground">Expira em</span>
-                    <span className="text-sm font-medium">{format(new Date(selectedNotice.expiresAt), "dd 'de' MMMM, HH:mm", { locale: ptBR })}</span>
-                  </div>
-                </div>
+                <DialogHeader>
+                  <DialogTitle className="text-xl font-bold leading-tight mt-1 text-left">
+                    {selectedNotice.title}
+                  </DialogTitle>
+                </DialogHeader>
               </div>
 
-              <div>
-                <h4 className="text-sm font-semibold mb-2 text-foreground">Descrição</h4>
-                <div className="p-4 rounded-md border border-border bg-background text-sm text-foreground/90 whitespace-pre-wrap leading-relaxed shadow-sm">
-                  {selectedNotice.content}
-                </div>
-              </div>
-
-              {selectedNotice.attachments && selectedNotice.attachments.length > 0 && (
+              <div className="p-6 space-y-6 max-h-[70vh] overflow-y-auto">
                 <div>
-                  <h4 className="text-sm font-semibold flex items-center gap-2 mb-2 text-foreground">
-                    <Paperclip className="w-4 h-4" /> Anexos ({selectedNotice.attachments.length})
+                  <h4 className="text-sm font-semibold mb-2 flex items-center gap-2">
+                    <Calendar className="w-4 h-4" /> Detalhes do Aviso
                   </h4>
-                  <div className="flex flex-col gap-2">
-                    {selectedNotice.attachments.map(att => (
-                      <a key={att.id} href={`http://localhost:3000${att.fileUrl}`} target="_blank" rel="noreferrer" className="flex items-center justify-between p-3 rounded-md bg-background hover:bg-muted border border-border text-sm transition-colors group shadow-sm">
-                        <span className="truncate max-w-[400px] font-medium">{att.fileName}</span>
-                        <Download className="w-4 h-4 text-muted-foreground group-hover:text-primary" />
-                      </a>
-                    ))}
+                  <div className="grid grid-cols-2 gap-4 text-sm">
+                    <div>
+                      <span className="text-muted-foreground block">Autor</span>
+                      <span className="font-medium">{selectedNotice.author.name}</span>
+                    </div>
+                    <div>
+                      <span className="text-muted-foreground block">Prioridade</span>
+                      <span className="font-medium">{getPriorityLabel(selectedNotice.priority)}</span>
+                    </div>
+                    <div>
+                      <span className="text-muted-foreground block">Criado em</span>
+                      <span>{format(new Date(selectedNotice.createdAt), "dd 'de' MMMM, HH:mm", { locale: ptBR })}</span>
+                    </div>
+                    <div>
+                      <span className="text-muted-foreground block">Expira em</span>
+                      <span>{format(new Date(selectedNotice.expiresAt), "dd 'de' MMMM, HH:mm", { locale: ptBR })}</span>
+                    </div>
                   </div>
                 </div>
-              )}
-            </div>
+
+                <div>
+                  <h4 className="text-sm font-semibold mb-2">Descrição</h4>
+                  <p className="text-sm text-muted-foreground whitespace-pre-wrap bg-muted/10 p-4 rounded-md border">
+                    {selectedNotice.content}
+                  </p>
+                </div>
+
+                {selectedNotice.attachments && selectedNotice.attachments.length > 0 && (
+                  <div>
+                    <h4 className="text-sm font-semibold mb-2 flex items-center gap-2">
+                      <Paperclip className="w-4 h-4" /> Anexos ({selectedNotice.attachments.length})
+                    </h4>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      {selectedNotice.attachments.map(att => (
+                        <div key={att.id} className="flex items-center justify-between p-3 border rounded-md bg-card">
+                          <span className="text-xs truncate max-w-[200px]" title={att.fileName}>{att.fileName}</span>
+                          <a href={`http://localhost:3000${att.fileUrl}`} target="_blank" rel="noopener noreferrer" download>
+                            <Button variant="ghost" size="sm" className="h-8 w-8 p-0">
+                              <Download className="w-4 h-4" />
+                            </Button>
+                          </a>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            </>
           )}
         </DialogContent>
       </Dialog>
