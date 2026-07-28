@@ -207,7 +207,7 @@ export function Messages() {
                   </div>
                 </div>
               </CardHeader>
-              <CardContent className="flex-1 overflow-y-auto p-4 flex flex-col gap-4 bg-muted/20" ref={scrollRef}>
+              <CardContent className="flex-1 overflow-y-auto p-4 flex flex-col gap-1.5 bg-muted/20 relative" ref={scrollRef}>
                 {isLoadingMessages ? (
                   <div className="flex-1 flex items-center justify-center">
                     <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
@@ -224,16 +224,19 @@ export function Messages() {
                     const prevMsgDate = index > 0 ? new Date(array[index - 1].createdAt) : null;
                     const showDateDivider = !prevMsgDate || msgDate.toDateString() !== prevMsgDate.toDateString();
 
+                    const prevMsgSender = index > 0 ? array[index - 1].senderId : null;
+                    const isFirstInGroup = prevMsgSender !== msg.senderId || showDateDivider;
+
                     return (
                       <React.Fragment key={msg.id}>
                         {showDateDivider && (
-                          <div className="flex justify-center my-4">
+                          <div className="flex justify-center my-4 mt-6">
                             <span className="bg-muted px-3 py-1 rounded-full text-xs text-muted-foreground font-medium">
                               {format(msgDate, "dd 'de' MMMM", { locale: ptBR })}
                             </span>
                           </div>
                         )}
-                        <div className={`flex flex-col max-w-[80%] group ${isMine ? 'self-end items-end' : 'self-start items-start'}`}>
+                        <div className={`flex flex-col max-w-[80%] group ${isMine ? 'self-end items-end' : 'self-start items-start'} ${isFirstInGroup ? 'mt-2' : ''}`}>
                           <div className={`group relative p-3 rounded-2xl text-sm ${isMine ? 'bg-primary text-primary-foreground rounded-br-sm' : 'bg-card border border-border text-foreground rounded-bl-sm'}`}>
                             {msg.content}
                           
@@ -263,10 +266,14 @@ export function Messages() {
                             <Pin className={`w-4 h-4 ${pinned ? 'fill-current' : ''}`} />
                           </button>
                         </div>
-                        <div className="flex items-center gap-2 mt-1">
-                          <span className="text-[10px] text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity">
-                            {format(msgDate, "HH:mm")}
-                          </span>
+                        <div className="grid grid-rows-[0fr] group-hover:grid-rows-[1fr] transition-all duration-200 opacity-0 group-hover:opacity-100">
+                          <div className="overflow-hidden">
+                            <div className="flex items-center gap-2 pt-1 px-1">
+                              <span className="text-[10px] text-muted-foreground">
+                                {format(msgDate, "HH:mm")}
+                              </span>
+                            </div>
+                          </div>
                         </div>
                       </div>
                     </React.Fragment>

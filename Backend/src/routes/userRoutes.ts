@@ -4,10 +4,10 @@ import { requireAuth, requireAdmin } from '../middlewares/authMiddleware';
 
 const userRoutes = Router();
 
-userRoutes.use(requireAuth, requireAdmin);
+userRoutes.use(requireAuth);
 
 userRoutes.get('/', listUsers);
-userRoutes.post('/', createUser);
-userRoutes.delete('/:id', deleteUser);
+userRoutes.post('/', requireAdmin, createUser);
+userRoutes.delete('/:id', requireAdmin, deleteUser);
 
 export default userRoutes;
