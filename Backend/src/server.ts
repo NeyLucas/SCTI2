@@ -37,7 +37,18 @@ app.use(morgan('dev'));
 app.use(express.json());
 
 // Servir arquivos estáticos da pasta uploads
-app.use('/uploads', express.static(path.join(__dirname, '../uploads')));
+app.use('/uploads', express.static(path.join(__dirname, '../uploads'), {
+  setHeaders: (res, filePath) => {
+    if (res.req.query.download) {
+      const originalName = res.req.query.filename 
+        ? String(res.req.query.filename) 
+        : (filePath.split(/[/\\]/).pop() || 'download');
+      const encodedName = encodeURIComponent(originalName);
+      // Suporta nomes acentuados com UTF-8
+      res.set('Content-Disposition', `attachment; filename="${encodedName}"; filename*=UTF-8''${encodedName}`);
+    }
+  }
+}));
 
 import noticeRoutes from './routes/noticeRoutes';
 import messageRoutes from './routes/messageRoutes';
