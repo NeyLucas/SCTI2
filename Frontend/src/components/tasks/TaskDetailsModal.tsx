@@ -60,7 +60,7 @@ export default function TaskDetailsModal({ task, open, onOpenChange }: TaskDetai
   const getPriorityBadgeClass = (priority: string) => {
     switch(priority) {
       case 'URGENT': return 'border-red-500/50 bg-red-500/10 text-red-500';
-      case 'HIGH': return 'border-orange-500/50 bg-orange-500/10 text-orange-500';
+      case 'HIGH': return 'border-purple-500/50 bg-purple-500/10 text-purple-600';
       case 'MEDIUM': return 'border-yellow-500/50 bg-yellow-500/10 text-yellow-500';
       case 'LOW': return 'border-blue-500/50 bg-blue-500/10 text-blue-500';
       default: return 'border-border bg-background';

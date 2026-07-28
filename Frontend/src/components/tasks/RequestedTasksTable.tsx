@@ -63,7 +63,7 @@ export default function RequestedTasksTable({ requests, onConfirmTask, onConfirm
   const getPriorityBadge = (priority: string) => {
     switch (priority) {
       case 'URGENT': return <span className="text-red-500 font-medium text-xs">Urgente</span>;
-      case 'HIGH': return <span className="text-orange-500 font-medium text-xs">Alta</span>;
+      case 'HIGH': return <span className="text-purple-600 font-medium text-xs">Alta</span>;
       case 'MEDIUM': return <span className="text-yellow-500 font-medium text-xs">Média</span>;
       case 'LOW': return <span className="text-blue-500 font-medium text-xs">Baixa</span>;
       default: return <span className="text-muted-foreground text-xs">{priority}</span>;

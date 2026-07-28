@@ -44,8 +44,8 @@ export function NoticeBoard() {
 
   const getPriorityColor = (priority: string) => {
     switch(priority) {
-      case 'URGENT': return 'bg-purple-500/10 text-purple-600 border-purple-500/20';
-      case 'HIGH': return 'bg-destructive/10 text-destructive border-destructive/20';
+      case 'URGENT': return 'bg-destructive/10 text-destructive border-destructive/20';
+      case 'HIGH': return 'bg-purple-500/10 text-purple-600 border-purple-500/20';
       case 'MEDIUM': return 'bg-warning/10 text-warning border-warning/20';
       case 'LOW': return 'bg-success/10 text-success border-success/20';
       default: return 'bg-muted text-muted-foreground border-border';
@@ -55,7 +55,7 @@ export function NoticeBoard() {
   const getPriorityLabel = (priority: string) => {
     switch(priority) {
       case 'URGENT': return 'Urgente';
-      case 'HIGH': return 'Importante';
+      case 'HIGH': return 'Alta';
       case 'MEDIUM': return 'Médio';
       case 'LOW': return 'Baixo';
       default: return 'Geral';
