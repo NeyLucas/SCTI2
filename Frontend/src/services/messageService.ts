@@ -13,6 +13,11 @@ export interface Message {
     id: string;
     name: string;
   };
+  attachments?: {
+    id: string;
+    fileUrl: string;
+    fileName: string;
+  }[];
 }
 
 export const messageService = {
@@ -21,8 +26,20 @@ export const messageService = {
     return response.data;
   },
 
-  sendMessage: async (receiverId: string, content: string): Promise<Message> => {
-    const response = await api.post('/messages', { receiverId, content });
+  sendMessage: async (receiverId: string, content: string, files?: File[]): Promise<Message> => {
+    const formData = new FormData();
+    formData.append('receiverId', receiverId);
+    if (content) formData.append('content', content);
+    
+    if (files && files.length > 0) {
+      files.forEach(f => formData.append('files', f));
+    }
+
+    const response = await api.post('/messages', formData, {
+      headers: {
+        'Content-Type': 'multipart/form-data',
+      },
+    });
     return response.data;
   },
 

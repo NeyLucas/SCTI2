@@ -8,7 +8,7 @@ import { getSocket } from '@/lib/socket';
 import { Card, CardHeader, CardTitle, CardContent, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Pin, Send, Search } from 'lucide-react';
+import { Pin, Send, Search, Paperclip, X, FileText, Download } from 'lucide-react';
 import { format } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 
@@ -25,7 +25,9 @@ export function Messages() {
   
   const [selectedUserId, setSelectedUserId] = useState<string | null>(location.state?.userId || null);
   const [messageInput, setMessageInput] = useState('');
+  const [attachments, setAttachments] = useState<File[]>([]);
   const [searchTerm, setSearchTerm] = useState('');
+  const [activeTab, setActiveTab] = useState<'all'|'pinned'>('all');
   const scrollRef = useRef<HTMLDivElement>(null);
 
   const { data: users = [] } = useQuery<User[]>({
@@ -43,10 +45,14 @@ export function Messages() {
   });
 
   const sendMessageMutation = useMutation({
-    mutationFn: (content: string) => messageService.sendMessage(selectedUserId!, content),
+    mutationFn: (data: { content: string, files: File[] }) => messageService.sendMessage(selectedUserId!, data.content, data.files),
     onSuccess: (newMessage) => {
       setMessageInput('');
-      queryClient.setQueryData(['messages', selectedUserId], (old: Message[] = []) => [...old, newMessage]);
+      setAttachments([]);
+      queryClient.setQueryData(['messages', selectedUserId], (old: Message[] = []) => {
+        if (old.some(m => m.id === newMessage.id)) return old;
+        return [...old, newMessage];
+      });
       setTimeout(() => {
         if (scrollRef.current) {
           scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
@@ -113,8 +119,8 @@ export function Messages() {
 
   const handleSend = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!messageInput.trim() || !selectedUserId) return;
-    sendMessageMutation.mutate(messageInput);
+    if ((!messageInput.trim() && attachments.length === 0) || !selectedUserId) return;
+    sendMessageMutation.mutate({ content: messageInput, files: attachments });
   };
 
   const selectedUser = users.find(u => u.id === selectedUserId);
@@ -155,7 +161,7 @@ export function Messages() {
                 <button
                   key={u.id}
                   onClick={() => setSelectedUserId(u.id)}
-                  className={`w-full flex items-center gap-3 p-4 text-left transition-colors hover:bg-muted ${selectedUserId === u.id ? 'bg-primary/10 border-l-4 border-primary' : 'border-l-4 border-transparent'}`}
+                  className={`w-full flex items-center gap-3 p-4 text-left transition-colors hover:bg-muted ${selectedUserId === u.id ? 'bg-primary/10 border-l-4 border-l-primary' : 'border-l-4 border-l-transparent'}`}
                 >
                   <div className="w-10 h-10 rounded-full overflow-hidden bg-muted shrink-0">
                     <img src={`https://api.dicebear.com/7.x/avataaars/svg?seed=${u.name}`} alt={u.name} />
@@ -171,16 +177,32 @@ export function Messages() {
         </Card>
 
         {/* Chat */}
-        <Card className="md:col-span-8 lg:col-span-6 flex flex-col h-[500px] md:h-full min-h-0">
+        <Card className="md:col-span-8 lg:col-span-9 flex flex-col h-[500px] md:h-full min-h-0">
           {selectedUser ? (
             <>
-              <CardHeader className="shrink-0 border-b border-border bg-card flex flex-row items-center gap-4 py-4">
-                <div className="w-10 h-10 rounded-full overflow-hidden bg-muted shrink-0">
-                  <img src={`https://api.dicebear.com/7.x/avataaars/svg?seed=${selectedUser.name}`} alt={selectedUser.name} />
-                </div>
-                <div>
-                  <CardTitle className="text-lg">{selectedUser.name}</CardTitle>
-                  <CardDescription>{selectedUser.role}</CardDescription>
+              <CardHeader className="shrink-0 border-b border-border bg-card flex flex-col py-3 px-4">
+                <div className="flex flex-row items-center gap-4">
+                  <div className="w-10 h-10 rounded-full overflow-hidden bg-muted shrink-0">
+                    <img src={`https://api.dicebear.com/7.x/avataaars/svg?seed=${selectedUser.name}`} alt={selectedUser.name} />
+                  </div>
+                  <div className="flex-1">
+                    <CardTitle className="text-lg">{selectedUser.name}</CardTitle>
+                    <CardDescription>{selectedUser.role}</CardDescription>
+                  </div>
+                  <div className="w-[300px] flex p-1 bg-muted rounded-lg shadow-sm border border-border">
+                    <button 
+                      onClick={() => setActiveTab('all')} 
+                      className={`flex-1 py-1.5 text-sm font-medium rounded-md transition-colors ${activeTab === 'all' ? 'bg-primary/10 text-primary shadow-sm' : 'text-muted-foreground hover:text-foreground'}`}
+                    >
+                      Todos
+                    </button>
+                    <button 
+                      onClick={() => setActiveTab('pinned')} 
+                      className={`flex-1 py-1.5 text-sm font-medium rounded-md transition-colors ${activeTab === 'pinned' ? 'bg-primary/10 text-primary shadow-sm' : 'text-muted-foreground hover:text-foreground'}`}
+                    >
+                      Fixados
+                    </button>
+                  </div>
                 </div>
               </CardHeader>
               <CardContent className="flex-1 overflow-y-auto p-4 flex flex-col gap-4 bg-muted/20" ref={scrollRef}>
@@ -193,7 +215,7 @@ export function Messages() {
                     Nenhum recado com {selectedUser.name}
                   </div>
                 ) : (
-                  messages.map(msg => {
+                  (activeTab === 'all' ? messages : pinnedMessages).map(msg => {
                     const isMine = msg.senderId === currentUser?.id;
                     const pinned = isPinnedByMe(msg);
                     return (
@@ -206,6 +228,24 @@ export function Messages() {
                         <div className={`group relative p-3 rounded-2xl text-sm ${isMine ? 'bg-primary text-primary-foreground rounded-br-sm' : 'bg-card border border-border text-foreground rounded-bl-sm'}`}>
                           {msg.content}
                           
+                          {msg.attachments && msg.attachments.length > 0 && (
+                            <div className="mt-2 flex flex-col gap-1">
+                              {msg.attachments.map(att => (
+                                <a
+                                  key={att.id}
+                                  href={`http://localhost:3000${att.fileUrl}`}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className={`flex items-center gap-2 p-2 rounded-md text-xs transition-colors ${isMine ? 'bg-primary-foreground/10 hover:bg-primary-foreground/20' : 'bg-muted hover:bg-muted/80'}`}
+                                >
+                                  <FileText className="w-3 h-3" />
+                                  <span className="truncate max-w-[150px]">{att.fileName}</span>
+                                  <Download className="w-3 h-3 ml-auto opacity-50" />
+                                </a>
+                              ))}
+                            </div>
+                          )}
+
                           <button 
                             onClick={() => pinMessageMutation.mutate(msg.id)}
                             className={`absolute top-1/2 -translate-y-1/2 p-1.5 rounded-full transition-opacity ${isMine ? '-left-10' : '-right-10'} ${pinned ? 'opacity-100 text-warning bg-warning/10' : 'opacity-0 group-hover:opacity-100 text-muted-foreground hover:bg-muted'}`}
@@ -218,9 +258,41 @@ export function Messages() {
                     );
                   })
                 )}
+                {activeTab === 'pinned' && pinnedMessages.length === 0 && (
+                  <div className="flex-1 flex flex-col items-center justify-center text-muted-foreground text-sm mt-8">
+                    <Pin className="w-8 h-8 mb-2 opacity-20" />
+                    Nenhum recado fixado com este contato.
+                  </div>
+                )}
               </CardContent>
               <div className="shrink-0 p-4 border-t border-border bg-card">
-                <form onSubmit={handleSend} className="flex gap-2">
+                {attachments.length > 0 && (
+                  <div className="flex flex-wrap gap-2 mb-3">
+                    {attachments.map((file, idx) => (
+                      <div key={idx} className="flex items-center gap-1 bg-muted px-2 py-1 rounded-md text-xs">
+                        <FileText className="w-3 h-3" />
+                        <span className="truncate max-w-[100px]">{file.name}</span>
+                        <button type="button" onClick={() => setAttachments(prev => prev.filter((_, i) => i !== idx))} className="text-muted-foreground hover:text-destructive ml-1">
+                          <X className="w-3 h-3" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+                <form onSubmit={handleSend} className="flex gap-2 items-center">
+                  <label className="cursor-pointer p-2 text-muted-foreground hover:text-primary transition-colors bg-muted rounded-md shrink-0">
+                    <input 
+                      type="file" 
+                      multiple 
+                      className="hidden" 
+                      onChange={(e) => {
+                        if (e.target.files) {
+                          setAttachments(prev => [...prev, ...Array.from(e.target.files!)]);
+                        }
+                      }} 
+                    />
+                    <Paperclip className="w-4 h-4" />
+                  </label>
                   <Input 
                     value={messageInput}
                     onChange={(e) => setMessageInput(e.target.value)}
@@ -228,9 +300,8 @@ export function Messages() {
                     className="flex-1"
                     disabled={sendMessageMutation.isPending}
                   />
-                  <Button type="submit" disabled={!messageInput.trim() || sendMessageMutation.isPending}>
-                    <Send className="w-4 h-4 mr-2" />
-                    Enviar
+                  <Button type="submit" size="icon" disabled={(!messageInput.trim() && attachments.length === 0) || sendMessageMutation.isPending}>
+                    <Send className="w-4 h-4" />
                   </Button>
                 </form>
               </div>
@@ -246,57 +317,7 @@ export function Messages() {
           )}
         </Card>
 
-        {/* Mensagens Fixadas */}
-        <Card className="md:col-span-12 lg:col-span-3 flex flex-col h-[400px] md:h-[300px] lg:h-full min-h-0 bg-warning/5 border-warning/20">
-          <CardHeader className="shrink-0 pb-3 border-b border-warning/20">
-            <CardTitle className="text-lg flex items-center gap-2 text-warning-foreground">
-              <Pin className="w-5 h-5 fill-warning text-warning" />
-              Fixados
-            </CardTitle>
-            <CardDescription className="text-xs text-warning-foreground/80">
-              Recados aqui não serão apagados automaticamente.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="p-0 flex-1 overflow-y-auto">
-            <div className="divide-y divide-warning/10">
-              {!selectedUser ? (
-                <div className="p-6 text-center text-sm text-warning-foreground/70">
-                  Selecione um contato para ver os recados fixados.
-                </div>
-              ) : pinnedMessages.length === 0 ? (
-                <div className="p-6 text-center text-sm text-warning-foreground/70">
-                  Nenhum recado fixado com este contato.
-                </div>
-              ) : (
-                pinnedMessages.map(msg => {
-                  const isMine = msg.senderId === currentUser?.id;
-                  return (
-                    <div key={msg.id} className="p-4 hover:bg-warning/10 transition-colors group relative">
-                      <div className="flex justify-between items-start mb-1">
-                        <span className="text-xs font-semibold text-warning-foreground">
-                          {isMine ? 'Você enviou:' : `${selectedUser.name} enviou:`}
-                        </span>
-                        <span className="text-[10px] text-warning-foreground/70">
-                          {format(new Date(msg.createdAt), "dd/MM", { locale: ptBR })}
-                        </span>
-                      </div>
-                      <p className="text-sm text-warning-foreground/90 line-clamp-3">
-                        {msg.content}
-                      </p>
-                      <button 
-                        onClick={() => pinMessageMutation.mutate(msg.id)}
-                        className="absolute right-2 bottom-2 opacity-0 group-hover:opacity-100 p-1 rounded-md hover:bg-warning/20 text-warning transition-all text-xs flex items-center gap-1"
-                      >
-                        <Pin className="w-3 h-3" />
-                        Desfixar
-                      </button>
-                    </div>
-                  );
-                })
-              )}
-            </div>
-          </CardContent>
-        </Card>
+
 
       </div>
     </div>

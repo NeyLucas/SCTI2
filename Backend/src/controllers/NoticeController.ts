@@ -103,7 +103,7 @@ export class NoticeController {
 
   async updateNotice(req: AuthRequest, res: Response) {
     try {
-      const { id } = req.params;
+      const id = req.params.id as string;
       const { title, content, priority, expiresAt } = req.body;
       const files = req.files as Express.Multer.File[];
 
@@ -172,7 +172,7 @@ export class NoticeController {
 
   async pinNotice(req: AuthRequest, res: Response) {
     try {
-      const { id } = req.params;
+      const id = req.params.id as string;
       const { pinned } = req.body; // boolean
 
       const notice = await prisma.notice.findUnique({ where: { id } });
@@ -201,7 +201,7 @@ export class NoticeController {
 
   async deleteNotice(req: AuthRequest, res: Response) {
     try {
-      const { id } = req.params;
+      const { id } = req.params as { id: string };
       
       const notice = await prisma.notice.findUnique({ where: { id } });
       if (!notice) return res.status(404).json({ error: 'Aviso não encontrado' });

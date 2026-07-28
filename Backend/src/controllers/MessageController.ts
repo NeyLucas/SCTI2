@@ -23,7 +23,8 @@ export class MessageController {
         },
         orderBy: { createdAt: 'asc' },
         include: {
-          sender: { select: { id: true, name: true } }
+          sender: { select: { id: true, name: true } },
+          attachments: true
         }
       });
 
@@ -38,18 +39,28 @@ export class MessageController {
     try {
       const senderId = req.user?.userId;
       const { receiverId, content } = req.body;
+      const files = req.files as Express.Multer.File[];
 
       if (!senderId) return res.status(401).json({ error: 'Não autorizado' });
-      if (!receiverId || !content) return res.status(400).json({ error: 'Dados inválidos' });
+      if (!receiverId || (!content && (!files || files.length === 0))) return res.status(400).json({ error: 'Dados inválidos' });
+
+      const attachmentsData = files?.map(f => ({
+        fileUrl: `/uploads/${f.filename}`,
+        fileName: f.originalname
+      })) || [];
 
       const message = await prisma.message.create({
         data: {
-          content,
+          content: content || '',
           senderId,
-          receiverId
+          receiverId,
+          attachments: {
+            create: attachmentsData
+          }
         },
         include: {
-          sender: { select: { id: true, name: true } }
+          sender: { select: { id: true, name: true } },
+          attachments: true
         }
       });
 
@@ -92,7 +103,8 @@ export class MessageController {
         where: { id },
         data: dataToUpdate,
         include: {
-          sender: { select: { id: true, name: true } }
+          sender: { select: { id: true, name: true } },
+          attachments: true
         }
       });
 
