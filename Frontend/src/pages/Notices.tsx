@@ -103,6 +103,11 @@ export function Notices() {
     if (fileInputRef.current) fileInputRef.current.value = '';
   };
 
+  const toLocalISOString = (date: Date) => {
+    const tzOffset = date.getTimezoneOffset() * 60000;
+    return new Date(date.getTime() - tzOffset).toISOString().slice(0, 16);
+  };
+
   const handleOpenDialog = (notice?: Notice) => {
     if (notice) {
       setEditNoticeId(notice.id);
@@ -111,7 +116,7 @@ export function Notices() {
       setPriority(notice.priority);
       // Determine expiration
       setExpirationPreset('custom');
-      setCustomDate(notice.expiresAt.substring(0, 16));
+      setCustomDate(toLocalISOString(new Date(notice.expiresAt)));
       setFiles([]);
       setExistingAttachments(notice.attachments || []);
     } else {
@@ -344,7 +349,7 @@ export function Notices() {
                       type="datetime-local" 
                       value={customDate} 
                       onChange={e => setCustomDate(e.target.value)} 
-                      min={new Date().toISOString().slice(0, 16)}
+                      min={toLocalISOString(new Date())}
                       required 
                     />
                   </div>
