@@ -9,6 +9,7 @@ import { Card, CardHeader, CardTitle, CardContent, CardDescription } from '@/com
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
+import { htmlToFormattedText } from '@/lib/pasteHtmlToText';
 import { Pin, Send, Search, Paperclip, X, FileText, Download } from 'lucide-react';
 import { format } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
@@ -324,6 +325,26 @@ export function Messages() {
                     ref={textareaRef}
                     placeholder="Escreva uma mensagem..."
                     value={messageInput}
+                    onPaste={(e) => {
+                      const html = e.clipboardData.getData('text/html');
+                      if (html) {
+                        e.preventDefault();
+                        const formattedText = htmlToFormattedText(html);
+                        
+                        const target = e.target as HTMLTextAreaElement;
+                        const start = target.selectionStart;
+                        const end = target.selectionEnd;
+                        const newValue = messageInput.substring(0, start) + formattedText + messageInput.substring(end);
+                        
+                        setMessageInput(newValue);
+                        
+                        setTimeout(() => {
+                          target.selectionStart = target.selectionEnd = start + formattedText.length;
+                          target.style.height = 'auto';
+                          target.style.height = `${target.scrollHeight}px`;
+                        }, 0);
+                      }
+                    }}
                     onChange={(e) => {
                       setMessageInput(e.target.value);
                       e.target.style.height = 'auto';
