@@ -20,12 +20,21 @@ export function AudioPlayer({ src, fileName = "audio" }: AudioPlayerProps) {
     if (!audio) return;
 
     const setAudioData = () => {
-      setDuration(audio.duration);
+      if (audio.duration === Infinity) {
+        // Known bug in Chrome for MediaRecorder webm: duration is Infinity
+        // A common workaround is to set currentTime to a huge number, let it seek, then back to 0.
+        // But for UI, if duration is Infinity, we might not know it until we play it.
+        // Let's at least avoid NaN.
+      }
+      setDuration(audio.duration === Infinity ? 0 : audio.duration);
     };
 
     const setAudioTime = () => {
       setCurrentTime(audio.currentTime);
-      setProgress((audio.currentTime / audio.duration) * 100);
+      const d = audio.duration === Infinity ? (audio.buffered.length > 0 ? audio.buffered.end(0) : 0) : audio.duration;
+      if (d > 0) {
+        setProgress((audio.currentTime / d) * 100);
+      }
     };
 
     const handleEnded = () => {
@@ -34,12 +43,22 @@ export function AudioPlayer({ src, fileName = "audio" }: AudioPlayerProps) {
       setCurrentTime(0);
     };
 
+    // Use multiple events to ensure we catch metadata
     audio.addEventListener('loadedmetadata', setAudioData);
+    audio.addEventListener('durationchange', setAudioData);
+    audio.addEventListener('canplay', setAudioData);
     audio.addEventListener('timeupdate', setAudioTime);
     audio.addEventListener('ended', handleEnded);
 
+    // Initial check in case it's already loaded
+    if (audio.readyState >= 1) {
+      setAudioData();
+    }
+
     return () => {
       audio.removeEventListener('loadedmetadata', setAudioData);
+      audio.removeEventListener('durationchange', setAudioData);
+      audio.removeEventListener('canplay', setAudioData);
       audio.removeEventListener('timeupdate', setAudioTime);
       audio.removeEventListener('ended', handleEnded);
     };
@@ -61,7 +80,8 @@ export function AudioPlayer({ src, fileName = "audio" }: AudioPlayerProps) {
     const audio = audioRef.current;
     if (!audio) return;
 
-    const seekTime = (Number(e.target.value) / 100) * duration;
+    const d = duration === Infinity ? (audio.buffered.length > 0 ? audio.buffered.end(0) : 1) : duration;
+    const seekTime = (Number(e.target.value) / 100) * d;
     audio.currentTime = seekTime;
     setProgress(Number(e.target.value));
   };
@@ -74,7 +94,7 @@ export function AudioPlayer({ src, fileName = "audio" }: AudioPlayerProps) {
   };
 
   return (
-    <div className="flex items-center gap-3 bg-muted/50 p-2 rounded-xl w-64 max-w-full">
+    <div className="flex items-center gap-3 bg-card border border-border p-2 rounded-xl w-64 max-w-full shadow-sm">
       <audio ref={audioRef} src={src} preload="metadata" />
       
       <Button 
