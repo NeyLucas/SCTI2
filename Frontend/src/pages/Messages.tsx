@@ -8,6 +8,7 @@ import { getSocket } from '@/lib/socket';
 import { Card, CardHeader, CardTitle, CardContent, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
 import { Pin, Send, Search, Paperclip, X, FileText, Download } from 'lucide-react';
 import { format } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
@@ -29,6 +30,7 @@ export function Messages() {
   const [searchTerm, setSearchTerm] = useState('');
   const [activeTab, setActiveTab] = useState<'all'|'pinned'>('all');
   const scrollRef = useRef<HTMLDivElement>(null);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
 
   const { data: users = [] } = useQuery<User[]>({
     queryKey: ['users'],
@@ -49,6 +51,9 @@ export function Messages() {
     onSuccess: (newMessage) => {
       setMessageInput('');
       setAttachments([]);
+      if (textareaRef.current) {
+        textareaRef.current.style.height = 'auto';
+      }
       queryClient.setQueryData(['messages', selectedUserId], (old: Message[] = []) => {
         if (old.some(m => m.id === newMessage.id)) return old;
         return [...old, newMessage];
@@ -237,7 +242,7 @@ export function Messages() {
                           </div>
                         )}
                         <div className={`flex flex-col max-w-[80%] group ${isMine ? 'self-end items-end' : 'self-start items-start'} ${isFirstInGroup ? 'mt-2' : ''}`}>
-                          <div className={`group relative p-3 rounded-2xl text-sm ${isMine ? 'bg-primary text-primary-foreground rounded-br-sm' : 'bg-card border border-border text-foreground rounded-bl-sm'}`}>
+                          <div className={`group relative p-3 rounded-2xl text-sm whitespace-pre-wrap ${isMine ? 'bg-primary text-primary-foreground rounded-br-sm' : 'bg-card border border-border text-foreground rounded-bl-sm'}`}>
                             {msg.content}
                           
                           {msg.attachments && msg.attachments.length > 0 && (
@@ -315,11 +320,23 @@ export function Messages() {
                     />
                     <Paperclip className="w-4 h-4" />
                   </label>
-                  <Input 
+                  <Textarea
+                    ref={textareaRef}
+                    placeholder="Escreva uma mensagem..."
                     value={messageInput}
-                    onChange={(e) => setMessageInput(e.target.value)}
-                    placeholder="Digite seu recado..."
-                    className="flex-1"
+                    onChange={(e) => {
+                      setMessageInput(e.target.value);
+                      e.target.style.height = 'auto';
+                      e.target.style.height = `${e.target.scrollHeight}px`;
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' && !e.shiftKey) {
+                        e.preventDefault();
+                        handleSend(e);
+                      }
+                    }}
+                    className="flex-1 resize-none min-h-[44px] max-h-32 scrollbar-none py-2.5"
+                    rows={1}
                     disabled={sendMessageMutation.isPending}
                   />
                   <Button type="submit" size="icon" disabled={(!messageInput.trim() && attachments.length === 0) || sendMessageMutation.isPending}>
