@@ -139,7 +139,7 @@ export function AudioPlayer({ src, fileName = "audio" }: AudioPlayerProps) {
 
       {fileName && (
         <a 
-          href={`${src}?download=1`} 
+          href={`${src}?download=1&filename=${encodeURIComponent(fileName || 'audio.webm')}`} 
           className="p-2 rounded-full transition-colors shrink-0 text-primary-foreground/80 hover:text-primary-foreground hover:bg-primary-foreground/20 cursor-pointer"
           title="Baixar áudio"
         >

@@ -391,7 +391,7 @@ export function Messages() {
                                           )}
                                         </div>
                                         <div className="absolute bottom-4 right-4 flex gap-2">
-                                          <a href={`${url}?download=1`} target="_blank" rel="noopener noreferrer" className="bg-background/80 hover:bg-background p-2 rounded-full text-foreground shadow-sm transition-colors backdrop-blur-sm">
+                                          <a href={`${url}?download=1&filename=${encodeURIComponent(att.fileName)}`} target="_blank" rel="noopener noreferrer" className="bg-background/80 hover:bg-background p-2 rounded-full text-foreground shadow-sm transition-colors backdrop-blur-sm">
                                             <Download className="w-5 h-5" />
                                           </a>
                                         </div>
@@ -410,7 +410,7 @@ export function Messages() {
                                     <a href={url} target="_blank" rel="noopener noreferrer" className="text-sm hover:underline flex-1 truncate font-medium">
                                       {att.fileName}
                                     </a>
-                                    <a href={`${url}?download=1`} target="_blank" rel="noopener noreferrer" className="p-1 text-muted-foreground hover:text-foreground shrink-0 transition-colors">
+                                    <a href={`${url}?download=1&filename=${encodeURIComponent(att.fileName)}`} target="_blank" rel="noopener noreferrer" className="p-1 text-muted-foreground hover:text-foreground shrink-0 transition-colors">
                                       <Download className="w-4 h-4" />
                                     </a>
                                   </div>
