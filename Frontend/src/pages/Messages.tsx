@@ -454,8 +454,8 @@ export function Messages() {
                 <div className="p-4 bg-muted/30 border-t border-border flex gap-4 overflow-x-auto">
                   {attachments.map((file, i) => {
                     const isImg = file.type.startsWith('image/');
-                    const isVid = file.type.startsWith('video/') || file.name.endsWith('.webm');
                     const isAud = file.type.startsWith('audio/') || file.name.startsWith('Audio_');
+                    const isVid = !isAud && (file.type.startsWith('video/') || file.name.endsWith('.webm'));
                     const previewUrl = (isImg || isVid) ? URL.createObjectURL(file) : null;
                     
                     return (
