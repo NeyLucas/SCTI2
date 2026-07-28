@@ -81,25 +81,6 @@ export function AudioPlayer({ src, fileName = "audio" }: AudioPlayerProps) {
     }
   };
 
-  const handleDownload = async (e: React.MouseEvent<HTMLAnchorElement>) => {
-    e.preventDefault();
-    try {
-      const response = await fetch(src);
-      const blob = await response.blob();
-      const blobUrl = window.URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = blobUrl;
-      a.download = fileName || 'audio.webm';
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      window.URL.revokeObjectURL(blobUrl);
-    } catch (err) {
-      console.error('Failed to download', err);
-      window.open(src, '_blank');
-    }
-  };
-
   const handleSeek = (e: React.ChangeEvent<HTMLInputElement>) => {
     const audio = audioRef.current;
     if (!audio) return;
@@ -158,8 +139,7 @@ export function AudioPlayer({ src, fileName = "audio" }: AudioPlayerProps) {
 
       {fileName && (
         <a 
-          href={src} 
-          onClick={handleDownload}
+          href={`${src}?download=1`} 
           className="p-2 rounded-full transition-colors shrink-0 text-primary-foreground/80 hover:text-primary-foreground hover:bg-primary-foreground/20 cursor-pointer"
           title="Baixar áudio"
         >
