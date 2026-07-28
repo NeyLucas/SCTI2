@@ -1,34 +1,67 @@
 import { api } from '@/lib/api';
 
+export interface NoticeAttachment {
+  id: string;
+  noticeId: string;
+  fileUrl: string;
+  fileName: string;
+  createdAt: string;
+}
+
 export interface Notice {
   id: string;
   title: string;
   content: string;
-  priority: 'LOW' | 'MEDIUM' | 'HIGH';
-  active: boolean;
+  priority: 'LOW' | 'MEDIUM' | 'HIGH' | 'URGENT';
+  pinned: boolean;
   authorId: string;
   createdAt: string;
   updatedAt: string;
+  expiresAt: string;
+  historyExpiresAt: string;
   author: {
     id: string;
     name: string;
     role: string;
   };
+  attachments?: NoticeAttachment[];
 }
 
 export const noticeService = {
-  getNotices: async (activeOnly: boolean = false): Promise<Notice[]> => {
-    const response = await api.get(`/notices${activeOnly ? '?active=true' : ''}`);
+  getNotices: async (): Promise<Notice[]> => {
+    const response = await api.get('/notices');
     return response.data;
   },
 
-  createNotice: async (data: Partial<Notice>): Promise<Notice> => {
-    const response = await api.post('/notices', data);
+  getHistory: async (): Promise<Notice[]> => {
+    const response = await api.get('/notices/history');
     return response.data;
   },
 
-  updateNotice: async (id: string, data: Partial<Notice>): Promise<Notice> => {
-    const response = await api.put(`/notices/${id}`, data);
+  createNotice: async (data: FormData): Promise<Notice> => {
+    const response = await api.post('/notices', data, {
+      headers: {
+        'Content-Type': 'multipart/form-data',
+      },
+    });
     return response.data;
+  },
+
+  updateNotice: async (id: string, data: FormData): Promise<Notice> => {
+    const response = await api.put(`/notices/${id}`, data, {
+      headers: {
+        'Content-Type': 'multipart/form-data',
+      },
+    });
+    return response.data;
+  },
+
+  pinNotice: async (id: string, pinned: boolean): Promise<Notice> => {
+    const response = await api.patch(`/notices/${id}/pin`, { pinned });
+    return response.data;
+  },
+
+  deleteNotice: async (id: string): Promise<void> => {
+    await api.delete(`/notices/${id}`);
   }
 };

@@ -1,50 +1,46 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { noticeService, Notice } from '@/services/noticeService';
+import { noticeService, Notice, NoticeAttachment } from '@/services/noticeService';
 import { useAuth } from '@/store/useAuth';
 import { getSocket } from '@/lib/socket';
-import { Card, CardHeader, CardTitle, CardContent, CardDescription } from '@/components/ui/card';
+import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Badge } from '@/components/ui/badge';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Plus, Bell, Calendar, User as UserIcon } from 'lucide-react';
-import { format } from 'date-fns';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Plus, Bell, Calendar, User as UserIcon, Pin, Paperclip, Trash2, Edit3, Download, History, X } from 'lucide-react';
+import { format, addDays } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 
 export function Notices() {
   const { user } = useAuth();
   const queryClient = useQueryClient();
   const [isDialogOpen, setIsDialogOpen] = useState(false);
+  const [editNoticeId, setEditNoticeId] = useState<string | null>(null);
+  const [selectedNotice, setSelectedNotice] = useState<Notice | null>(null);
   
+  // Form State
   const [title, setTitle] = useState('');
   const [content, setContent] = useState('');
-  const [priority, setPriority] = useState<'LOW'|'MEDIUM'|'HIGH'>('MEDIUM');
+  const [priority, setPriority] = useState<'LOW'|'MEDIUM'|'HIGH'|'URGENT'>('MEDIUM');
+  const [expirationPreset, setExpirationPreset] = useState<string>('1'); // '1', '2', '3', 'custom'
+  const [customDate, setCustomDate] = useState<string>('');
+  const [files, setFiles] = useState<File[]>([]);
+  const [existingAttachments, setExistingAttachments] = useState<NoticeAttachment[]>([]);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const { data: notices = [], isLoading } = useQuery<Notice[]>({
-    queryKey: ['notices', 'all'],
-    queryFn: () => noticeService.getNotices(false)
+    queryKey: ['notices'],
+    queryFn: () => noticeService.getNotices()
   });
 
-  const createNoticeMutation = useMutation({
-    mutationFn: (data: Partial<Notice>) => noticeService.createNotice(data),
-    onSuccess: () => {
-      setIsDialogOpen(false);
-      queryClient.invalidateQueries({ queryKey: ['notices'] });
-      setTitle('');
-      setContent('');
-      setPriority('MEDIUM');
-    }
-  });
-
-  const toggleActiveMutation = useMutation({
-    mutationFn: ({ id, active }: { id: string, active: boolean }) => noticeService.updateNotice(id, { active }),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['notices'] });
-    }
+  const { data: history = [], isLoading: isLoadingHistory } = useQuery<Notice[]>({
+    queryKey: ['notices', 'history'],
+    queryFn: () => noticeService.getHistory()
   });
 
   useEffect(() => {
@@ -54,30 +50,225 @@ export function Notices() {
     socket.on('newNotice', () => {
       queryClient.invalidateQueries({ queryKey: ['notices'] });
     });
-    socket.on('noticeUpdated', () => {
+    socket.on('noticeUpdated', (updatedNotice) => {
       queryClient.invalidateQueries({ queryKey: ['notices'] });
+      setSelectedNotice(prev => prev?.id === updatedNotice.id ? updatedNotice : prev);
+    });
+    socket.on('noticeDeleted', (data) => {
+      queryClient.invalidateQueries({ queryKey: ['notices'] });
+      queryClient.invalidateQueries({ queryKey: ['notices', 'history'] });
+      setSelectedNotice(prev => prev?.id === data.id ? null : prev);
     });
 
     return () => {
       socket.off('newNotice');
       socket.off('noticeUpdated');
+      socket.off('noticeDeleted');
     };
   }, [queryClient]);
 
-  const handleCreate = (e: React.FormEvent) => {
+  const createMutation = useMutation({
+    mutationFn: (data: FormData) => noticeService.createNotice(data),
+    onSuccess: () => {
+      resetForm();
+      setIsDialogOpen(false);
+    }
+  });
+
+  const updateMutation = useMutation({
+    mutationFn: ({ id, data }: { id: string, data: FormData }) => noticeService.updateNotice(id, data),
+    onSuccess: () => {
+      resetForm();
+      setIsDialogOpen(false);
+    }
+  });
+
+  const pinMutation = useMutation({
+    mutationFn: ({ id, pinned }: { id: string, pinned: boolean }) => noticeService.pinNotice(id, pinned),
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: (id: string) => noticeService.deleteNotice(id),
+  });
+
+  const resetForm = () => {
+    setTitle('');
+    setContent('');
+    setPriority('MEDIUM');
+    setExpirationPreset('1');
+    setCustomDate('');
+    setFiles([]);
+    setExistingAttachments([]);
+    setEditNoticeId(null);
+    if (fileInputRef.current) fileInputRef.current.value = '';
+  };
+
+  const handleOpenDialog = (notice?: Notice) => {
+    if (notice) {
+      setEditNoticeId(notice.id);
+      setTitle(notice.title);
+      setContent(notice.content);
+      setPriority(notice.priority);
+      // Determine expiration
+      setExpirationPreset('custom');
+      setCustomDate(notice.expiresAt.substring(0, 16));
+      setFiles([]);
+      setExistingAttachments(notice.attachments || []);
+    } else {
+      resetForm();
+    }
+    setIsDialogOpen(true);
+  };
+
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (e.target.files) {
+      const selectedFiles = Array.from(e.target.files) as File[];
+      const validFiles = selectedFiles.filter(f => f.size <= 5 * 1024 * 1024); // 5MB Limit
+      if (validFiles.length < selectedFiles.length) {
+        alert("Alguns arquivos foram ignorados pois excedem o limite de 5MB.");
+      }
+      setFiles(prev => [...prev, ...validFiles]);
+    }
+  };
+
+  const handleRemoveFile = (index: number) => {
+    setFiles(prev => prev.filter((_, i) => i !== index));
+  };
+
+  const handleRemoveExistingFile = (index: number) => {
+    setExistingAttachments(prev => prev.filter((_, i) => i !== index));
+  };
+
+  const onSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!title || !content) return;
-    createNoticeMutation.mutate({ title, content, priority, active: true });
+
+    let finalExpirationDate = new Date();
+    if (expirationPreset === 'custom' && customDate) {
+      finalExpirationDate = new Date(customDate);
+    } else {
+      const days = parseInt(expirationPreset);
+      finalExpirationDate = addDays(new Date(), isNaN(days) ? 1 : days);
+    }
+
+    const formData = new FormData();
+    formData.append('title', title);
+    formData.append('content', content);
+    formData.append('priority', priority);
+    formData.append('expiresAt', finalExpirationDate.toISOString());
+    
+    files.forEach(f => {
+      formData.append('files', f);
+    });
+
+    if (editNoticeId) {
+      // Pass retained attachment IDs to the backend
+      const retainedIds = existingAttachments.map(att => att.id);
+      formData.append('retainedAttachments', JSON.stringify(retainedIds));
+      updateMutation.mutate({ id: editNoticeId, data: formData });
+    } else {
+      createMutation.mutate(formData);
+    }
   };
 
   const getPriorityColor = (p: string) => {
     switch(p) {
+      case 'URGENT': return 'bg-purple-500/10 text-purple-600 border-purple-500/20';
       case 'HIGH': return 'bg-destructive/10 text-destructive border-destructive/20';
       case 'MEDIUM': return 'bg-warning/10 text-warning border-warning/20';
       case 'LOW': return 'bg-success/10 text-success border-success/20';
       default: return 'bg-muted text-muted-foreground border-border';
     }
   };
+
+  const getPriorityLabel = (p: string) => {
+    switch(p) {
+      case 'URGENT': return 'Urgente';
+      case 'HIGH': return 'Importante';
+      case 'MEDIUM': return 'Médio';
+      case 'LOW': return 'Baixo';
+      default: return 'Geral';
+    }
+  };
+
+  const canEdit = (notice: Notice) => {
+    return user?.role === 'ADMIN' || notice.authorId === user?.id;
+  };
+
+  const renderNoticeCard = (notice: Notice, isHistory = false) => (
+    <Card 
+      key={notice.id} 
+      className={`flex flex-col relative overflow-hidden transition-all hover:shadow-md cursor-pointer ${notice.pinned ? 'bg-primary/5 ring-1 ring-primary/20' : ''}`}
+      onClick={() => setSelectedNotice(notice)}
+    >
+      <div className={`absolute top-0 left-0 w-1 h-full ${notice.priority === 'URGENT' ? 'bg-purple-500' : notice.priority === 'HIGH' ? 'bg-destructive' : notice.priority === 'MEDIUM' ? 'bg-warning' : 'bg-success'}`} />
+      
+      <CardHeader className="pb-3 relative z-10">
+        <div className="flex justify-between items-start gap-4 mb-2">
+          <div className="flex flex-wrap gap-2 items-center">
+            {notice.pinned && (
+              <Badge variant="default" className="px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-primary flex gap-1">
+                <Pin className="w-3 h-3" /> Fixado
+              </Badge>
+            )}
+            <Badge variant="outline" className={`${getPriorityColor(notice.priority)} px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider border`}>
+              {getPriorityLabel(notice.priority)}
+            </Badge>
+            {isHistory && (
+              <Badge variant="secondary" className="px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider">
+                Expirado
+              </Badge>
+            )}
+            {notice.attachments && notice.attachments.length > 0 && (
+              <Badge variant="outline" className="px-1.5 py-0.5 rounded text-[10px] bg-background text-muted-foreground flex items-center gap-1 border-border">
+                <Paperclip className="w-3 h-3" />
+                {notice.attachments.length}
+              </Badge>
+            )}
+          </div>
+          
+          <div className="flex gap-1" onClick={e => e.stopPropagation()}>
+            {canEdit(notice) && !isHistory && (
+              <>
+                <Button variant="ghost" size="icon" className={`h-7 w-7 ${notice.pinned ? 'text-primary' : 'text-muted-foreground'}`} onClick={() => pinMutation.mutate({ id: notice.id, pinned: !notice.pinned })} title={notice.pinned ? "Desfixar" : "Fixar"}>
+                  <Pin className={`w-4 h-4 ${notice.pinned ? 'fill-primary' : ''}`} />
+                </Button>
+                <Button variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground" onClick={() => handleOpenDialog(notice)}>
+                  <Edit3 className="w-4 h-4" />
+                </Button>
+              </>
+            )}
+            {canEdit(notice) && (
+              <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive hover:bg-destructive/10" onClick={() => { if(confirm('Excluir aviso permanentemente?')) deleteMutation.mutate(notice.id); }}>
+                <Trash2 className="w-4 h-4" />
+              </Button>
+            )}
+          </div>
+        </div>
+        <CardTitle className="text-lg leading-tight line-clamp-2">{notice.title}</CardTitle>
+      </CardHeader>
+      
+      <CardContent className="flex-1 flex flex-col relative z-10">
+        <p className="text-sm text-muted-foreground mb-4 flex-1 whitespace-pre-wrap line-clamp-3">{notice.content}</p>
+        
+        <div className="flex flex-col gap-2 pt-4 border-t border-border mt-auto">
+          <div className="flex items-center gap-2 text-xs text-muted-foreground font-medium">
+            <UserIcon className="w-3.5 h-3.5" />
+            {notice.author.name}
+          </div>
+          <div className="flex items-center justify-between text-xs text-muted-foreground">
+            <span className="flex items-center gap-1.5">
+              <Calendar className="w-3.5 h-3.5" />
+              {format(new Date(notice.createdAt), "dd 'de' MMM, yyyy", { locale: ptBR })}
+            </span>
+            <span className="text-[10px]">
+              Expira: {format(new Date(notice.expiresAt), "dd/MM HH:mm")}
+            </span>
+          </div>
+        </div>
+      </CardContent>
+    </Card>
+  );
 
   return (
     <div className="space-y-6 animate-in fade-in duration-500">
@@ -90,103 +281,254 @@ export function Notices() {
           <p className="text-muted-foreground mt-2">Comunicados gerais da infraestrutura de TI.</p>
         </div>
         
-        {/* Only admins/supervisors might want to create notices */}
-        <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
-          <DialogTrigger asChild>
-            <Button>
-              <Plus className="w-4 h-4 mr-2" />
-              Novo Aviso
-            </Button>
-          </DialogTrigger>
-          <DialogContent>
-            <DialogHeader>
-              <DialogTitle>Criar Novo Aviso</DialogTitle>
-            </DialogHeader>
-            <form onSubmit={handleCreate} className="space-y-4 pt-4">
-              <div className="space-y-2">
-                <Label htmlFor="title">Título</Label>
-                <Input id="title" value={title} onChange={e => setTitle(e.target.value)} required />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="content">Conteúdo</Label>
-                <Textarea id="content" rows={4} value={content} onChange={e => setContent(e.target.value)} required />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="priority">Prioridade</Label>
-                <Select value={priority} onValueChange={(v: any) => setPriority(v)}>
-                  <SelectTrigger>
-                    <SelectValue placeholder="Selecione a prioridade" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="LOW">Baixa</SelectItem>
-                    <SelectItem value="MEDIUM">Média</SelectItem>
-                    <SelectItem value="HIGH">Alta</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-              <Button type="submit" className="w-full" disabled={createNoticeMutation.isPending}>
-                Publicar Aviso
+        {(user?.role === 'ADMIN' || user?.role === 'SUPERVISOR') && (
+          <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
+            <DialogTrigger asChild>
+              <Button onClick={() => handleOpenDialog()}>
+                <Plus className="w-4 h-4 mr-2" />
+                Novo Aviso
               </Button>
-            </form>
-          </DialogContent>
-        </Dialog>
-      </div>
+            </DialogTrigger>
+            <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+              <DialogHeader>
+                <DialogTitle>{editNoticeId ? 'Editar Aviso' : 'Criar Novo Aviso'}</DialogTitle>
+              </DialogHeader>
+              <form onSubmit={onSubmit} className="space-y-4 pt-4">
+                <div className="space-y-2">
+                  <Label htmlFor="title">Título</Label>
+                  <Input id="title" value={title} onChange={e => setTitle(e.target.value)} required />
+                </div>
+                
+                <div className="space-y-2">
+                  <Label htmlFor="content">Conteúdo</Label>
+                  <Textarea id="content" rows={4} value={content} onChange={e => setContent(e.target.value)} required />
+                </div>
+                
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <Label>Prioridade</Label>
+                    <Select value={priority} onValueChange={(v: any) => setPriority(v)}>
+                      <SelectTrigger>
+                        <SelectValue placeholder="Selecione a prioridade" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="LOW">Baixa</SelectItem>
+                        <SelectItem value="MEDIUM">Média</SelectItem>
+                        <SelectItem value="HIGH">Importante</SelectItem>
+                        <SelectItem value="URGENT">Urgente</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-        {isLoading ? (
-          <div className="col-span-full flex items-center justify-center p-12">
-            <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
-          </div>
-        ) : notices.length === 0 ? (
-          <div className="col-span-full flex flex-col items-center justify-center text-muted-foreground p-12 text-center bg-card rounded-lg border border-border">
-            <Bell className="w-12 h-12 mb-4 opacity-20" />
-            <h3 className="font-medium text-lg text-foreground mb-1">Nenhum aviso encontrado</h3>
-            <p className="text-sm">O mural está vazio no momento.</p>
-          </div>
-        ) : (
-          notices.map(notice => (
-            <Card key={notice.id} className={`flex flex-col relative overflow-hidden transition-all hover:shadow-md ${!notice.active ? 'opacity-70 grayscale-[0.5]' : ''}`}>
-              <div className={`absolute top-0 left-0 w-1 h-full ${notice.priority === 'HIGH' ? 'bg-destructive' : notice.priority === 'MEDIUM' ? 'bg-warning' : 'bg-success'}`} />
-              <CardHeader className="pb-3 relative z-10">
-                <div className="flex justify-between items-start gap-4 mb-2">
-                  <Badge variant="outline" className={`${getPriorityColor(notice.priority)} px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider border`}>
-                    {notice.priority === 'HIGH' ? 'Importante' : notice.priority === 'MEDIUM' ? 'Médio' : 'Baixo'}
-                  </Badge>
-                  {!notice.active && (
-                    <Badge variant="secondary" className="text-[10px]">Inativo</Badge>
+                  <div className="space-y-2">
+                    <Label>Duração do Aviso (Mural)</Label>
+                    <Select value={expirationPreset} onValueChange={setExpirationPreset}>
+                      <SelectTrigger>
+                        <SelectValue placeholder="Selecione o tempo" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="1">1 Dia</SelectItem>
+                        <SelectItem value="2">2 Dias</SelectItem>
+                        <SelectItem value="3">3 Dias</SelectItem>
+                        <SelectItem value="custom">Personalizado</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </div>
+
+                {expirationPreset === 'custom' && (
+                  <div className="space-y-2 animate-in fade-in slide-in-from-top-2">
+                    <Label htmlFor="customDate">Data e Hora de Expiração</Label>
+                    <Input 
+                      id="customDate" 
+                      type="datetime-local" 
+                      value={customDate} 
+                      onChange={e => setCustomDate(e.target.value)} 
+                      min={new Date().toISOString().slice(0, 16)}
+                      required 
+                    />
+                  </div>
+                )}
+
+                <div className="space-y-2 pt-2 border-t border-border">
+                  <Label>Anexos (Máx 5MB por arquivo)</Label>
+                  <div className="flex items-center gap-2">
+                    <Button type="button" variant="outline" onClick={() => fileInputRef.current?.click()} className="w-full">
+                      <Paperclip className="w-4 h-4 mr-2" />
+                      Selecionar Arquivos
+                    </Button>
+                    <input 
+                      type="file" 
+                      multiple 
+                      className="hidden" 
+                      ref={fileInputRef} 
+                      onChange={handleFileChange}
+                    />
+                  </div>
+                  
+                  {(files.length > 0 || existingAttachments.length > 0) && (
+                    <div className="mt-3 flex flex-col gap-2">
+                      {existingAttachments.map((file, i) => (
+                        <div key={file.id} className="flex items-center justify-between p-2.5 rounded-md bg-muted/30 border border-border text-sm">
+                          <div className="flex items-center gap-2 truncate pr-4">
+                            <Paperclip className="w-4 h-4 text-muted-foreground shrink-0"/>
+                            <span className="truncate text-foreground/90">{file.fileName}</span>
+                          </div>
+                          <Button type="button" variant="ghost" size="icon" className="h-7 w-7 text-destructive hover:bg-destructive/10 shrink-0" onClick={() => handleRemoveExistingFile(i)}>
+                            <Trash2 className="w-4 h-4" />
+                          </Button>
+                        </div>
+                      ))}
+                      {files.map((file, i) => (
+                        <div key={`new-${i}`} className="flex items-center justify-between p-2.5 rounded-md bg-muted/30 border border-border text-sm">
+                          <div className="flex items-center gap-2 truncate pr-4">
+                            <Paperclip className="w-4 h-4 text-muted-foreground shrink-0"/>
+                            <span className="truncate text-foreground/90">{file.name} <span className="text-muted-foreground text-xs">(Novo)</span></span>
+                          </div>
+                          <Button type="button" variant="ghost" size="icon" className="h-7 w-7 text-destructive hover:bg-destructive/10 shrink-0" onClick={() => handleRemoveFile(i)}>
+                            <Trash2 className="w-4 h-4" />
+                          </Button>
+                        </div>
+                      ))}
+                    </div>
                   )}
                 </div>
-                <CardTitle className="text-lg leading-tight">{notice.title}</CardTitle>
-              </CardHeader>
-              <CardContent className="flex-1 flex flex-col relative z-10">
-                <p className="text-sm text-muted-foreground mb-4 flex-1 whitespace-pre-wrap">{notice.content}</p>
-                <div className="flex flex-col gap-2 pt-4 border-t border-border mt-auto">
-                  <div className="flex items-center gap-2 text-xs text-muted-foreground font-medium">
-                    <UserIcon className="w-3.5 h-3.5" />
-                    {notice.author.name}
-                  </div>
-                  <div className="flex items-center justify-between text-xs text-muted-foreground">
-                    <span className="flex items-center gap-1.5">
-                      <Calendar className="w-3.5 h-3.5" />
-                      {format(new Date(notice.createdAt), "dd 'de' MMM, yyyy", { locale: ptBR })}
-                    </span>
-                    {(user?.role === 'ADMIN' || notice.authorId === user?.id) && (
-                      <Button 
-                        variant="ghost" 
-                        size="sm" 
-                        className="h-6 px-2 text-[10px]"
-                        onClick={() => toggleActiveMutation.mutate({ id: notice.id, active: !notice.active })}
-                      >
-                        {notice.active ? 'Desativar' : 'Reativar'}
-                      </Button>
-                    )}
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-          ))
+
+                <DialogFooter className="pt-4">
+                  <Button type="button" variant="ghost" onClick={() => setIsDialogOpen(false)}>Cancelar</Button>
+                  <Button type="submit" disabled={createMutation.isPending || updateMutation.isPending}>
+                    {editNoticeId ? 'Salvar Alterações' : 'Publicar Aviso'}
+                  </Button>
+                </DialogFooter>
+              </form>
+            </DialogContent>
+          </Dialog>
         )}
       </div>
+
+      <Tabs defaultValue="active" className="w-full">
+        <TabsList className="mb-4">
+          <TabsTrigger value="active" className="flex gap-2">
+            <Bell className="w-4 h-4" /> Avisos Ativos
+          </TabsTrigger>
+          <TabsTrigger value="history" className="flex gap-2">
+            <History className="w-4 h-4" /> Meu Histórico
+          </TabsTrigger>
+        </TabsList>
+        
+        <TabsContent value="active" className="mt-0 focus-visible:outline-none">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+            {isLoading ? (
+              <div className="col-span-full flex items-center justify-center p-12">
+                <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
+              </div>
+            ) : notices.length === 0 ? (
+              <div className="col-span-full flex flex-col items-center justify-center text-muted-foreground p-12 text-center bg-card rounded-lg border border-border">
+                <Bell className="w-12 h-12 mb-4 opacity-20" />
+                <h3 className="font-medium text-lg text-foreground mb-1">Nenhum aviso ativo</h3>
+                <p className="text-sm">O mural está vazio no momento.</p>
+              </div>
+            ) : (
+              notices.map(notice => renderNoticeCard(notice, false))
+            )}
+          </div>
+        </TabsContent>
+
+        <TabsContent value="history" className="mt-0 focus-visible:outline-none">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+            {isLoadingHistory ? (
+              <div className="col-span-full flex items-center justify-center p-12">
+                <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
+              </div>
+            ) : history.length === 0 ? (
+              <div className="col-span-full flex flex-col items-center justify-center text-muted-foreground p-12 text-center bg-card rounded-lg border border-border">
+                <History className="w-12 h-12 mb-4 opacity-20" />
+                <h3 className="font-medium text-lg text-foreground mb-1">Seu histórico está vazio</h3>
+                <p className="text-sm">Avisos criados por você que expiraram aparecerão aqui.</p>
+              </div>
+            ) : (
+              history.map(notice => renderNoticeCard(notice, true))
+            )}
+          </div>
+        </TabsContent>
+      </Tabs>
+
+      {/* DETALHES DO AVISO (MODAL) */}
+      <Dialog open={!!selectedNotice} onOpenChange={(open) => !open && setSelectedNotice(null)}>
+        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto p-6">
+          {selectedNotice && (
+            <div className="flex flex-col gap-6">
+              <div>
+                <div className="flex items-center justify-between mb-3">
+                  <div className="flex gap-2">
+                    <Badge variant="outline" className={`${getPriorityColor(selectedNotice.priority)} px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider border`}>
+                      {getPriorityLabel(selectedNotice.priority)}
+                    </Badge>
+                    {selectedNotice.pinned && (
+                      <Badge variant="default" className="px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-primary flex gap-1">
+                        <Pin className="w-3 h-3" /> Fixado
+                      </Badge>
+                    )}
+                  </div>
+                  <div className="text-xs text-muted-foreground font-mono">
+                    ID: {selectedNotice.id.substring(0, 8)}
+                  </div>
+                </div>
+                <h2 className="text-2xl font-bold tracking-tight">{selectedNotice.title}</h2>
+              </div>
+              
+              <div className="h-px bg-border w-full" />
+
+              <div>
+                <h4 className="text-sm font-semibold flex items-center gap-2 mb-4 text-foreground">
+                  <Calendar className="w-4 h-4" /> Detalhes do Aviso
+                </h4>
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="flex flex-col gap-1">
+                    <span className="text-xs text-muted-foreground">Autor</span>
+                    <span className="text-sm font-medium">{selectedNotice.author.name}</span>
+                  </div>
+                  <div className="flex flex-col gap-1">
+                    <span className="text-xs text-muted-foreground">Prioridade</span>
+                    <span className="text-sm font-medium">{getPriorityLabel(selectedNotice.priority)}</span>
+                  </div>
+                  <div className="flex flex-col gap-1">
+                    <span className="text-xs text-muted-foreground">Criado em</span>
+                    <span className="text-sm font-medium">{format(new Date(selectedNotice.createdAt), "dd 'de' MMMM, HH:mm", { locale: ptBR })}</span>
+                  </div>
+                  <div className="flex flex-col gap-1">
+                    <span className="text-xs text-muted-foreground">Expira em</span>
+                    <span className="text-sm font-medium">{format(new Date(selectedNotice.expiresAt), "dd 'de' MMMM, HH:mm", { locale: ptBR })}</span>
+                  </div>
+                </div>
+              </div>
+
+              <div>
+                <h4 className="text-sm font-semibold mb-2 text-foreground">Descrição</h4>
+                <div className="p-4 rounded-md border border-border bg-background text-sm text-foreground/90 whitespace-pre-wrap leading-relaxed shadow-sm">
+                  {selectedNotice.content}
+                </div>
+              </div>
+
+              {selectedNotice.attachments && selectedNotice.attachments.length > 0 && (
+                <div>
+                  <h4 className="text-sm font-semibold flex items-center gap-2 mb-2 text-foreground">
+                    <Paperclip className="w-4 h-4" /> Anexos ({selectedNotice.attachments.length})
+                  </h4>
+                  <div className="flex flex-col gap-2">
+                    {selectedNotice.attachments.map(att => (
+                      <a key={att.id} href={`http://localhost:3000${att.fileUrl}`} target="_blank" rel="noreferrer" className="flex items-center justify-between p-3 rounded-md bg-background hover:bg-muted border border-border text-sm transition-colors group shadow-sm">
+                        <span className="truncate max-w-[400px] font-medium">{att.fileName}</span>
+                        <Download className="w-4 h-4 text-muted-foreground group-hover:text-primary" />
+                      </a>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

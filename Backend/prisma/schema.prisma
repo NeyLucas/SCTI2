@@ -109,16 +109,29 @@ enum Role {
 }
 
 model Notice {
-  id        String   @id @default(uuid())
-  title     String
-  content   String
-  priority  TaskPriority @default(MEDIUM)
-  active    Boolean  @default(true)
-  authorId  String
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  id               String       @id @default(uuid())
+  title            String
+  content          String
+  priority         TaskPriority @default(MEDIUM)
+  pinned           Boolean      @default(false)
+  authorId         String
+  createdAt        DateTime     @default(now())
+  updatedAt        DateTime     @updatedAt
+  expiresAt        DateTime
+  historyExpiresAt DateTime
 
-  author User @relation(fields: [authorId], references: [id])
+  author      User               @relation(fields: [authorId], references: [id])
+  attachments NoticeAttachment[]
+}
+
+model NoticeAttachment {
+  id        String   @id @default(uuid())
+  noticeId  String
+  fileUrl   String
+  fileName  String
+  createdAt DateTime @default(now())
+
+  notice Notice @relation(fields: [noticeId], references: [id], onDelete: Cascade)
 }
 
 model Message {

@@ -1,4 +1,4 @@
-import { format, parseISO } from "date-fns";
+import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { useNavigate } from "react-router-dom";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -8,14 +8,15 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { noticeService, Notice } from "@/services/noticeService";
 import { useEffect } from "react";
 import { getSocket } from "@/lib/socket";
+import { Pin, Paperclip } from "lucide-react";
 
 export function NoticeBoard() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
 
-  const { data: activeNotices = [], isLoading } = useQuery<Notice[]>({
-    queryKey: ['notices', 'active'],
-    queryFn: () => noticeService.getNotices(true)
+  const { data: notices = [], isLoading } = useQuery<Notice[]>({
+    queryKey: ['notices'],
+    queryFn: () => noticeService.getNotices()
   });
 
   useEffect(() => {
@@ -29,19 +30,35 @@ export function NoticeBoard() {
     socket.on('noticeUpdated', () => {
       queryClient.invalidateQueries({ queryKey: ['notices'] });
     });
+    
+    socket.on('noticeDeleted', () => {
+      queryClient.invalidateQueries({ queryKey: ['notices'] });
+    });
 
     return () => {
       socket.off('newNotice');
       socket.off('noticeUpdated');
+      socket.off('noticeDeleted');
     };
   }, [queryClient]);
 
   const getPriorityColor = (priority: string) => {
     switch(priority) {
-      case 'HIGH': return 'bg-destructive/10 text-destructive';
-      case 'MEDIUM': return 'bg-warning/10 text-warning';
-      case 'LOW': return 'bg-success/10 text-success';
-      default: return 'bg-muted text-muted-foreground';
+      case 'URGENT': return 'bg-purple-500/10 text-purple-600 border-purple-500/20';
+      case 'HIGH': return 'bg-destructive/10 text-destructive border-destructive/20';
+      case 'MEDIUM': return 'bg-warning/10 text-warning border-warning/20';
+      case 'LOW': return 'bg-success/10 text-success border-success/20';
+      default: return 'bg-muted text-muted-foreground border-border';
+    }
+  };
+
+  const getPriorityLabel = (priority: string) => {
+    switch(priority) {
+      case 'URGENT': return 'Urgente';
+      case 'HIGH': return 'Importante';
+      case 'MEDIUM': return 'Médio';
+      case 'LOW': return 'Baixo';
+      default: return 'Geral';
     }
   };
 
@@ -51,27 +68,41 @@ export function NoticeBoard() {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <CardTitle>Mural de Avisos</CardTitle>
           <Badge variant="secondary" className="bg-primary-foreground/20 text-primary-foreground hover:bg-primary-foreground/30 border-none">
-            {activeNotices.length} {activeNotices.length === 1 ? 'Aviso' : 'Avisos'}
+            {notices.length} {notices.length === 1 ? 'Aviso' : 'Avisos'}
           </Badge>
         </div>
         <CardDescription className="text-primary-foreground/80 mt-1">Comunicados recentes da equipe de TI.</CardDescription>
       </CardHeader>
-      <CardContent className="p-0 flex-1 overflow-y-auto relative">
+      <CardContent className="p-0 flex-1 overflow-y-auto relative bg-background">
         {isLoading && (
            <div className="absolute inset-0 bg-background/50 flex items-center justify-center backdrop-blur-sm z-10">
              <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
            </div>
         )}
         <div className="divide-y divide-border">
-          {activeNotices.slice(0, 4).map(notice => (
-            <div key={notice.id} className="p-4 sm:p-5 hover:bg-muted/50 transition-colors">
+          {notices.slice(0, 4).map(notice => (
+            <div key={notice.id} className={`p-4 sm:p-5 hover:bg-muted/50 transition-colors relative ${notice.pinned ? 'bg-primary/5' : ''}`}>
+              {notice.pinned && (
+                <div className="absolute left-0 top-0 bottom-0 w-1 bg-primary"></div>
+              )}
               <div className="flex justify-between items-start gap-4 mb-2">
-                <h4 className="font-semibold text-foreground text-sm sm:text-base leading-tight">{notice.title}</h4>
-                <span className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider shrink-0 ${getPriorityColor(notice.priority)}`}>
-                  {notice.priority === 'HIGH' ? 'Importante' : notice.priority === 'MEDIUM' ? 'Médio' : 'Baixo'}
-                </span>
+                <h4 className="font-semibold text-foreground text-sm sm:text-base leading-tight flex items-center gap-2">
+                  {notice.pinned && <Pin className="w-3.5 h-3.5 text-primary fill-primary" />}
+                  {notice.title}
+                </h4>
+                <div className="flex gap-2 shrink-0 items-center">
+                   {notice.attachments && notice.attachments.length > 0 && (
+                     <Badge variant="outline" className="px-1.5 py-0.5 rounded text-[10px] bg-background text-muted-foreground flex items-center gap-1 border-border">
+                        <Paperclip className="w-3 h-3" />
+                        {notice.attachments.length}
+                     </Badge>
+                   )}
+                   <span className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider shrink-0 border ${getPriorityColor(notice.priority)}`}>
+                     {getPriorityLabel(notice.priority)}
+                   </span>
+                </div>
               </div>
-              <p className="text-xs sm:text-sm text-muted-foreground mb-3 leading-relaxed">{notice.content}</p>
+              <p className="text-xs sm:text-sm text-muted-foreground mb-3 leading-relaxed line-clamp-2">{notice.content}</p>
               <div className="flex items-center gap-2 text-[10px] text-muted-foreground font-mono">
                 <span>{notice.author.name}</span>
                 <span>•</span>
@@ -79,17 +110,22 @@ export function NoticeBoard() {
               </div>
             </div>
           ))}
+          {!isLoading && notices.length === 0 && (
+            <div className="p-8 text-center text-muted-foreground text-sm">
+              Nenhum aviso no momento.
+            </div>
+          )}
         </div>
       </CardContent>
-      {activeNotices.length > 4 && (
+      {notices.length > 4 && (
         <div className="py-2.5 text-center border-t border-border bg-muted/30 shrink-0">
            <span className="text-[10px] text-muted-foreground font-bold uppercase tracking-wider">
-             + {activeNotices.length - 4} {activeNotices.length - 4 === 1 ? 'Aviso Não Exibido' : 'Avisos Não Exibidos'}
+             + {notices.length - 4} {notices.length - 4 === 1 ? 'Aviso Oculto' : 'Avisos Ocultos'}
            </span>
         </div>
       )}
       <div className="p-4 border-t border-border bg-card shrink-0 mt-auto">
-        <Button variant="outline" className="w-full text-xs" onClick={() => navigate('/avisos')} disabled={activeNotices.length <= 4}>
+        <Button variant="outline" className="w-full text-xs" onClick={() => navigate('/avisos')}>
           Ver Todos os Avisos
         </Button>
       </div>

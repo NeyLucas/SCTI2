@@ -13,3 +13,17 @@ Este arquivo contém todas as decisões-chave do projeto SCTI 2. Eu devo consult
 - **Gestão de Versão (Git):** Realizar commits frequentemente, sempre após finalizar um pacote de mudanças significativas ou concluir a implementação de uma funcionalidade relevante solicitada pelo usuário. Não deixar acumular muitas alterações sem commitar.
 
 > **Aviso ao Agente:** Todo novo framework inserido, regra de linting peculiar ou padrão arquitetural diferente adotado durante o desenvolvimento, deverá ser documentado aqui.
+
+## Padrões de Interface (UI)
+
+### 1. Modais de Detalhes (Visualização)
+- **Cabeçalho:** Tags (prioridade, status) no topo esquerdo, ID/Número no topo direito e título.
+- **Divisor:** Linha horizontal de borda sob o título.
+- **Seção de Metadados:** Grid de 2 colunas com título/valor (ex: texto menor cinza para rótulo e texto normal para valor).
+- **Descrição:** Título da seção seguido por caixa `border`, `rounded-md` e fundo `bg-background` contendo o texto (não solto).
+- **Anexos:** Exibidos em bloco de largura total, cantos arredondados, fundo cinza e ícone de download alinhado à direita.
+
+### 2. Edição de Anexos (Formulários)
+- O botão "Selecionar Arquivos" deve ter largura total (`w-full`) com o clipe.
+- Anexos listados verticalmente abaixo.
+- Cada anexo em bloco `w-full`, `bg-muted/30`, borda sutil, nome truncado à esquerda, ícone de lixeira (vermelho) fixo à direita.

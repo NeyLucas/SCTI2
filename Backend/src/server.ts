@@ -15,7 +15,7 @@ import { PrismaClient } from '@prisma/client';
 import { Pool } from 'pg';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { initSocket } from './lib/socket';
-import { initCronJobs } from './jobs/messageCleanup';
+import { initCronJobs } from './jobs/cleanupJobs';
 
 dotenv.config();
 

@@ -4,20 +4,26 @@ import { AuthRequest } from '../middlewares/authMiddleware';
 import { getIO } from '../lib/socket';
 
 export class NoticeController {
+  
   async getNotices(req: AuthRequest, res: Response) {
     try {
-      const activeOnly = req.query.active === 'true';
-
-      const where = activeOnly ? { active: true } : {};
-
       const notices = await prisma.notice.findMany({
-        where,
-        orderBy: { createdAt: 'desc' },
+        where: {
+          OR: [
+            { pinned: true },
+            { expiresAt: { gt: new Date() } }
+          ]
+        },
+        orderBy: [
+          { pinned: 'desc' },
+          { priority: 'desc' },
+          { createdAt: 'desc' }
+        ],
         include: {
-          author: { select: { id: true, name: true, role: true } }
+          author: { select: { id: true, name: true, role: true } },
+          attachments: true
         }
       });
-
       return res.json(notices);
     } catch (error) {
       console.error('Error fetching notices:', error);
@@ -25,35 +31,69 @@ export class NoticeController {
     }
   }
 
+  async getHistory(req: AuthRequest, res: Response) {
+    try {
+      const authorId = req.user?.userId;
+      if (!authorId) return res.status(401).json({ error: 'Não autorizado' });
+
+      const notices = await prisma.notice.findMany({
+        where: {
+          authorId,
+          expiresAt: { lte: new Date() }, // Expirado do mural principal
+          historyExpiresAt: { gt: new Date() }, // Ainda no período de histórico
+          pinned: false // Se estiver fixado não expirou de verdade do mural
+        },
+        orderBy: { createdAt: 'desc' },
+        include: { attachments: true }
+      });
+      return res.json(notices);
+    } catch (error) {
+      console.error('Error fetching notice history:', error);
+      return res.status(500).json({ error: 'Erro ao buscar histórico de avisos' });
+    }
+  }
+
   async createNotice(req: AuthRequest, res: Response) {
     try {
       const authorId = req.user?.userId;
-      const { title, content, priority, active } = req.body;
-
       if (!authorId) return res.status(401).json({ error: 'Não autorizado' });
 
-      // Only admins/supervisors might be able to create, but we'll let anyone for now or check role
-      if (req.user?.role !== 'ADMIN' && req.user?.role !== 'SUPERVISOR') {
-         // return res.status(403).json({ error: 'Sem permissão' });
-      }
+      // Only Admin or whoever we allow. The user said "tudo configurável pelo ADMIN", for now, let's allow all or check role
+      // For now, let's keep it open or just log. We assume frontend checks role for UI.
+      const { title, content, priority, expiresAt } = req.body;
+      const files = req.files as Express.Multer.File[];
+
+      // Calculate historyExpiresAt based on a default or appSetting. 
+      // Defaulting to 7 days after expiresAt for history retention.
+      const parsedExpiresAt = new Date(expiresAt);
+      const parsedHistoryExpiresAt = new Date(parsedExpiresAt);
+      
+      const historyRetentionSetting = await prisma.appSetting.findUnique({ where: { key: 'NOTICE_HISTORY_RETENTION_DAYS' } });
+      const retentionDays = historyRetentionSetting ? parseInt(historyRetentionSetting.value, 10) : 7;
+      parsedHistoryExpiresAt.setDate(parsedHistoryExpiresAt.getDate() + retentionDays);
 
       const notice = await prisma.notice.create({
         data: {
           title,
           content,
           priority: priority || 'MEDIUM',
-          active: active !== undefined ? active : true,
-          authorId
+          authorId,
+          expiresAt: parsedExpiresAt,
+          historyExpiresAt: parsedHistoryExpiresAt,
+          attachments: {
+            create: files?.map(f => ({
+              fileName: f.originalname,
+              fileUrl: `/uploads/${f.filename}`
+            })) || []
+          }
         },
         include: {
-          author: { select: { id: true, name: true, role: true } }
+          author: { select: { id: true, name: true, role: true } },
+          attachments: true
         }
       });
 
-      // Broadcast new notice to everyone
-      const io = getIO();
-      io.emit('newNotice', notice);
-
+      getIO().emit('newNotice', notice);
       return res.status(201).json(notice);
     } catch (error) {
       console.error('Error creating notice:', error);
@@ -63,24 +103,120 @@ export class NoticeController {
 
   async updateNotice(req: AuthRequest, res: Response) {
     try {
-      const { id } = req.params as { id: string };
-      const { title, content, priority, active } = req.body;
+      const { id } = req.params;
+      const { title, content, priority, expiresAt } = req.body;
+      const files = req.files as Express.Multer.File[];
 
-      const notice = await prisma.notice.update({
+      const notice = await prisma.notice.findUnique({ where: { id } });
+      if (!notice) return res.status(404).json({ error: 'Aviso não encontrado' });
+
+      if (notice.authorId !== req.user?.userId && req.user?.role !== 'ADMIN') {
+        return res.status(403).json({ error: 'Sem permissão para editar' });
+      }
+
+      let parsedExpiresAt = notice.expiresAt;
+      let parsedHistoryExpiresAt = notice.historyExpiresAt;
+
+      if (expiresAt) {
+        parsedExpiresAt = new Date(expiresAt);
+        parsedHistoryExpiresAt = new Date(parsedExpiresAt);
+        const historyRetentionSetting = await prisma.appSetting.findUnique({ where: { key: 'NOTICE_HISTORY_RETENTION_DAYS' } });
+        const retentionDays = historyRetentionSetting ? parseInt(historyRetentionSetting.value, 10) : 7;
+        parsedHistoryExpiresAt.setDate(parsedHistoryExpiresAt.getDate() + retentionDays);
+      }
+
+      // Handling retained attachments
+      let retainedIds: string[] = [];
+      if (req.body.retainedAttachments) {
+        try {
+          retainedIds = JSON.parse(req.body.retainedAttachments);
+        } catch(e) {
+          retainedIds = [];
+        }
+      }
+
+      // Uploading new files means we append them to the existing ones
+      const newAttachments = files?.map(f => ({
+        fileName: f.originalname,
+        fileUrl: `/uploads/${f.filename}`
+      })) || [];
+
+      const updatedNotice = await prisma.notice.update({
         where: { id },
-        data: { title, content, priority, active },
+        data: { 
+          title, 
+          content, 
+          priority, 
+          expiresAt: parsedExpiresAt,
+          historyExpiresAt: parsedHistoryExpiresAt,
+          attachments: {
+            deleteMany: {
+              id: { notIn: retainedIds }
+            },
+            create: newAttachments
+          }
+        },
         include: {
-          author: { select: { id: true, name: true, role: true } }
+          author: { select: { id: true, name: true, role: true } },
+          attachments: true
         }
       });
 
-      const io = getIO();
-      io.emit('noticeUpdated', notice);
-
-      return res.json(notice);
+      getIO().emit('noticeUpdated', updatedNotice);
+      return res.json(updatedNotice);
     } catch (error) {
       console.error('Error updating notice:', error);
       return res.status(500).json({ error: 'Erro ao atualizar aviso' });
+    }
+  }
+
+  async pinNotice(req: AuthRequest, res: Response) {
+    try {
+      const { id } = req.params;
+      const { pinned } = req.body; // boolean
+
+      const notice = await prisma.notice.findUnique({ where: { id } });
+      if (!notice) return res.status(404).json({ error: 'Aviso não encontrado' });
+
+      if (notice.authorId !== req.user?.userId && req.user?.role !== 'ADMIN') {
+        return res.status(403).json({ error: 'Sem permissão para fixar/desfixar' });
+      }
+
+      const updatedNotice = await prisma.notice.update({
+        where: { id },
+        data: { pinned },
+        include: {
+          author: { select: { id: true, name: true, role: true } },
+          attachments: true
+        }
+      });
+
+      getIO().emit('noticeUpdated', updatedNotice);
+      return res.json(updatedNotice);
+    } catch (error) {
+      console.error('Error pinning notice:', error);
+      return res.status(500).json({ error: 'Erro ao fixar aviso' });
+    }
+  }
+
+  async deleteNotice(req: AuthRequest, res: Response) {
+    try {
+      const { id } = req.params;
+      
+      const notice = await prisma.notice.findUnique({ where: { id } });
+      if (!notice) return res.status(404).json({ error: 'Aviso não encontrado' });
+
+      if (notice.authorId !== req.user?.userId && req.user?.role !== 'ADMIN') {
+        return res.status(403).json({ error: 'Sem permissão para apagar' });
+      }
+
+      await prisma.notice.delete({ where: { id } });
+
+      getIO().emit('noticeDeleted', { id });
+      return res.status(204).send();
+    } catch (error) {
+      console.error('Error deleting notice:', error);
+      return res.status(500).json({ error: 'Erro ao deletar aviso' });
     }
   }
 }
