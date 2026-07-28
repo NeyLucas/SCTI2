@@ -10,7 +10,10 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { htmlToFormattedText } from '@/lib/pasteHtmlToText';
-import { Pin, Send, Search, Paperclip, X, FileText, Download } from 'lucide-react';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
+import { AudioPlayer } from '@/components/AudioPlayer';
+import { Pin, Send, Search, Paperclip, X, FileText, Download, Mic, Square, ImageIcon, FileIcon, Maximize2 } from 'lucide-react';
 import { format } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 
@@ -32,6 +35,19 @@ export function Messages() {
   const [activeTab, setActiveTab] = useState<'all'|'pinned'>('all');
   const scrollRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const mediaInputRef = useRef<HTMLInputElement>(null);
+
+  // Audio Recording State
+  const [isRecording, setIsRecording] = useState(false);
+  const [recordingTime, setRecordingTime] = useState(0);
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const audioChunksRef = useRef<Blob[]>([]);
+  const recordingIntervalRef = useRef<NodeJS.Timeout | null>(null);
+
+  // Preview State
+  const [previewMedia, setPreviewMedia] = useState<{url: string, type: string, file: File} | null>(null);
+  const [isDragging, setIsDragging] = useState(false);
 
   const { data: users = [] } = useQuery<User[]>({
     queryKey: ['users'],
@@ -52,6 +68,10 @@ export function Messages() {
     onSuccess: (newMessage) => {
       setMessageInput('');
       setAttachments([]);
+      if (previewMedia) {
+        URL.revokeObjectURL(previewMedia.url);
+        setPreviewMedia(null);
+      }
       if (textareaRef.current) {
         textareaRef.current.style.height = 'auto';
       }
@@ -123,8 +143,93 @@ export function Messages() {
     }
   }, [isLoadingMessages, messages]);
 
-  const handleSend = (e: React.FormEvent) => {
+  // Audio Recording Handlers
+  const startRecording = async () => {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const mediaRecorder = new MediaRecorder(stream);
+      mediaRecorderRef.current = mediaRecorder;
+      audioChunksRef.current = [];
+
+      mediaRecorder.ondataavailable = (e) => {
+        if (e.data.size > 0) audioChunksRef.current.push(e.data);
+      };
+
+      mediaRecorder.onstop = () => {
+        const audioBlob = new Blob(audioChunksRef.current, { type: 'audio/webm' });
+        const audioFile = new File([audioBlob], `Audio_${format(new Date(), 'yyyyMMdd_HHmmss')}.webm`, { type: 'audio/webm' });
+        setAttachments([audioFile]);
+        setPreviewMedia({ url: URL.createObjectURL(audioBlob), type: 'audio', file: audioFile });
+        stream.getTracks().forEach(track => track.stop());
+      };
+
+      mediaRecorder.start();
+      setIsRecording(true);
+      setRecordingTime(0);
+      recordingIntervalRef.current = setInterval(() => {
+        setRecordingTime(prev => prev + 1);
+      }, 1000);
+    } catch (err) {
+      console.error("Erro ao acessar microfone", err);
+    }
+  };
+
+  const stopRecording = () => {
+    if (mediaRecorderRef.current && isRecording) {
+      mediaRecorderRef.current.stop();
+      setIsRecording(false);
+      if (recordingIntervalRef.current) clearInterval(recordingIntervalRef.current);
+    }
+  };
+
+  const toggleRecording = () => {
+    if (isRecording) {
+      stopRecording();
+    } else {
+      startRecording();
+    }
+  };
+
+  // Drag & Drop Handlers
+  const handleDragOver = (e: React.DragEvent) => {
     e.preventDefault();
+    setIsDragging(true);
+  };
+  const handleDragLeave = () => setIsDragging(false);
+  const handleDrop = (e: React.DragEvent) => {
+    e.preventDefault();
+    setIsDragging(false);
+    if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+      handleFiles(Array.from(e.dataTransfer.files));
+    }
+  };
+
+  const handleFiles = (files: File[]) => {
+    const file = files[0];
+    if (file) {
+      if (file.type.startsWith('image/') || file.type.startsWith('video/') || file.type.startsWith('audio/')) {
+        setPreviewMedia({ url: URL.createObjectURL(file), type: file.type.split('/')[0], file });
+      }
+      setAttachments(files);
+    }
+  };
+
+  const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (e.target.files) {
+      handleFiles(Array.from(e.target.files));
+    }
+  };
+
+  const removeAttachment = (index: number) => {
+    setAttachments(prev => prev.filter((_, i) => i !== index));
+    if (previewMedia && index === 0) {
+      URL.revokeObjectURL(previewMedia.url);
+      setPreviewMedia(null);
+    }
+  };
+
+  const handleSend = (e?: React.FormEvent) => {
+    e?.preventDefault();
     if ((!messageInput.trim() && attachments.length === 0) || !selectedUserId) return;
     sendMessageMutation.mutate({ content: messageInput, files: attachments });
   };
@@ -213,7 +318,13 @@ export function Messages() {
                   </div>
                 </div>
               </CardHeader>
-              <CardContent className="flex-1 overflow-y-auto p-4 flex flex-col gap-1.5 bg-muted/20 relative" ref={scrollRef}>
+              <CardContent 
+                className={`flex-1 overflow-y-auto p-4 flex flex-col gap-1.5 bg-muted/20 relative transition-colors ${isDragging ? 'bg-primary/5 border-2 border-dashed border-primary/50' : ''}`} 
+                ref={scrollRef}
+                onDragOver={handleDragOver}
+                onDragLeave={handleDragLeave}
+                onDrop={handleDrop}
+              >
                 {isLoadingMessages ? (
                   <div className="flex-1 flex items-center justify-center">
                     <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
@@ -247,20 +358,63 @@ export function Messages() {
                             {msg.content}
                           
                           {msg.attachments && msg.attachments.length > 0 && (
-                            <div className="mt-2 flex flex-col gap-1">
-                              {msg.attachments.map(att => (
-                                <a
-                                  key={att.id}
-                                  href={`http://localhost:3000${att.fileUrl}`}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  className={`flex items-center gap-2 p-2 rounded-md text-xs transition-colors ${isMine ? 'bg-primary-foreground/10 hover:bg-primary-foreground/20' : 'bg-muted hover:bg-muted/80'}`}
-                                >
-                                  <FileText className="w-3 h-3" />
-                                  <span className="truncate max-w-[150px]">{att.fileName}</span>
-                                  <Download className="w-3 h-3 ml-auto opacity-50" />
-                                </a>
-                              ))}
+                            <div className="flex flex-col gap-2 mt-2">
+                              {msg.attachments.map((att, idx) => {
+                                const ext = att.fileName.split('.').pop()?.toLowerCase() || '';
+                                const isAudio = ['mp3', 'wav', 'ogg', 'm4a'].includes(ext) || att.fileName.startsWith('Audio_');
+                                const isImage = ['jpg', 'jpeg', 'png', 'gif', 'webp'].includes(ext);
+                                const isVideo = ['mp4', 'webm', 'ogg', 'mov'].includes(ext) && !isAudio;
+                                const url = `http://localhost:3000${att.fileUrl}`;
+                                
+                                if (isImage || isVideo) {
+                                  return (
+                                    <Dialog key={att.id || idx}>
+                                      <DialogTrigger asChild>
+                                        <div className="relative group cursor-pointer overflow-hidden rounded-lg border border-border bg-background/50 max-w-sm">
+                                          {isImage ? (
+                                            <img src={url} alt={att.fileName} className="max-h-48 w-auto object-cover" />
+                                          ) : (
+                                            <video src={url} className="max-h-48 w-auto object-cover" />
+                                          )}
+                                          <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                                            <Maximize2 className="text-white w-6 h-6" />
+                                          </div>
+                                        </div>
+                                      </DialogTrigger>
+                                      <DialogContent className="max-w-4xl p-1 bg-transparent border-none shadow-none flex flex-col items-center justify-center">
+                                        <div className="relative w-full flex justify-center">
+                                          {isImage ? (
+                                            <img src={url} alt={att.fileName} className="max-h-[85vh] w-auto object-contain rounded-md" />
+                                          ) : (
+                                            <video src={url} controls className="max-h-[85vh] w-auto object-contain rounded-md" />
+                                          )}
+                                        </div>
+                                        <div className="absolute top-4 right-4 flex gap-2">
+                                          <a href={url} download={att.fileName} target="_blank" rel="noopener noreferrer" className="bg-background/80 hover:bg-background p-2 rounded-full text-foreground shadow-sm transition-colors backdrop-blur-sm">
+                                            <Download className="w-5 h-5" />
+                                          </a>
+                                        </div>
+                                      </DialogContent>
+                                    </Dialog>
+                                  );
+                                }
+
+                                if (isAudio) {
+                                  return <AudioPlayer key={att.id || idx} src={url} fileName={att.fileName} />;
+                                }
+
+                                return (
+                                  <div key={att.id || idx} className="flex items-center gap-2 bg-background/50 p-2 rounded-lg border border-border shadow-sm">
+                                    <FileText className="w-5 h-5 text-muted-foreground shrink-0" />
+                                    <a href={url} target="_blank" rel="noopener noreferrer" className="text-sm hover:underline flex-1 truncate font-medium">
+                                      {att.fileName}
+                                    </a>
+                                    <a href={url} download={att.fileName} target="_blank" rel="noopener noreferrer" className="p-1 text-muted-foreground hover:text-foreground shrink-0 transition-colors">
+                                      <Download className="w-4 h-4" />
+                                    </a>
+                                  </div>
+                                );
+                              })}
                             </div>
                           )}
 
@@ -293,76 +447,136 @@ export function Messages() {
                   </div>
                 )}
               </CardContent>
-              <div className="shrink-0 p-4 border-t border-border bg-card">
-                {attachments.length > 0 && (
-                  <div className="flex flex-wrap gap-2 mb-3">
-                    {attachments.map((file, idx) => (
-                      <div key={idx} className="flex items-center gap-1 bg-muted px-2 py-1 rounded-md text-xs">
-                        <FileText className="w-3 h-3" />
-                        <span className="truncate max-w-[100px]">{file.name}</span>
-                        <button type="button" onClick={() => setAttachments(prev => prev.filter((_, i) => i !== idx))} className="text-muted-foreground hover:text-destructive ml-1">
-                          <X className="w-3 h-3" />
+
+              {/* Draft Attachments Preview */}
+              {attachments.length > 0 && (
+                <div className="p-4 bg-muted/30 border-t border-border flex gap-4 overflow-x-auto">
+                  {attachments.map((file, i) => {
+                    const isImg = file.type.startsWith('image/');
+                    const isVid = file.type.startsWith('video/') || file.name.endsWith('.webm');
+                    const isAud = file.type.startsWith('audio/') || file.name.startsWith('Audio_');
+                    const previewUrl = (isImg || isVid) ? URL.createObjectURL(file) : null;
+                    
+                    return (
+                      <div key={i} className="relative bg-card p-3 rounded-lg border border-border shadow-sm min-w-48 flex items-center justify-between group">
+                        <div className="flex items-center gap-3 overflow-hidden">
+                          {isImg ? (
+                            <img src={previewUrl!} alt="Preview" className="w-10 h-10 object-cover rounded shrink-0" onLoad={() => URL.revokeObjectURL(previewUrl!)} />
+                          ) : isVid ? (
+                            <video src={previewUrl!} className="w-10 h-10 object-cover rounded shrink-0" onLoad={() => URL.revokeObjectURL(previewUrl!)} />
+                          ) : isAud ? (
+                            <div className="w-10 h-10 bg-primary/20 flex items-center justify-center rounded shrink-0 text-primary">
+                              <Mic className="w-5 h-5"/>
+                            </div>
+                          ) : (
+                            <FileText className="w-8 h-8 text-muted-foreground shrink-0" />
+                          )}
+                          <span className="text-xs truncate font-medium">{file.name}</span>
+                        </div>
+                        <button 
+                          type="button" 
+                          onClick={() => removeAttachment(i)}
+                          className="text-muted-foreground hover:text-destructive opacity-0 group-hover:opacity-100 transition-opacity ml-2 shrink-0"
+                        >
+                          <X className="w-4 h-4" />
                         </button>
                       </div>
-                    ))}
-                  </div>
-                )}
-                <form onSubmit={handleSend} className="flex gap-2 items-center">
-                  <label className="cursor-pointer p-2 text-muted-foreground hover:text-primary transition-colors bg-muted rounded-md shrink-0">
-                    <input 
-                      type="file" 
-                      multiple 
-                      className="hidden" 
-                      onChange={(e) => {
-                        if (e.target.files) {
-                          setAttachments(prev => [...prev, ...Array.from(e.target.files!)]);
+                    );
+                  })}
+                </div>
+              )}
+
+              {/* Message Input */}
+              <div className="p-4 border-t border-border bg-card">
+                <form onSubmit={handleSend} className="flex items-end gap-2">
+                  <input type="file" multiple className="hidden" ref={fileInputRef} onChange={handleFileSelect} />
+                  <input type="file" multiple accept="image/*,video/*" className="hidden" ref={mediaInputRef} onChange={handleFileSelect} />
+                  
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <Button variant="ghost" size="icon" className="text-muted-foreground hover:text-foreground mb-1 shrink-0">
+                        <Paperclip className="w-4 h-4" />
+                      </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="start">
+                      <DropdownMenuItem onClick={() => fileInputRef.current?.click()} className="cursor-pointer">
+                        <FileIcon className="w-4 h-4 mr-2" />
+                        Documento
+                      </DropdownMenuItem>
+                      <DropdownMenuItem onClick={() => mediaInputRef.current?.click()} className="cursor-pointer">
+                        <ImageIcon className="w-4 h-4 mr-2" />
+                        Foto / Vídeo
+                      </DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+
+                  {isRecording ? (
+                    <div className="flex-1 min-h-[44px] flex items-center gap-3 px-4 bg-muted/50 rounded-md animate-pulse">
+                      <div className="w-3 h-3 rounded-full bg-destructive" />
+                      <span className="text-sm font-medium text-destructive">
+                        Gravando áudio ({format(new Date(recordingTime * 1000), "mm:ss")})
+                      </span>
+                    </div>
+                  ) : (
+                    <Textarea
+                      ref={textareaRef}
+                      placeholder="Escreva uma mensagem..."
+                      value={messageInput}
+                      onPaste={(e) => {
+                        const html = e.clipboardData.getData('text/html');
+                        if (html) {
+                          e.preventDefault();
+                          const formattedText = htmlToFormattedText(html);
+                          
+                          const target = e.target as HTMLTextAreaElement;
+                          const start = target.selectionStart;
+                          const end = target.selectionEnd;
+                          const newValue = messageInput.substring(0, start) + formattedText + messageInput.substring(end);
+                          
+                          setMessageInput(newValue);
+                          
+                          setTimeout(() => {
+                            target.selectionStart = target.selectionEnd = start + formattedText.length;
+                            target.style.height = 'auto';
+                            target.style.height = `${target.scrollHeight}px`;
+                          }, 0);
+                        } else if (e.clipboardData.files.length > 0) {
+                          e.preventDefault();
+                          handleFiles(Array.from(e.clipboardData.files));
                         }
-                      }} 
+                      }}
+                      onChange={(e) => {
+                        setMessageInput(e.target.value);
+                        e.target.style.height = 'auto';
+                        e.target.style.height = `${e.target.scrollHeight}px`;
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' && !e.shiftKey) {
+                          e.preventDefault();
+                          handleSend(e);
+                        }
+                      }}
+                      className="flex-1 resize-none min-h-[44px] max-h-32 scrollbar-none py-2.5"
+                      rows={1}
+                      disabled={sendMessageMutation.isPending}
                     />
-                    <Paperclip className="w-4 h-4" />
-                  </label>
-                  <Textarea
-                    ref={textareaRef}
-                    placeholder="Escreva uma mensagem..."
-                    value={messageInput}
-                    onPaste={(e) => {
-                      const html = e.clipboardData.getData('text/html');
-                      if (html) {
-                        e.preventDefault();
-                        const formattedText = htmlToFormattedText(html);
-                        
-                        const target = e.target as HTMLTextAreaElement;
-                        const start = target.selectionStart;
-                        const end = target.selectionEnd;
-                        const newValue = messageInput.substring(0, start) + formattedText + messageInput.substring(end);
-                        
-                        setMessageInput(newValue);
-                        
-                        setTimeout(() => {
-                          target.selectionStart = target.selectionEnd = start + formattedText.length;
-                          target.style.height = 'auto';
-                          target.style.height = `${target.scrollHeight}px`;
-                        }, 0);
-                      }
-                    }}
-                    onChange={(e) => {
-                      setMessageInput(e.target.value);
-                      e.target.style.height = 'auto';
-                      e.target.style.height = `${e.target.scrollHeight}px`;
-                    }}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' && !e.shiftKey) {
-                        e.preventDefault();
-                        handleSend(e);
-                      }
-                    }}
-                    className="flex-1 resize-none min-h-[44px] max-h-32 scrollbar-none py-2.5"
-                    rows={1}
-                    disabled={sendMessageMutation.isPending}
-                  />
-                  <Button type="submit" size="icon" disabled={(!messageInput.trim() && attachments.length === 0) || sendMessageMutation.isPending}>
-                    <Send className="w-4 h-4" />
-                  </Button>
+                  )}
+
+                  {messageInput.trim() || attachments.length > 0 ? (
+                    <Button type="submit" size="icon" className="mb-1 shrink-0" disabled={sendMessageMutation.isPending}>
+                      <Send className="w-4 h-4" />
+                    </Button>
+                  ) : (
+                    <Button 
+                      type="button" 
+                      size="icon" 
+                      variant={isRecording ? 'destructive' : 'default'} 
+                      onClick={toggleRecording}
+                      className="mb-1 shrink-0"
+                    >
+                      {isRecording ? <Square className="w-4 h-4 fill-current" /> : <Mic className="w-4 h-4" />}
+                    </Button>
+                  )}
                 </form>
               </div>
             </>
