@@ -89,7 +89,7 @@ export function AudioPlayer({ src, fileName = "audio" }: AudioPlayerProps) {
   };
 
   return (
-    <div className="flex items-center gap-3 bg-card border border-border p-2 rounded-xl w-64 max-w-full shadow-sm">
+    <div className="flex items-center gap-3 bg-primary text-primary-foreground p-2 rounded-xl w-64 max-w-full shadow-md">
       <audio 
         ref={audioRef} 
         src={src} 
@@ -102,32 +102,42 @@ export function AudioPlayer({ src, fileName = "audio" }: AudioPlayerProps) {
       />
       
       <Button 
-        variant="secondary" 
+        variant="ghost" 
         size="icon" 
-        className="w-10 h-10 shrink-0 rounded-full bg-primary text-primary-foreground hover:bg-primary/90" 
         onClick={togglePlayPause}
+        className="w-10 h-10 rounded-full shrink-0 bg-primary-foreground text-primary hover:bg-primary-foreground/90 hover:text-primary transition-colors"
       >
-        {isPlaying ? <Pause className="w-5 h-5 fill-current" /> : <Play className="w-5 h-5 fill-current ml-1" />}
+        {isPlaying ? <Pause className="w-5 h-5 fill-current" /> : <Play className="w-5 h-5 fill-current" />}
       </Button>
 
-      <div className="flex flex-col flex-1 gap-1">
-        <input
-          type="range"
-          min="0"
-          max="100"
+      <div className="flex flex-col flex-1 gap-1 min-w-0">
+        <input 
+          type="range" 
+          min="0" 
+          max="100" 
           value={progress || 0}
           onChange={handleSeek}
-          className="w-full h-1.5 bg-border rounded-lg appearance-none cursor-pointer accent-primary"
+          className="w-full h-1.5 bg-primary-foreground/30 rounded-full appearance-none cursor-pointer"
+          style={{ accentColor: 'var(--color-primary-foreground)' }}
         />
-        <div className="flex justify-between items-center text-[10px] text-muted-foreground font-medium">
-          <span>{formatTime(currentTime)}</span>
-          <span>{formatTime(duration)}</span>
-        </div>
       </div>
 
-      <a href={src} download={fileName} target="_blank" rel="noopener noreferrer" className="p-1.5 text-muted-foreground hover:text-foreground transition-colors shrink-0">
-        <Download className="w-4 h-4" />
-      </a>
+      <span className="text-xs font-medium w-10 text-right opacity-90 shrink-0">
+        {formatTime(currentTime)}
+      </span>
+
+      {fileName && (
+        <a 
+          href={src} 
+          download={fileName}
+          target="_blank" 
+          rel="noopener noreferrer" 
+          className="p-2 rounded-full transition-colors shrink-0 text-primary-foreground/80 hover:text-primary-foreground hover:bg-primary-foreground/20"
+          title="Baixar áudio"
+        >
+          <Download className="w-4 h-4" />
+        </a>
+      )}
     </div>
   );
 }
