@@ -245,7 +245,7 @@ export function Passwords() {
             <DialogHeader>
               <DialogTitle>{editingPwd ? 'Editar Credencial' : 'Nova Credencial'}</DialogTitle>
             </DialogHeader>
-            <div className="grid gap-4 py-4 max-h-[60vh] overflow-y-auto">
+            <div className="grid gap-4 py-4 px-1 max-h-[60vh] overflow-y-auto">
               <div className="grid gap-2">
                 <Label htmlFor="title">Título / Sistema</Label>
                 <Input 
