@@ -23,6 +23,10 @@ import wifiRoutes from './routes/wifiRoutes';
 import passwordRoutes from './routes/passwordRoutes';
 import ipRoutes from './routes/ipRoutes';
 import networkRoutes from './routes/networkRoutes';
+import inventoryRoutes from './routes/inventoryRoutes';
+import mobileRoutes from './routes/mobileDeviceRoutes';
+import collectorRoutes from './routes/dataCollectorRoutes';
+import settingsRoutes from './routes/settingsRoutes';
 
 dotenv.config();
 
@@ -69,6 +73,10 @@ app.use('/api/wifi', wifiRoutes);
 app.use('/api/passwords', passwordRoutes);
 app.use('/api/ips', ipRoutes);
 app.use('/api/network', networkRoutes);
+app.use('/api/inventory', inventoryRoutes);
+app.use('/api/mobiles', mobileRoutes);
+app.use('/api/collectors', collectorRoutes);
+app.use('/api/settings', settingsRoutes);
 
 app.get('/api/health', (req, res) => {
   res.json({ status: 'ok', timestamp: new Date() });

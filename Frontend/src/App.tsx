@@ -13,6 +13,8 @@ import { Passwords } from './pages/Passwords';
 import { IPs } from './pages/IPs';
 import { Network } from './pages/Network';
 import { Inventory } from './pages/Inventory';
+import { Mobiles } from './pages/Mobiles';
+import { Collectors } from './pages/Collectors';
 import { Links } from './pages/Links';
 import { Files } from './pages/Files';
 import { Tools } from './pages/Tools';
@@ -55,7 +57,11 @@ export default function App() {
             <Route path="/senhas" element={<Passwords />} />
             <Route path="/ips" element={<IPs />} />
             <Route path="/rede" element={<Network />} />
+
+            <Route path="/controle" element={<Navigate to="/inventario" replace />} />
             <Route path="/inventario" element={<Inventory />} />
+            <Route path="/controle/celulares" element={<Mobiles />} />
+            <Route path="/controle/coletores" element={<Collectors />} />
 
             <Route path="/biblioteca" element={<Navigate to="/links" replace />} />
             <Route path="/links" element={<Links />} />

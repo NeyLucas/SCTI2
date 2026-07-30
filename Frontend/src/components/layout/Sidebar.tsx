@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { NavLink, useLocation } from "react-router-dom";
 import { cn } from "@/lib/utils";
-import { LayoutDashboard, MessageSquare, CheckSquare, Server, Library, Users, Settings, UserCircle, BellRing, PackageSearch, ChevronLeft, ChevronRight, Mountain, X } from "lucide-react";
+import { LayoutDashboard, MessageSquare, CheckSquare, Server, Library, Users, Settings, UserCircle, BellRing, PackageSearch, ChevronLeft, ChevronRight, Mountain, X, Smartphone, ScanLine, Package } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 
 const NAV_ITEMS = [
@@ -24,7 +24,13 @@ const NAV_ITEMS = [
       { name: 'Senhas', path: '/senhas' },
       { name: 'IPs', path: '/ips' },
       { name: 'Rede', path: '/rede' },
-      { name: 'Inventário', path: '/inventario' },
+    ]
+  },
+  { name: 'Controle', path: '/controle', icon: PackageSearch,
+    subItems: [
+      { name: 'Estoque Geral', path: '/inventario' },
+      { name: 'Celulares & Tablets', path: '/controle/celulares' },
+      { name: 'Coletores', path: '/controle/coletores' },
     ]
   },
   { name: 'Biblioteca', path: '/biblioteca', icon: Library,
