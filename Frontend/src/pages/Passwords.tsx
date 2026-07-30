@@ -162,7 +162,7 @@ export function Passwords() {
                 <TableHead>Categoria</TableHead>
                 <TableHead>Usuário</TableHead>
                 <TableHead>Senha</TableHead>
-                <TableHead>Anotações</TableHead>
+                <TableHead className="w-full">Anotações</TableHead>
                 <TableHead className="text-right">Ações</TableHead>
               </TableRow>
             </TableHeader>
