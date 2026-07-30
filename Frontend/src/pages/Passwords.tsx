@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Plus, Search, Eye, Copy, MoreHorizontal, Lock as LockIcon, Edit, Trash, EyeOff, Check } from "lucide-react";
+import { Plus, Search, Eye, Copy, MoreHorizontal, Lock as LockIcon, Edit, Trash, EyeOff, Check, FileText } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -21,6 +21,8 @@ export function Passwords() {
   const [editingPwd, setEditingPwd] = useState<any>(null);
   const [showPasswords, setShowPasswords] = useState<Record<string, boolean>>({});
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [showModalPassword, setShowModalPassword] = useState(false);
+  const [notesPwd, setNotesPwd] = useState<any>(null);
 
   const [formData, setFormData] = useState({
     title: '',
@@ -219,6 +221,11 @@ export function Passwords() {
                           </Button>
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="end">
+                          {pwd.notes && (
+                            <DropdownMenuItem onClick={() => setNotesPwd(pwd)} className="cursor-pointer">
+                              <FileText className="w-4 h-4 mr-2" /> Ver Anotações
+                            </DropdownMenuItem>
+                          )}
                           <DropdownMenuItem onClick={() => handleEdit(pwd)} className="cursor-pointer">
                             <Edit className="w-4 h-4 mr-2" /> Editar
                           </DropdownMenuItem>
@@ -241,7 +248,7 @@ export function Passwords() {
       {/* Modal de Criação / Edição */}
       <Dialog open={isModalOpen} onOpenChange={setIsModalOpen}>
         <DialogContent className="sm:max-w-[425px]">
-          <form onSubmit={handleSubmit}>
+          <form onSubmit={handleSubmit} autoComplete="off">
             <DialogHeader>
               <DialogTitle>{editingPwd ? 'Editar Credencial' : 'Nova Credencial'}</DialogTitle>
             </DialogHeader>
@@ -278,12 +285,25 @@ export function Passwords() {
               </div>
               <div className="grid gap-2">
                 <Label htmlFor="password">Senha</Label>
-                <Input 
-                  id="password" 
-                  value={formData.password}
-                  onChange={(e) => setFormData({...formData, password: e.target.value})}
-                  required 
-                />
+                <div className="relative">
+                  <Input 
+                    id="password" 
+                    type={showModalPassword ? "text" : "password"}
+                    value={formData.password}
+                    onChange={(e) => setFormData({...formData, password: e.target.value})}
+                    required 
+                    autoComplete="new-password"
+                  />
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    className="absolute right-0 top-0 h-full px-3 py-2 hover:bg-transparent"
+                    onClick={() => setShowModalPassword(!showModalPassword)}
+                  >
+                    {showModalPassword ? <EyeOff className="h-4 w-4 text-muted-foreground" /> : <Eye className="h-4 w-4 text-muted-foreground" />}
+                  </Button>
+                </div>
               </div>
               <div className="grid gap-2">
                 <Label htmlFor="url">URL / Link (Opcional)</Label>
@@ -311,6 +331,21 @@ export function Passwords() {
               </Button>
             </DialogFooter>
           </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Modal de Anotações */}
+      <Dialog open={!!notesPwd} onOpenChange={(open) => !open && setNotesPwd(null)}>
+        <DialogContent className="sm:max-w-[425px]">
+          <DialogHeader>
+            <DialogTitle>Anotações - {notesPwd?.title}</DialogTitle>
+          </DialogHeader>
+          <div className="py-4 text-sm whitespace-pre-wrap max-h-[60vh] overflow-y-auto">
+            {notesPwd?.notes}
+          </div>
+          <DialogFooter>
+            <Button onClick={() => setNotesPwd(null)}>Fechar</Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
     </div>

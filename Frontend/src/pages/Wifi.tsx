@@ -228,7 +228,7 @@ export function Wifi() {
       {/* Modal de Criação / Edição */}
       <Dialog open={isModalOpen} onOpenChange={setIsModalOpen}>
         <DialogContent className="sm:max-w-[425px]">
-          <form onSubmit={handleSubmit}>
+          <form onSubmit={handleSubmit} autoComplete="off">
             <DialogHeader>
               <DialogTitle>{editingWifi ? 'Editar Rede Wi-Fi' : 'Nova Rede Wi-Fi'}</DialogTitle>
             </DialogHeader>
@@ -249,6 +249,7 @@ export function Wifi() {
                   value={formData.password}
                   onChange={(e) => setFormData({...formData, password: e.target.value})}
                   required 
+                  autoComplete="new-password"
                 />
               </div>
               <div className="grid gap-2">
