@@ -1,12 +1,118 @@
-import { Plus, Search, Eye, Copy, MoreHorizontal, Wifi as WifiIcon } from "lucide-react";
+import React, { useState } from "react";
+import { Plus, Search, Eye, Copy, MoreHorizontal, Wifi as WifiIcon, Edit, Trash, EyeOff } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { MOCK_WIFIS } from "@/mocks/db";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Label } from "@/components/ui/label";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { api } from "@/lib/api";
+import { toast } from "sonner";
 
 export function Wifi() {
+  const queryClient = useQueryClient();
+  const [searchTerm, setSearchTerm] = useState('');
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [editingWifi, setEditingWifi] = useState<any>(null);
+  const [showPasswords, setShowPasswords] = useState<Record<string, boolean>>({});
+
+  const [formData, setFormData] = useState({
+    ssid: '',
+    password: '',
+    sector: '',
+    branchId: ''
+  });
+
+  // Fetch Branches
+  const { data: branches = [] } = useQuery({
+    queryKey: ['branches'],
+    queryFn: async () => {
+      const res = await api.get('/admin/branches');
+      return res.data;
+    }
+  });
+
+  // Fetch Wifis
+  const { data: wifis = [], isLoading } = useQuery({
+    queryKey: ['wifis'],
+    queryFn: async () => {
+      const res = await api.get('/wifi');
+      return res.data;
+    }
+  });
+
+  // Mutations
+  const createMutation = useMutation({
+    mutationFn: async (data: any) => await api.post('/wifi', data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['wifis'] });
+      toast.success("Rede Wi-Fi adicionada com sucesso!");
+      setIsModalOpen(false);
+    }
+  });
+
+  const updateMutation = useMutation({
+    mutationFn: async (data: any) => await api.put(`/wifi/${editingWifi.id}`, data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['wifis'] });
+      toast.success("Rede Wi-Fi atualizada!");
+      setIsModalOpen(false);
+    }
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: async (id: string) => await api.delete(`/wifi/${id}`),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['wifis'] });
+      toast.success("Rede deletada com sucesso.");
+    }
+  });
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (editingWifi) {
+      updateMutation.mutate(formData);
+    } else {
+      createMutation.mutate(formData);
+    }
+  };
+
+  const handleEdit = (wifi: any) => {
+    setEditingWifi(wifi);
+    setFormData({
+      ssid: wifi.ssid,
+      password: wifi.password,
+      sector: wifi.sector,
+      branchId: wifi.branchId
+    });
+    setIsModalOpen(true);
+  };
+
+  const openNewModal = () => {
+    setEditingWifi(null);
+    setFormData({ ssid: '', password: '', sector: '', branchId: '' });
+    setIsModalOpen(true);
+  };
+
+  const togglePasswordVisibility = (id: string) => {
+    setShowPasswords(prev => ({ ...prev, [id]: !prev[id] }));
+  };
+
+  const copyToClipboard = (text: string) => {
+    navigator.clipboard.writeText(text);
+    toast.success("Senha copiada para a área de transferência!");
+  };
+
+  const filteredWifis = wifis.filter((w: any) => 
+    w.ssid.toLowerCase().includes(searchTerm.toLowerCase()) ||
+    w.sector.toLowerCase().includes(searchTerm.toLowerCase()) ||
+    w.branch.name.toLowerCase().includes(searchTerm.toLowerCase())
+  );
+
   return (
     <div className="space-y-8 animate-in fade-in duration-500">
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
@@ -14,7 +120,7 @@ export function Wifi() {
           <h1 className="text-3xl font-bold tracking-tight text-foreground">Redes Wi-Fi</h1>
           <p className="text-muted-foreground mt-2">Gerencie as senhas e acessos das redes sem fio.</p>
         </div>
-        <Button className="shrink-0">
+        <Button onClick={openNewModal} className="shrink-0">
           <Plus className="w-4 h-4 mr-2" />
           Nova Rede
         </Button>
@@ -26,7 +132,12 @@ export function Wifi() {
             <CardTitle>Listagem de Redes</CardTitle>
             <div className="relative w-full sm:w-64">
               <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-              <Input placeholder="Pesquisar rede..." className="pl-9 bg-muted/50 w-full" />
+              <Input 
+                placeholder="Pesquisar rede..." 
+                className="pl-9 bg-muted/50 w-full"
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+              />
             </div>
           </div>
         </CardHeader>
@@ -35,45 +146,135 @@ export function Wifi() {
             <TableHeader>
               <TableRow>
                 <TableHead>SSID (Nome da Rede)</TableHead>
-                <TableHead>Filial</TableHead>
+                <TableHead>Matriz / Filial</TableHead>
                 <TableHead>Setor</TableHead>
                 <TableHead>Senha</TableHead>
                 <TableHead className="text-right">Ações</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
-              {MOCK_WIFIS.map((wifi) => (
-                <TableRow key={wifi.id}>
-                  <TableCell className="font-medium">
-                    <div className="flex items-center gap-2">
-                      <WifiIcon className="w-4 h-4 text-muted-foreground" />
-                      {wifi.ssid}
-                    </div>
-                  </TableCell>
-                  <TableCell>{wifi.branch}</TableCell>
-                  <TableCell><Badge variant="outline">{wifi.sector}</Badge></TableCell>
-                  <TableCell>
-                    <div className="flex items-center gap-2">
-                      <span className="font-mono bg-muted px-2 py-1 rounded text-sm">••••••••</span>
-                      <Button variant="ghost" size="icon" className="h-6 w-6" title="Copiar senha">
-                        <Copy className="w-3 h-3 text-muted-foreground" />
-                      </Button>
-                    </div>
-                  </TableCell>
-                  <TableCell className="text-right">
-                    <Button variant="ghost" size="icon">
-                      <Eye className="w-4 h-4" />
-                    </Button>
-                    <Button variant="ghost" size="icon">
-                      <MoreHorizontal className="w-4 h-4" />
-                    </Button>
+              {isLoading ? (
+                <TableRow>
+                  <TableCell colSpan={5} className="text-center py-8 text-muted-foreground">
+                    Carregando redes...
                   </TableCell>
                 </TableRow>
-              ))}
+              ) : filteredWifis.length === 0 ? (
+                <TableRow>
+                  <TableCell colSpan={5} className="text-center py-8 text-muted-foreground">
+                    Nenhuma rede Wi-Fi encontrada.
+                  </TableCell>
+                </TableRow>
+              ) : (
+                filteredWifis.map((wifi: any) => (
+                  <TableRow key={wifi.id}>
+                    <TableCell className="font-medium">
+                      <div className="flex items-center gap-2">
+                        <WifiIcon className="w-4 h-4 text-primary" />
+                        {wifi.ssid}
+                      </div>
+                    </TableCell>
+                    <TableCell>{wifi.branch?.name}</TableCell>
+                    <TableCell><Badge variant="outline">{wifi.sector}</Badge></TableCell>
+                    <TableCell>
+                      <div className="flex items-center gap-2">
+                        <span className="font-mono bg-muted px-2 py-1 rounded text-sm w-32 truncate">
+                          {showPasswords[wifi.id] ? wifi.password : '••••••••••••'}
+                        </span>
+                        <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => copyToClipboard(wifi.password)} title="Copiar senha">
+                          <Copy className="w-3 h-3 text-muted-foreground" />
+                        </Button>
+                      </div>
+                    </TableCell>
+                    <TableCell className="text-right">
+                      <Button variant="ghost" size="icon" onClick={() => togglePasswordVisibility(wifi.id)} title={showPasswords[wifi.id] ? "Ocultar senha" : "Ver senha"}>
+                        {showPasswords[wifi.id] ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                      </Button>
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <Button variant="ghost" size="icon">
+                            <MoreHorizontal className="w-4 h-4" />
+                          </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end">
+                          <DropdownMenuItem onClick={() => handleEdit(wifi)} className="cursor-pointer">
+                            <Edit className="w-4 h-4 mr-2" /> Editar
+                          </DropdownMenuItem>
+                          <DropdownMenuItem onClick={() => {
+                            if(confirm('Tem certeza que deseja excluir esta rede?')) deleteMutation.mutate(wifi.id)
+                          }} className="cursor-pointer text-destructive focus:bg-destructive/10">
+                            <Trash className="w-4 h-4 mr-2" /> Excluir
+                          </DropdownMenuItem>
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    </TableCell>
+                  </TableRow>
+                ))
+              )}
             </TableBody>
           </Table>
         </CardContent>
       </Card>
+
+      {/* Modal de Criação / Edição */}
+      <Dialog open={isModalOpen} onOpenChange={setIsModalOpen}>
+        <DialogContent className="sm:max-w-[425px]">
+          <form onSubmit={handleSubmit}>
+            <DialogHeader>
+              <DialogTitle>{editingWifi ? 'Editar Rede Wi-Fi' : 'Nova Rede Wi-Fi'}</DialogTitle>
+            </DialogHeader>
+            <div className="grid gap-4 py-4">
+              <div className="grid gap-2">
+                <Label htmlFor="ssid">SSID (Nome da Rede)</Label>
+                <Input 
+                  id="ssid" 
+                  value={formData.ssid}
+                  onChange={(e) => setFormData({...formData, ssid: e.target.value})}
+                  required 
+                />
+              </div>
+              <div className="grid gap-2">
+                <Label htmlFor="password">Senha da Rede</Label>
+                <Input 
+                  id="password" 
+                  value={formData.password}
+                  onChange={(e) => setFormData({...formData, password: e.target.value})}
+                  required 
+                />
+              </div>
+              <div className="grid gap-2">
+                <Label htmlFor="branch">Matriz / Filial</Label>
+                <Select value={formData.branchId} onValueChange={(val) => setFormData({...formData, branchId: val})} required>
+                  <SelectTrigger>
+                    <SelectValue placeholder="Selecione a matriz/filial" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {branches.map((b: any) => (
+                      <SelectItem key={b.id} value={b.id}>{b.name}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="grid gap-2">
+                <Label htmlFor="sector">Setor (Ex: Visitantes, TI, Diretoria)</Label>
+                <Input 
+                  id="sector" 
+                  value={formData.sector}
+                  onChange={(e) => setFormData({...formData, sector: e.target.value})}
+                  required 
+                />
+              </div>
+            </div>
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => setIsModalOpen(false)}>Cancelar</Button>
+              <Button type="submit" disabled={createMutation.isPending || updateMutation.isPending}>
+                {editingWifi ? 'Salvar Alterações' : 'Adicionar Rede'}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
     </div>
   );
 }
