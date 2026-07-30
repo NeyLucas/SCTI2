@@ -20,7 +20,8 @@ export function Mobiles() {
     id: "",
     name: "",
     type: "CELULAR",
-    userRca: "",
+    userName: "",
+    rca: "",
     email: "",
     emailPassword: "",
     number: "",
@@ -54,8 +55,8 @@ export function Mobiles() {
   };
 
   const handleSave = async () => {
-    if (!formData.name || !formData.type || !formData.branchId) {
-      toast.error("Nome, Tipo e Filial são obrigatórios!");
+    if (!formData.name || !formData.type || !formData.branchId || !formData.userName || !formData.email || !formData.emailPassword) {
+      toast.error("Preencha todos os campos obrigatórios!");
       return;
     }
     
@@ -109,7 +110,8 @@ export function Mobiles() {
         id: "",
         name: "",
         type: "CELULAR",
-        userRca: "",
+        userName: "",
+        rca: "",
         email: "",
         emailPassword: "",
         number: "",
@@ -122,7 +124,7 @@ export function Mobiles() {
 
   const filtered = mobiles.filter(m => 
     m.name.toLowerCase().includes(search.toLowerCase()) || 
-    (m.userRca || "").toLowerCase().includes(search.toLowerCase())
+    (m.userName || "").toLowerCase().includes(search.toLowerCase())
   );
 
   return (
@@ -187,7 +189,7 @@ export function Mobiles() {
                         </span>
                       </TableCell>
                       <TableCell>{mobile.branch?.name}</TableCell>
-                      <TableCell>{mobile.userRca || "-"}</TableCell>
+                      <TableCell>{mobile.userName} {mobile.rca ? `(${mobile.rca})` : ""}</TableCell>
                       <TableCell>{mobile.number || "-"}</TableCell>
                       <TableCell>
                         {mobile.email ? (
@@ -272,9 +274,15 @@ export function Mobiles() {
               </div>
             </div>
 
-            <div className="grid gap-2">
-              <Label>Usuário / RCA (Opcional)</Label>
-              <Input value={formData.userRca} onChange={e => setFormData({...formData, userRca: e.target.value})} placeholder="Ex: João Silva (RCA 123)" />
+            <div className="grid grid-cols-[1fr_100px] gap-4">
+              <div className="grid gap-2">
+                <Label>Usuário</Label>
+                <Input value={formData.userName} onChange={e => setFormData({...formData, userName: e.target.value})} placeholder="Ex: João Silva" />
+              </div>
+              <div className="grid gap-2">
+                <Label>RCA</Label>
+                <Input value={formData.rca} onChange={e => setFormData({...formData, rca: e.target.value})} placeholder="Ex: 123" />
+              </div>
             </div>
 
             <div className="grid gap-2">
@@ -283,12 +291,12 @@ export function Mobiles() {
             </div>
 
             <div className="grid gap-2">
-              <Label>Email (Opcional)</Label>
+              <Label>Email</Label>
               <Input type="email" value={formData.email} onChange={e => setFormData({...formData, email: e.target.value})} />
             </div>
 
             <div className="grid gap-2">
-              <Label>Senha do Email (Opcional)</Label>
+              <Label>Senha do Email</Label>
               <Input type="text" value={formData.emailPassword} onChange={e => setFormData({...formData, emailPassword: e.target.value})} />
             </div>
 

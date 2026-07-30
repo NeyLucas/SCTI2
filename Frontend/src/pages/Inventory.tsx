@@ -22,7 +22,7 @@ export function Inventory() {
     id: "",
     name: "",
     description: "",
-    qtyTotal: 0,
+    qtyAvailable: 0,
     qtyInUse: 0,
     qtyDefective: 0,
     categoryId: ""
@@ -135,7 +135,7 @@ export function Inventory() {
         id: "",
         name: "",
         description: "",
-        qtyTotal: 0,
+        qtyAvailable: 0,
         qtyInUse: 0,
         qtyDefective: 0,
         categoryId: ""
@@ -155,7 +155,7 @@ export function Inventory() {
         <div>
           <h1 className="text-3xl font-bold tracking-tight flex items-center gap-2">
             <Package className="w-8 h-8 text-primary" />
-            Estoque Geral
+            Inventário
           </h1>
           <p className="text-muted-foreground mt-1">
             Gerenciamento do patrimônio e equipamentos da TI.
@@ -250,7 +250,7 @@ export function Inventory() {
       <Dialog open={isItemModalOpen} onOpenChange={setIsItemModalOpen}>
         <DialogContent className="max-w-md">
           <DialogHeader>
-            <DialogTitle>{formData.id ? "Editar Item" : "Novo Item de Estoque"}</DialogTitle>
+            <DialogTitle>{formData.id ? "Editar Item" : "Novo Item de Inventário"}</DialogTitle>
           </DialogHeader>
           <div className="grid gap-4 py-4">
             <div className="grid gap-2">
@@ -274,8 +274,8 @@ export function Inventory() {
 
             <div className="grid grid-cols-3 gap-4">
               <div className="grid gap-2">
-                <Label>Qtd Total</Label>
-                <Input type="number" value={formData.qtyTotal} onChange={e => setFormData({...formData, qtyTotal: parseInt(e.target.value) || 0})} />
+                <Label>Disponível</Label>
+                <Input type="number" value={formData.qtyAvailable} onChange={e => setFormData({...formData, qtyAvailable: parseInt(e.target.value) || 0})} />
               </div>
               <div className="grid gap-2">
                 <Label>Em Uso</Label>
@@ -287,10 +287,10 @@ export function Inventory() {
               </div>
             </div>
             <p className="text-xs text-muted-foreground">
-              A quantidade <b>Disponível</b> será calculada automaticamente: (Total - Em Uso - Avaria).
+              A quantidade <b>Total</b> será calculada automaticamente: (Disponível + Em Uso + Avaria).
             </p>
 
-            <div className="grid gap-2">
+            <div className="grid gap-2 col-span-full">
               <Label>Descrição</Label>
               <Input value={formData.description} onChange={e => setFormData({...formData, description: e.target.value})} placeholder="Opcional..." />
             </div>
@@ -306,7 +306,7 @@ export function Inventory() {
       <Dialog open={isCategoryModalOpen} onOpenChange={setIsCategoryModalOpen}>
         <DialogContent className="max-w-md">
           <DialogHeader>
-            <DialogTitle>Gerenciar Categorias de Estoque</DialogTitle>
+            <DialogTitle>Gerenciar Categorias de Inventário</DialogTitle>
           </DialogHeader>
           <div className="space-y-4 py-4">
             <div className="flex gap-2">
@@ -331,13 +331,15 @@ export function Inventory() {
                   {categories.map(c => (
                     <TableRow key={c.id}>
                       <TableCell>{c.name}</TableCell>
-                      <TableCell className="text-right w-[100px]">
-                        <Button variant="ghost" size="icon" onClick={() => { setEditingCategoryId(c.id); setCategoryName(c.name); }}>
-                          <Edit className="w-4 h-4 text-muted-foreground" />
-                        </Button>
-                        <Button variant="ghost" size="icon" onClick={() => handleDeleteCategory(c.id)}>
-                          <Trash className="w-4 h-4 text-destructive" />
-                        </Button>
+                      <TableCell className="text-right">
+                        <div className="flex justify-end gap-1">
+                          <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => { setEditingCategoryId(c.id); setCategoryName(c.name); }}>
+                            <Edit className="w-4 h-4 text-muted-foreground" />
+                          </Button>
+                          <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => handleDeleteCategory(c.id)}>
+                            <Trash className="w-4 h-4 text-destructive" />
+                          </Button>
+                        </div>
                       </TableCell>
                     </TableRow>
                   ))}

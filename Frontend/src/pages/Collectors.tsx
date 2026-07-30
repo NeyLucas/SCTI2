@@ -52,8 +52,8 @@ export function Collectors() {
   };
 
   const handleSave = async () => {
-    if (!formData.name || !formData.branchId) {
-      toast.error("Nome e Filial são obrigatórios!");
+    if (!formData.name || !formData.branchId || !formData.remoteUser || !formData.email || !formData.emailPassword) {
+      toast.error("Preencha todos os campos obrigatórios!");
       return;
     }
     
@@ -229,8 +229,8 @@ export function Collectors() {
           </DialogHeader>
           <div className="grid gap-4 py-4">
             <div className="grid gap-2">
-              <Label>Nome do Coletor</Label>
-              <Input value={formData.name} onChange={e => setFormData({...formData, name: e.target.value})} placeholder="Ex: Coletor 01" />
+              <Label>Marca e Modelo do Coletor</Label>
+              <Input value={formData.name} onChange={e => setFormData({...formData, name: e.target.value})} placeholder="Ex: Zebra TC21" />
             </div>
             
             <div className="grid gap-2">
@@ -248,17 +248,17 @@ export function Collectors() {
             </div>
 
             <div className="grid gap-2">
-              <Label>Usuário Remoto (Opcional)</Label>
+              <Label>Usuário Remoto</Label>
               <Input value={formData.remoteUser} onChange={e => setFormData({...formData, remoteUser: e.target.value})} placeholder="Ex: 99 - Separação" />
             </div>
 
             <div className="grid gap-2">
-              <Label>Email (Opcional)</Label>
+              <Label>Email</Label>
               <Input type="email" value={formData.email} onChange={e => setFormData({...formData, email: e.target.value})} />
             </div>
 
             <div className="grid gap-2">
-              <Label>Senha do Email (Opcional)</Label>
+              <Label>Senha do Email</Label>
               <Input type="text" value={formData.emailPassword} onChange={e => setFormData({...formData, emailPassword: e.target.value})} />
             </div>
 

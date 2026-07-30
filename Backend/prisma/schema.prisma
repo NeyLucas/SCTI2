@@ -280,9 +280,10 @@ model MobileDevice {
   id             String     @id @default(uuid())
   name           String
   type           MobileType @default(CELULAR)
-  userRca        String?    // Nome de quem está com o aparelho e RCA associado
-  email          String?
-  emailPassword  String?    // Armazenado de forma criptografada
+  userName       String
+  rca            String?    // Nome de quem está com o aparelho e RCA associado
+  email          String
+  emailPassword  String    // Armazenado de forma criptografada
   number         String?
   isDefective    Boolean    @default(false)
   branchId       String
@@ -295,9 +296,9 @@ model MobileDevice {
 model DataCollector {
   id             String   @id @default(uuid())
   name           String
-  remoteUser     String?
-  email          String?
-  emailPassword  String?  // Armazenado de forma criptografada
+  remoteUser     String
+  email          String
+  emailPassword  String  // Armazenado de forma criptografada
   isDefective    Boolean  @default(false)
   branchId       String
   createdAt      DateTime @default(now())

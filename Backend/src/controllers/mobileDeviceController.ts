@@ -27,9 +27,9 @@ export const getMobiles = async (req: Request, res: Response) => {
 
 export const createMobile = async (req: Request, res: Response) => {
   try {
-    const { name, type, userRca, email, emailPassword, number, isDefective, branchId } = req.body;
+    const { name, type, userName, rca, email, emailPassword, number, isDefective, branchId } = req.body;
     
-    if (!name || !type || !branchId) {
+    if (!name || !type || !branchId || !userName || !email || !emailPassword) {
       return res.status(400).json({ error: 'Missing required fields' });
     }
 
@@ -42,9 +42,9 @@ export const createMobile = async (req: Request, res: Response) => {
       data: {
         name,
         type: type as MobileType,
-        userRca,
+        userName, rca,
         email,
-        emailPassword: encryptedPassword,
+        emailPassword: encryptedPassword as string,
         number,
         isDefective: isDefective || false,
         branchId
@@ -65,9 +65,9 @@ export const createMobile = async (req: Request, res: Response) => {
 export const updateMobile = async (req: Request, res: Response) => {
   try {
     const id = String(req.params.id);
-    const { name, type, userRca, email, emailPassword, number, isDefective, branchId } = req.body;
+    const { name, type, userName, rca, email, emailPassword, number, isDefective, branchId } = req.body;
 
-    const dataToUpdate: any = { name, type, userRca, email, number, isDefective, branchId };
+    const dataToUpdate: any = { name, type, userName, rca, email, number, isDefective, branchId };
 
     if (emailPassword && emailPassword.trim() !== '') {
       dataToUpdate.emailPassword = encrypt(emailPassword);

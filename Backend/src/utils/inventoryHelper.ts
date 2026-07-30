@@ -29,14 +29,14 @@ export const recalculateMobileInventory = async (type: 'CELULAR' | 'TABLET') => 
     });
 
     // 4. Atualizar o item
-    const available = Math.max(0, item.qtyTotal - inUseCount - defectiveCount);
+    const total = item.qtyAvailable + inUseCount + defectiveCount;
 
     await prisma.inventoryItem.update({
       where: { id: item.id },
       data: {
         qtyInUse: inUseCount,
         qtyDefective: defectiveCount,
-        qtyAvailable: available
+        qtyTotal: total
       }
     });
 
@@ -71,14 +71,14 @@ export const recalculateCollectorInventory = async () => {
     });
 
     // 4. Atualizar o item
-    const available = Math.max(0, item.qtyTotal - inUseCount - defectiveCount);
+    const total = item.qtyAvailable + inUseCount + defectiveCount;
 
     await prisma.inventoryItem.update({
       where: { id: item.id },
       data: {
         qtyInUse: inUseCount,
         qtyDefective: defectiveCount,
-        qtyAvailable: available
+        qtyTotal: total
       }
     });
 

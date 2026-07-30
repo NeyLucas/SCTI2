@@ -83,26 +83,20 @@ export const getInventoryItems = async (req: Request, res: Response) => {
 
 export const createInventoryItem = async (req: Request, res: Response) => {
   try {
-    const { name, description, qtyTotal, qtyInUse, qtyDefective, categoryId } = req.body;
-    
-    if (!name || !categoryId) {
-      return res.status(400).json({ error: 'Name and categoryId are required' });
-    }
+    const { name, description, categoryId, qtyAvailable, qtyInUse, qtyDefective } = req.body;
+    if (!name) return res.status(400).json({ error: 'Name is required' });
 
-    const t = Number(qtyTotal) || 0;
-    const u = Number(qtyInUse) || 0;
-    const d = Number(qtyDefective) || 0;
-    const available = Math.max(0, t - u - d);
+    const total = (Number(qtyAvailable) || 0) + (Number(qtyInUse) || 0) + (Number(qtyDefective) || 0);
 
     const newItem = await prisma.inventoryItem.create({
       data: {
         name,
         description,
-        categoryId,
-        qtyTotal: t,
-        qtyInUse: u,
-        qtyDefective: d,
-        qtyAvailable: available
+        categoryId: categoryId || null,
+        qtyTotal: total,
+        qtyAvailable: Number(qtyAvailable) || 0,
+        qtyInUse: Number(qtyInUse) || 0,
+        qtyDefective: Number(qtyDefective) || 0,
       },
       include: { category: true }
     });
@@ -116,27 +110,24 @@ export const createInventoryItem = async (req: Request, res: Response) => {
 export const updateInventoryItem = async (req: Request, res: Response) => {
   try {
     const id = String(req.params.id);
-    const { name, description, qtyTotal, qtyInUse, qtyDefective, categoryId } = req.body;
-    
-    const t = Number(qtyTotal) || 0;
-    const u = Number(qtyInUse) || 0;
-    const d = Number(qtyDefective) || 0;
-    const available = Math.max(0, t - u - d);
+    const { name, description, categoryId, qtyAvailable, qtyInUse, qtyDefective } = req.body;
 
-    const updated = await prisma.inventoryItem.update({
+    const total = (Number(qtyAvailable) || 0) + (Number(qtyInUse) || 0) + (Number(qtyDefective) || 0);
+
+    const updatedItem = await prisma.inventoryItem.update({
       where: { id },
       data: {
         name,
         description,
-        categoryId,
-        qtyTotal: t,
-        qtyInUse: u,
-        qtyDefective: d,
-        qtyAvailable: available
+        categoryId: categoryId || null,
+        qtyTotal: total,
+        qtyAvailable: Number(qtyAvailable) || 0,
+        qtyInUse: Number(qtyInUse) || 0,
+        qtyDefective: Number(qtyDefective) || 0,
       },
       include: { category: true }
     });
-    res.json(updated);
+    res.json(updatedItem);
   } catch (error) {
     console.error('Error updating inventory item:', error);
     res.status(500).json({ error: 'Internal server error' });

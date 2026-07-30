@@ -28,7 +28,7 @@ export const createCollector = async (req: Request, res: Response) => {
   try {
     const { name, remoteUser, email, emailPassword, isDefective, branchId } = req.body;
     
-    if (!name || !branchId) {
+    if (!name || !branchId || !remoteUser || !email || !emailPassword) {
       return res.status(400).json({ error: 'Missing required fields' });
     }
 
@@ -42,7 +42,7 @@ export const createCollector = async (req: Request, res: Response) => {
         name,
         remoteUser,
         email,
-        emailPassword: encryptedPassword,
+        emailPassword: encryptedPassword as string,
         isDefective: isDefective || false,
         branchId
       },
