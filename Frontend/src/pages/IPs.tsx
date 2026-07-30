@@ -200,7 +200,7 @@ export function IPs() {
                     <TableCell className="font-mono text-sm text-muted-foreground">
                       {ipEntry.macAddress || '-'}
                     </TableCell>
-                    <TableCell><Badge variant="secondary">{ipEntry.type?.name}</Badge></TableCell>
+                    <TableCell><Badge variant="outline">{ipEntry.type?.name}</Badge></TableCell>
                     <TableCell>{ipEntry.branch?.name}</TableCell>
                     <TableCell className="text-right">
                       <DropdownMenu>
