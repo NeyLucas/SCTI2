@@ -45,7 +45,9 @@ export function Collectors() {
 
   const fetchBranches = async () => {
     try {
-      const res = await fetch('http://localhost:3000/api/admin/branches');
+      const res = await fetch('http://localhost:3000/api/admin/branches', {
+        headers: { Authorization: `Bearer ${localStorage.getItem('token')}` }
+      });
       if (res.ok) setBranches(await res.json());
     } catch (e) {
       console.error(e);
