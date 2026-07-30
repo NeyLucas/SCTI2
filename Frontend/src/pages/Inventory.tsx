@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Package, MoreHorizontal, Plus, Search, Edit, Trash, Tags } from 'lucide-react';
+import { Package, ArrowUpDown, ChevronDown, ChevronUp, MoreHorizontal, Plus, Search, Edit, Trash, Tags } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -15,6 +15,11 @@ export function Inventory() {
   const [items, setItems] = useState<any[]>([]);
   const [categories, setCategories] = useState<any[]>([]);
   const [search, setSearch] = useState("");
+  const [categoryFilter, setCategoryFilter] = useState("ALL");
+  const [availableFilter, setAvailableFilter] = useState("ALL");
+  const [inUseFilter, setInUseFilter] = useState("ALL");
+  const [defectiveFilter, setDefectiveFilter] = useState("ALL");
+  const [sortConfig, setSortConfig] = useState<{ key: string, direction: 'asc' | 'desc' } | null>(null);
   
   const [isItemModalOpen, setIsItemModalOpen] = useState(false);
   const [isCategoryModalOpen, setIsCategoryModalOpen] = useState(false);
@@ -145,12 +150,41 @@ export function Inventory() {
     setIsItemModalOpen(true);
   };
 
-  const filteredItems = items.filter(i => 
-    i.name.toLowerCase().includes(search.toLowerCase()) || 
-    (i.category?.name || "").toLowerCase().includes(search.toLowerCase())
-  );
+  const handleSort = (key: string) => {
+    let direction: 'asc' | 'desc' = 'asc';
+    if (sortConfig && sortConfig.key === key && sortConfig.direction === 'asc') {
+      direction = 'desc';
+    }
+    setSortConfig({ key, direction });
+  };
 
-  return (
+  const SortIcon = ({ columnKey }: { columnKey: string }) => {
+    if (sortConfig?.key === columnKey) {
+      return sortConfig.direction === 'asc' ? <ChevronUp className="w-4 h-4 ml-1 inline-block" /> : <ChevronDown className="w-4 h-4 ml-1 inline-block" />;
+    }
+    return <ArrowUpDown className="w-4 h-4 ml-1 inline-block text-muted-foreground opacity-50" />;
+  };
+
+  const filteredItems = items.filter(i => {
+    const matchesSearch = i.name.toLowerCase().includes(search.toLowerCase()) || 
+                          (i.category?.name || "").toLowerCase().includes(search.toLowerCase());
+    const matchesCategory = categoryFilter === "ALL" || i.categoryId === categoryFilter;
+    const matchesAvailable = availableFilter === "ALL" || (availableFilter === "HAS" ? i.qtyAvailable > 0 : i.qtyAvailable === 0);
+    const matchesInUse = inUseFilter === "ALL" || (inUseFilter === "HAS" ? i.qtyInUse > 0 : i.qtyInUse === 0);
+    const matchesDefective = defectiveFilter === "ALL" || (defectiveFilter === "HAS" ? i.qtyDefective > 0 : i.qtyDefective === 0);
+
+    return matchesSearch && matchesCategory && matchesAvailable && matchesInUse && matchesDefective;
+  });
+
+  const sortedItems = [...filteredItems].sort((a, b) => {
+    if (!sortConfig) return 0;
+    const { key, direction } = sortConfig;
+    if (a[key] < b[key]) return direction === 'asc' ? -1 : 1;
+    if (a[key] > b[key]) return direction === 'asc' ? 1 : -1;
+    return 0;
+  });
+
+return (
     <div className="space-y-6 animate-in fade-in duration-500 max-w-7xl mx-auto">
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
@@ -174,44 +208,89 @@ export function Inventory() {
         </div>
       </div>
 
+      {/* Filtros */}
+      <div className="flex flex-wrap items-center gap-3 bg-card shadow-sm p-3 rounded-lg border">
+        <Input
+          placeholder="Buscar por nome ou categoria..."
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          className="flex-[2] min-w-[250px] h-9 text-xs"
+        />
+        <Select value={categoryFilter} onValueChange={setCategoryFilter}>
+          <SelectTrigger className="flex-1 min-w-[150px] h-9 text-xs">
+            <SelectValue placeholder="Categoria" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="ALL">Todas as Categorias</SelectItem>
+            {categories.map(c => (
+              <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <Select value={availableFilter} onValueChange={setAvailableFilter}>
+          <SelectTrigger className="flex-1 min-w-[120px] h-9 text-xs">
+            <SelectValue placeholder="Disponível" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="ALL">Disponível: Todos</SelectItem>
+            <SelectItem value="HAS">Com Estoque</SelectItem>
+            <SelectItem value="NONE">Sem Estoque</SelectItem>
+          </SelectContent>
+        </Select>
+        <Select value={inUseFilter} onValueChange={setInUseFilter}>
+          <SelectTrigger className="flex-1 min-w-[120px] h-9 text-xs">
+            <SelectValue placeholder="Em Uso" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="ALL">Em Uso: Todos</SelectItem>
+            <SelectItem value="HAS">Sendo Usados</SelectItem>
+            <SelectItem value="NONE">Nenhum em Uso</SelectItem>
+          </SelectContent>
+        </Select>
+        <Select value={defectiveFilter} onValueChange={setDefectiveFilter}>
+          <SelectTrigger className="flex-1 min-w-[120px] h-9 text-xs">
+            <SelectValue placeholder="Avaria" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="ALL">Avaria: Todos</SelectItem>
+            <SelectItem value="HAS">Com Defeito</SelectItem>
+            <SelectItem value="NONE">Sem Defeito</SelectItem>
+          </SelectContent>
+        </Select>
+      </div>
+
       <Card>
-        <CardHeader className="pb-4">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <CardTitle>Listagem de Inventário</CardTitle>
-            <div className="relative w-full sm:w-64">
-              <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-              <Input 
-                placeholder="Buscar por nome ou categoria..." 
-                className="pl-9 bg-muted/50 w-full"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-              />
-            </div>
-          </div>
-        </CardHeader>
-        <CardContent>
+        <CardContent className="p-0 overflow-x-auto">
           <Table>
             <TableHeader>
               <TableRow>
                 <TableHead>Item</TableHead>
                 <TableHead>Categoria</TableHead>
-                <TableHead className="text-center">Total</TableHead>
-                <TableHead className="text-center">Disponível</TableHead>
-                <TableHead className="text-center">Em Uso</TableHead>
-                <TableHead className="text-center">Avaria</TableHead>
+                <TableHead className="text-center cursor-pointer hover:bg-muted/50 transition-colors select-none" onClick={() => handleSort('qtyTotal')}>
+                  Total <SortIcon columnKey="qtyTotal" />
+                </TableHead>
+                <TableHead className="text-center cursor-pointer hover:bg-muted/50 transition-colors select-none" onClick={() => handleSort('qtyAvailable')}>
+                  Disponível <SortIcon columnKey="qtyAvailable" />
+                </TableHead>
+                <TableHead className="text-center cursor-pointer hover:bg-muted/50 transition-colors select-none" onClick={() => handleSort('qtyInUse')}>
+                  Em Uso <SortIcon columnKey="qtyInUse" />
+                </TableHead>
+                <TableHead className="text-center cursor-pointer hover:bg-muted/50 transition-colors select-none" onClick={() => handleSort('qtyDefective')}>
+                  Avaria <SortIcon columnKey="qtyDefective" />
+                </TableHead>
                 <TableHead className="w-1/4">Descrição</TableHead>
                 <TableHead className="text-right">Ações</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
-              {filteredItems.length === 0 ? (
+              {sortedItems.length === 0 ? (
                 <TableRow>
                   <TableCell colSpan={8} className="text-center py-8 text-muted-foreground">
                     Nenhum item encontrado.
                   </TableCell>
                 </TableRow>
               ) : (
-                filteredItems.map((item) => (
+                sortedItems.map((item) => (
                   <TableRow key={item.id}>
                     <TableCell className="font-medium">{item.name}</TableCell>
                     <TableCell>
