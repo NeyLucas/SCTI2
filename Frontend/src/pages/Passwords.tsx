@@ -162,7 +162,7 @@ export function Passwords() {
                 <TableHead>Categoria</TableHead>
                 <TableHead>Usuário</TableHead>
                 <TableHead>Senha</TableHead>
-                <TableHead>Anotações</TableHead>
+                <TableHead className="w-1/3">Anotações</TableHead>
                 <TableHead className="text-right">Ações</TableHead>
               </TableRow>
             </TableHeader>
@@ -217,7 +217,7 @@ export function Passwords() {
                     <TableCell>
                       {pwd.notes ? (
                         <div 
-                          className="max-w-[200px] truncate cursor-pointer hover:text-primary transition-colors text-sm text-muted-foreground"
+                          className="max-w-[400px] truncate cursor-pointer hover:text-primary transition-colors text-sm text-muted-foreground"
                           onClick={() => setNotesPwd(pwd)}
                           title="Clique para ler as anotações"
                         >

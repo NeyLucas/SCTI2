@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Plus, Search, Eye, Copy, MoreHorizontal, Wifi as WifiIcon, Edit, Trash, EyeOff, Check } from "lucide-react";
+import { Plus, Search, Eye, Copy, MoreHorizontal, Wifi as WifiIcon, Edit, Trash, EyeOff, Check, FileText } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -20,11 +20,14 @@ export function Wifi() {
   const [editingWifi, setEditingWifi] = useState<any>(null);
   const [showPasswords, setShowPasswords] = useState<Record<string, boolean>>({});
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [showModalPassword, setShowModalPassword] = useState(false);
+  const [notesWifi, setNotesWifi] = useState<any>(null);
 
   const [formData, setFormData] = useState({
     ssid: '',
     password: '',
     sector: '',
+    notes: '',
     branchId: ''
   });
 
@@ -86,8 +89,9 @@ export function Wifi() {
     setEditingWifi(wifi);
     setFormData({
       ssid: wifi.ssid,
-      password: wifi.password,
+      password: '',
       sector: wifi.sector,
+      notes: wifi.notes || '',
       branchId: wifi.branchId
     });
     setIsModalOpen(true);
@@ -95,7 +99,7 @@ export function Wifi() {
 
   const openNewModal = () => {
     setEditingWifi(null);
-    setFormData({ ssid: '', password: '', sector: '', branchId: '' });
+    setFormData({ ssid: '', password: '', sector: '', notes: '', branchId: '' });
     setIsModalOpen(true);
   };
 
@@ -150,23 +154,24 @@ export function Wifi() {
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>SSID (Nome da Rede)</TableHead>
-                <TableHead>Matriz / Filial</TableHead>
-                <TableHead>Setor</TableHead>
+                <TableHead>Rede (SSID)</TableHead>
                 <TableHead>Senha</TableHead>
+                <TableHead>Setor / Área</TableHead>
+                <TableHead>Matriz / Filial</TableHead>
+                <TableHead className="w-1/3">Observações</TableHead>
                 <TableHead className="text-right">Ações</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {isLoading ? (
                 <TableRow>
-                  <TableCell colSpan={5} className="text-center py-8 text-muted-foreground">
+                  <TableCell colSpan={6} className="text-center py-8 text-muted-foreground">
                     Carregando redes...
                   </TableCell>
                 </TableRow>
               ) : filteredWifis.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={5} className="text-center py-8 text-muted-foreground">
+                  <TableCell colSpan={6} className="text-center py-8 text-muted-foreground">
                     Nenhuma rede Wi-Fi encontrada.
                   </TableCell>
                 </TableRow>
@@ -179,8 +184,6 @@ export function Wifi() {
                         {wifi.ssid}
                       </div>
                     </TableCell>
-                    <TableCell>{wifi.branch?.name}</TableCell>
-                    <TableCell><Badge variant="outline">{wifi.sector}</Badge></TableCell>
                     <TableCell>
                       <div className="flex items-center gap-2">
                         <span className="font-mono bg-muted px-2 py-1 rounded text-sm w-32 truncate">
@@ -197,6 +200,22 @@ export function Wifi() {
                           )}
                         </Button>
                       </div>
+                    </TableCell>
+                    <TableCell><Badge variant="outline">{wifi.sector}</Badge></TableCell>
+                    <TableCell>{wifi.branch?.name}</TableCell>
+                    <TableCell>
+                      {wifi.notes ? (
+                        <div 
+                          className="max-w-[400px] truncate cursor-pointer hover:text-primary transition-colors text-sm text-muted-foreground flex items-center gap-2"
+                          onClick={() => setNotesWifi(wifi)}
+                          title="Clique para ler as observações"
+                        >
+                          <FileText className="w-3 h-3" />
+                          {wifi.notes}
+                        </div>
+                      ) : (
+                        <span className="text-muted-foreground text-sm">-</span>
+                      )}
                     </TableCell>
                     <TableCell className="text-right">
                       <DropdownMenu>
@@ -248,7 +267,7 @@ export function Wifi() {
                   id="password" 
                   value={formData.password}
                   onChange={(e) => setFormData({...formData, password: e.target.value})}
-                  required 
+                  required={!editingWifi}
                   autoComplete="new-password"
                 />
               </div>
@@ -274,6 +293,15 @@ export function Wifi() {
                   required 
                 />
               </div>
+              <div className="grid gap-2">
+                <Label htmlFor="notes">Observações (Opcional)</Label>
+                <Input 
+                  id="notes" 
+                  value={formData.notes}
+                  onChange={(e) => setFormData({...formData, notes: e.target.value})}
+                  placeholder="Informações adicionais..."
+                />
+              </div>
             </div>
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => setIsModalOpen(false)}>Cancelar</Button>
@@ -285,6 +313,20 @@ export function Wifi() {
         </DialogContent>
       </Dialog>
 
+      {/* Modal de Observações */}
+      <Dialog open={!!notesWifi} onOpenChange={(open) => !open && setNotesWifi(null)}>
+        <DialogContent className="sm:max-w-[425px]">
+          <DialogHeader>
+            <DialogTitle>Observações - {notesWifi?.ssid}</DialogTitle>
+          </DialogHeader>
+          <div className="py-4 text-sm whitespace-pre-wrap max-h-[60vh] overflow-y-auto">
+            {notesWifi?.notes}
+          </div>
+          <DialogFooter>
+            <Button onClick={() => setNotesWifi(null)}>Fechar</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
