@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Package, ArrowUpDown, ChevronDown, ChevronUp, MoreHorizontal, Plus, Search, Edit, Trash, Tags } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
@@ -382,7 +383,7 @@ return (
 
             <div className="grid gap-2 col-span-full">
               <Label>Descrição</Label>
-              <Input value={formData.description} onChange={e => setFormData({...formData, description: e.target.value})} placeholder="Opcional..." />
+              <Textarea value={formData.description} onChange={e => setFormData({...formData, description: e.target.value})} placeholder="Opcional..." />
             </div>
           </div>
           <DialogFooter>
