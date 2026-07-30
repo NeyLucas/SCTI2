@@ -175,75 +175,85 @@ export function Inventory() {
       </div>
 
       <Card>
-        <CardHeader className="pb-3">
-          <div className="relative">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-            <Input 
-              placeholder="Buscar por nome ou categoria..." 
-              className="pl-9 max-w-md"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-            />
+        <CardHeader className="pb-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <CardTitle>Listagem de Inventário</CardTitle>
+            <div className="relative w-full sm:w-64">
+              <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+              <Input 
+                placeholder="Buscar por nome ou categoria..." 
+                className="pl-9 bg-muted/50 w-full"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+              />
+            </div>
           </div>
         </CardHeader>
         <CardContent>
-          <div className="rounded-md border overflow-hidden">
-            <Table>
-              <TableHeader className="bg-muted/50">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Item</TableHead>
+                <TableHead>Categoria</TableHead>
+                <TableHead className="text-center">Total</TableHead>
+                <TableHead className="text-center">Disponível</TableHead>
+                <TableHead className="text-center">Em Uso</TableHead>
+                <TableHead className="text-center">Avaria</TableHead>
+                <TableHead className="w-1/4">Descrição</TableHead>
+                <TableHead className="text-right">Ações</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {filteredItems.length === 0 ? (
                 <TableRow>
-                  <TableHead>Item</TableHead>
-                  <TableHead>Categoria</TableHead>
-                  <TableHead className="text-center">Total</TableHead>
-                  <TableHead className="text-center">Disponível</TableHead>
-                  <TableHead className="text-center">Em Uso</TableHead>
-                  <TableHead className="text-center">Avaria</TableHead>
-                  <TableHead className="w-1/4">Descrição</TableHead>
-                  <TableHead className="text-right">Ações</TableHead>
+                  <TableCell colSpan={8} className="text-center py-8 text-muted-foreground">
+                    Nenhum item encontrado.
+                  </TableCell>
                 </TableRow>
-              </TableHeader>
-              <TableBody>
-                {filteredItems.length === 0 ? (
-                  <TableRow>
-                    <TableCell colSpan={8} className="text-center py-8 text-muted-foreground">
-                      Nenhum item encontrado.
+              ) : (
+                filteredItems.map((item) => (
+                  <TableRow key={item.id}>
+                    <TableCell className="font-medium">{item.name}</TableCell>
+                    <TableCell>
+                      <span className="px-2.5 py-0.5 rounded-full text-xs font-medium border bg-transparent">
+                        {item.category?.name || "Sem Categoria"}
+                      </span>
+                    </TableCell>
+                    <TableCell className="text-center font-bold">{item.qtyTotal}</TableCell>
+                    <TableCell className="text-center text-green-600 font-semibold">{item.qtyAvailable}</TableCell>
+                    <TableCell className="text-center text-blue-600 font-semibold">{item.qtyInUse}</TableCell>
+                    <TableCell className="text-center text-red-600 font-semibold">{item.qtyDefective}</TableCell>
+                    <TableCell>
+                      <div className="max-w-[200px] truncate text-muted-foreground cursor-pointer" title={item.description} onClick={() => {
+                        if (item.description) {
+                          alert(item.description);
+                        }
+                      }}>
+                        {item.description || "-"}
+                      </div>
+                    </TableCell>
+                    <TableCell className="text-right">
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <Button variant="ghost" size="icon">
+                            <MoreHorizontal className="w-4 h-4" />
+                          </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end">
+                          <DropdownMenuItem onClick={() => openItemModal(item)} className="cursor-pointer">
+                            <Edit className="w-4 h-4 mr-2" /> Editar
+                          </DropdownMenuItem>
+                          <DropdownMenuItem onClick={() => handleDeleteItem(item.id)} className="cursor-pointer text-destructive focus:bg-destructive/10">
+                            <Trash className="w-4 h-4 mr-2" /> Excluir
+                          </DropdownMenuItem>
+                        </DropdownMenuContent>
+                      </DropdownMenu>
                     </TableCell>
                   </TableRow>
-                ) : (
-                  filteredItems.map((item) => (
-                    <TableRow key={item.id}>
-                      <TableCell className="font-medium">{item.name}</TableCell>
-                      <TableCell>
-                        <span className="px-2.5 py-0.5 rounded-full text-xs font-medium border bg-transparent">
-                          {item.category?.name || "Sem Categoria"}
-                        </span>
-                      </TableCell>
-                      <TableCell className="text-center font-bold">{item.qtyTotal}</TableCell>
-                      <TableCell className="text-center text-green-600 font-semibold">{item.qtyAvailable}</TableCell>
-                      <TableCell className="text-center text-blue-600 font-semibold">{item.qtyInUse}</TableCell>
-                      <TableCell className="text-center text-red-600 font-semibold">{item.qtyDefective}</TableCell>
-                      <TableCell>
-                        <div className="max-w-[200px] truncate text-muted-foreground cursor-pointer" title={item.description} onClick={() => {
-                          if (item.description) {
-                            alert(item.description);
-                          }
-                        }}>
-                          {item.description || "-"}
-                        </div>
-                      </TableCell>
-                      <TableCell className="text-right">
-                        <Button variant="ghost" size="icon" onClick={() => openItemModal(item)}>
-                          <Edit className="w-4 h-4 text-muted-foreground" />
-                        </Button>
-                        <Button variant="ghost" size="icon" onClick={() => handleDeleteItem(item.id)}>
-                          <Trash className="w-4 h-4 text-destructive" />
-                        </Button>
-                      </TableCell>
-                    </TableRow>
-                  ))
-                )}
-              </TableBody>
-            </Table>
-          </div>
+                ))
+              )}
+            </TableBody>
+          </Table>
         </CardContent>
       </Card>
 
@@ -333,14 +343,21 @@ export function Inventory() {
                     <TableRow key={c.id}>
                       <TableCell>{c.name}</TableCell>
                       <TableCell className="text-right">
-                        <div className="flex justify-end gap-1">
-                          <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => { setEditingCategoryId(c.id); setCategoryName(c.name); }}>
-                            <Edit className="w-4 h-4 text-muted-foreground" />
-                          </Button>
-                          <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => handleDeleteCategory(c.id)}>
-                            <Trash className="w-4 h-4 text-destructive" />
-                          </Button>
-                        </div>
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <Button variant="ghost" size="icon">
+                              <MoreHorizontal className="w-4 h-4" />
+                            </Button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="end">
+                            <DropdownMenuItem onClick={() => { setEditingCategoryId(c.id); setCategoryName(c.name); }} className="cursor-pointer">
+                              <Edit className="w-4 h-4 mr-2" /> Editar
+                            </DropdownMenuItem>
+                            <DropdownMenuItem onClick={() => handleDeleteCategory(c.id)} className="cursor-pointer text-destructive focus:bg-destructive/10">
+                              <Trash className="w-4 h-4 mr-2" /> Excluir
+                            </DropdownMenuItem>
+                          </DropdownMenuContent>
+                        </DropdownMenu>
                       </TableCell>
                     </TableRow>
                   ))}
