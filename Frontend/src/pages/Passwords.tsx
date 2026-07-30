@@ -1,20 +1,137 @@
-import { Plus, Search, Eye, Copy, MoreHorizontal, Lock as LockIcon } from "lucide-react";
+import React, { useState } from "react";
+import { Plus, Search, Eye, Copy, MoreHorizontal, Lock as LockIcon, Edit, Trash, EyeOff, Check } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { MOCK_PASSWORDS } from "@/mocks/db";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Label } from "@/components/ui/label";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { api } from "@/lib/api";
+import { toast } from "sonner";
+import { Textarea } from "@/components/ui/textarea";
 
 export function Passwords() {
+  const queryClient = useQueryClient();
+  const [searchTerm, setSearchTerm] = useState('');
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [editingPwd, setEditingPwd] = useState<any>(null);
+  const [showPasswords, setShowPasswords] = useState<Record<string, boolean>>({});
+  const [copiedId, setCopiedId] = useState<string | null>(null);
+
+  const [formData, setFormData] = useState({
+    title: '',
+    username: '',
+    password: '',
+    url: '',
+    notes: '',
+    categoryId: ''
+  });
+
+  // Fetch Categories
+  const { data: categories = [] } = useQuery({
+    queryKey: ['password-categories'],
+    queryFn: async () => {
+      const res = await api.get('/admin/password-categories');
+      return res.data;
+    }
+  });
+
+  // Fetch Passwords
+  const { data: passwords = [], isLoading } = useQuery({
+    queryKey: ['passwords'],
+    queryFn: async () => {
+      const res = await api.get('/passwords');
+      return res.data;
+    }
+  });
+
+  // Mutations
+  const createMutation = useMutation({
+    mutationFn: async (data: any) => await api.post('/passwords', data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['passwords'] });
+      toast.success("Credencial adicionada com sucesso!");
+      setIsModalOpen(false);
+    }
+  });
+
+  const updateMutation = useMutation({
+    mutationFn: async (data: any) => await api.put(`/passwords/${editingPwd.id}`, data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['passwords'] });
+      toast.success("Credencial atualizada!");
+      setIsModalOpen(false);
+    }
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: async (id: string) => await api.delete(`/passwords/${id}`),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['passwords'] });
+      toast.success("Credencial deletada com sucesso.");
+    }
+  });
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (editingPwd) {
+      updateMutation.mutate(formData);
+    } else {
+      createMutation.mutate(formData);
+    }
+  };
+
+  const handleEdit = (pwd: any) => {
+    setEditingPwd(pwd);
+    setFormData({
+      title: pwd.title,
+      username: pwd.username || '',
+      password: pwd.password,
+      url: pwd.url || '',
+      notes: pwd.notes || '',
+      categoryId: pwd.categoryId
+    });
+    setIsModalOpen(true);
+  };
+
+  const openNewModal = () => {
+    setEditingPwd(null);
+    setFormData({ title: '', username: '', password: '', url: '', notes: '', categoryId: '' });
+    setIsModalOpen(true);
+  };
+
+  const togglePasswordVisibility = (id: string) => {
+    setShowPasswords(prev => ({ ...prev, [id]: !prev[id] }));
+  };
+
+  const copyToClipboard = (text: string, id: string) => {
+    navigator.clipboard.writeText(text);
+    setCopiedId(id);
+    toast.success("Senha copiada para a área de transferência!");
+    setTimeout(() => {
+      setCopiedId(null);
+    }, 2000);
+  };
+
+  const filteredPasswords = passwords.filter((p: any) => 
+    p.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
+    (p.url && p.url.toLowerCase().includes(searchTerm.toLowerCase())) ||
+    (p.username && p.username.toLowerCase().includes(searchTerm.toLowerCase())) ||
+    p.category.name.toLowerCase().includes(searchTerm.toLowerCase())
+  );
+
   return (
-    <div className="space-y-8 animate-in fade-in duration-500">
+    <div className="space-y-8 animate-in fade-in duration-500 max-w-6xl mx-auto">
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
           <h1 className="text-3xl font-bold tracking-tight text-foreground">Senhas e Credenciais</h1>
           <p className="text-muted-foreground mt-2">Cofre de senhas seguro da equipe de TI.</p>
         </div>
-        <Button className="shrink-0">
+        <Button onClick={openNewModal} className="shrink-0">
           <Plus className="w-4 h-4 mr-2" />
           Nova Credencial
         </Button>
@@ -26,7 +143,12 @@ export function Passwords() {
             <CardTitle>Listagem de Senhas</CardTitle>
             <div className="relative w-full sm:w-64">
               <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-              <Input placeholder="Buscar por título ou url..." className="pl-9 bg-muted/50 w-full" />
+              <Input 
+                placeholder="Buscar por título ou url..." 
+                className="pl-9 bg-muted/50 w-full"
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+              />
             </div>
           </div>
         </CardHeader>
@@ -42,41 +164,155 @@ export function Passwords() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {MOCK_PASSWORDS.map((pwd) => (
-                <TableRow key={pwd.id}>
-                  <TableCell className="font-medium">
-                    <div className="flex items-center gap-2">
-                      <LockIcon className="w-4 h-4 text-muted-foreground" />
-                      <div>
-                        {pwd.title}
-                        <div className="text-[10px] text-muted-foreground font-normal">{pwd.url}</div>
-                      </div>
-                    </div>
-                  </TableCell>
-                  <TableCell><Badge variant="outline">{pwd.category}</Badge></TableCell>
-                  <TableCell className="text-muted-foreground">{pwd.username}</TableCell>
-                  <TableCell>
-                    <div className="flex items-center gap-2">
-                      <span className="font-mono bg-muted px-2 py-1 rounded text-sm">••••••••••••</span>
-                      <Button variant="ghost" size="icon" className="h-6 w-6" title="Copiar senha">
-                        <Copy className="w-3 h-3 text-muted-foreground" />
-                      </Button>
-                    </div>
-                  </TableCell>
-                  <TableCell className="text-right">
-                    <Button variant="ghost" size="icon">
-                      <Eye className="w-4 h-4" />
-                    </Button>
-                    <Button variant="ghost" size="icon">
-                      <MoreHorizontal className="w-4 h-4" />
-                    </Button>
+              {isLoading ? (
+                <TableRow>
+                  <TableCell colSpan={5} className="text-center py-8 text-muted-foreground">
+                    Carregando senhas...
                   </TableCell>
                 </TableRow>
-              ))}
+              ) : filteredPasswords.length === 0 ? (
+                <TableRow>
+                  <TableCell colSpan={5} className="text-center py-8 text-muted-foreground">
+                    Nenhuma credencial encontrada.
+                  </TableCell>
+                </TableRow>
+              ) : (
+                filteredPasswords.map((pwd: any) => (
+                  <TableRow key={pwd.id}>
+                    <TableCell className="font-medium">
+                      <div className="flex items-center gap-2">
+                        <LockIcon className="w-4 h-4 text-primary" />
+                        <div>
+                          {pwd.title}
+                          {pwd.url && (
+                            <div className="text-[10px] text-muted-foreground font-normal">
+                              <a href={pwd.url} target="_blank" rel="noreferrer" className="hover:underline">{pwd.url}</a>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    </TableCell>
+                    <TableCell><Badge variant="outline">{pwd.category?.name}</Badge></TableCell>
+                    <TableCell className="text-muted-foreground">{pwd.username || '-'}</TableCell>
+                    <TableCell>
+                      <div className="flex items-center gap-2">
+                        <span className="font-mono bg-muted px-2 py-1 rounded text-sm w-32 truncate">
+                          {showPasswords[pwd.id] ? pwd.password : '••••••••••••'}
+                        </span>
+                        <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => togglePasswordVisibility(pwd.id)} title={showPasswords[pwd.id] ? "Ocultar senha" : "Ver senha"}>
+                          {showPasswords[pwd.id] ? <EyeOff className="w-3 h-3 text-muted-foreground" /> : <Eye className="w-3 h-3 text-muted-foreground" />}
+                        </Button>
+                        <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => copyToClipboard(pwd.password, pwd.id)} title="Copiar senha">
+                          {copiedId === pwd.id ? (
+                            <Check className="w-3 h-3 text-green-500" />
+                          ) : (
+                            <Copy className="w-3 h-3 text-muted-foreground" />
+                          )}
+                        </Button>
+                      </div>
+                    </TableCell>
+                    <TableCell className="text-right">
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <Button variant="ghost" size="icon">
+                            <MoreHorizontal className="w-4 h-4" />
+                          </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end">
+                          <DropdownMenuItem onClick={() => handleEdit(pwd)} className="cursor-pointer">
+                            <Edit className="w-4 h-4 mr-2" /> Editar
+                          </DropdownMenuItem>
+                          <DropdownMenuItem onClick={() => {
+                            if(confirm('Tem certeza que deseja excluir esta credencial?')) deleteMutation.mutate(pwd.id)
+                          }} className="cursor-pointer text-destructive focus:bg-destructive/10">
+                            <Trash className="w-4 h-4 mr-2" /> Excluir
+                          </DropdownMenuItem>
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    </TableCell>
+                  </TableRow>
+                ))
+              )}
             </TableBody>
           </Table>
         </CardContent>
       </Card>
+
+      {/* Modal de Criação / Edição */}
+      <Dialog open={isModalOpen} onOpenChange={setIsModalOpen}>
+        <DialogContent className="sm:max-w-[425px]">
+          <form onSubmit={handleSubmit}>
+            <DialogHeader>
+              <DialogTitle>{editingPwd ? 'Editar Credencial' : 'Nova Credencial'}</DialogTitle>
+            </DialogHeader>
+            <div className="grid gap-4 py-4 max-h-[60vh] overflow-y-auto">
+              <div className="grid gap-2">
+                <Label htmlFor="title">Título / Sistema</Label>
+                <Input 
+                  id="title" 
+                  value={formData.title}
+                  onChange={(e) => setFormData({...formData, title: e.target.value})}
+                  required 
+                />
+              </div>
+              <div className="grid gap-2">
+                <Label htmlFor="category">Categoria</Label>
+                <Select value={formData.categoryId} onValueChange={(val) => setFormData({...formData, categoryId: val})} required>
+                  <SelectTrigger>
+                    <SelectValue placeholder="Selecione a categoria" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {categories.map((c: any) => (
+                      <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="grid gap-2">
+                <Label htmlFor="username">Usuário / Login (Opcional)</Label>
+                <Input 
+                  id="username" 
+                  value={formData.username}
+                  onChange={(e) => setFormData({...formData, username: e.target.value})}
+                />
+              </div>
+              <div className="grid gap-2">
+                <Label htmlFor="password">Senha</Label>
+                <Input 
+                  id="password" 
+                  value={formData.password}
+                  onChange={(e) => setFormData({...formData, password: e.target.value})}
+                  required 
+                />
+              </div>
+              <div className="grid gap-2">
+                <Label htmlFor="url">URL / Link (Opcional)</Label>
+                <Input 
+                  id="url" 
+                  type="url"
+                  value={formData.url}
+                  onChange={(e) => setFormData({...formData, url: e.target.value})}
+                />
+              </div>
+              <div className="grid gap-2">
+                <Label htmlFor="notes">Anotações (Opcional)</Label>
+                <Textarea 
+                  id="notes" 
+                  value={formData.notes}
+                  onChange={(e) => setFormData({...formData, notes: e.target.value})}
+                  rows={3}
+                />
+              </div>
+            </div>
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => setIsModalOpen(false)}>Cancelar</Button>
+              <Button type="submit" disabled={createMutation.isPending || updateMutation.isPending}>
+                {editingPwd ? 'Salvar Alterações' : 'Adicionar Credencial'}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

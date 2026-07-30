@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Plus, Search, Eye, Copy, MoreHorizontal, Wifi as WifiIcon, Edit, Trash, EyeOff } from "lucide-react";
+import { Plus, Search, Eye, Copy, MoreHorizontal, Wifi as WifiIcon, Edit, Trash, EyeOff, Check } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -19,6 +19,7 @@ export function Wifi() {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingWifi, setEditingWifi] = useState<any>(null);
   const [showPasswords, setShowPasswords] = useState<Record<string, boolean>>({});
+  const [copiedId, setCopiedId] = useState<string | null>(null);
 
   const [formData, setFormData] = useState({
     ssid: '',
@@ -102,9 +103,13 @@ export function Wifi() {
     setShowPasswords(prev => ({ ...prev, [id]: !prev[id] }));
   };
 
-  const copyToClipboard = (text: string) => {
+  const copyToClipboard = (text: string, id: string) => {
     navigator.clipboard.writeText(text);
+    setCopiedId(id);
     toast.success("Senha copiada para a área de transferência!");
+    setTimeout(() => {
+      setCopiedId(null);
+    }, 2000);
   };
 
   const filteredWifis = wifis.filter((w: any) => 
@@ -184,8 +189,12 @@ export function Wifi() {
                         <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => togglePasswordVisibility(wifi.id)} title={showPasswords[wifi.id] ? "Ocultar senha" : "Ver senha"}>
                           {showPasswords[wifi.id] ? <EyeOff className="w-3 h-3 text-muted-foreground" /> : <Eye className="w-3 h-3 text-muted-foreground" />}
                         </Button>
-                        <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => copyToClipboard(wifi.password)} title="Copiar senha">
-                          <Copy className="w-3 h-3 text-muted-foreground" />
+                        <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => copyToClipboard(wifi.password, wifi.id)} title="Copiar senha">
+                          {copiedId === wifi.id ? (
+                            <Check className="w-3 h-3 text-green-500" />
+                          ) : (
+                            <Copy className="w-3 h-3 text-muted-foreground" />
+                          )}
                         </Button>
                       </div>
                     </TableCell>
