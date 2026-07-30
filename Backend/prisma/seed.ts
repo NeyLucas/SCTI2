@@ -52,8 +52,20 @@ async function main() {
   const branch1 = await prisma.branch.upsert({
     where: { name: 'Matriz - São Paulo' },
     update: {},
-    create: { name: 'Matriz - São Paulo' },
+    create: {
+      name: 'Matriz - São Paulo',
+    },
   });
+
+  const pwdCategory1 = await prisma.passwordCategory.upsert({
+    where: { id: 'cat-db' },
+    update: {},
+    create: {
+      id: 'cat-db',
+      name: 'Banco de Dados',
+    },
+  });
+
   const branch2 = await prisma.branch.upsert({
     where: { name: 'Filial - Rio de Janeiro' },
     update: {},

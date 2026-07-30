@@ -26,17 +26,20 @@ export const getWifis = async (req: Request, res: Response) => {
 
 export const createWifi = async (req: Request, res: Response) => {
   try {
-    const { ssid, password, sector, branchId } = req.body;
+    const { ssid, password, sector, notes, branchId } = req.body;
     
     if (!ssid || !password || !sector || !branchId) {
       return res.status(400).json({ error: 'Missing required fields' });
     }
 
+    const encryptedPassword = encrypt(password);
+
     const newWifi = await prisma.wifi.create({
       data: {
         ssid,
-        password: encrypt(password),
+        password: encryptedPassword,
         sector,
+        notes,
         branchId
       },
       include: { branch: true }
@@ -55,10 +58,11 @@ export const createWifi = async (req: Request, res: Response) => {
 export const updateWifi = async (req: Request, res: Response) => {
   try {
     const id = String(req.params.id);
-    const { ssid, password, sector, branchId } = req.body;
+    const { ssid, password, sector, notes, branchId } = req.body;
 
-    const dataToUpdate: any = { ssid, sector, branchId };
-    if (password) {
+    const dataToUpdate: any = { ssid, sector, notes, branchId };
+
+    if (password && password.trim() !== '') {
       dataToUpdate.password = encrypt(password);
     }
 

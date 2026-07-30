@@ -20,6 +20,9 @@ import noticeRoutes from './routes/noticeRoutes';
 import messageRoutes from './routes/messageRoutes';
 import adminRoutes from './routes/adminRoutes';
 import wifiRoutes from './routes/wifiRoutes';
+import passwordRoutes from './routes/passwordRoutes';
+import ipRoutes from './routes/ipRoutes';
+import networkRoutes from './routes/networkRoutes';
 
 dotenv.config();
 
@@ -63,6 +66,9 @@ app.use('/api/notices', noticeRoutes);
 app.use('/api/messages', messageRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api/wifi', wifiRoutes);
+app.use('/api/passwords', passwordRoutes);
+app.use('/api/ips', ipRoutes);
+app.use('/api/network', networkRoutes);
 
 app.get('/api/health', (req, res) => {
   res.json({ status: 'ok', timestamp: new Date() });

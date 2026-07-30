@@ -209,6 +209,7 @@ model Wifi {
   ssid      String
   password  String   // Armazenado de forma criptografada
   sector    String
+  notes     String?
   branchId  String
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
