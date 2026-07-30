@@ -38,7 +38,7 @@ export function Inventory() {
 
   const fetchItems = async () => {
     try {
-      const res = await fetch('http://localhost:5000/api/inventory/items');
+      const res = await fetch('http://localhost:3000/api/inventory/items');
       if (res.ok) setItems(await res.json());
     } catch (e) {
       console.error(e);
@@ -47,7 +47,7 @@ export function Inventory() {
 
   const fetchCategories = async () => {
     try {
-      const res = await fetch('http://localhost:5000/api/inventory/categories');
+      const res = await fetch('http://localhost:3000/api/inventory/categories');
       if (res.ok) setCategories(await res.json());
     } catch (e) {
       console.error(e);
@@ -61,7 +61,7 @@ export function Inventory() {
     }
     
     const method = formData.id ? "PUT" : "POST";
-    const url = formData.id ? `http://localhost:5000/api/inventory/items/${formData.id}` : `http://localhost:5000/api/inventory/items`;
+    const url = formData.id ? `http://localhost:3000/api/inventory/items/${formData.id}` : `http://localhost:3000/api/inventory/items`;
 
     try {
       const res = await fetch(url, {
@@ -82,7 +82,7 @@ export function Inventory() {
   const handleDeleteItem = async (id: string) => {
     if (!confirm("Tem certeza que deseja excluir?")) return;
     try {
-      const res = await fetch(`http://localhost:5000/api/inventory/items/${id}`, { method: 'DELETE' });
+      const res = await fetch(`http://localhost:3000/api/inventory/items/${id}`, { method: 'DELETE' });
       if (res.ok) {
         toast.success("Excluído com sucesso!");
         fetchItems();
@@ -95,7 +95,7 @@ export function Inventory() {
   const handleSaveCategory = async () => {
     if (!categoryName) return toast.error("Nome da categoria é obrigatório");
     const method = editingCategoryId ? "PUT" : "POST";
-    const url = editingCategoryId ? `http://localhost:5000/api/inventory/categories/${editingCategoryId}` : `http://localhost:5000/api/inventory/categories`;
+    const url = editingCategoryId ? `http://localhost:3000/api/inventory/categories/${editingCategoryId}` : `http://localhost:3000/api/inventory/categories`;
 
     try {
       const res = await fetch(url, {
@@ -117,7 +117,7 @@ export function Inventory() {
   const handleDeleteCategory = async (id: string) => {
     if (!confirm("Tem certeza que deseja excluir esta categoria?")) return;
     try {
-      const res = await fetch(`http://localhost:5000/api/inventory/categories/${id}`, { method: 'DELETE' });
+      const res = await fetch(`http://localhost:3000/api/inventory/categories/${id}`, { method: 'DELETE' });
       if (res.ok) {
         toast.success("Excluída com sucesso!");
         fetchCategories();

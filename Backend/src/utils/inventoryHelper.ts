@@ -1,6 +1,6 @@
-import { PrismaClient } from '@prisma/client';
+import { prisma } from '../server';
 
-const prisma = new PrismaClient();
+
 
 export const recalculateMobileInventory = async (type: 'CELULAR' | 'TABLET') => {
   try {

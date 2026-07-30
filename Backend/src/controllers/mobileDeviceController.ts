@@ -1,9 +1,10 @@
 import { Request, Response } from 'express';
-import { PrismaClient, MobileType } from '@prisma/client';
+import { MobileType } from '@prisma/client';
+import { prisma } from '../server';
 import { encrypt, decrypt } from '../utils/cryptoUtils';
 import { recalculateMobileInventory } from '../utils/inventoryHelper';
 
-const prisma = new PrismaClient();
+
 
 export const getMobiles = async (req: Request, res: Response) => {
   try {

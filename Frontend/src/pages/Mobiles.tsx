@@ -37,7 +37,7 @@ export function Mobiles() {
 
   const fetchMobiles = async () => {
     try {
-      const res = await fetch('http://localhost:5000/api/mobiles');
+      const res = await fetch('http://localhost:3000/api/mobiles');
       if (res.ok) setMobiles(await res.json());
     } catch (e) {
       console.error(e);
@@ -46,7 +46,7 @@ export function Mobiles() {
 
   const fetchBranches = async () => {
     try {
-      const res = await fetch('http://localhost:5000/api/network/branches');
+      const res = await fetch('http://localhost:3000/api/network/branches');
       if (res.ok) setBranches(await res.json());
     } catch (e) {
       console.error(e);
@@ -60,7 +60,7 @@ export function Mobiles() {
     }
     
     const method = formData.id ? "PUT" : "POST";
-    const url = formData.id ? `http://localhost:5000/api/mobiles/${formData.id}` : `http://localhost:5000/api/mobiles`;
+    const url = formData.id ? `http://localhost:3000/api/mobiles/${formData.id}` : `http://localhost:3000/api/mobiles`;
 
     try {
       const res = await fetch(url, {
@@ -81,7 +81,7 @@ export function Mobiles() {
   const handleDelete = async (id: string) => {
     if (!confirm("Tem certeza que deseja excluir?")) return;
     try {
-      const res = await fetch(`http://localhost:5000/api/mobiles/${id}`, { method: 'DELETE' });
+      const res = await fetch(`http://localhost:3000/api/mobiles/${id}`, { method: 'DELETE' });
       if (res.ok) {
         toast.success("Excluído com sucesso!");
         fetchMobiles();

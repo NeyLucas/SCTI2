@@ -35,7 +35,7 @@ export function Collectors() {
 
   const fetchCollectors = async () => {
     try {
-      const res = await fetch('http://localhost:5000/api/collectors');
+      const res = await fetch('http://localhost:3000/api/collectors');
       if (res.ok) setCollectors(await res.json());
     } catch (e) {
       console.error(e);
@@ -44,7 +44,7 @@ export function Collectors() {
 
   const fetchBranches = async () => {
     try {
-      const res = await fetch('http://localhost:5000/api/network/branches');
+      const res = await fetch('http://localhost:3000/api/network/branches');
       if (res.ok) setBranches(await res.json());
     } catch (e) {
       console.error(e);
@@ -58,7 +58,7 @@ export function Collectors() {
     }
     
     const method = formData.id ? "PUT" : "POST";
-    const url = formData.id ? `http://localhost:5000/api/collectors/${formData.id}` : `http://localhost:5000/api/collectors`;
+    const url = formData.id ? `http://localhost:3000/api/collectors/${formData.id}` : `http://localhost:3000/api/collectors`;
 
     try {
       const res = await fetch(url, {
@@ -79,7 +79,7 @@ export function Collectors() {
   const handleDelete = async (id: string) => {
     if (!confirm("Tem certeza que deseja excluir?")) return;
     try {
-      const res = await fetch(`http://localhost:5000/api/collectors/${id}`, { method: 'DELETE' });
+      const res = await fetch(`http://localhost:3000/api/collectors/${id}`, { method: 'DELETE' });
       if (res.ok) {
         toast.success("Excluído com sucesso!");
         fetchCollectors();

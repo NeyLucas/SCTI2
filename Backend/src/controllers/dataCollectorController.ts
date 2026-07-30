@@ -1,9 +1,9 @@
 import { Request, Response } from 'express';
-import { PrismaClient } from '@prisma/client';
+import { prisma } from '../server';
 import { encrypt, decrypt } from '../utils/cryptoUtils';
 import { recalculateCollectorInventory } from '../utils/inventoryHelper';
 
-const prisma = new PrismaClient();
+
 
 export const getCollectors = async (req: Request, res: Response) => {
   try {

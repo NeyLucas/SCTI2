@@ -21,7 +21,7 @@ export function Settings() {
 
   const fetchCategories = async () => {
     try {
-      const res = await fetch('http://localhost:5000/api/inventory/categories');
+      const res = await fetch('http://localhost:3000/api/inventory/categories');
       if (res.ok) {
         const data = await res.json();
         setCategories(data);
@@ -33,7 +33,7 @@ export function Settings() {
 
   const fetchSettings = async () => {
     try {
-      const res = await fetch('http://localhost:5000/api/settings?keys=INVENTORY_CATEGORY_MOBILE,INVENTORY_CATEGORY_TABLET,INVENTORY_CATEGORY_COLLECTOR');
+      const res = await fetch('http://localhost:3000/api/settings?keys=INVENTORY_CATEGORY_MOBILE,INVENTORY_CATEGORY_TABLET,INVENTORY_CATEGORY_COLLECTOR');
       if (res.ok) {
         const data = await res.json();
         data.forEach((s: any) => {
@@ -55,7 +55,7 @@ export function Settings() {
         { key: 'INVENTORY_CATEGORY_TABLET', value: tabletCategory },
         { key: 'INVENTORY_CATEGORY_COLLECTOR', value: collectorCategory }
       ];
-      const res = await fetch('http://localhost:5000/api/settings', {
+      const res = await fetch('http://localhost:3000/api/settings', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ settings: settingsToSave })
