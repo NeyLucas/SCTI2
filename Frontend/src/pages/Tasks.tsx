@@ -94,7 +94,7 @@ export function Tasks() {
   };
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-500 h-full flex flex-col">
+    <div className="space-y-6 animate-in fade-in duration-500 h-full flex flex-col w-full max-w-[1250px] mx-auto">
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
           <h1 className="text-3xl font-bold tracking-tight text-foreground">Gestão de Demandas</h1>
@@ -124,13 +124,13 @@ export function Tasks() {
 
         <div className="mt-4 flex-1">
           <TabsContent value="board" className="m-0 h-full">
-            <div className="mx-auto w-full max-w-[1250px] h-full">
+            <div className="w-full h-full">
               <KanbanBoard tasks={boardTasks} onTaskMove={handleTaskMove} />
             </div>
           </TabsContent>
 
           <TabsContent value="requests" className="m-0">
-            <div className="mx-auto w-full max-w-[1250px]">
+            <div className="w-full">
               <RequestedTasksTable 
                 requests={requestedTasks} 
                 onConfirmTask={handleConfirmTask} 
@@ -142,7 +142,7 @@ export function Tasks() {
           </TabsContent>
 
           <TabsContent value="history" className="m-0">
-            <div className="mx-auto w-full max-w-[1250px]">
+            <div className="w-full">
               <HistoryTasksTable 
                 tasks={historyTasks} 
               />

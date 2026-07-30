@@ -114,7 +114,7 @@ export function Wifi() {
   );
 
   return (
-    <div className="space-y-8 animate-in fade-in duration-500">
+    <div className="space-y-8 animate-in fade-in duration-500 max-w-6xl mx-auto">
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
           <h1 className="text-3xl font-bold tracking-tight text-foreground">Redes Wi-Fi</h1>
@@ -181,15 +181,15 @@ export function Wifi() {
                         <span className="font-mono bg-muted px-2 py-1 rounded text-sm w-32 truncate">
                           {showPasswords[wifi.id] ? wifi.password : '••••••••••••'}
                         </span>
+                        <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => togglePasswordVisibility(wifi.id)} title={showPasswords[wifi.id] ? "Ocultar senha" : "Ver senha"}>
+                          {showPasswords[wifi.id] ? <EyeOff className="w-3 h-3 text-muted-foreground" /> : <Eye className="w-3 h-3 text-muted-foreground" />}
+                        </Button>
                         <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => copyToClipboard(wifi.password)} title="Copiar senha">
                           <Copy className="w-3 h-3 text-muted-foreground" />
                         </Button>
                       </div>
                     </TableCell>
                     <TableCell className="text-right">
-                      <Button variant="ghost" size="icon" onClick={() => togglePasswordVisibility(wifi.id)} title={showPasswords[wifi.id] ? "Ocultar senha" : "Ver senha"}>
-                        {showPasswords[wifi.id] ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                      </Button>
                       <DropdownMenu>
                         <DropdownMenuTrigger asChild>
                           <Button variant="ghost" size="icon">
