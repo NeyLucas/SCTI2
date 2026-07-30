@@ -13,11 +13,7 @@ const NAV_ITEMS = [
     ]
   },
   { name: 'Tarefas', path: '/tarefas', icon: CheckSquare },
-  { name: 'Meu Espaço', path: '/espaco', icon: BellRing,
-    subItems: [
-      { name: 'Lembretes', path: '/lembretes' },
-    ]
-  },
+  { name: 'Lembretes', path: '/lembretes', icon: BellRing },
   { name: 'Recursos', path: '/recursos', icon: Server,
     subItems: [
       { name: 'Wi-Fis', path: '/wifi' },
