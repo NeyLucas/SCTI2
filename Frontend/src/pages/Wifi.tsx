@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { Plus, Search, Eye, Copy, MoreHorizontal, Wifi as WifiIcon, Edit, Trash, EyeOff, Check, FileText } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -295,8 +296,8 @@ export function Wifi() {
               </div>
               <div className="grid gap-2">
                 <Label htmlFor="notes">Observações (Opcional)</Label>
-                <Input 
-                  id="notes" 
+                <Textarea
+                  id="notes"
                   value={formData.notes}
                   onChange={(e) => setFormData({...formData, notes: e.target.value})}
                   placeholder="Informações adicionais..."
