@@ -18,6 +18,8 @@ export function Network() {
   const [editingNetwork, setEditingNetwork] = useState<any>(null);
   const [notesNetwork, setNotesNetwork] = useState<any>(null);
 
+  const [copiedId, setCopiedId] = useState<string | null>(null);
+
   const [formData, setFormData] = useState({
     name: '',
     path: '',
@@ -89,9 +91,11 @@ export function Network() {
     setIsModalOpen(true);
   };
 
-  const copyToClipboard = (text: string) => {
+  const copyToClipboard = (text: string, id: string) => {
     navigator.clipboard.writeText(text);
+    setCopiedId(id);
     toast.success("Caminho copiado!");
+    setTimeout(() => setCopiedId(null), 2000);
   };
 
   const filteredNetworks = networks.filter((n: any) => 
@@ -133,6 +137,7 @@ export function Network() {
               <TableRow>
                 <TableHead>Nome do Recurso</TableHead>
                 <TableHead>Caminho de Rede</TableHead>
+                <TableHead>Descrição</TableHead>
                 <TableHead className="text-right">Ações</TableHead>
               </TableRow>
             </TableHeader>
@@ -158,11 +163,31 @@ export function Network() {
                         <span>{n.name}</span>
                       </div>
                     </TableCell>
-                    <TableCell className="font-mono text-sm text-muted-foreground break-all cursor-pointer hover:text-primary transition-colors" onClick={() => copyToClipboard(n.path)} title="Clique para copiar">
+                    <TableCell className="font-mono text-sm text-muted-foreground break-all">
                       <div className="flex items-center gap-2">
                         <Folder className="w-3 h-3 flex-shrink-0" />
                         {n.path}
+                        <Button variant="ghost" size="icon" className="h-6 w-6 ml-1 flex-shrink-0" onClick={() => copyToClipboard(n.path, n.id)} title="Copiar Caminho">
+                          {copiedId === n.id ? (
+                            <Check className="w-3 h-3 text-green-500" />
+                          ) : (
+                            <Copy className="w-3 h-3 text-muted-foreground" />
+                          )}
+                        </Button>
                       </div>
+                    </TableCell>
+                    <TableCell>
+                      {n.description ? (
+                        <div 
+                          className="max-w-[200px] truncate cursor-pointer hover:text-primary transition-colors text-sm text-muted-foreground"
+                          onClick={() => setNotesNetwork(n)}
+                          title="Clique para ler a descrição completa"
+                        >
+                          {n.description}
+                        </div>
+                      ) : (
+                        <span className="text-muted-foreground text-sm">-</span>
+                      )}
                     </TableCell>
                     <TableCell className="text-right">
                       <DropdownMenu>
@@ -172,11 +197,6 @@ export function Network() {
                           </Button>
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="end">
-                          {n.description && (
-                            <DropdownMenuItem onClick={() => setNotesNetwork(n)} className="cursor-pointer">
-                              <FileText className="w-4 h-4 mr-2" /> Ver Descrição
-                            </DropdownMenuItem>
-                          )}
                           <DropdownMenuItem onClick={() => handleEdit(n)} className="cursor-pointer">
                             <Edit className="w-4 h-4 mr-2" /> Editar
                           </DropdownMenuItem>

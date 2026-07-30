@@ -162,6 +162,7 @@ export function Passwords() {
                 <TableHead>Categoria</TableHead>
                 <TableHead>Usuário</TableHead>
                 <TableHead>Senha</TableHead>
+                <TableHead>Anotações</TableHead>
                 <TableHead className="text-right">Ações</TableHead>
               </TableRow>
             </TableHeader>
@@ -213,6 +214,19 @@ export function Passwords() {
                         </Button>
                       </div>
                     </TableCell>
+                    <TableCell>
+                      {pwd.notes ? (
+                        <div 
+                          className="max-w-[200px] truncate cursor-pointer hover:text-primary transition-colors text-sm text-muted-foreground"
+                          onClick={() => setNotesPwd(pwd)}
+                          title="Clique para ler as anotações"
+                        >
+                          {pwd.notes}
+                        </div>
+                      ) : (
+                        <span className="text-muted-foreground text-sm">-</span>
+                      )}
+                    </TableCell>
                     <TableCell className="text-right">
                       <DropdownMenu>
                         <DropdownMenuTrigger asChild>
@@ -221,11 +235,6 @@ export function Passwords() {
                           </Button>
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="end">
-                          {pwd.notes && (
-                            <DropdownMenuItem onClick={() => setNotesPwd(pwd)} className="cursor-pointer">
-                              <FileText className="w-4 h-4 mr-2" /> Ver Anotações
-                            </DropdownMenuItem>
-                          )}
                           <DropdownMenuItem onClick={() => handleEdit(pwd)} className="cursor-pointer">
                             <Edit className="w-4 h-4 mr-2" /> Editar
                           </DropdownMenuItem>

@@ -114,7 +114,7 @@ export function IPs() {
   const copyToClipboard = (text: string, id: string) => {
     navigator.clipboard.writeText(text);
     setCopiedId(id);
-    toast.success("IP copiado!");
+    toast.success("Copiado com sucesso!");
     setTimeout(() => {
       setCopiedId(null);
     }, 2000);
@@ -198,7 +198,20 @@ export function IPs() {
                     </TableCell>
                     <TableCell>{ipEntry.device}</TableCell>
                     <TableCell className="font-mono text-sm text-muted-foreground">
-                      {ipEntry.macAddress || '-'}
+                      {ipEntry.macAddress ? (
+                        <div className="flex items-center gap-2">
+                          {ipEntry.macAddress}
+                          <Button variant="ghost" size="icon" className="h-6 w-6 ml-1 flex-shrink-0" onClick={() => copyToClipboard(ipEntry.macAddress, `mac-${ipEntry.id}`)} title="Copiar MAC">
+                            {copiedId === `mac-${ipEntry.id}` ? (
+                              <Check className="w-3 h-3 text-green-500" />
+                            ) : (
+                              <Copy className="w-3 h-3 text-muted-foreground" />
+                            )}
+                          </Button>
+                        </div>
+                      ) : (
+                        '-'
+                      )}
                     </TableCell>
                     <TableCell><Badge variant="outline">{ipEntry.type?.name}</Badge></TableCell>
                     <TableCell>{ipEntry.branch?.name}</TableCell>
