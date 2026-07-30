@@ -158,7 +158,7 @@ export function Wifi() {
                 <TableHead>Senha</TableHead>
                 <TableHead>Setor / Área</TableHead>
                 <TableHead>Matriz / Filial</TableHead>
-                <TableHead className="w-1/3">Observações</TableHead>
+                <TableHead>Observações</TableHead>
                 <TableHead className="text-right">Ações</TableHead>
               </TableRow>
             </TableHeader>
