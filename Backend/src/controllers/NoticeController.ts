@@ -44,7 +44,10 @@ export class NoticeController {
           pinned: false // Se estiver fixado não expirou de verdade do mural
         },
         orderBy: { createdAt: 'desc' },
-        include: { attachments: true }
+        include: { 
+          author: { select: { id: true, name: true, role: true } },
+          attachments: true 
+        }
       });
       return res.json(notices);
     } catch (error) {

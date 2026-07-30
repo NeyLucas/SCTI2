@@ -259,7 +259,7 @@ export function Notices() {
         <div className="flex flex-col gap-2 pt-4 border-t border-border mt-auto">
           <div className="flex items-center gap-2 text-xs text-muted-foreground font-medium">
             <UserIcon className="w-3.5 h-3.5" />
-            {notice.author.name}
+            {notice.author?.name || "Autor Desconhecido"}
           </div>
           <div className="flex items-center justify-between text-xs text-muted-foreground">
             <span className="flex items-center gap-1.5">
@@ -501,7 +501,7 @@ export function Notices() {
                   <div className="grid grid-cols-2 gap-4 text-sm">
                     <div>
                       <span className="text-muted-foreground block">Autor</span>
-                      <span className="font-medium">{selectedNotice.author.name}</span>
+                      <span className="font-medium">{selectedNotice.author?.name || "Autor Desconhecido"}</span>
                     </div>
                     <div>
                       <span className="text-muted-foreground block">Prioridade</span>
