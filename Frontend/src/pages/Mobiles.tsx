@@ -1,11 +1,12 @@
 import React, { useState, useEffect } from 'react';
-import { Smartphone, Plus, Search, Edit, Trash, Copy, Check, Info } from 'lucide-react';
+import { Smartphone, MoreHorizontal, Plus, Search, Edit, Trash, Copy, Check, Info } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Checkbox } from "@/components/ui/checkbox";
 import { toast } from "sonner";
@@ -274,13 +275,13 @@ export function Mobiles() {
               </div>
             </div>
 
-            <div className="grid grid-cols-[1fr_100px] gap-4">
+            <div className="grid grid-cols-[1fr_130px] gap-4">
               <div className="grid gap-2">
                 <Label>Usuário</Label>
                 <Input value={formData.userName} onChange={e => setFormData({...formData, userName: e.target.value})} placeholder="Ex: João Silva" />
               </div>
               <div className="grid gap-2">
-                <Label>RCA</Label>
+                <Label>RCA (Opcional)</Label>
                 <Input value={formData.rca} onChange={e => setFormData({...formData, rca: e.target.value})} placeholder="Ex: 123" />
               </div>
             </div>
