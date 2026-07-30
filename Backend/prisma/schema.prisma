@@ -158,3 +158,150 @@ model MessageAttachment {
 
   message Message @relation(fields: [messageId], references: [id], onDelete: Cascade)
 }
+
+// =========================================================================
+// FASE 5: RECURSOS DE TI & INVENTÁRIO
+// =========================================================================
+
+// --- TABELAS AUXILIARES (PAINEL ADMIN) ---
+
+model Branch {
+  id        String   @id @default(uuid())
+  name      String   @unique
+  createdAt DateTime @default(now())
+
+  // Relações
+  wifis           Wifi[]
+  ipAddresses     IpAddress[]
+  mobileDevices   MobileDevice[]
+  dataCollectors  DataCollector[]
+}
+
+model PasswordCategory {
+  id        String   @id @default(uuid())
+  name      String   @unique
+  createdAt DateTime @default(now())
+
+  passwords Password[]
+}
+
+model IpType {
+  id        String   @id @default(uuid())
+  name      String   @unique
+  createdAt DateTime @default(now())
+
+  ipAddresses IpAddress[]
+}
+
+model InventoryCategory {
+  id        String   @id @default(uuid())
+  name      String   @unique
+  createdAt DateTime @default(now())
+
+  items InventoryItem[]
+}
+
+
+// --- MÓDULOS PRINCIPAIS DE TI ---
+
+model Wifi {
+  id        String   @id @default(uuid())
+  ssid      String
+  password  String   // Armazenado de forma criptografada
+  sector    String
+  branchId  String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  branch    Branch   @relation(fields: [branchId], references: [id])
+}
+
+model Password {
+  id          String   @id @default(uuid())
+  title       String
+  username    String?
+  password    String   // Armazenado de forma criptografada
+  url         String?
+  notes       String?
+  categoryId  String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  category    PasswordCategory @relation(fields: [categoryId], references: [id])
+}
+
+model IpAddress {
+  id          String   @id @default(uuid())
+  ip          String   @unique
+  device      String
+  macAddress  String?
+  branchId    String
+  typeId      String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  branch      Branch  @relation(fields: [branchId], references: [id])
+  type        IpType  @relation(fields: [typeId], references: [id])
+}
+
+model NetworkResource {
+  id          String   @id @default(uuid())
+  name        String
+  path        String
+  description String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model InventoryItem {
+  id              String   @id @default(uuid())
+  name            String
+  description     String?
+  qtyTotal        Int      @default(0) // Patrimônio total da empresa
+  qtyAvailable    Int      @default(0) // Livres em estoque
+  qtyInUse        Int      @default(0) // Alocados/Em uso
+  qtyDefective    Int      @default(0) // Quebrados/Manutenção
+  categoryId      String
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  category        InventoryCategory @relation(fields: [categoryId], references: [id])
+}
+
+// --- DISPOSITIVOS ALOCÁVEIS ---
+
+enum MobileType {
+  CELULAR
+  TABLET
+}
+
+model MobileDevice {
+  id             String     @id @default(uuid())
+  name           String
+  type           MobileType @default(CELULAR)
+  userRca        String?    // Nome de quem está com o aparelho e RCA associado
+  email          String?
+  emailPassword  String?    // Armazenado de forma criptografada
+  number         String?
+  isDefective    Boolean    @default(false)
+  branchId       String
+  createdAt      DateTime   @default(now())
+  updatedAt      DateTime   @updatedAt
+
+  branch         Branch     @relation(fields: [branchId], references: [id])
+}
+
+model DataCollector {
+  id             String   @id @default(uuid())
+  name           String
+  remoteUser     String?
+  email          String?
+  emailPassword  String?  // Armazenado de forma criptografada
+  isDefective    Boolean  @default(false)
+  branchId       String
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  branch         Branch   @relation(fields: [branchId], references: [id])
+}
+
