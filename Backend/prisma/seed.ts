@@ -47,6 +47,47 @@ async function main() {
   });
 
   console.log({ admin, tech1, tech2 });
+
+  // --- SEED PARA PAINEL ADMIN (Tabelas Auxiliares) ---
+  const branch1 = await prisma.branch.upsert({
+    where: { name: 'Matriz - São Paulo' },
+    update: {},
+    create: { name: 'Matriz - São Paulo' },
+  });
+  const branch2 = await prisma.branch.upsert({
+    where: { name: 'Filial - Rio de Janeiro' },
+    update: {},
+    create: { name: 'Filial - Rio de Janeiro' },
+  });
+
+  const ipType1 = await prisma.ipType.upsert({
+    where: { name: 'Roteador' },
+    update: {},
+    create: { name: 'Roteador' },
+  });
+  const ipType2 = await prisma.ipType.upsert({
+    where: { name: 'Impressora' },
+    update: {},
+    create: { name: 'Impressora' },
+  });
+
+  const invCat1 = await prisma.inventoryCategory.upsert({
+    where: { name: 'Celular' },
+    update: {},
+    create: { name: 'Celular' },
+  });
+  const invCat2 = await prisma.inventoryCategory.upsert({
+    where: { name: 'Tablet' },
+    update: {},
+    create: { name: 'Tablet' },
+  });
+  const invCat3 = await prisma.inventoryCategory.upsert({
+    where: { name: 'Coletor' },
+    update: {},
+    create: { name: 'Coletor' },
+  });
+
+  console.log('Seed das tabelas auxiliares concluído.', { branch1, branch2, ipType1, invCat1 });
 }
 
 main()

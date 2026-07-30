@@ -16,6 +16,10 @@ import { Pool } from 'pg';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { initSocket } from './lib/socket';
 import { initCronJobs } from './jobs/cleanupJobs';
+import noticeRoutes from './routes/noticeRoutes';
+import messageRoutes from './routes/messageRoutes';
+import adminRoutes from './routes/adminRoutes';
+import wifiRoutes from './routes/wifiRoutes';
 
 dotenv.config();
 
@@ -50,9 +54,6 @@ app.use('/uploads', express.static(path.join(__dirname, '../uploads'), {
   }
 }));
 
-import noticeRoutes from './routes/noticeRoutes';
-import messageRoutes from './routes/messageRoutes';
-
 app.use('/api/auth', authRoutes);
 app.use('/api/users', userRoutes);
 app.use('/api/tasks', taskRoutes);
@@ -60,6 +61,8 @@ app.use('/api/reminders', reminderRoutes);
 app.use('/api/dashboard', dashboardRoutes);
 app.use('/api/notices', noticeRoutes);
 app.use('/api/messages', messageRoutes);
+app.use('/api/admin', adminRoutes);
+app.use('/api/wifi', wifiRoutes);
 
 app.get('/api/health', (req, res) => {
   res.json({ status: 'ok', timestamp: new Date() });
