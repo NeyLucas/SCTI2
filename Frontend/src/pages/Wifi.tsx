@@ -158,7 +158,7 @@ export function Wifi() {
                 <TableHead>Senha</TableHead>
                 <TableHead>Setor / Área</TableHead>
                 <TableHead>Matriz / Filial</TableHead>
-                <TableHead>Observações</TableHead>
+                <TableHead className="w-1/4">Observações</TableHead>
                 <TableHead className="text-right">Ações</TableHead>
               </TableRow>
             </TableHeader>
@@ -206,7 +206,7 @@ export function Wifi() {
                     <TableCell>
                       {wifi.notes ? (
                         <div 
-                          className="w-[300px] truncate cursor-pointer hover:text-primary transition-colors text-sm text-muted-foreground flex items-center gap-2"
+                          className="max-w-[300px] truncate cursor-pointer hover:text-primary transition-colors text-sm text-muted-foreground flex items-center gap-2"
                           onClick={() => setNotesWifi(wifi)}
                           title="Clique para ler as observações"
                         >
