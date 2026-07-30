@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Task } from '@/types';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Card, CardContent } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
 import { format, parseISO } from 'date-fns';
@@ -128,8 +129,9 @@ export default function HistoryTasksTable({ tasks }: HistoryTasksTableProps) {
         </div>
       </div>
 
-      <div className="rounded-md border bg-card overflow-x-auto">
-        <Table>
+      <Card>
+        <CardContent className="p-0 overflow-x-auto">
+          <Table>
           <TableHeader>
             <TableRow>
               <TableHead className="w-[250px]">Título</TableHead>
@@ -184,7 +186,8 @@ export default function HistoryTasksTable({ tasks }: HistoryTasksTableProps) {
             )}
           </TableBody>
         </Table>
-      </div>
+        </CardContent>
+      </Card>
 
       {/* Pagination Controls */}
       {totalPages > 1 && (

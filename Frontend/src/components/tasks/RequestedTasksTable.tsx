@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { TaskRequest, Task } from '@/types';
+import { Card, CardContent } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
 import { format, parseISO } from 'date-fns';
@@ -226,8 +227,9 @@ export default function RequestedTasksTable({ requests, onConfirmTask, onConfirm
         </div>
       </div>
 
-      <div className="rounded-md border bg-card overflow-x-auto">
-        <Table>
+      <Card>
+        <CardContent className="p-0 overflow-x-auto">
+          <Table>
           <TableHeader>
             <TableRow>
               <TableHead className="w-[40px]"></TableHead>
@@ -422,7 +424,8 @@ export default function RequestedTasksTable({ requests, onConfirmTask, onConfirm
             )}
           </TableBody>
         </Table>
-      </div>
+        </CardContent>
+      </Card>
 
       {/* Pagination Controls */}
       {totalPages > 1 && (

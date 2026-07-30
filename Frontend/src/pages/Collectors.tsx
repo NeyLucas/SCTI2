@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { ScanLine, Plus, Search, Edit, Trash, Copy, Check } from 'lucide-react';
+import { ScanLine, MoreHorizontal, Plus, Search, Edit, Trash, Copy, Check } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
