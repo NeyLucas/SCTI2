@@ -1,0 +1,190 @@
+import { Request, Response } from 'express';
+import { prisma } from '../server';
+import fs from 'fs';
+import path from 'path';
+
+export class ToolController {
+  static async getTools(req: Request, res: Response) {
+    try {
+      const { search, category } = req.query;
+
+      const where: any = {};
+
+      if (search) {
+        where.OR = [
+          { name: { contains: String(search), mode: 'insensitive' } },
+          { description: { contains: String(search), mode: 'insensitive' } },
+          { category: { contains: String(search), mode: 'insensitive' } },
+        ];
+      }
+
+      if (category && category !== 'ALL') {
+        where.category = String(category);
+      }
+
+      const tools = await prisma.internalTool.findMany({
+        where,
+        orderBy: [
+          { category: 'asc' },
+          { name: 'asc' },
+        ],
+      });
+
+      return res.json(tools);
+    } catch (error) {
+      console.error('Erro ao buscar ferramentas:', error);
+      return res.status(500).json({ error: 'Erro ao buscar ferramentas' });
+    }
+  }
+
+  static async getCategories(req: Request, res: Response) {
+    try {
+      const tools = await prisma.internalTool.findMany({
+        select: { category: true },
+      });
+
+      const categoryCounts: Record<string, number> = {};
+      tools.forEach((t: { category: string }) => {
+        const cat = t.category || 'Utilitários';
+        categoryCounts[cat] = (categoryCounts[cat] || 0) + 1;
+      });
+
+      const categories = Object.keys(categoryCounts).map((name) => ({
+        name,
+        count: categoryCounts[name],
+      }));
+
+      return res.json(categories);
+    } catch (error) {
+      console.error('Erro ao buscar categorias de ferramentas:', error);
+      return res.status(500).json({ error: 'Erro ao buscar categorias de ferramentas' });
+    }
+  }
+
+  static async createTool(req: Request, res: Response) {
+    try {
+      const { name, description, category, version, externalUrl } = req.body;
+
+      if (!name) {
+        return res.status(400).json({ error: 'Nome da ferramenta é obrigatório' });
+      }
+
+      let fileUrl: string | null = null;
+      let fileName: string | null = null;
+      let fileSize: string | null = null;
+
+      if (req.file) {
+        fileUrl = `/uploads/${req.file.filename}`;
+        fileName = req.file.originalname;
+        const sizeInMb = (req.file.size / (1024 * 1024)).toFixed(2);
+        fileSize = req.file.size > 1024 * 1024 ? `${sizeInMb} MB` : `${(req.file.size / 1024).toFixed(1)} KB`;
+      }
+
+      const tool = await prisma.internalTool.create({
+        data: {
+          name,
+          description: description || null,
+          category: category || 'Utilitários',
+          version: version || null,
+          fileUrl,
+          fileName,
+          fileSize,
+          externalUrl: externalUrl || null,
+        },
+      });
+
+      return res.status(201).json(tool);
+    } catch (error) {
+      console.error('Erro ao criar ferramenta:', error);
+      return res.status(500).json({ error: 'Erro ao criar ferramenta' });
+    }
+  }
+
+  static async updateTool(req: Request, res: Response) {
+    try {
+      const id = String(req.params.id);
+      const { name, description, category, version, externalUrl, removeFile } = req.body;
+
+      const existing = await prisma.internalTool.findUnique({ where: { id } });
+      if (!existing) {
+        return res.status(404).json({ error: 'Ferramenta não encontrada' });
+      }
+
+      let fileUrl = existing.fileUrl;
+      let fileName = existing.fileName;
+      let fileSize = existing.fileSize;
+
+      // Check if old file needs deletion
+      if ((req.file || removeFile === 'true') && existing.fileUrl) {
+        try {
+          const filePath = path.join(process.cwd(), 'uploads', path.basename(existing.fileUrl));
+          if (fs.existsSync(filePath)) {
+            fs.unlinkSync(filePath);
+          }
+        } catch (e) {
+          console.warn('Não foi possível excluir arquivo anterior:', e);
+        }
+        if (removeFile === 'true') {
+          fileUrl = null;
+          fileName = null;
+          fileSize = null;
+        }
+      }
+
+      if (req.file) {
+        fileUrl = `/uploads/${req.file.filename}`;
+        fileName = req.file.originalname;
+        const sizeInMb = (req.file.size / (1024 * 1024)).toFixed(2);
+        fileSize = req.file.size > 1024 * 1024 ? `${sizeInMb} MB` : `${(req.file.size / 1024).toFixed(1)} KB`;
+      }
+
+      const updated = await prisma.internalTool.update({
+        where: { id },
+        data: {
+          name: name ?? existing.name,
+          description: description !== undefined ? description : existing.description,
+          category: category ?? existing.category,
+          version: version !== undefined ? version : existing.version,
+          externalUrl: externalUrl !== undefined ? externalUrl : existing.externalUrl,
+          fileUrl,
+          fileName,
+          fileSize,
+        },
+      });
+
+      return res.json(updated);
+    } catch (error) {
+      console.error('Erro ao atualizar ferramenta:', error);
+      return res.status(500).json({ error: 'Erro ao atualizar ferramenta' });
+    }
+  }
+
+  static async deleteTool(req: Request, res: Response) {
+    try {
+      const id = String(req.params.id);
+
+      const existing = await prisma.internalTool.findUnique({ where: { id } });
+      if (!existing) {
+        return res.status(404).json({ error: 'Ferramenta não encontrada' });
+      }
+
+      if (existing.fileUrl) {
+        try {
+          const filePath = path.join(process.cwd(), 'uploads', path.basename(existing.fileUrl));
+          if (fs.existsSync(filePath)) {
+            fs.unlinkSync(filePath);
+          }
+        } catch (e) {
+          console.warn('Erro ao remover arquivo físico da ferramenta:', e);
+        }
+      }
+
+      await prisma.internalTool.delete({ where: { id } });
+
+      return res.json({ message: 'Ferramenta excluída com sucesso' });
+    } catch (error) {
+      console.error('Erro ao excluir ferramenta:', error);
+      return res.status(500).json({ error: 'Erro ao excluir ferramenta' });
+    }
+  }
+}

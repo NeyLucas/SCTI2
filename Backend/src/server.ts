@@ -28,6 +28,10 @@ import mobileRoutes from './routes/mobileDeviceRoutes';
 import collectorRoutes from './routes/dataCollectorRoutes';
 import notebookRoutes from './routes/notebookRoutes';
 import settingsRoutes from './routes/settingsRoutes';
+import knowledgeRoutes from './routes/knowledgeRoutes';
+import linkRoutes from './routes/linkRoutes';
+import toolRoutes from './routes/toolRoutes';
+import fileRoutes from './routes/fileRoutes';
 
 dotenv.config();
 
@@ -79,6 +83,10 @@ app.use('/api/mobiles', mobileRoutes);
 app.use('/api/collectors', collectorRoutes);
 app.use('/api/notebooks', notebookRoutes);
 app.use('/api/settings', settingsRoutes);
+app.use('/api/knowledge', knowledgeRoutes);
+app.use('/api/links', linkRoutes);
+app.use('/api/tools', toolRoutes);
+app.use('/api/files', fileRoutes);
 
 app.get('/api/health', (req, res) => {
   res.json({ status: 'ok', timestamp: new Date() });

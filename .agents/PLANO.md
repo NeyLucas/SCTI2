@@ -37,12 +37,13 @@ Este documento serve como nosso mapa principal do projeto. Trabalhamos iterativa
 - [x] Configurações de Vínculo de Categorias (`Settings.tsx`).
 - [x] Diálogos unificados de confirmação de exclusão (`ConfirmDialog.tsx`).
 
-### Fase 6: Base de Conhecimento e Links Úteis (Próxima Fase)
-- [ ] Modelar e integrar Base de Conhecimento / Artigos (`Knowledge.tsx`).
-- [ ] Modelar e integrar Ferramentas e Links Rápidos (`Tools.tsx` e `Links.tsx`).
-- [ ] Modelar e integrar Gestão de Arquivos / Repositório (`Files.tsx`).
+### Fase 6: Base de Conhecimento, Ferramentas, Links e Arquivos (Concluída)
+- [x] Modelar e integrar Base de Conhecimento / Artigos com busca, categorias, tags e uploads (`Knowledge.tsx`).
+- [x] Modelar e integrar Ferramentas Internas e Executáveis com download direto (`Tools.tsx`).
+- [x] Modelar e integrar Links Úteis e Atalhos com favoritos e categorização (`Links.tsx`).
+- [x] Modelar e integrar Repositório de Arquivos com filtros por tipo, tamanho e downloads reais (`Files.tsx`).
 
-### Fase 7: Polimento, Segurança e Validação Final
+### Fase 7: Polimento, Segurança e Validação Final (Próxima Fase)
 - [ ] Revisão de permissões de rotas e segurança (RBAC/CORS).
 - [ ] Testes de ponta a ponta e auditoria de UX/A11y.
 - [ ] Preparação para deploy no Windows Server (builds de produção do Vite e scripts de inicialização).

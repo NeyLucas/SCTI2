@@ -21,6 +21,8 @@ model User {
   notices        Notice[]
   sentMessages   Message[]     @relation("SentMessages")
   receivedMessages Message[]   @relation("ReceivedMessages")
+  authoredArticles KnowledgeArticle[] @relation("AuthoredArticles")
+  uploadedFiles    SharedFile[]       @relation("UploadedFiles")
 }
 
 model AppSetting {
@@ -320,4 +322,85 @@ model Notebook {
 
   branch      Branch   @relation(fields: [branchId], references: [id])
 }
+
+// =========================================================================
+// FASE 6: BASE DE CONHECIMENTO & LINKS
+// =========================================================================
+
+model KnowledgeCategory {
+  id        String   @id @default(uuid())
+  name      String   @unique
+  createdAt DateTime @default(now())
+
+  articles  KnowledgeArticle[]
+}
+
+model KnowledgeArticle {
+  id          String   @id @default(uuid())
+  title       String
+  content     String   // Texto rico ou Markdown com o procedimento
+  tags        String[] @default([])
+  views       Int      @default(0)
+  categoryId  String
+  authorId    String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  category    KnowledgeCategory     @relation(fields: [categoryId], references: [id])
+  author      User                  @relation("AuthoredArticles", fields: [authorId], references: [id])
+  attachments KnowledgeAttachment[]
+}
+
+model KnowledgeAttachment {
+  id        String   @id @default(uuid())
+  articleId String
+  fileUrl   String
+  fileName  String
+  createdAt DateTime @default(now())
+
+  article   KnowledgeArticle @relation(fields: [articleId], references: [id], onDelete: Cascade)
+}
+
+model QuickLink {
+  id          String   @id @default(uuid())
+  title       String
+  url         String
+  category    String   @default("Geral")
+  description String?
+  isFavorite  Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model InternalTool {
+  id          String   @id @default(uuid())
+  name        String
+  description String?
+  category    String   @default("Utilitários")
+  version     String?
+  fileUrl     String?
+  fileName    String?
+  externalUrl String?
+  fileSize    String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model SharedFile {
+  id           String   @id @default(uuid())
+  name         String
+  originalName String
+  fileUrl      String
+  fileSize     String
+  fileType     String   @default("other")
+  category     String   @default("Documentos")
+  description  String?
+  uploadedById String
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  uploadedBy   User     @relation("UploadedFiles", fields: [uploadedById], references: [id])
+}
+
+
 

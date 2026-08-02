@@ -43,4 +43,13 @@ router.get('/inventory-categories', async (req: Request, res: Response) => {
   }
 });
 
+router.get('/knowledge-categories', async (req: Request, res: Response) => {
+  try {
+    const categories = await prisma.knowledgeCategory.findMany({ orderBy: { name: 'asc' } });
+    res.json(categories);
+  } catch (error) {
+    res.status(500).json({ error: 'Failed to fetch knowledge categories' });
+  }
+});
+
 export default router;
