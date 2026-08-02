@@ -10,6 +10,7 @@ import { Label } from "@/components/ui/label";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { toast } from "sonner";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { cn } from "@/lib/utils";
 
 export function Inventory() {
@@ -37,6 +38,9 @@ export function Inventory() {
   
   const [categoryName, setCategoryName] = useState("");
   const [editingCategoryId, setEditingCategoryId] = useState("");
+  const [itemToDelete, setItemToDelete] = useState<string | null>(null);
+  const [categoryToDelete, setCategoryToDelete] = useState<string | null>(null);
+  const [selectedDescription, setSelectedDescription] = useState<{ name: string; description: string } | null>(null);
 
   useEffect(() => {
     fetchItems();
@@ -86,16 +90,18 @@ export function Inventory() {
     }
   };
 
-  const handleDeleteItem = async (id: string) => {
-    if (!confirm("Tem certeza que deseja excluir?")) return;
+  const handleDeleteItem = async () => {
+    if (!itemToDelete) return;
     try {
-      const res = await fetch(`http://localhost:3000/api/inventory/items/${id}`, { method: 'DELETE' });
+      const res = await fetch(`http://localhost:3000/api/inventory/items/${itemToDelete}`, { method: 'DELETE' });
       if (res.ok) {
         toast.success("Excluído com sucesso!");
         fetchItems();
       }
     } catch (e) {
       toast.error("Erro ao excluir item.");
+    } finally {
+      setItemToDelete(null);
     }
   };
 
@@ -121,16 +127,18 @@ export function Inventory() {
     }
   };
 
-  const handleDeleteCategory = async (id: string) => {
-    if (!confirm("Tem certeza que deseja excluir esta categoria?")) return;
+  const handleDeleteCategory = async () => {
+    if (!categoryToDelete) return;
     try {
-      const res = await fetch(`http://localhost:3000/api/inventory/categories/${id}`, { method: 'DELETE' });
+      const res = await fetch(`http://localhost:3000/api/inventory/categories/${categoryToDelete}`, { method: 'DELETE' });
       if (res.ok) {
         toast.success("Excluída com sucesso!");
         fetchCategories();
       }
     } catch (e) {
       toast.error("Erro ao excluir categoria.");
+    } finally {
+      setCategoryToDelete(null);
     }
   };
 
@@ -249,13 +257,13 @@ return (
           </SelectContent>
         </Select>
         <Select value={defectiveFilter} onValueChange={setDefectiveFilter}>
-          <SelectTrigger className="flex-1 min-w-[120px] h-9 text-xs">
-            <SelectValue placeholder="Avaria" />
+          <SelectTrigger className="flex-1 min-w-[140px] h-9 text-xs">
+            <SelectValue placeholder="Disp. c/ Avaria" />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="ALL">Avaria: Todos</SelectItem>
-            <SelectItem value="HAS">Com Defeito</SelectItem>
-            <SelectItem value="NONE">Sem Defeito</SelectItem>
+            <SelectItem value="ALL">Disp. c/ Avaria: Todos</SelectItem>
+            <SelectItem value="HAS">Com Avaria em Estoque</SelectItem>
+            <SelectItem value="NONE">Sem Avaria em Estoque</SelectItem>
           </SelectContent>
         </Select>
       </div>
@@ -273,11 +281,11 @@ return (
                 <TableHead className="text-center cursor-pointer hover:bg-muted/50 transition-colors select-none" onClick={() => handleSort('qtyAvailable')}>
                   Disponível <SortIcon columnKey="qtyAvailable" />
                 </TableHead>
+                <TableHead className="text-center cursor-pointer hover:bg-muted/50 transition-colors select-none" onClick={() => handleSort('qtyDefective')}>
+                  Disp. c/ Avaria <SortIcon columnKey="qtyDefective" />
+                </TableHead>
                 <TableHead className="text-center cursor-pointer hover:bg-muted/50 transition-colors select-none" onClick={() => handleSort('qtyInUse')}>
                   Em Uso <SortIcon columnKey="qtyInUse" />
-                </TableHead>
-                <TableHead className="text-center cursor-pointer hover:bg-muted/50 transition-colors select-none" onClick={() => handleSort('qtyDefective')}>
-                  Avaria <SortIcon columnKey="qtyDefective" />
                 </TableHead>
                 <TableHead className="w-1/4">Descrição</TableHead>
                 <TableHead className="text-right">Ações</TableHead>
@@ -301,14 +309,18 @@ return (
                     </TableCell>
                     <TableCell className="text-center font-bold">{item.qtyTotal}</TableCell>
                     <TableCell className="text-center text-green-600 font-semibold">{item.qtyAvailable}</TableCell>
+                    <TableCell className="text-center text-amber-600 font-semibold">{item.qtyDefective}</TableCell>
                     <TableCell className="text-center text-blue-600 font-semibold">{item.qtyInUse}</TableCell>
-                    <TableCell className="text-center text-red-600 font-semibold">{item.qtyDefective}</TableCell>
                     <TableCell>
-                      <div className="max-w-[200px] truncate text-muted-foreground cursor-pointer" title={item.description} onClick={() => {
-                        if (item.description) {
-                          alert(item.description);
-                        }
-                      }}>
+                      <div 
+                        className="max-w-[200px] truncate text-muted-foreground cursor-pointer hover:text-foreground hover:underline" 
+                        title="Clique para ler a descrição completa" 
+                        onClick={() => {
+                          if (item.description) {
+                            setSelectedDescription({ name: item.name, description: item.description });
+                          }
+                        }}
+                      >
                         {item.description || "-"}
                       </div>
                     </TableCell>
@@ -323,7 +335,7 @@ return (
                           <DropdownMenuItem onClick={() => openItemModal(item)} className="cursor-pointer">
                             <Edit className="w-4 h-4 mr-2" /> Editar
                           </DropdownMenuItem>
-                          <DropdownMenuItem onClick={() => handleDeleteItem(item.id)} className="cursor-pointer text-destructive focus:bg-destructive/10">
+                          <DropdownMenuItem onClick={() => setItemToDelete(item.id)} className="cursor-pointer text-destructive focus:bg-destructive/10">
                             <Trash className="w-4 h-4 mr-2" /> Excluir
                           </DropdownMenuItem>
                         </DropdownMenuContent>
@@ -369,16 +381,16 @@ return (
                 <Input type="number" value={formData.qtyAvailable} onChange={e => setFormData({...formData, qtyAvailable: parseInt(e.target.value) || 0})} />
               </div>
               <div className="grid gap-2">
+                <Label>Disp. c/ Avaria</Label>
+                <Input type="number" value={formData.qtyDefective} onChange={e => setFormData({...formData, qtyDefective: parseInt(e.target.value) || 0})} />
+              </div>
+              <div className="grid gap-2">
                 <Label>Em Uso</Label>
                 <Input type="number" value={formData.qtyInUse} onChange={e => setFormData({...formData, qtyInUse: parseInt(e.target.value) || 0})} />
               </div>
-              <div className="grid gap-2">
-                <Label>Com Avaria</Label>
-                <Input type="number" value={formData.qtyDefective} onChange={e => setFormData({...formData, qtyDefective: parseInt(e.target.value) || 0})} />
-              </div>
             </div>
             <p className="text-xs text-muted-foreground">
-              A quantidade <b>Total</b> será calculada automaticamente: (Disponível + Em Uso + Avaria).
+              A quantidade <b>Total</b> será calculada automaticamente: (Disponível + Disp. c/ Avaria + Em Uso).
             </p>
 
             <div className="grid gap-2 col-span-full">
@@ -433,7 +445,7 @@ return (
                             <DropdownMenuItem onClick={() => { setEditingCategoryId(c.id); setCategoryName(c.name); }} className="cursor-pointer">
                               <Edit className="w-4 h-4 mr-2" /> Editar
                             </DropdownMenuItem>
-                            <DropdownMenuItem onClick={() => handleDeleteCategory(c.id)} className="cursor-pointer text-destructive focus:bg-destructive/10">
+                            <DropdownMenuItem onClick={() => setCategoryToDelete(c.id)} className="cursor-pointer text-destructive focus:bg-destructive/10">
                               <Trash className="w-4 h-4 mr-2" /> Excluir
                             </DropdownMenuItem>
                           </DropdownMenuContent>
@@ -447,6 +459,39 @@ return (
           </div>
         </DialogContent>
       </Dialog>
+
+      {/* Modal Descrição do Item */}
+      <Dialog open={!!selectedDescription} onOpenChange={(open) => !open && setSelectedDescription(null)}>
+        <DialogContent className="sm:max-w-[425px]">
+          <DialogHeader>
+            <DialogTitle>Descrição - {selectedDescription?.name}</DialogTitle>
+          </DialogHeader>
+          <div className="py-4 text-sm whitespace-pre-wrap max-h-[60vh] overflow-y-auto leading-relaxed">
+            {selectedDescription?.description}
+          </div>
+          <DialogFooter>
+            <Button onClick={() => setSelectedDescription(null)}>Fechar</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Confirmação de Exclusão de Item */}
+      <ConfirmDialog
+        open={!!itemToDelete}
+        onOpenChange={(open) => !open && setItemToDelete(null)}
+        title="Excluir Item de Inventário"
+        description="Tem certeza que deseja excluir este item do inventário? Todas as quantidades associadas serão removidas."
+        onConfirm={handleDeleteItem}
+      />
+
+      {/* Confirmação de Exclusão de Categoria */}
+      <ConfirmDialog
+        open={!!categoryToDelete}
+        onOpenChange={(open) => !open && setCategoryToDelete(null)}
+        title="Excluir Categoria"
+        description="Tem certeza que deseja excluir esta categoria do inventário?"
+        onConfirm={handleDeleteCategory}
+      />
 
     </div>
   );

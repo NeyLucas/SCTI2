@@ -1,7 +1,6 @@
 import { Request, Response } from 'express';
 import { prisma } from '../server';
-
-
+import { recalculateAllInventory } from '../utils/inventoryHelper';
 
 // ==============================
 // CATEGORIES
@@ -70,6 +69,7 @@ export const deleteInventoryCategory = async (req: Request, res: Response) => {
 
 export const getInventoryItems = async (req: Request, res: Response) => {
   try {
+    await recalculateAllInventory();
     const items = await prisma.inventoryItem.findMany({
       include: { category: true },
       orderBy: { name: 'asc' }
