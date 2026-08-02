@@ -2,9 +2,12 @@ import { Request, Response } from 'express';
 import { MobileType } from '@prisma/client';
 import { prisma } from '../server';
 import { encrypt, decrypt } from '../utils/cryptoUtils';
-import { recalculateMobileInventory } from '../utils/inventoryHelper';
-
-
+import { 
+  handleDeviceInventoryOnCreate, 
+  handleDeviceInventoryOnDelete, 
+  handleDeviceInventoryOnUpdate,
+  recalculateMobileInventory 
+} from '../utils/inventoryHelper';
 
 export const getMobiles = async (req: Request, res: Response) => {
   try {
@@ -52,8 +55,9 @@ export const createMobile = async (req: Request, res: Response) => {
       include: { branch: true }
     });
 
-    // Recalcular inventário em background
-    recalculateMobileInventory(type as MobileType);
+    const catKey = type === 'CELULAR' ? 'INVENTORY_CATEGORY_MOBILE' : 'INVENTORY_CATEGORY_TABLET';
+    await handleDeviceInventoryOnCreate(catKey, name, isDefective || false);
+    await recalculateMobileInventory(type as MobileType);
 
     res.status(201).json(newMobile);
   } catch (error) {
@@ -67,6 +71,9 @@ export const updateMobile = async (req: Request, res: Response) => {
     const id = String(req.params.id);
     const { name, type, userName, rca, email, emailPassword, number, isDefective, branchId } = req.body;
 
+    const oldMobile = await prisma.mobileDevice.findUnique({ where: { id } });
+    if (!oldMobile) return res.status(404).json({ error: 'Not found' });
+
     const dataToUpdate: any = { name, type, userName, rca, email, number, isDefective, branchId };
 
     if (emailPassword && emailPassword.trim() !== '') {
@@ -79,8 +86,9 @@ export const updateMobile = async (req: Request, res: Response) => {
       include: { branch: true }
     });
 
-    // Recalcular inventário em background
-    recalculateMobileInventory(type as MobileType);
+    const catKey = type === 'CELULAR' ? 'INVENTORY_CATEGORY_MOBILE' : 'INVENTORY_CATEGORY_TABLET';
+    await handleDeviceInventoryOnUpdate(catKey, oldMobile.name, name, oldMobile.isDefective, isDefective || false);
+    await recalculateMobileInventory(type as MobileType);
 
     res.json(updated);
   } catch (error) {
@@ -92,8 +100,8 @@ export const updateMobile = async (req: Request, res: Response) => {
 export const deleteMobile = async (req: Request, res: Response) => {
   try {
     const id = String(req.params.id);
+    const returnWithDefect = req.query.returnWithDefect !== undefined ? req.query.returnWithDefect === 'true' : undefined;
     
-    // Pegar o tipo antes de deletar para poder recalcular
     const mobile = await prisma.mobileDevice.findUnique({ where: { id } });
     if (!mobile) return res.status(404).json({ error: 'Not found' });
 
@@ -101,8 +109,10 @@ export const deleteMobile = async (req: Request, res: Response) => {
       where: { id }
     });
 
-    // Recalcular inventário em background
-    recalculateMobileInventory(mobile.type);
+    const isDefectiveOnReturn = returnWithDefect !== undefined ? returnWithDefect : mobile.isDefective;
+    const catKey = mobile.type === 'CELULAR' ? 'INVENTORY_CATEGORY_MOBILE' : 'INVENTORY_CATEGORY_TABLET';
+    await handleDeviceInventoryOnDelete(catKey, mobile.name, isDefectiveOnReturn);
+    await recalculateMobileInventory(mobile.type);
 
     res.json({ success: true });
   } catch (error) {

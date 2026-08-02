@@ -1,9 +1,12 @@
 import { Request, Response } from 'express';
 import { prisma } from '../server';
 import { encrypt, decrypt } from '../utils/cryptoUtils';
-import { recalculateCollectorInventory } from '../utils/inventoryHelper';
-
-
+import { 
+  handleDeviceInventoryOnCreate, 
+  handleDeviceInventoryOnDelete, 
+  handleDeviceInventoryOnUpdate,
+  recalculateCollectorInventory 
+} from '../utils/inventoryHelper';
 
 export const getCollectors = async (req: Request, res: Response) => {
   try {
@@ -49,7 +52,8 @@ export const createCollector = async (req: Request, res: Response) => {
       include: { branch: true }
     });
 
-    recalculateCollectorInventory();
+    await handleDeviceInventoryOnCreate('INVENTORY_CATEGORY_COLLECTOR', name, isDefective || false);
+    await recalculateCollectorInventory();
 
     res.status(201).json(newCollector);
   } catch (error) {
@@ -63,6 +67,9 @@ export const updateCollector = async (req: Request, res: Response) => {
     const id = String(req.params.id);
     const { name, remoteUser, email, emailPassword, isDefective, branchId } = req.body;
 
+    const oldCollector = await prisma.dataCollector.findUnique({ where: { id } });
+    if (!oldCollector) return res.status(404).json({ error: 'Not found' });
+
     const dataToUpdate: any = { name, remoteUser, email, isDefective, branchId };
 
     if (emailPassword && emailPassword.trim() !== '') {
@@ -75,7 +82,8 @@ export const updateCollector = async (req: Request, res: Response) => {
       include: { branch: true }
     });
 
-    recalculateCollectorInventory();
+    await handleDeviceInventoryOnUpdate('INVENTORY_CATEGORY_COLLECTOR', oldCollector.name, name, oldCollector.isDefective, isDefective || false);
+    await recalculateCollectorInventory();
 
     res.json(updated);
   } catch (error) {
@@ -87,12 +95,18 @@ export const updateCollector = async (req: Request, res: Response) => {
 export const deleteCollector = async (req: Request, res: Response) => {
   try {
     const id = String(req.params.id);
+    const returnWithDefect = req.query.returnWithDefect !== undefined ? req.query.returnWithDefect === 'true' : undefined;
     
+    const collector = await prisma.dataCollector.findUnique({ where: { id } });
+    if (!collector) return res.status(404).json({ error: 'Not found' });
+
     await prisma.dataCollector.delete({
       where: { id }
     });
 
-    recalculateCollectorInventory();
+    const isDefectiveOnReturn = returnWithDefect !== undefined ? returnWithDefect : collector.isDefective;
+    await handleDeviceInventoryOnDelete('INVENTORY_CATEGORY_COLLECTOR', collector.name, isDefectiveOnReturn);
+    await recalculateCollectorInventory();
 
     res.json({ success: true });
   } catch (error) {
