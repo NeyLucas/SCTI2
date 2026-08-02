@@ -13,6 +13,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import { toast } from "sonner";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 
 export function Wifi() {
   const queryClient = useQueryClient();
@@ -23,6 +24,7 @@ export function Wifi() {
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [showModalPassword, setShowModalPassword] = useState(false);
   const [notesWifi, setNotesWifi] = useState<any>(null);
+  const [wifiToDelete, setWifiToDelete] = useState<string | null>(null);
 
   const [formData, setFormData] = useState({
     ssid: '',
@@ -229,9 +231,7 @@ export function Wifi() {
                           <DropdownMenuItem onClick={() => handleEdit(wifi)} className="cursor-pointer">
                             <Edit className="w-4 h-4 mr-2" /> Editar
                           </DropdownMenuItem>
-                          <DropdownMenuItem onClick={() => {
-                            if(confirm('Tem certeza que deseja excluir esta rede?')) deleteMutation.mutate(wifi.id)
-                          }} className="cursor-pointer text-destructive focus:bg-destructive/10">
+                          <DropdownMenuItem onClick={() => setWifiToDelete(wifi.id)} className="cursor-pointer text-destructive focus:bg-destructive/10">
                             <Trash className="w-4 h-4 mr-2" /> Excluir
                           </DropdownMenuItem>
                         </DropdownMenuContent>
@@ -328,6 +328,20 @@ export function Wifi() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* Confirmação de Exclusão */}
+      <ConfirmDialog
+        open={!!wifiToDelete}
+        onOpenChange={(open) => !open && setWifiToDelete(null)}
+        title="Excluir Rede Wi-Fi"
+        description="Tem certeza que deseja excluir esta rede Wi-Fi?"
+        onConfirm={() => {
+          if (wifiToDelete) {
+            deleteMutation.mutate(wifiToDelete);
+            setWifiToDelete(null);
+          }
+        }}
+      />
     </div>
   );
 }

@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useTheme } from "@/components/theme-provider";
+import { toast } from "sonner";
 
 const loginSchema = z.object({
   email: z.string().email("E-mail inválido"),
@@ -107,9 +108,9 @@ export function Login() {
       navigate("/");
     } catch (error: any) {
       if (error.response?.status === 401) {
-        alert("Credenciais inválidas");
+        toast.error("Credenciais inválidas");
       } else {
-        alert("Erro de conexão com o servidor");
+        toast.error("Erro de conexão com o servidor");
       }
     } finally {
       setIsLoading(false);

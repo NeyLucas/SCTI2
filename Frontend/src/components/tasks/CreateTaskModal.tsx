@@ -15,6 +15,7 @@ import { User, TaskPriority } from '@/types';
 import { api } from '@/lib/api';
 import { taskService } from '@/services/taskService';
 import { X, UploadCloud, Loader2 } from 'lucide-react';
+import { toast } from 'sonner';
 
 interface CreateTaskModalProps {
   open: boolean;
@@ -42,9 +43,8 @@ export default function CreateTaskModal({ open, onOpenChange, onSuccess }: Creat
   }, [open]);
 
   const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (assigneeIds.length === 0) return alert('Selecione pelo menos um responsável.');
-    if (!title) return alert('O título é obrigatório.');
+    if (!title) return toast.error('O título é obrigatório.');
+    if (assigneeIds.length === 0) return toast.error('Selecione pelo menos um responsável.');
 
     setLoading(true);
     try {
@@ -62,6 +62,7 @@ export default function CreateTaskModal({ open, onOpenChange, onSuccess }: Creat
       });
 
       await taskService.createTask(formData);
+      toast.success('Demanda criada com sucesso!');
       onSuccess();
       onOpenChange(false);
       
@@ -73,7 +74,7 @@ export default function CreateTaskModal({ open, onOpenChange, onSuccess }: Creat
       setFiles([]);
     } catch (error) {
       console.error('Erro ao criar tarefa', error);
-      alert('Erro ao criar tarefa');
+      toast.error('Erro ao criar tarefa');
     } finally {
       setLoading(false);
     }
@@ -91,7 +92,7 @@ export default function CreateTaskModal({ open, onOpenChange, onSuccess }: Creat
       setFiles(prev => {
         const combined = [...prev, ...newFiles];
         if (combined.length > 5) {
-          alert('Você pode anexar no máximo 5 arquivos por vez.');
+          toast.warning('Você pode anexar no máximo 5 arquivos por vez.');
           return combined.slice(0, 5);
         }
         return combined;

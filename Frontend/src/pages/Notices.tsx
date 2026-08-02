@@ -15,6 +15,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Plus, Bell, Calendar, User as UserIcon, Pin, Paperclip, Trash2, Edit3, Download, History, X, UploadCloud } from 'lucide-react';
 import { format, addDays } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
+import { toast } from 'sonner';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 
 export function Notices() {
   const { user } = useAuth();
@@ -22,6 +24,7 @@ export function Notices() {
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [editNoticeId, setEditNoticeId] = useState<string | null>(null);
   const [selectedNotice, setSelectedNotice] = useState<Notice | null>(null);
+  const [noticeToDelete, setNoticeToDelete] = useState<string | null>(null);
   
   // Form State
   const [title, setTitle] = useState('');
@@ -130,7 +133,7 @@ export function Notices() {
       const selectedFiles = Array.from(e.target.files) as File[];
       const validFiles = selectedFiles.filter(f => f.size <= 5 * 1024 * 1024); // 5MB Limit
       if (validFiles.length < selectedFiles.length) {
-        alert("Alguns arquivos foram ignorados pois excedem o limite de 5MB.");
+        toast.warning("Alguns arquivos foram ignorados pois excedem o limite de 5MB.");
       }
       setFiles(prev => [...prev, ...validFiles]);
     }
@@ -244,7 +247,7 @@ export function Notices() {
               </>
             )}
             {canEdit(notice) && (
-              <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive hover:bg-destructive/10" onClick={() => { if(confirm('Excluir aviso permanentemente?')) deleteMutation.mutate(notice.id); }}>
+              <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive hover:bg-destructive/10" onClick={(e) => { e.stopPropagation(); setNoticeToDelete(notice.id); }}>
                 <Trash2 className="w-4 h-4" />
               </Button>
             )}
@@ -549,6 +552,20 @@ export function Notices() {
           )}
         </DialogContent>
       </Dialog>
+
+      {/* Confirmação de Exclusão de Aviso */}
+      <ConfirmDialog
+        open={!!noticeToDelete}
+        onOpenChange={(open) => !open && setNoticeToDelete(null)}
+        title="Excluir Aviso"
+        description="Tem certeza que deseja excluir permanentemente este comunicado do mural de avisos?"
+        onConfirm={() => {
+          if (noticeToDelete) {
+            deleteMutation.mutate(noticeToDelete);
+            setNoticeToDelete(null);
+          }
+        }}
+      />
     </div>
   );
 }

@@ -15,6 +15,7 @@ import { TaskRequest, TaskPriority, User } from '@/types';
 import { taskService } from '@/services/taskService';
 import { api } from '@/lib/api';
 import { X, UploadCloud, Loader2, Paperclip } from 'lucide-react';
+import { toast } from 'sonner';
 
 interface EditTaskModalProps {
   request: TaskRequest | null;
@@ -62,8 +63,8 @@ export default function EditTaskModal({ request, open, onOpenChange, onSuccess }
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!request) return;
-    if (!title) return alert('O título é obrigatório.');
-    if (assigneeIds.length === 0) return alert('Selecione pelo menos um responsável.');
+    if (!title) return toast.error('O título é obrigatório.');
+    if (assigneeIds.length === 0) return toast.error('Selecione pelo menos um responsável.');
 
     setLoading(true);
     try {
@@ -85,12 +86,13 @@ export default function EditTaskModal({ request, open, onOpenChange, onSuccess }
       });
 
       await taskService.editTask(request.id, formData);
+      toast.success('Demanda atualizada com sucesso!');
       onSuccess();
       onOpenChange(false);
       
     } catch (error) {
       console.error('Erro ao editar demanda', error);
-      alert('Erro ao editar demanda');
+      toast.error('Erro ao editar demanda');
     } finally {
       setLoading(false);
     }
@@ -108,7 +110,7 @@ export default function EditTaskModal({ request, open, onOpenChange, onSuccess }
       setNewFiles(prev => {
         const combined = [...prev, ...addedFiles];
         if (combined.length + retainedAttachments.length > 5) {
-          alert('Você pode ter no máximo 5 arquivos anexados por demanda.');
+          toast.warning('Você pode ter no máximo 5 arquivos anexados por demanda.');
           return prev;
         }
         return combined;

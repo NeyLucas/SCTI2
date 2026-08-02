@@ -13,6 +13,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import { toast } from "sonner";
 import { Textarea } from "@/components/ui/textarea";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 
 export function Passwords() {
   const queryClient = useQueryClient();
@@ -23,6 +24,7 @@ export function Passwords() {
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [showModalPassword, setShowModalPassword] = useState(false);
   const [notesPwd, setNotesPwd] = useState<any>(null);
+  const [pwdToDelete, setPwdToDelete] = useState<string | null>(null);
 
   const [formData, setFormData] = useState({
     title: '',
@@ -238,9 +240,7 @@ export function Passwords() {
                           <DropdownMenuItem onClick={() => handleEdit(pwd)} className="cursor-pointer">
                             <Edit className="w-4 h-4 mr-2" /> Editar
                           </DropdownMenuItem>
-                          <DropdownMenuItem onClick={() => {
-                            if(confirm('Tem certeza que deseja excluir esta credencial?')) deleteMutation.mutate(pwd.id)
-                          }} className="cursor-pointer text-destructive focus:bg-destructive/10">
+                          <DropdownMenuItem onClick={() => setPwdToDelete(pwd.id)} className="cursor-pointer text-destructive focus:bg-destructive/10">
                             <Trash className="w-4 h-4 mr-2" /> Excluir
                           </DropdownMenuItem>
                         </DropdownMenuContent>
@@ -357,6 +357,20 @@ export function Passwords() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* Confirmação de Exclusão */}
+      <ConfirmDialog
+        open={!!pwdToDelete}
+        onOpenChange={(open) => !open && setPwdToDelete(null)}
+        title="Excluir Credencial"
+        description="Tem certeza que deseja excluir esta credencial?"
+        onConfirm={() => {
+          if (pwdToDelete) {
+            deleteMutation.mutate(pwdToDelete);
+            setPwdToDelete(null);
+          }
+        }}
+      />
     </div>
   );
 }

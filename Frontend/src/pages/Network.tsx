@@ -10,6 +10,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import { toast } from "sonner";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 
 export function Network() {
   const queryClient = useQueryClient();
@@ -17,6 +18,7 @@ export function Network() {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingNetwork, setEditingNetwork] = useState<any>(null);
   const [notesNetwork, setNotesNetwork] = useState<any>(null);
+  const [networkToDelete, setNetworkToDelete] = useState<string | null>(null);
 
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
@@ -200,9 +202,7 @@ export function Network() {
                           <DropdownMenuItem onClick={() => handleEdit(n)} className="cursor-pointer">
                             <Edit className="w-4 h-4 mr-2" /> Editar
                           </DropdownMenuItem>
-                          <DropdownMenuItem onClick={() => {
-                            if(confirm('Tem certeza que deseja excluir este recurso?')) deleteMutation.mutate(n.id)
-                          }} className="cursor-pointer text-destructive focus:bg-destructive/10">
+                          <DropdownMenuItem onClick={() => setNetworkToDelete(n.id)} className="cursor-pointer text-destructive focus:bg-destructive/10">
                             <Trash className="w-4 h-4 mr-2" /> Excluir
                           </DropdownMenuItem>
                         </DropdownMenuContent>
@@ -277,6 +277,20 @@ export function Network() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* Confirmação de Exclusão */}
+      <ConfirmDialog
+        open={!!networkToDelete}
+        onOpenChange={(open) => !open && setNetworkToDelete(null)}
+        title="Excluir Recurso de Rede"
+        description="Tem certeza que deseja excluir este recurso / pasta de rede?"
+        onConfirm={() => {
+          if (networkToDelete) {
+            deleteMutation.mutate(networkToDelete);
+            setNetworkToDelete(null);
+          }
+        }}
+      />
     </div>
   );
 }

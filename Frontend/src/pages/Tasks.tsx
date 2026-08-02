@@ -6,6 +6,8 @@ import { Task, TaskRequest, TaskStatus } from "@/types";
 
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { toast } from "sonner";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 
 import KanbanBoard from "@/components/tasks/KanbanBoard";
 import RequestedTasksTable from "@/components/tasks/RequestedTasksTable";
@@ -22,6 +24,7 @@ export function Tasks() {
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const [requestToEdit, setRequestToEdit] = useState<TaskRequest | null>(null);
+  const [requestToDelete, setRequestToDelete] = useState<string | null>(null);
   
   const [activeTab, setActiveTab] = useState("board");
 
@@ -60,20 +63,22 @@ export function Tasks() {
   const handleConfirmTask = async (taskId: string) => {
     try {
       await taskService.confirmTask(taskId);
+      toast.success("Tarefa confirmada!");
       loadTasks();
     } catch (error) {
       console.error("Erro ao confirmar tarefa", error);
-      alert("Erro ao confirmar tarefa");
+      toast.error("Erro ao confirmar tarefa");
     }
   };
 
   const handleConfirmRequestAll = async (requestId: string) => {
     try {
       await taskService.confirmRequestAll(requestId);
+      toast.success("Grupo de tarefas confirmado!");
       loadTasks();
     } catch (error) {
       console.error("Erro ao confirmar grupo", error);
-      alert("Erro ao confirmar grupo de tarefas");
+      toast.error("Erro ao confirmar grupo de tarefas");
     }
   };
 
@@ -82,14 +87,17 @@ export function Tasks() {
     setIsEditModalOpen(true);
   };
 
-  const handleDeleteRequest = async (requestId: string) => {
-    if (!confirm("Tem certeza que deseja apagar esta solicitação por completo? Isso apagará a tarefa para todos os técnicos.")) return;
+  const handleDeleteRequest = async () => {
+    if (!requestToDelete) return;
     try {
-      await taskService.deleteTask(requestId);
+      await taskService.deleteTask(requestToDelete);
+      toast.success("Solicitação apagada com sucesso!");
       loadTasks();
     } catch (error) {
       console.error("Erro ao apagar solicitação", error);
-      alert("Erro ao apagar solicitação");
+      toast.error("Erro ao apagar solicitação");
+    } finally {
+      setRequestToDelete(null);
     }
   };
 
@@ -136,7 +144,7 @@ export function Tasks() {
                 onConfirmTask={handleConfirmTask} 
                 onConfirmRequestAll={handleConfirmRequestAll}
                 onEdit={handleEditRequestClick}
-                onDelete={handleDeleteRequest}
+                onDelete={(requestId) => setRequestToDelete(requestId)}
               />
             </div>
           </TabsContent>
@@ -162,6 +170,15 @@ export function Tasks() {
         open={isEditModalOpen} 
         onOpenChange={setIsEditModalOpen}
         onSuccess={loadTasks}
+      />
+
+      {/* Confirmação de Exclusão de Demanda */}
+      <ConfirmDialog
+        open={!!requestToDelete}
+        onOpenChange={(open) => !open && setRequestToDelete(null)}
+        title="Excluir Solicitação"
+        description="Tem certeza que deseja apagar esta solicitação por completo? Isso apagará a tarefa para todos os técnicos atribuídos."
+        onConfirm={handleDeleteRequest}
       />
     </div>
   );

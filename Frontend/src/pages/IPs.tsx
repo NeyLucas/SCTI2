@@ -12,6 +12,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import { toast } from "sonner";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 
 export function IPs() {
   const queryClient = useQueryClient();
@@ -19,6 +20,7 @@ export function IPs() {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingIp, setEditingIp] = useState<any>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [ipToDelete, setIpToDelete] = useState<string | null>(null);
 
   const [formData, setFormData] = useState({
     ip: '',
@@ -226,9 +228,7 @@ export function IPs() {
                           <DropdownMenuItem onClick={() => handleEdit(ipEntry)} className="cursor-pointer">
                             <Edit className="w-4 h-4 mr-2" /> Editar
                           </DropdownMenuItem>
-                          <DropdownMenuItem onClick={() => {
-                            if(confirm('Tem certeza que deseja excluir este IP?')) deleteMutation.mutate(ipEntry.id)
-                          }} className="cursor-pointer text-destructive focus:bg-destructive/10">
+                          <DropdownMenuItem onClick={() => setIpToDelete(ipEntry.id)} className="cursor-pointer text-destructive focus:bg-destructive/10">
                             <Trash className="w-4 h-4 mr-2" /> Excluir
                           </DropdownMenuItem>
                         </DropdownMenuContent>
@@ -313,6 +313,20 @@ export function IPs() {
           </form>
         </DialogContent>
       </Dialog>
+
+      {/* Confirmação de Exclusão */}
+      <ConfirmDialog
+        open={!!ipToDelete}
+        onOpenChange={(open) => !open && setIpToDelete(null)}
+        title="Excluir Endereço IP"
+        description="Tem certeza que deseja excluir este endereço IP cadastrado?"
+        onConfirm={() => {
+          if (ipToDelete) {
+            deleteMutation.mutate(ipToDelete);
+            setIpToDelete(null);
+          }
+        }}
+      />
     </div>
   );
 }
