@@ -12,7 +12,7 @@ Este documento serve como nosso mapa principal do projeto. Trabalhamos iterativa
 - [x] Gestão de Usuários.
 
 ### Fase 3: Dashboard e Produtividade (Concluída)
-- [x] Tarefas (Kanban, Solicitações, Histórico)
+- [x] Tarefas (Kanban, Solicitações, Histórico).
 - [x] Modelar e Integrar Lembretes (`Reminders.tsx`).
 - [x] Integrar as estatísticas gerais na tela principal (`Dashboard.tsx`).
 
@@ -20,17 +20,29 @@ Este documento serve como nosso mapa principal do projeto. Trabalhamos iterativa
 - [x] Integração do WebSocket.
 - [x] Implementação do Mural de Avisos com Socket.io.
 - [x] Implementação do Chat de Recados (efêmero) com mensagens fixadas.
-- [x] Sincronização e Cron para exclusão de mensagens. (`Notices.tsx`).
+- [x] Sincronização e Cron para exclusão de mensagens (`Notices.tsx`).
 - [x] Integrar a tela de Recados (`Messages.tsx`) com WebSocket no React.
 
-### Fase 5: Gestão de Recursos de TI (Core)
-- [ ] Modelar e criar APIs para `Wifi`, `Password`, `IP`, `NetworkResource` e `Inventory`.
-- [ ] Integrar a tela de Wi-Fi (`Wifi.tsx`).
-- [ ] Integrar a tela de Senhas Seguras (`Passwords.tsx`).
-- [ ] Integrar a tela de Gestão de IPs (`IPs.tsx`).
-- [ ] Integrar a tela de Recursos de Rede (`Network.tsx`).
-- [ ] Integrar a tela de Inventário (`Inventory.tsx`).
+### Fase 5: Gestão de Recursos de TI e Controle de Ativos (Concluída)
+- [x] Modelar e criar APIs para `Wifi`, `Password`, `IP`, `NetworkResource` e `Inventory`.
+- [x] Integrar a tela de Wi-Fi (`Wifi.tsx`).
+- [x] Integrar a tela de Senhas Seguras (`Passwords.tsx`).
+- [x] Integrar a tela de Gestão de IPs (`IPs.tsx`).
+- [x] Integrar a tela de Recursos de Rede (`Network.tsx`).
+- [x] Integrar a tela de Inventário (`Inventory.tsx`) com filtros avançados, ordenação de colunas e controle de estoque (`Total`, `Disponível`, `Disp. c/ Avaria`, `Em Uso`).
+- [x] Módulo de Controle: Celulares e Tablets (`Mobiles.tsx`).
+- [x] Módulo de Controle: Coletores de Dados (`Collectors.tsx`).
+- [x] Módulo de Controle: Notebooks (`Notebooks.tsx`).
+- [x] Sincronização granular bidirecional entre Controle de Dispositivos e Inventário (com dedução/estorno por modelo e opção de retorno com avaria na exclusão).
+- [x] Configurações de Vínculo de Categorias (`Settings.tsx`).
+- [x] Diálogos unificados de confirmação de exclusão (`ConfirmDialog.tsx`).
 
-### Fase 6: Base de Conhecimento e Links Uteis
-- [ ] Modelar e integrar artigos (`Knowledge.tsx`).
-- [ ] Ferramentas e Links Rápidos (`Tools.tsx` e `Links.tsx`).
+### Fase 6: Base de Conhecimento e Links Úteis (Próxima Fase)
+- [ ] Modelar e integrar Base de Conhecimento / Artigos (`Knowledge.tsx`).
+- [ ] Modelar e integrar Ferramentas e Links Rápidos (`Tools.tsx` e `Links.tsx`).
+- [ ] Modelar e integrar Gestão de Arquivos / Repositório (`Files.tsx`).
+
+### Fase 7: Polimento, Segurança e Validação Final
+- [ ] Revisão de permissões de rotas e segurança (RBAC/CORS).
+- [ ] Testes de ponta a ponta e auditoria de UX/A11y.
+- [ ] Preparação para deploy no Windows Server (builds de produção do Vite e scripts de inicialização).
