@@ -26,6 +26,7 @@ import networkRoutes from './routes/networkRoutes';
 import inventoryRoutes from './routes/inventoryRoutes';
 import mobileRoutes from './routes/mobileDeviceRoutes';
 import collectorRoutes from './routes/dataCollectorRoutes';
+import notebookRoutes from './routes/notebookRoutes';
 import settingsRoutes from './routes/settingsRoutes';
 
 dotenv.config();
@@ -76,6 +77,7 @@ app.use('/api/network', networkRoutes);
 app.use('/api/inventory', inventoryRoutes);
 app.use('/api/mobiles', mobileRoutes);
 app.use('/api/collectors', collectorRoutes);
+app.use('/api/notebooks', notebookRoutes);
 app.use('/api/settings', settingsRoutes);
 
 app.get('/api/health', (req, res) => {

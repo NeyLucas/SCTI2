@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from "react";
-import { Save, Settings as SettingsIcon, Shield, Palette, Package } from "lucide-react";
+import { Save, Settings as SettingsIcon, Shield, Package } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -12,6 +12,7 @@ export function Settings() {
   const [mobileCategory, setMobileCategory] = useState("");
   const [tabletCategory, setTabletCategory] = useState("");
   const [collectorCategory, setCollectorCategory] = useState("");
+  const [notebookCategory, setNotebookCategory] = useState("");
   const [isLoading, setIsLoading] = useState(false);
 
   useEffect(() => {
@@ -33,13 +34,14 @@ export function Settings() {
 
   const fetchSettings = async () => {
     try {
-      const res = await fetch('http://localhost:3000/api/settings?keys=INVENTORY_CATEGORY_MOBILE,INVENTORY_CATEGORY_TABLET,INVENTORY_CATEGORY_COLLECTOR');
+      const res = await fetch('http://localhost:3000/api/settings?keys=INVENTORY_CATEGORY_MOBILE,INVENTORY_CATEGORY_TABLET,INVENTORY_CATEGORY_COLLECTOR,INVENTORY_CATEGORY_NOTEBOOK');
       if (res.ok) {
         const data = await res.json();
         data.forEach((s: any) => {
           if (s.key === 'INVENTORY_CATEGORY_MOBILE') setMobileCategory(s.value);
           if (s.key === 'INVENTORY_CATEGORY_TABLET') setTabletCategory(s.value);
           if (s.key === 'INVENTORY_CATEGORY_COLLECTOR') setCollectorCategory(s.value);
+          if (s.key === 'INVENTORY_CATEGORY_NOTEBOOK') setNotebookCategory(s.value);
         });
       }
     } catch (e) {
@@ -53,7 +55,8 @@ export function Settings() {
       const settingsToSave = [
         { key: 'INVENTORY_CATEGORY_MOBILE', value: mobileCategory },
         { key: 'INVENTORY_CATEGORY_TABLET', value: tabletCategory },
-        { key: 'INVENTORY_CATEGORY_COLLECTOR', value: collectorCategory }
+        { key: 'INVENTORY_CATEGORY_COLLECTOR', value: collectorCategory },
+        { key: 'INVENTORY_CATEGORY_NOTEBOOK', value: notebookCategory }
       ];
       const res = await fetch('http://localhost:3000/api/settings', {
         method: 'POST',
@@ -61,7 +64,7 @@ export function Settings() {
         body: JSON.stringify({ settings: settingsToSave })
       });
       if (res.ok) {
-        toast.success("Configurações de inventário salvas!");
+        toast.success("Configurações de inventário salvas com sucesso!");
       } else {
         toast.error("Erro ao salvar configurações.");
       }
@@ -71,6 +74,7 @@ export function Settings() {
       setIsLoading(false);
     }
   };
+
   return (
     <div className="space-y-8 animate-in fade-in duration-500 max-w-4xl mx-auto">
       <div>
@@ -116,16 +120,17 @@ export function Settings() {
              <Button variant="outline" className="mt-2">Atualizar Políticas</Button>
           </CardContent>
         </Card>
+
         <Card>
           <CardHeader>
             <div className="flex items-center gap-2">
               <Package className="w-5 h-5 text-primary" />
               <CardTitle>Integração de Inventário</CardTitle>
             </div>
-            <CardDescription>Vincule as categorias do inventário geral com os módulos de controle automáticos.</CardDescription>
+            <CardDescription>Vincule as categorias do inventário geral com os módulos de controle para contagem automática por modelo.</CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
-             <div className="grid gap-2">
+            <div className="grid gap-2">
               <Label htmlFor="mobileCat">Categoria para Celulares</Label>
               <Select value={mobileCategory} onValueChange={setMobileCategory}>
                 <SelectTrigger id="mobileCat">
@@ -139,7 +144,8 @@ export function Settings() {
                 </SelectContent>
               </Select>
             </div>
-             <div className="grid gap-2">
+
+            <div className="grid gap-2">
               <Label htmlFor="tabletCat">Categoria para Tablets</Label>
               <Select value={tabletCategory} onValueChange={setTabletCategory}>
                 <SelectTrigger id="tabletCat">
@@ -153,7 +159,8 @@ export function Settings() {
                 </SelectContent>
               </Select>
             </div>
-             <div className="grid gap-2">
+
+            <div className="grid gap-2">
               <Label htmlFor="collCat">Categoria para Coletores</Label>
               <Select value={collectorCategory} onValueChange={setCollectorCategory}>
                 <SelectTrigger id="collCat">
@@ -167,9 +174,25 @@ export function Settings() {
                 </SelectContent>
               </Select>
             </div>
-             <Button onClick={handleSaveInventorySettings} disabled={isLoading} className="mt-2">
+
+            <div className="grid gap-2">
+              <Label htmlFor="nbCat">Categoria para Notebooks</Label>
+              <Select value={notebookCategory} onValueChange={setNotebookCategory}>
+                <SelectTrigger id="nbCat">
+                  <SelectValue placeholder="Selecione uma categoria..." />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="none">Nenhuma (Desativar abatimento)</SelectItem>
+                  {categories.map(c => (
+                    <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            <Button onClick={handleSaveInventorySettings} disabled={isLoading} className="mt-2">
               <Save className="w-4 h-4 mr-2" /> Salvar Integrações
-             </Button>
+            </Button>
           </CardContent>
         </Card>
       </div>

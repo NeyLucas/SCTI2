@@ -15,6 +15,7 @@ import { Network } from './pages/Network';
 import { Inventory } from './pages/Inventory';
 import { Mobiles } from './pages/Mobiles';
 import { Collectors } from './pages/Collectors';
+import { Notebooks } from './pages/Notebooks';
 import { Links } from './pages/Links';
 import { Files } from './pages/Files';
 import { Tools } from './pages/Tools';
@@ -62,6 +63,7 @@ export default function App() {
             <Route path="/inventario" element={<Inventory />} />
             <Route path="/controle/celulares" element={<Mobiles />} />
             <Route path="/controle/coletores" element={<Collectors />} />
+            <Route path="/controle/notebooks" element={<Notebooks />} />
 
             <Route path="/biblioteca" element={<Navigate to="/links" replace />} />
             <Route path="/links" element={<Links />} />

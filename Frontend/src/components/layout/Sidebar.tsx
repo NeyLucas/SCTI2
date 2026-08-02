@@ -27,6 +27,7 @@ const NAV_ITEMS = [
       { name: 'Inventário', path: '/inventario' },
       { name: 'Celulares & Tablets', path: '/controle/celulares' },
       { name: 'Coletores', path: '/controle/coletores' },
+      { name: 'Notebooks', path: '/controle/notebooks' },
     ]
   },
   { name: 'Biblioteca', path: '/biblioteca', icon: Library,

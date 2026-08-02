@@ -175,6 +175,7 @@ model Branch {
   ipAddresses     IpAddress[]
   mobileDevices   MobileDevice[]
   dataCollectors  DataCollector[]
+  notebooks       Notebook[]
 }
 
 model PasswordCategory {
@@ -305,5 +306,18 @@ model DataCollector {
   updatedAt      DateTime @updatedAt
 
   branch         Branch   @relation(fields: [branchId], references: [id])
+}
+
+model Notebook {
+  id          String   @id @default(uuid())
+  name        String
+  userName    String
+  isDefective Boolean  @default(false)
+  notes       String?
+  branchId    String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  branch      Branch   @relation(fields: [branchId], references: [id])
 }
 
