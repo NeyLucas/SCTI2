@@ -43,7 +43,13 @@ Este documento serve como nosso mapa principal do projeto. Trabalhamos iterativa
 - [x] Modelar e integrar Links Úteis e Atalhos com favoritos e categorização (`Links.tsx`).
 - [x] Modelar e integrar Repositório de Arquivos com filtros por tipo, tamanho e downloads reais (`Files.tsx`).
 
-### Fase 7: Polimento, Segurança e Validação Final (Próxima Fase)
-- [ ] Revisão de permissões de rotas e segurança (RBAC/CORS).
+### Fase 7: Painel Administrativo, Gestão de Acessos e Parametrizações Globais (Fase Atual)
+- [ ] **Gestão Completa de Usuários e Equipe (`Users.tsx`):** CRUD real integrado à API, modais de cadastro/edição com Zod, redefinição de senha, alternância de status ativo/inativo e trava contra exclusão do último admin.
+- [ ] **Controle de Acesso Granular e RBAC Dinâmico:** Matriz visual de permissões por papel (`ADMIN`, `SUPERVISOR`, `ASSISTENTE`, `AUXILIAR`, `ESTAGIARIO`, `APRENDIZ`), middleware de autorização no Backend e hooks de permissão no Frontend.
+- [ ] **Central de Cadastros Base / Tabelas Auxiliares:** Gestão administrativa completa de Filiais (`Branch`), Categorias de Inventário, Categorias de Senhas, Tipos de IP, Categorias de Conhecimento, Links, Ferramentas e Arquivos.
+- [ ] **Parametrizações Gerais do Sistema (`Settings.tsx`):** Painel modular para Dados da Empresa, Políticas de Sessão/Segurança, Regras de Comunicação (validade de Avisos/Recados), Alertas de Estoque Mínimo, Limites de Upload e Diagnóstico do Sistema.
+
+### Fase 8: Polimento, Segurança e Validação Final
+- [ ] Revisão de segurança de rotas, headers e CORS.
 - [ ] Testes de ponta a ponta e auditoria de UX/A11y.
 - [ ] Preparação para deploy no Windows Server (builds de produção do Vite e scripts de inicialização).
