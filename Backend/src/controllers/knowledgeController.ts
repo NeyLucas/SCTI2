@@ -330,4 +330,19 @@ export class KnowledgeController {
       return res.status(500).json({ error: 'Erro ao criar categoria' });
     }
   }
+
+  // Upload de imagem inline para o corpo do artigo
+  async uploadInlineImage(req: Request, res: Response) {
+    try {
+      if (!req.file) {
+        return res.status(400).json({ error: 'Nenhuma imagem enviada' });
+      }
+
+      const fileUrl = `/uploads/${req.file.filename}`;
+      return res.json({ url: fileUrl, filename: req.file.originalname });
+    } catch (error) {
+      console.error('Error uploading inline image:', error);
+      return res.status(500).json({ error: 'Erro ao fazer upload da imagem' });
+    }
+  }
 }

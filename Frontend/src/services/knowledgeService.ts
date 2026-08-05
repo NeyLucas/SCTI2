@@ -83,5 +83,16 @@ export const knowledgeService = {
 
   deleteArticle: async (id: string): Promise<void> => {
     await api.delete(`/knowledge/${id}`);
+  },
+
+  uploadInlineImage: async (file: File): Promise<{ url: string; filename: string }> => {
+    const formData = new FormData();
+    formData.append('image', file);
+    const response = await api.post('/knowledge/upload-image', formData, {
+      headers: {
+        'Content-Type': 'multipart/form-data',
+      },
+    });
+    return response.data;
   }
 };

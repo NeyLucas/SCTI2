@@ -1,9 +1,10 @@
-import React, { useState, useRef, useMemo } from 'react';
+import React, { useState, useRef, useMemo, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { 
   Search, BookOpen, Clock, Plus, Eye, Paperclip, 
   Trash2, Edit3, Download, Copy, Check, Tag, 
-  FileText, X, UploadCloud, FolderPlus, Share2, Sparkles, Filter
+  FileText, X, UploadCloud, FolderPlus, Share2, Sparkles, Filter,
+  ChevronDown, ChevronUp, Maximize2
 } from "lucide-react";
 import { format, parseISO } from "date-fns";
 import { ptBR } from "date-fns/locale";
@@ -25,6 +26,128 @@ import {
   KnowledgeCategory, 
   KnowledgeAttachment 
 } from "@/services/knowledgeService";
+import { RichTextEditor } from "@/components/knowledge/RichTextEditor";
+
+interface ArticleReaderContentProps {
+  content: string;
+}
+
+const ArticleReaderContent = React.memo(({ content }: ArticleReaderContentProps) => {
+  const containerRef = useRef<HTMLDivElement>(null);
+
+  const renderFormattedContent = (text: string) => {
+    const lines = text.split('\n');
+    return lines.map((line, index) => {
+      if (line.startsWith('# ')) {
+        return <h1 key={index} className="text-2xl font-bold text-foreground mt-4 mb-2 pb-1 border-b border-border">{line.replace('# ', '')}</h1>;
+      }
+      if (line.startsWith('## ')) {
+        return <h2 key={index} className="text-xl font-semibold text-foreground mt-4 mb-2">{line.replace('## ', '')}</h2>;
+      }
+      if (line.startsWith('### ')) {
+        return <h3 key={index} className="text-lg font-semibold text-primary mt-3 mb-1">{line.replace('### ', '')}</h3>;
+      }
+      if (line.startsWith('- ') || line.startsWith('* ')) {
+        return (
+          <li key={index} className="ml-5 list-disc text-muted-foreground my-1 leading-relaxed">
+            {line.substring(2)}
+          </li>
+        );
+      }
+      const numMatch = line.match(/^(\d+)\.\s(.*)/);
+      if (numMatch) {
+        return (
+          <li key={index} className="ml-5 list-decimal text-muted-foreground my-1 leading-relaxed font-medium">
+            <span className="text-foreground">{numMatch[2]}</span>
+          </li>
+        );
+      }
+      if (line.startsWith('`') && line.endsWith('`') && line.length > 2) {
+        return (
+          <div key={index} className="bg-[#f6f8fa] dark:bg-[#0f172a] text-slate-800 dark:text-slate-200 font-mono text-sm px-3 py-2 rounded-lg my-2 border border-border">
+            {line.replace(/^`|`$/g, '')}
+          </div>
+        );
+      }
+      if (!line.trim()) {
+        return <div key={index} className="h-3" />;
+      }
+      return (
+        <p key={index} className="text-muted-foreground leading-relaxed my-1.5 text-sm md:text-base">
+          {line}
+        </p>
+      );
+    });
+  };
+
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!container) return;
+
+    const setupCodeBlocks = () => {
+      const preBlocks = container.querySelectorAll('pre');
+      preBlocks.forEach((pre) => {
+        if (pre.querySelector('.code-block-copy-btn')) return;
+        pre.classList.add('relative', 'group');
+
+        const copyBtn = document.createElement('button');
+        copyBtn.type = 'button';
+        copyBtn.className = 'code-block-copy-btn absolute top-3 right-3 z-10 p-1.5 rounded-md text-slate-400 hover:text-slate-700 dark:text-slate-500 dark:hover:text-slate-200 hover:bg-slate-200/60 dark:hover:bg-slate-800/60 transition-all cursor-pointer select-none';
+        copyBtn.title = 'Copiar código';
+
+        const copyIcon = `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>`;
+        const checkIcon = `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-emerald-600 dark:text-emerald-400"><path d="M20 6 9 17l-5-5"/></svg>`;
+
+        copyBtn.innerHTML = copyIcon;
+
+        copyBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const codeEl = pre.querySelector('code');
+          const textToCopy = (codeEl ? codeEl.innerText : pre.innerText).trim();
+          navigator.clipboard.writeText(textToCopy);
+          copyBtn.innerHTML = checkIcon;
+          setTimeout(() => {
+            copyBtn.innerHTML = copyIcon;
+          }, 2000);
+        });
+
+        pre.appendChild(copyBtn);
+      });
+    };
+
+    setupCodeBlocks();
+
+    const observer = new MutationObserver(() => {
+      setupCodeBlocks();
+    });
+
+    observer.observe(container, { childList: true, subtree: true });
+
+    return () => {
+      observer.disconnect();
+    };
+  }, [content]);
+
+  if (!content) return null;
+
+  const isHtml = /<[a-z][\s\S]*>/i.test(content);
+
+  if (isHtml) {
+    return (
+      <div 
+        ref={containerRef}
+        className="knowledge-content text-foreground text-sm md:text-base leading-relaxed break-words"
+        dangerouslySetInnerHTML={{ __html: content }}
+      />
+    );
+  }
+
+  return (
+    <div ref={containerRef} className="knowledge-content">
+      {renderFormattedContent(content)}
+    </div>
+  );
+});
 
 export function Knowledge() {
   const { user } = useAuth();
@@ -53,6 +176,7 @@ export function Knowledge() {
   const [newFiles, setNewFiles] = useState<File[]>([]);
   const [existingAttachments, setExistingAttachments] = useState<KnowledgeAttachment[]>([]);
   const [removedAttachmentIds, setRemovedAttachmentIds] = useState<string[]>([]);
+  const [isAttachmentsOpen, setIsAttachmentsOpen] = useState(false);
   const [copiedText, setCopiedText] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -131,6 +255,7 @@ export function Knowledge() {
     setNewFiles([]);
     setExistingAttachments([]);
     setRemovedAttachmentIds([]);
+    setIsAttachmentsOpen(false);
     setIsFormDialogOpen(true);
   };
 
@@ -147,6 +272,7 @@ export function Knowledge() {
     setNewFiles([]);
     setExistingAttachments(article.attachments || []);
     setRemovedAttachmentIds([]);
+    setIsAttachmentsOpen(!!(article.attachments && article.attachments.length > 0));
     setIsFormDialogOpen(true);
   };
 
@@ -239,12 +365,32 @@ export function Knowledge() {
     }
   };
 
-  // Copy Content Helper
+  // Helper to convert HTML content into clean readable plain text
+  const htmlToPlainText = (html: string): string => {
+    if (!html) return '';
+    if (!/<[a-z][\s\S]*>/i.test(html)) return html;
+
+    const tempDiv = document.createElement('div');
+    tempDiv.innerHTML = html;
+
+    // Add linebreaks after block elements
+    const blocks = tempDiv.querySelectorAll('p, h1, h2, h3, h4, h5, h6, li, pre, blockquote, tr, hr');
+    blocks.forEach(el => {
+      el.insertAdjacentText('afterend', '\n');
+    });
+
+    return (tempDiv.textContent || tempDiv.innerText || '')
+      .replace(/\n{3,}/g, '\n\n')
+      .trim();
+  };
+
+  // Copy Content Helper (Plain Text)
   const handleCopyContent = () => {
     if (articleToRead) {
-      navigator.clipboard.writeText(`${articleToRead.title}\n\n${articleToRead.content}`);
+      const plainText = htmlToPlainText(articleToRead.content);
+      navigator.clipboard.writeText(`${articleToRead.title}\n\n${plainText}`);
       setCopiedText(true);
-      toast.success('Conteúdo copiado para a área de transferência!');
+      toast.success('Conteúdo copiado (texto puro) para a área de transferência!');
       setTimeout(() => setCopiedText(false), 2000);
     }
   };
@@ -254,58 +400,18 @@ export function Knowledge() {
     return categories.reduce((acc, cat) => acc + (cat._count?.articles || 0), 0);
   }, [categories]);
 
-  // Formatted text renderer with simple formatting (markdown-like)
-  const renderFormattedContent = (content: string) => {
-    const lines = content.split('\n');
-    return lines.map((line, index) => {
-      // Heading 1
-      if (line.startsWith('# ')) {
-        return <h1 key={index} className="text-2xl font-bold text-foreground mt-4 mb-2 pb-1 border-b border-border">{line.replace('# ', '')}</h1>;
-      }
-      // Heading 2
-      if (line.startsWith('## ')) {
-        return <h2 key={index} className="text-xl font-semibold text-foreground mt-4 mb-2">{line.replace('## ', '')}</h2>;
-      }
-      // Heading 3
-      if (line.startsWith('### ')) {
-        return <h3 key={index} className="text-lg font-semibold text-primary mt-3 mb-1">{line.replace('### ', '')}</h3>;
-      }
-      // Bullet list
-      if (line.startsWith('- ') || line.startsWith('* ')) {
-        return (
-          <li key={index} className="ml-5 list-disc text-muted-foreground my-1 leading-relaxed">
-            {line.substring(2)}
-          </li>
-        );
-      }
-      // Numbered list
-      const numMatch = line.match(/^(\d+)\.\s(.*)/);
-      if (numMatch) {
-        return (
-          <li key={index} className="ml-5 list-decimal text-muted-foreground my-1 leading-relaxed font-medium">
-            <span className="text-foreground">{numMatch[2]}</span>
-          </li>
-        );
-      }
-      // Code block or mono
-      if (line.startsWith('`') && line.endsWith('`') && line.length > 2) {
-        return (
-          <div key={index} className="bg-muted/70 text-foreground font-mono text-sm px-3 py-2 rounded-lg my-2 border border-border">
-            {line.replace(/^`|`$/g, '')}
-          </div>
-        );
-      }
-      // Empty line
-      if (!line.trim()) {
-        return <div key={index} className="h-3" />;
-      }
-      // Standard paragraph
-      return (
-        <p key={index} className="text-muted-foreground leading-relaxed my-1.5 text-sm md:text-base">
-          {line}
-        </p>
-      );
-    });
+  // Helper to generate clean excerpt with [Imagem] tag if article has images
+  const getArticleSnippet = (content?: string) => {
+    if (!content) return '';
+    return content
+      .replace(/<img[^>]*>/gi, ' [Imagem] ')
+      .replace(/<figure[^>]*>[\s\S]*?<\/figure>/gi, ' [Imagem] ')
+      .replace(/<pre[^>]*>[\s\S]*?<\/pre>/gi, ' [Código] ')
+      .replace(/<table[^>]*>[\s\S]*?<\/table>/gi, ' [Tabela] ')
+      .replace(/<[^>]*>?/gm, ' ')
+      .replace(/[#*`_]/g, '')
+      .replace(/\s+/g, ' ')
+      .trim();
   };
 
   return (
@@ -334,7 +440,7 @@ export function Knowledge() {
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
           placeholder="Pesquisar por erro, software, procedimento, tags ou comando..." 
-          className="pl-12 pr-10 bg-card h-12 text-base rounded-2xl shadow-sm border-border w-full focus-visible:ring-primary" 
+          className="pl-12 pr-10 bg-white dark:bg-slate-900 h-12 text-base rounded-2xl shadow-sm border-border w-full focus-visible:ring-primary" 
         />
         {searchQuery && (
           <button 
@@ -469,7 +575,7 @@ export function Knowledge() {
               </CardHeader>
               <CardContent className="space-y-4">
                 <p className="text-xs text-muted-foreground line-clamp-2 leading-relaxed">
-                  {article.content.replace(/[#*`_]/g, '')}
+                  {getArticleSnippet(article.content)}
                 </p>
 
                 <div className="flex items-center justify-between text-xs text-muted-foreground pt-2 border-t border-border/50">
@@ -509,11 +615,11 @@ export function Knowledge() {
 
       {/* Reader Modal (Dialog) */}
       <Dialog open={isReaderDialogOpen} onOpenChange={setIsReaderDialogOpen}>
-        <DialogContent className="max-w-3xl max-h-[90vh] flex flex-col p-0 overflow-hidden">
+        <DialogContent className="max-w-5xl w-[92vw] max-h-[92vh] flex flex-col p-0 overflow-hidden rounded-2xl bg-card border-border shadow-2xl">
           {articleToRead && (
             <>
               {/* Reader Header */}
-              <div className="p-6 pb-4 border-b border-border bg-card/50">
+              <div className="p-6 pb-4 pr-14 border-b border-border bg-card/50">
                 <div className="flex items-center justify-between gap-3 mb-2">
                   <Badge variant="outline" className="text-xs font-semibold text-primary bg-primary/10 border-primary/30">
                     {articleToRead.category?.name || 'Geral'}
@@ -540,9 +646,7 @@ export function Knowledge() {
               {/* Reader Body */}
               <div className="flex-1 overflow-y-auto p-6 space-y-6">
                 {/* Article Content */}
-                <div className="prose prose-neutral dark:prose-invert max-w-none">
-                  {renderFormattedContent(articleToRead.content)}
-                </div>
+                <ArticleReaderContent content={articleToRead.content || ''} />
 
                 {/* Attachments Section */}
                 {articleToRead.attachments && articleToRead.attachments.length > 0 && (
@@ -631,75 +735,83 @@ export function Knowledge() {
         </DialogContent>
       </Dialog>
 
-      {/* Create / Edit Article Dialog */}
+      {/* Create / Edit Article Dialog (Full Workspace Modal) */}
       <Dialog open={isFormDialogOpen} onOpenChange={setIsFormDialogOpen}>
-        <DialogContent className="max-w-2xl max-h-[90vh] flex flex-col p-0 overflow-hidden">
-          <DialogHeader className="p-6 pb-4 border-b border-border">
-            <DialogTitle className="flex items-center gap-2 text-xl font-bold">
-              <Sparkles className="w-5 h-5 text-primary" />
-              {articleToEdit ? 'Editar Artigo' : 'Novo Artigo de Conhecimento'}
-            </DialogTitle>
-          </DialogHeader>
-
-          <form onSubmit={handleSubmitForm} className="flex flex-col flex-1 overflow-hidden">
-            <div className="flex-1 overflow-y-auto p-6 space-y-5">
-              {/* Title */}
-              <div className="space-y-1.5">
-                <Label htmlFor="article-title" className="text-sm font-semibold">Título do Procedimento / Artigo *</Label>
-                <Input 
-                  id="article-title"
-                  value={formTitle}
-                  onChange={(e) => setFormTitle(e.target.value)}
-                  placeholder="Ex: Configuração de VPN Fortinet no Windows 11"
-                  className="bg-card"
-                  required
-                />
-              </div>
-
-              {/* Category */}
-              <div className="space-y-1.5">
-                <div className="flex items-center justify-between">
-                  <Label className="text-sm font-semibold">Categoria *</Label>
-                  <Button 
-                    type="button" 
-                    variant="ghost" 
-                    size="sm" 
-                    onClick={() => setIsCreatingNewCategory(!isCreatingNewCategory)}
-                    className="h-7 text-xs text-primary hover:text-primary"
-                  >
-                    {isCreatingNewCategory ? 'Selecionar existente' : '+ Nova categoria'}
-                  </Button>
+        <DialogContent hideCloseButton className="max-w-[96vw] w-[96vw] h-[94vh] max-h-[94vh] flex flex-col p-0 overflow-hidden rounded-2xl bg-card border-border shadow-2xl">
+          <form onSubmit={handleSubmitForm} className="flex flex-col h-full overflow-hidden">
+            {/* Top Header / Action Bar */}
+            <div className="p-4 px-6 border-b border-border bg-card/80 backdrop-blur-md flex flex-wrap items-center justify-between gap-4 shrink-0">
+              <div className="flex items-center gap-3 flex-1 min-w-[280px]">
+                <div className="w-9 h-9 rounded-xl bg-primary/10 flex items-center justify-center text-primary shrink-0">
+                  <Sparkles className="w-5 h-5" />
                 </div>
-
-                {isCreatingNewCategory ? (
-                  <Input 
-                    value={newCategoryName}
-                    onChange={(e) => setNewCategoryName(e.target.value)}
-                    placeholder="Digite o nome da nova categoria (ex: Telefonia IP)"
-                    className="bg-card"
+                <div className="flex-1">
+                  <Input
+                    id="article-title"
+                    value={formTitle}
+                    onChange={(e) => setFormTitle(e.target.value)}
+                    placeholder="Título do Procedimento / Artigo Técnico..."
+                    className="text-base md:text-lg font-bold bg-white dark:bg-slate-900 border-border focus:border-primary h-10 px-3 rounded-xl transition-all shadow-2xs"
+                    required
                     autoFocus
                   />
-                ) : (
-                  <Select value={formCategoryId} onValueChange={setFormCategoryId}>
-                    <SelectTrigger className="bg-card">
-                      <SelectValue placeholder="Selecione uma categoria..." />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {categories.map((cat) => (
-                        <SelectItem key={cat.id} value={cat.id}>
-                          {cat.name}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                )}
+                </div>
               </div>
 
-              {/* Tags Input */}
-              <div className="space-y-1.5">
-                <Label className="text-sm font-semibold">Tags / Palavras-chave</Label>
-                <div className="flex gap-2">
-                  <Input 
+              {/* Controls (Category, Tags, Actions) */}
+              <div className="flex items-center gap-2.5 flex-wrap">
+                {/* Category Selector */}
+                {isCreatingNewCategory ? (
+                  <div className="flex items-center gap-1.5">
+                    <Input
+                      value={newCategoryName}
+                      onChange={(e) => setNewCategoryName(e.target.value)}
+                      placeholder="Nova Categoria..."
+                      className="h-9 text-xs w-40 rounded-xl"
+                      autoFocus
+                    />
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => setIsCreatingNewCategory(false)}
+                      className="h-9 px-2 text-xs rounded-xl"
+                    >
+                      Cancelar
+                    </Button>
+                  </div>
+                ) : (
+                  <div className="flex items-center gap-1">
+                    <Select value={formCategoryId} onValueChange={setFormCategoryId}>
+                      <SelectTrigger className="h-9 text-xs w-44 rounded-xl bg-background border-border">
+                        <SelectValue placeholder="Categoria..." />
+                      </SelectTrigger>
+                      <SelectContent className="text-xs">
+                        {categories.map((cat) => (
+                          <SelectItem key={cat.id} value={cat.id}>
+                            {cat.name}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setIsCreatingNewCategory(true)}
+                      className="h-9 px-2 text-xs rounded-xl"
+                      title="Criar Nova Categoria"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                    </Button>
+                  </div>
+                )}
+
+                {/* Tag input inline */}
+                <div className="flex items-center gap-1 bg-background/80 p-1 rounded-xl border border-border">
+                  <Tag className="w-3.5 h-3.5 text-muted-foreground ml-1.5 shrink-0" />
+                  <input
+                    type="text"
                     value={currentTagInput}
                     onChange={(e) => setCurrentTagInput(e.target.value)}
                     onKeyDown={(e) => {
@@ -708,117 +820,124 @@ export function Knowledge() {
                         handleAddTag();
                       }
                     }}
-                    placeholder="Digite uma tag e pressione Adicionar ou Enter..."
-                    className="bg-card text-sm"
+                    placeholder="+ Tag (Enter)"
+                    className="h-7 text-xs bg-transparent border-none outline-none w-24 px-1.5 text-foreground placeholder:text-muted-foreground"
                   />
-                  <Button type="button" variant="secondary" onClick={handleAddTag} className="shrink-0">
-                    Adicionar
-                  </Button>
                 </div>
-                {formTags.length > 0 && (
-                  <div className="flex gap-1.5 flex-wrap mt-2">
-                    {formTags.map(tag => (
-                      <Badge key={tag} variant="secondary" className="gap-1 text-xs">
-                        #{tag}
-                        <button type="button" onClick={() => handleRemoveTag(tag)} className="hover:text-destructive">
-                          <X className="w-3 h-3" />
-                        </button>
-                      </Badge>
-                    ))}
-                  </div>
-                )}
-              </div>
 
-              {/* Content Textarea */}
-              <div className="space-y-1.5">
-                <div className="flex items-center justify-between">
-                  <Label htmlFor="article-content" className="text-sm font-semibold">Conteúdo e Passo a Passo *</Label>
-                  <span className="text-[11px] text-muted-foreground">Suporta títulos com #, listas com - ou números</span>
-                </div>
-                <Textarea 
-                  id="article-content"
-                  value={formContent}
-                  onChange={(e) => setFormContent(e.target.value)}
-                  placeholder={`Descreva o procedimento detalhadamente...\n\n# 1. Objetivo\nExplicar como resolver o problema...\n\n## 2. Passo a Passo\n1. Abrir o terminal\n2. Executar o comando\n3. Validar o acesso`}
-                  className="bg-card min-h-[220px] font-sans text-sm leading-relaxed"
-                  required
-                />
-              </div>
+                <div className="w-[1px] h-6 bg-border mx-1" />
 
-              {/* Attachments */}
-              <div className="space-y-2">
-                <Label className="text-sm font-semibold">Anexos e Documentos (PDF, imagens, scripts, etc.)</Label>
-                
-                {/* Hidden File Input */}
-                <input 
-                  type="file" 
-                  ref={fileInputRef} 
-                  onChange={handleFileChange} 
-                  multiple 
-                  className="hidden" 
-                />
-
-                <Button 
-                  type="button" 
-                  variant="outline" 
-                  onClick={() => fileInputRef.current?.click()}
-                  className="w-full border-dashed h-20 flex flex-col items-center justify-center gap-1.5 hover:bg-muted/50"
-                >
-                  <UploadCloud className="w-5 h-5 text-primary" />
-                  <span className="text-xs font-medium">Clique para selecionar arquivos para anexar</span>
+                {/* Action Buttons */}
+                <Button type="button" variant="outline" size="sm" onClick={closeFormDialog} className="rounded-xl h-9">
+                  Cancelar
                 </Button>
-
-                {/* Existing Attachments in Edit mode */}
-                {existingAttachments.length > 0 && (
-                  <div className="space-y-1.5 mt-2">
-                    <p className="text-xs font-medium text-muted-foreground">Anexos atuais:</p>
-                    {existingAttachments.map(att => (
-                      <div key={att.id} className="flex items-center justify-between p-2 rounded-lg bg-muted/40 border border-border text-xs">
-                        <span className="truncate">{att.fileName}</span>
-                        <button 
-                          type="button" 
-                          onClick={() => handleRemoveExistingAttachment(att.id)}
-                          className="text-destructive hover:text-destructive/80 p-1"
-                        >
-                          <X className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-                    ))}
-                  </div>
-                )}
-
-                {/* New Files to upload */}
-                {newFiles.length > 0 && (
-                  <div className="space-y-1.5 mt-2">
-                    <p className="text-xs font-medium text-primary">Novos arquivos a enviar:</p>
-                    {newFiles.map((file, idx) => (
-                      <div key={idx} className="flex items-center justify-between p-2 rounded-lg bg-primary/5 border border-primary/20 text-xs">
-                        <span className="truncate">{file.name} ({(file.size / 1024).toFixed(1)} KB)</span>
-                        <button 
-                          type="button" 
-                          onClick={() => handleRemoveNewFile(idx)}
-                          className="text-destructive hover:text-destructive/80 p-1"
-                        >
-                          <X className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-                    ))}
-                  </div>
-                )}
+                <Button
+                  type="submit"
+                  size="sm"
+                  disabled={createArticleMutation.isPending || updateArticleMutation.isPending}
+                  className="rounded-xl h-9 gap-2 shadow-sm font-semibold"
+                >
+                  <Check className="w-4 h-4" />
+                  {createArticleMutation.isPending || updateArticleMutation.isPending
+                    ? 'Salvando...'
+                    : articleToEdit
+                    ? 'Salvar Alterações'
+                    : 'Publicar Documentação'}
+                </Button>
               </div>
             </div>
 
-            <DialogFooter className="p-4 border-t border-border bg-card/50">
-              <Button type="button" variant="outline" onClick={closeFormDialog}>
-                Cancelar
-              </Button>
-              <Button 
-                type="submit" 
-                disabled={createArticleMutation.isPending || updateArticleMutation.isPending}
+            {/* Tags list row if tags present */}
+            {formTags.length > 0 && (
+              <div className="px-6 py-2 bg-muted/30 border-b border-border/60 flex items-center gap-1.5 flex-wrap shrink-0">
+                <span className="text-[11px] font-semibold text-muted-foreground mr-1">Tags:</span>
+                {formTags.map((tag) => (
+                  <Badge key={tag} variant="secondary" className="gap-1 text-xs py-0.5 rounded-lg">
+                    #{tag}
+                    <button type="button" onClick={() => handleRemoveTag(tag)} className="hover:text-destructive">
+                      <X className="w-3 h-3" />
+                    </button>
+                  </Badge>
+                ))}
+              </div>
+            )}
+
+            {/* Middle Area: Rich Text Editor Workspace */}
+            <div className="flex-1 p-4 md:p-6 overflow-hidden flex flex-col min-h-0 bg-background/40">
+              <RichTextEditor
+                content={formContent}
+                onChange={setFormContent}
+                placeholder="Comece a redigir o procedimento técnico detalhado..."
+              />
+            </div>
+
+            {/* Bottom Collapsible Bar: Anexos e Documentos */}
+            <div className="border-t border-border bg-card/60 shrink-0">
+              <div 
+                onClick={() => setIsAttachmentsOpen(!isAttachmentsOpen)}
+                className="px-6 py-2.5 flex items-center justify-between cursor-pointer hover:bg-muted/40 transition-colors select-none"
               >
-                {createArticleMutation.isPending || updateArticleMutation.isPending ? 'Salvando...' : (articleToEdit ? 'Atualizar Artigo' : 'Publicar Artigo')}
-              </Button>
-            </DialogFooter>
+                <div className="flex items-center gap-2 text-xs font-semibold text-foreground">
+                  <Paperclip className="w-4 h-4 text-primary" />
+                  <span>Anexos e Documentos Complementares ({existingAttachments.length + newFiles.length})</span>
+                </div>
+                <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                  <span>{isAttachmentsOpen ? 'Ocultar anexos' : 'Gerenciar anexos adicionais'}</span>
+                  {isAttachmentsOpen ? <ChevronDown className="w-4 h-4" /> : <ChevronUp className="w-4 h-4" />}
+                </div>
+              </div>
+
+              {isAttachmentsOpen && (
+                <div className="p-4 px-6 border-t border-border/60 bg-background/50 space-y-3 max-h-48 overflow-y-auto">
+                  <input
+                    type="file"
+                    ref={fileInputRef}
+                    onChange={handleFileChange}
+                    multiple
+                    className="hidden"
+                  />
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => fileInputRef.current?.click()}
+                    className="w-full border-dashed h-12 flex items-center justify-center gap-2 rounded-xl text-xs"
+                  >
+                    <UploadCloud className="w-4 h-4 text-primary" />
+                    <span>Clique para anexar arquivos complementares (PDF, scripts, manuais, executáveis)</span>
+                  </Button>
+
+                  <div className="grid gap-2 sm:grid-cols-2 md:grid-cols-3">
+                    {existingAttachments.map((att) => (
+                      <div key={att.id} className="flex items-center justify-between p-2 rounded-lg bg-muted/50 border border-border text-xs">
+                        <span className="truncate" title={att.fileName}>{att.fileName}</span>
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveExistingAttachment(att.id)}
+                          className="text-destructive hover:text-destructive/80 p-1"
+                          title="Remover anexo"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    ))}
+                    {newFiles.map((file, idx) => (
+                      <div key={idx} className="flex items-center justify-between p-2 rounded-lg bg-primary/5 border border-primary/20 text-xs">
+                        <span className="truncate" title={file.name}>{file.name}</span>
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveNewFile(idx)}
+                          className="text-destructive hover:text-destructive/80 p-1"
+                          title="Remover arquivo"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
           </form>
         </DialogContent>
       </Dialog>

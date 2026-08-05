@@ -13,6 +13,7 @@ router.post('/categories', requireAuth, (req, res) => controller.createCategory(
 router.get('/:id', requireAuth, (req, res) => controller.getArticleById(req, res));
 
 // Rotas com envio de arquivos
+router.post('/upload-image', requireAuth, upload.single('image'), (req, res) => controller.uploadInlineImage(req, res));
 router.post('/', requireAuth, upload.array('files', 10), (req, res) => controller.createArticle(req, res));
 router.put('/:id', requireAuth, upload.array('files', 10), (req, res) => controller.updateArticle(req, res));
 router.delete('/:id', requireAuth, (req, res) => controller.deleteArticle(req, res));
