@@ -181,12 +181,8 @@ export function Login() {
         </Button>
       </div>
 
-      <motion.div 
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        className="w-full max-w-md relative z-10"
-      >
-        <div className="bg-card/70 dark:bg-card/60 backdrop-blur-xl rounded-3xl shadow-2xl overflow-hidden border border-white/20 dark:border-white/10">
+      <div className="w-full max-w-md relative z-10 animate-in fade-in-50 slide-in-from-bottom-4 duration-500">
+        <div className="bg-white dark:bg-card rounded-3xl shadow-2xl overflow-hidden border border-border/80">
           <div className="p-8 text-center border-b border-border/50">
             <div className="w-16 h-16 bg-primary/20 rounded-xl flex items-center justify-center mx-auto mb-4 shadow-lg shadow-primary/20">
               <Server className="w-8 h-8 text-primary" />
@@ -204,8 +200,9 @@ export function Login() {
                   <Input 
                     id="email" 
                     type="email" 
+                    autoComplete="username"
                     placeholder="nome@serrana.com.br" 
-                    className="pl-10 bg-background/50 backdrop-blur-sm"
+                    className="pl-10 bg-white dark:bg-slate-900 border-border"
                     {...register("email")}
                   />
                 </div>
@@ -219,8 +216,9 @@ export function Login() {
                   <Input 
                     id="password" 
                     type="password" 
+                    autoComplete="current-password"
                     placeholder="••••••••" 
-                    className="pl-10 bg-background/50 backdrop-blur-sm"
+                    className="pl-10 bg-white dark:bg-slate-900 border-border"
                     {...register("password")}
                   />
                 </div>
@@ -228,7 +226,7 @@ export function Login() {
               </div>
 
               <div className="flex items-center space-x-2">
-                <input type="checkbox" id="remember" className="rounded border-input text-primary focus:ring-primary h-4 w-4 bg-background/50" />
+                <input type="checkbox" id="remember" className="rounded border-border text-primary focus:ring-primary h-4 w-4 bg-white dark:bg-slate-900" />
                 <label htmlFor="remember" className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70">
                   Lembrar meu acesso
                 </label>
@@ -240,7 +238,7 @@ export function Login() {
             </form>
           </div>
         </div>
-      </motion.div>
+      </div>
     </div>
   );
 }

@@ -146,7 +146,7 @@ export function Wifi() {
               <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
               <Input 
                 placeholder="Pesquisar rede..." 
-                className="pl-9 bg-muted/50 w-full"
+                className="pl-9 w-full"
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
               />

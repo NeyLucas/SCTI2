@@ -225,7 +225,7 @@ export function Files() {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Pesquisar por nome do arquivo, extensão ou categoria..."
-            className="pl-10 h-10 bg-card rounded-xl border-border"
+            className="pl-10 h-10 bg-white dark:bg-slate-900 rounded-xl border-border"
           />
           {search && (
             <button 

@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "./components/knowledge/knowledge-editor.css";
 
 @theme {
   --color-primary: var(--color-primary);

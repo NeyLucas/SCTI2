@@ -28,7 +28,7 @@ export function Users() {
             <CardTitle>Equipe</CardTitle>
             <div className="relative w-full sm:w-64">
               <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-              <Input placeholder="Buscar usuário..." className="pl-9 bg-muted/50 w-full" />
+              <Input placeholder="Buscar usuário..." className="pl-9 w-full" />
             </div>
           </div>
         </CardHeader>
