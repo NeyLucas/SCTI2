@@ -2,11 +2,11 @@ import React, { useState, useRef } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { 
   Search, Wrench, Download, Plus, ExternalLink, 
-  Trash2, Edit3, X, UploadCloud, Sparkles, FileCode, Check 
+  Trash2, Edit3, X, UploadCloud, Sparkles 
 } from "lucide-react";
 import { toast } from "sonner";
 
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -239,11 +239,11 @@ export function Tools() {
         </div>
       </div>
 
-      {/* Grid of Tools */}
+      {/* Standardized Grid of Cards */}
       {isLoading ? (
-        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {[1, 2, 3, 4, 5, 6].map(i => (
-            <Card key={i} className="animate-pulse h-48 bg-card/60" />
+            <Card key={i} className="animate-pulse h-[180px] bg-card/60 rounded-2xl" />
           ))}
         </div>
       ) : tools.length === 0 ? (
@@ -261,86 +261,95 @@ export function Tools() {
           </Button>
         </div>
       ) : (
-        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {tools.map((tool) => (
             <Card 
               key={tool.id} 
-              className="group hover:border-primary/40 hover:shadow-lg transition-all flex flex-col justify-between overflow-hidden"
+              className="group relative rounded-2xl border border-border/70 bg-card hover:border-primary/40 hover:shadow-md transition-all duration-200 p-4 flex flex-col justify-between h-[185px]"
             >
-              <CardHeader className="pb-3">
-                <div className="flex justify-between items-start">
-                  <div className="w-10 h-10 rounded-2xl bg-primary/10 flex items-center justify-center text-primary mb-2 group-hover:scale-105 transition-transform">
-                    <Wrench className="w-5 h-5" />
-                  </div>
-                  <div className="flex items-center gap-1.5">
-                    {tool.version && (
-                      <Badge variant="secondary" className="text-[10px] font-mono">
-                        v{tool.version}
-                      </Badge>
-                    )}
-                    <Badge variant="outline" className="text-[10px] font-semibold text-primary bg-primary/5 border-primary/20">
-                      {tool.category}
-                    </Badge>
-                  </div>
-                </div>
-                <CardTitle className="text-lg font-semibold group-hover:text-primary transition-colors flex items-center justify-between">
-                  <span>{tool.name}</span>
-                </CardTitle>
-                {tool.fileSize && (
-                  <span className="text-[11px] font-mono text-muted-foreground">
-                    Tamanho: {tool.fileSize}
-                  </span>
-                )}
-              </CardHeader>
+              {/* Top Row: Category Tag (Left) & Actions (Right: Edit, Delete) */}
+              <div className="flex items-center justify-between gap-2">
+                <Badge 
+                  variant="outline" 
+                  className="text-[11px] font-medium px-2 py-0.5 rounded-md border-border/70 text-muted-foreground bg-muted/30 truncate max-w-[150px]"
+                >
+                  {tool.category}
+                </Badge>
 
-              <CardContent className="flex-1 flex flex-col justify-between pt-0 space-y-4">
-                <CardDescription className="text-xs text-muted-foreground line-clamp-3 leading-relaxed">
-                  {tool.description || 'Sem descrição cadastrada.'}
-                </CardDescription>
-
-                <div className="space-y-2 pt-2">
-                  <Button 
-                    className="w-full shadow-sm hover:shadow-md transition-all font-medium text-xs h-9" 
-                    variant={tool.fileUrl ? 'default' : 'secondary'}
-                    onClick={() => handleActionClick(tool)}
+                <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleOpenEdit(tool);
+                    }}
+                    className="p-1 rounded-md hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"
+                    title="Editar ferramenta"
                   >
-                    {tool.fileUrl ? (
-                      <>
-                        <Download className="w-4 h-4 mr-2" />
-                        Baixar Instalador ({tool.fileSize || 'Arquivo'})
-                      </>
-                    ) : (
-                      <>
-                        <ExternalLink className="w-4 h-4 mr-2" />
-                        Página de Download Oficial
-                      </>
-                    )}
-                  </Button>
+                    <Edit3 className="w-4 h-4" />
+                  </button>
 
-                  <div className="flex items-center justify-end gap-1 pt-1 border-t border-border/40">
-                    <Button 
-                      type="button" 
-                      variant="ghost" 
-                      size="sm" 
-                      onClick={() => handleOpenEdit(tool)}
-                      className="h-7 px-2 text-xs text-muted-foreground hover:text-foreground"
-                    >
-                      <Edit3 className="w-3.5 h-3.5 mr-1" />
-                      Editar
-                    </Button>
-                    <Button 
-                      type="button" 
-                      variant="ghost" 
-                      size="sm" 
-                      onClick={() => setToolToDelete(tool.id)}
-                      className="h-7 px-2 text-xs text-destructive hover:text-destructive hover:bg-destructive/10"
-                    >
-                      <Trash2 className="w-3.5 h-3.5 mr-1" />
-                      Excluir
-                    </Button>
-                  </div>
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setToolToDelete(tool.id);
+                    }}
+                    className="p-1 rounded-md hover:bg-destructive/10 text-destructive/80 hover:text-destructive transition-colors"
+                    title="Excluir ferramenta"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
                 </div>
-              </CardContent>
+              </div>
+
+              {/* Middle Row: Icon Box (Left) & Title/Subtitle (Right) */}
+              <div className="flex items-center gap-3 my-auto">
+                <div 
+                  onClick={() => handleActionClick(tool)}
+                  className="w-10 h-10 rounded-xl bg-primary/10 border border-primary/20 flex items-center justify-center text-primary shrink-0 cursor-pointer group-hover:scale-105 transition-transform"
+                  title="Executar ação"
+                >
+                  <Wrench className="w-5 h-5" />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <h3 
+                    onClick={() => handleActionClick(tool)}
+                    className="font-semibold text-sm text-foreground hover:text-primary transition-colors truncate cursor-pointer leading-tight" 
+                    title={tool.name}
+                  >
+                    {tool.name}
+                  </h3>
+                  <p className="text-xs text-muted-foreground truncate mt-0.5">
+                    {tool.version ? `v${tool.version}` : ''}
+                    {tool.version && (tool.fileSize || tool.description) ? ' • ' : ''}
+                    {tool.fileSize || tool.description || 'Utilitário'}
+                  </p>
+                </div>
+              </div>
+
+              {/* Bottom Row: Action Button (Download or Página Oficial de Download) */}
+              <div>
+                {tool.fileUrl ? (
+                  <Button
+                    variant="outline"
+                    onClick={() => handleActionClick(tool)}
+                    className="w-full h-9 rounded-xl text-xs font-medium flex items-center justify-center gap-2 border-border/70 hover:border-primary/50 hover:bg-primary/5 hover:text-primary transition-all"
+                  >
+                    <span>Download</span>
+                    <Download className="w-4 h-4" />
+                  </Button>
+                ) : (
+                  <Button
+                    variant="outline"
+                    onClick={() => handleActionClick(tool)}
+                    className="w-full h-9 rounded-xl text-xs font-medium flex items-center justify-center gap-2 border-border/70 hover:border-primary/50 hover:bg-primary/5 hover:text-primary transition-all"
+                  >
+                    <ExternalLink className="w-4 h-4" />
+                    <span>Página oficial de download</span>
+                  </Button>
+                )}
+              </div>
             </Card>
           ))}
         </div>
@@ -443,7 +452,7 @@ export function Tools() {
               </Label>
 
               <div className="space-y-1.5">
-                <Label htmlFor="tool-url" className="text-xs">Link Externo / Download Direto</Label>
+                <Label htmlFor="tool-url" className="text-xs">Link Externo / Download Oficial</Label>
                 <Input 
                   id="tool-url"
                   value={formExternalUrl}

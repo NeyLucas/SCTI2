@@ -3,19 +3,16 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { 
   Plus, Search, FileText, Download, Trash2, Edit3, 
   UploadCloud, X, FolderOpen, FileCode, Image as ImageIcon, 
-  FileArchive, Network, File, Sparkles, User, Calendar
+  FileArchive, Network, File, Sparkles 
 } from "lucide-react";
-import { format, parseISO } from "date-fns";
-import { ptBR } from "date-fns/locale";
 import { toast } from "sonner";
 
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -24,17 +21,17 @@ import { fileService, SharedFile } from "@/services/fileService";
 function getFileIcon(type: string) {
   switch (type.toLowerCase()) {
     case 'pdf':
-      return <FileText className="w-4 h-4 text-red-500" />;
+      return <FileText className="w-5 h-5 text-red-500" />;
     case 'script':
-      return <FileCode className="w-4 h-4 text-blue-500" />;
+      return <FileCode className="w-5 h-5 text-blue-500" />;
     case 'diagram':
-      return <Network className="w-4 h-4 text-emerald-500" />;
+      return <Network className="w-5 h-5 text-emerald-500" />;
     case 'image':
-      return <ImageIcon className="w-4 h-4 text-purple-500" />;
+      return <ImageIcon className="w-5 h-5 text-purple-500" />;
     case 'archive':
-      return <FileArchive className="w-4 h-4 text-amber-500" />;
+      return <FileArchive className="w-5 h-5 text-amber-500" />;
     default:
-      return <File className="w-4 h-4 text-muted-foreground" />;
+      return <File className="w-5 h-5 text-muted-foreground" />;
   }
 }
 
@@ -190,11 +187,11 @@ export function Files() {
   const fileTypes = [
     { id: 'ALL', label: 'Todos os Tipos' },
     { id: 'pdf', label: 'PDFs' },
-    { id: 'script', label: 'Scripts (.ps1, .bat, .sh)' },
-    { id: 'diagram', label: 'Diagramas (.vsdx, .drawio)' },
+    { id: 'script', label: 'Scripts (.ps1, .bat)' },
+    { id: 'diagram', label: 'Diagramas (.vsdx)' },
     { id: 'image', label: 'Imagens' },
-    { id: 'document', label: 'Documentos Office' },
-    { id: 'archive', label: 'Compactados (.zip, .rar)' },
+    { id: 'document', label: 'Documentos' },
+    { id: 'archive', label: 'Compactados' },
   ];
 
   return (
@@ -234,7 +231,7 @@ export function Files() {
             <Badge 
               key={cat.name}
               variant={selectedCategory === cat.name ? 'default' : 'outline'}
-              onClick={() => { setSelectedCategory(cat.name); setSelectedType('ALL'); }}
+              onClick={() => { setSelectedCategory(cat.name); }}
               className={`px-3.5 py-1.5 text-xs font-medium rounded-full cursor-pointer transition-all shrink-0 ${
                 selectedCategory === cat.name ? 'shadow-sm' : 'hover:bg-muted text-muted-foreground'
               }`}
@@ -246,7 +243,7 @@ export function Files() {
 
         <div className="flex items-center gap-2">
           <Select value={selectedType} onValueChange={setSelectedType}>
-            <SelectTrigger className="w-40 h-9 text-xs rounded-xl bg-muted/40">
+            <SelectTrigger className="w-36 h-9 text-xs rounded-xl bg-muted/40">
               <SelectValue placeholder="Tipo de arquivo" />
             </SelectTrigger>
             <SelectContent>
@@ -278,133 +275,109 @@ export function Files() {
         </div>
       </div>
 
-      {/* Files Table / List */}
-      <Card className="rounded-3xl border border-border shadow-sm overflow-hidden">
-        <CardContent className="p-0">
-          {isLoading ? (
-            <div className="p-8 text-center text-muted-foreground animate-pulse">
-              Carregando repositório de arquivos...
-            </div>
-          ) : files.length === 0 ? (
-            <div className="text-center py-16 px-4">
-              <FolderOpen className="w-12 h-12 mx-auto text-muted-foreground/40 mb-3" />
-              <h3 className="text-lg font-semibold text-foreground">Nenhum arquivo encontrado</h3>
-              <p className="text-muted-foreground text-sm max-w-md mx-auto mt-1">
-                {searchQuery || selectedCategory !== 'ALL' || selectedType !== 'ALL'
-                  ? 'Nenhum resultado corresponde aos filtros selecionados.'
-                  : 'Faça upload de manuais, scripts ou documentos para compartilhar com o setor.'}
-              </p>
-              <Button onClick={handleOpenUpload} className="mt-4">
-                <Plus className="w-4 h-4 mr-2" />
-                Upload de Arquivo
-              </Button>
-            </div>
-          ) : (
-            <Table>
-              <TableHeader>
-                <TableRow className="hover:bg-transparent border-border">
-                  <TableHead className="w-[38%] pl-6">Nome do Arquivo</TableHead>
-                  <TableHead>Categoria</TableHead>
-                  <TableHead>Tamanho</TableHead>
-                  <TableHead>Enviado por</TableHead>
-                  <TableHead>Data</TableHead>
-                  <TableHead className="text-right pr-6">Ações</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {files.map((file) => (
-                  <TableRow key={file.id} className="hover:bg-muted/40 transition-colors">
-                    <TableCell className="font-medium pl-6 py-3.5">
-                      <div className="flex items-start gap-3">
-                        <div className="w-9 h-9 rounded-xl bg-primary/10 flex items-center justify-center shrink-0 mt-0.5">
-                          {getFileIcon(file.fileType)}
-                        </div>
-                        <div className="min-w-0">
-                          <button 
-                            type="button"
-                            onClick={() => handleDownload(file)}
-                            className="font-semibold text-sm hover:text-primary transition-colors text-left block truncate"
-                            title={file.name}
-                          >
-                            {file.name}
-                          </button>
-                          {file.description ? (
-                            <p className="text-xs text-muted-foreground line-clamp-1 mt-0.5">
-                              {file.description}
-                            </p>
-                          ) : (
-                            <p className="text-[11px] font-mono text-muted-foreground/80 truncate">
-                              {file.originalName}
-                            </p>
-                          )}
-                        </div>
-                      </div>
-                    </TableCell>
-                    
-                    <TableCell>
-                      <Badge variant="outline" className="text-[10px] font-semibold text-primary bg-primary/5 border-primary/20">
-                        {file.category}
-                      </Badge>
-                    </TableCell>
+      {/* Standardized Grid of Cards */}
+      {isLoading ? (
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+          {[1, 2, 3, 4, 5, 6].map(i => (
+            <Card key={i} className="animate-pulse h-[180px] bg-card/60 rounded-2xl" />
+          ))}
+        </div>
+      ) : files.length === 0 ? (
+        <div className="text-center py-16 px-4 bg-card/40 rounded-3xl border border-dashed border-border">
+          <FolderOpen className="w-12 h-12 mx-auto text-muted-foreground/40 mb-3" />
+          <h3 className="text-lg font-semibold text-foreground">Nenhum arquivo encontrado</h3>
+          <p className="text-muted-foreground text-sm max-w-md mx-auto mt-1">
+            {searchQuery || selectedCategory !== 'ALL' || selectedType !== 'ALL'
+              ? 'Nenhum resultado corresponde aos filtros selecionados.'
+              : 'Faça upload de manuais, scripts ou documentos para compartilhar com o setor.'}
+          </p>
+          <Button onClick={handleOpenUpload} className="mt-4">
+            <Plus className="w-4 h-4 mr-2" />
+            Upload de Arquivo
+          </Button>
+        </div>
+      ) : (
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+          {files.map((file) => (
+            <Card 
+              key={file.id} 
+              className="group relative rounded-2xl border border-border/70 bg-card hover:border-primary/40 hover:shadow-md transition-all duration-200 p-4 flex flex-col justify-between h-[185px]"
+            >
+              {/* Top Row: Category Tag (Left) & Actions (Right: Edit, Delete) */}
+              <div className="flex items-center justify-between gap-2">
+                <Badge 
+                  variant="outline" 
+                  className="text-[11px] font-medium px-2 py-0.5 rounded-md border-border/70 text-muted-foreground bg-muted/30 truncate max-w-[150px]"
+                >
+                  {file.category}
+                </Badge>
 
-                    <TableCell className="text-xs font-mono text-muted-foreground">
-                      {file.fileSize}
-                    </TableCell>
+                <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleOpenEdit(file);
+                    }}
+                    className="p-1 rounded-md hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"
+                    title="Editar informações"
+                  >
+                    <Edit3 className="w-4 h-4" />
+                  </button>
 
-                    <TableCell className="text-xs text-muted-foreground">
-                      <div className="flex items-center gap-1.5">
-                        <User className="w-3.5 h-3.5 text-muted-foreground" />
-                        <span>{file.uploadedBy?.name || 'Sistema'}</span>
-                      </div>
-                    </TableCell>
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setFileToDelete(file.id);
+                    }}
+                    className="p-1 rounded-md hover:bg-destructive/10 text-destructive/80 hover:text-destructive transition-colors"
+                    title="Excluir arquivo"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
 
-                    <TableCell className="text-xs text-muted-foreground">
-                      <div className="flex items-center gap-1.5">
-                        <Calendar className="w-3.5 h-3.5 text-muted-foreground" />
-                        <span>
-                          {format(parseISO(file.createdAt), "dd/MM/yyyy HH:mm", { locale: ptBR })}
-                        </span>
-                      </div>
-                    </TableCell>
+              {/* Middle Row: Icon Box (Left) & Title/Size (Right) */}
+              <div className="flex items-center gap-3 my-auto">
+                <div 
+                  onClick={() => handleDownload(file)}
+                  className="w-10 h-10 rounded-xl bg-primary/10 border border-primary/20 flex items-center justify-center shrink-0 cursor-pointer group-hover:scale-105 transition-transform"
+                  title="Baixar arquivo"
+                >
+                  {getFileIcon(file.fileType)}
+                </div>
+                <div className="min-w-0 flex-1">
+                  <h3 
+                    onClick={() => handleDownload(file)}
+                    className="font-semibold text-sm text-foreground hover:text-primary transition-colors truncate cursor-pointer leading-tight" 
+                    title={file.name}
+                  >
+                    {file.name}
+                  </h3>
+                  <p className="text-xs text-muted-foreground truncate mt-0.5 font-mono">
+                    {file.fileSize}
+                    {file.description ? ` • ${file.description}` : ''}
+                  </p>
+                </div>
+              </div>
 
-                    <TableCell className="text-right pr-6 py-3.5">
-                      <div className="flex items-center justify-end gap-1">
-                        <Button 
-                          variant="ghost" 
-                          size="icon" 
-                          className="h-8 w-8 text-primary hover:text-primary hover:bg-primary/10"
-                          onClick={() => handleDownload(file)}
-                          title="Baixar arquivo"
-                        >
-                          <Download className="w-4 h-4" />
-                        </Button>
-                        <Button 
-                          variant="ghost" 
-                          size="icon" 
-                          className="h-8 w-8 text-muted-foreground hover:text-foreground"
-                          onClick={() => handleOpenEdit(file)}
-                          title="Editar informações"
-                        >
-                          <Edit3 className="w-4 h-4" />
-                        </Button>
-                        <Button 
-                          variant="ghost" 
-                          size="icon" 
-                          className="h-8 w-8 text-destructive hover:text-destructive hover:bg-destructive/10"
-                          onClick={() => setFileToDelete(file.id)}
-                          title="Excluir arquivo"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </Button>
-                      </div>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          )}
-        </CardContent>
-      </Card>
+              {/* Bottom Row: Action Button (Download) */}
+              <div>
+                <Button
+                  variant="outline"
+                  onClick={() => handleDownload(file)}
+                  className="w-full h-9 rounded-xl text-xs font-medium flex items-center justify-center gap-2 border-border/70 hover:border-primary/50 hover:bg-primary/5 hover:text-primary transition-all"
+                >
+                  <span>Download</span>
+                  <Download className="w-4 h-4" />
+                </Button>
+              </div>
+            </Card>
+          ))}
+        </div>
+      )}
 
       {/* Upload / Edit Dialog */}
       <Dialog open={isUploadDialogOpen} onOpenChange={setIsUploadDialogOpen}>

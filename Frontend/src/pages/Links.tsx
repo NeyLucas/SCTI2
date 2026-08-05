@@ -2,11 +2,11 @@ import React, { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { 
   Search, ExternalLink, Star, Plus, Globe, 
-  Trash2, Edit3, Copy, Check, X, Bookmark, Sparkles, Filter 
+  Trash2, Edit3, Copy, Check, X, Bookmark, Sparkles 
 } from "lucide-react";
 import { toast } from "sonner";
 
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -198,7 +198,7 @@ export function Links() {
             <h1 className="text-3xl font-bold tracking-tight text-foreground">Links Úteis</h1>
           </div>
           <p className="text-muted-foreground mt-2 text-sm sm:text-base">
-            Catálogo de atalhos rápidos para painéis administrativos, roteadores, sistemas e ferramentas web.
+            Acesso rápido aos painéis administrativos, roteadores, sistemas e ferramentas web.
           </p>
         </div>
         <Button onClick={handleOpenCreate} className="shrink-0 shadow-md hover:shadow-primary/20">
@@ -262,11 +262,11 @@ export function Links() {
         </div>
       </div>
 
-      {/* Grid of Links */}
+      {/* Standardized Grid of Cards */}
       {isLoading ? (
-        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {[1, 2, 3, 4, 5, 6].map(i => (
-            <Card key={i} className="animate-pulse h-40 bg-card/60" />
+            <Card key={i} className="animate-pulse h-[180px] bg-card/60 rounded-2xl" />
           ))}
         </div>
       ) : links.length === 0 ? (
@@ -284,87 +284,104 @@ export function Links() {
           </Button>
         </div>
       ) : (
-        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {links.map((link) => (
             <Card 
               key={link.id} 
-              onClick={() => handleOpenUrl(link.url)}
-              className="group hover:shadow-lg hover:border-primary/40 transition-all cursor-pointer flex flex-col justify-between overflow-hidden relative"
+              className="group relative rounded-2xl border border-border/70 bg-card hover:border-primary/40 hover:shadow-md transition-all duration-200 p-4 flex flex-col justify-between h-[185px]"
             >
-              <div className="p-5 pb-3">
-                <div className="flex justify-between items-start gap-2 mb-2">
-                  <Badge variant="outline" className="text-[10px] font-semibold text-primary bg-primary/5 border-primary/20">
-                    {link.category}
-                  </Badge>
-                  
-                  <div className="flex items-center gap-1">
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        toggleFavoriteMutation.mutate(link.id);
-                      }}
-                      className="p-1 rounded-md hover:bg-muted text-muted-foreground hover:text-amber-500 transition-colors"
-                      title={link.isFavorite ? 'Remover dos favoritos' : 'Adicionar aos favoritos'}
-                    >
-                      <Star className={`w-4 h-4 ${link.isFavorite ? 'fill-amber-400 text-amber-400' : 'fill-none'}`} />
-                    </button>
-                  </div>
-                </div>
+              {/* Top Row: Category Tag (Left) & Actions (Right: Star, Edit, Delete) */}
+              <div className="flex items-center justify-between gap-2">
+                <Badge 
+                  variant="outline" 
+                  className="text-[11px] font-medium px-2 py-0.5 rounded-md border-border/70 text-muted-foreground bg-muted/30 truncate max-w-[150px]"
+                >
+                  {link.category}
+                </Badge>
 
-                <CardTitle className="text-base font-semibold group-hover:text-primary transition-colors flex items-start gap-2">
-                  <ExternalLink className="w-4 h-4 text-muted-foreground group-hover:text-primary transition-colors shrink-0 mt-1" />
-                  <span className="line-clamp-2 leading-snug">{link.title}</span>
-                </CardTitle>
-
-                {link.description && (
-                  <p className="text-xs text-muted-foreground mt-2 line-clamp-2 leading-relaxed">
-                    {link.description}
-                  </p>
-                )}
-              </div>
-
-              <div className="p-5 pt-0 mt-auto">
-                <div className="flex items-center justify-between gap-1 bg-muted/40 p-2 rounded-xl border border-border/60 text-xs font-mono text-muted-foreground">
-                  <span className="truncate" title={link.url}>{link.url}</span>
-                  <button 
-                    type="button" 
-                    onClick={(e) => handleCopyUrl(e, link)}
-                    className="p-1 rounded hover:bg-card text-muted-foreground hover:text-foreground shrink-0 transition-colors"
-                    title="Copiar URL"
+                <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      toggleFavoriteMutation.mutate(link.id);
+                    }}
+                    className="p-1 rounded-md hover:bg-muted text-muted-foreground hover:text-amber-500 transition-colors"
+                    title={link.isFavorite ? 'Remover dos favoritos' : 'Adicionar aos favoritos'}
                   >
-                    {copiedId === link.id ? <Check className="w-3.5 h-3.5 text-green-500" /> : <Copy className="w-3.5 h-3.5" />}
+                    <Star className={`w-4 h-4 ${link.isFavorite ? 'fill-amber-400 text-amber-400' : 'fill-none'}`} />
                   </button>
-                </div>
 
-                <div className="flex items-center justify-end gap-1.5 mt-3 pt-2 border-t border-border/40">
-                  <Button 
-                    type="button" 
-                    variant="ghost" 
-                    size="sm" 
+                  <button
+                    type="button"
                     onClick={(e) => {
                       e.stopPropagation();
                       handleOpenEdit(link);
                     }}
-                    className="h-7 px-2 text-xs text-muted-foreground hover:text-foreground"
+                    className="p-1 rounded-md hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"
+                    title="Editar link"
                   >
-                    <Edit3 className="w-3.5 h-3.5 mr-1" />
-                    Editar
-                  </Button>
-                  <Button 
-                    type="button" 
-                    variant="ghost" 
-                    size="sm" 
+                    <Edit3 className="w-4 h-4" />
+                  </button>
+
+                  <button
+                    type="button"
                     onClick={(e) => {
                       e.stopPropagation();
                       setLinkToDelete(link.id);
                     }}
-                    className="h-7 px-2 text-xs text-destructive hover:text-destructive hover:bg-destructive/10"
+                    className="p-1 rounded-md hover:bg-destructive/10 text-destructive/80 hover:text-destructive transition-colors"
+                    title="Excluir link"
                   >
-                    <Trash2 className="w-3.5 h-3.5 mr-1" />
-                    Excluir
-                  </Button>
+                    <Trash2 className="w-4 h-4" />
+                  </button>
                 </div>
+              </div>
+
+              {/* Middle Row: Icon Box (Left) & Title/Description (Right) */}
+              <div className="flex items-center gap-3 my-auto">
+                <div 
+                  onClick={() => handleOpenUrl(link.url)}
+                  className="w-10 h-10 rounded-xl bg-primary/10 border border-primary/20 flex items-center justify-center text-primary shrink-0 cursor-pointer group-hover:scale-105 transition-transform"
+                  title="Abrir link"
+                >
+                  <ExternalLink className="w-5 h-5" />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <h3 
+                    onClick={() => handleOpenUrl(link.url)}
+                    className="font-semibold text-sm text-foreground hover:text-primary transition-colors truncate cursor-pointer leading-tight" 
+                    title={link.title}
+                  >
+                    {link.title}
+                  </h3>
+                  <p className="text-xs text-muted-foreground truncate mt-0.5">
+                    {link.description || link.category}
+                  </p>
+                </div>
+              </div>
+
+              {/* Bottom Row: Standardized URL Bar with Copy Icon */}
+              <div 
+                onClick={() => handleOpenUrl(link.url)}
+                className="w-full bg-muted/40 hover:bg-muted/70 border border-border/70 rounded-xl px-3 py-2 flex items-center justify-between gap-2 text-xs font-mono text-muted-foreground hover:text-foreground transition-all cursor-pointer"
+                title="Clique para abrir o link"
+              >
+                <span className="truncate flex-1">
+                  {link.url.replace(/^https?:\/\//i, '')}
+                </span>
+                <button
+                  type="button"
+                  onClick={(e) => handleCopyUrl(e, link)}
+                  className="p-1 rounded hover:bg-background/80 text-muted-foreground hover:text-foreground shrink-0 transition-colors"
+                  title="Copiar URL"
+                >
+                  {copiedId === link.id ? (
+                    <Check className="w-3.5 h-3.5 text-emerald-500" />
+                  ) : (
+                    <Copy className="w-3.5 h-3.5" />
+                  )}
+                </button>
               </div>
             </Card>
           ))}
