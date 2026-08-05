@@ -9,6 +9,7 @@ export interface SharedFile {
   fileType: string;
   category: string;
   description?: string | null;
+  isFavorite: boolean;
   uploadedById: string;
   uploadedBy?: {
     id: string;
@@ -28,6 +29,7 @@ export interface FileFilterParams {
   search?: string;
   category?: string;
   type?: string;
+  favoriteOnly?: boolean;
 }
 
 export const fileService = {
@@ -52,6 +54,11 @@ export const fileService = {
 
   updateFile: async (id: string, data: { name?: string; category?: string; description?: string }): Promise<SharedFile> => {
     const response = await api.put(`/files/${id}`, data);
+    return response.data;
+  },
+
+  toggleFavorite: async (id: string): Promise<SharedFile> => {
+    const response = await api.patch(`/files/${id}/favorite`);
     return response.data;
   },
 

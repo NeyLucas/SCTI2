@@ -12,7 +12,6 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
-import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -21,40 +20,42 @@ import { quickLinkService, QuickLink } from "@/services/quickLinkService";
 export function Links() {
   const queryClient = useQueryClient();
 
-  // Filter States
-  const [searchQuery, setSearchQuery] = useState('');
+  // Filtros
+  const [search, setSearch] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<string>('ALL');
   const [favoriteOnly, setFavoriteOnly] = useState(false);
 
-  // Dialog States
+  // Dialogs
   const [isDialogOpen, setIsDialogOpen] = useState(false);
-  const [editingLink, setEditingLink] = useState<QuickLink | null>(null);
+  const [linkToEdit, setLinkToEdit] = useState<QuickLink | null>(null);
   const [linkToDelete, setLinkToDelete] = useState<string | null>(null);
-  const [copiedId, setCopiedId] = useState<string | null>(null);
 
-  // Form States
+  // Form State
   const [formTitle, setFormTitle] = useState('');
   const [formUrl, setFormUrl] = useState('');
   const [formCategory, setFormCategory] = useState('Geral');
-  const [isCreatingNewCategory, setIsCreatingNewCategory] = useState(false);
-  const [newCategoryName, setNewCategoryName] = useState('');
+  const [isCustomCategory, setIsCustomCategory] = useState(false);
+  const [customCategoryInput, setCustomCategoryInput] = useState('');
   const [formDescription, setFormDescription] = useState('');
   const [formIsFavorite, setFormIsFavorite] = useState(false);
 
-  // Fetch Links
+  // Copied feedback
+  const [copiedId, setCopiedId] = useState<string | null>(null);
+
+  // Query: Links
   const { data: links = [], isLoading } = useQuery({
-    queryKey: ['quick-links', searchQuery, selectedCategory, favoriteOnly],
+    queryKey: ['quick-links', search, selectedCategory, favoriteOnly],
     queryFn: () => quickLinkService.getLinks({
-      search: searchQuery || undefined,
+      search: search || undefined,
       category: selectedCategory !== 'ALL' ? selectedCategory : undefined,
       favoriteOnly: favoriteOnly || undefined,
-    })
+    }),
   });
 
-  // Fetch Categories
+  // Query: Categories
   const { data: categories = [] } = useQuery({
-    queryKey: ['quick-link-categories'],
-    queryFn: () => quickLinkService.getCategories()
+    queryKey: ['quick-links-categories'],
+    queryFn: () => quickLinkService.getCategories(),
   });
 
   // Mutations
@@ -62,27 +63,33 @@ export function Links() {
     mutationFn: (data: Partial<QuickLink>) => quickLinkService.createLink(data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['quick-links'] });
-      queryClient.invalidateQueries({ queryKey: ['quick-link-categories'] });
-      toast.success('Link criado com sucesso!');
-      closeDialog();
+      queryClient.invalidateQueries({ queryKey: ['quick-links-categories'] });
+      toast.success('Link adicionado com sucesso!');
+      handleCloseDialog();
     },
-    onError: (err: any) => {
-      toast.error(err.response?.data?.error || 'Erro ao criar link');
-    }
+    onError: () => toast.error('Erro ao adicionar link.'),
   });
 
   const updateMutation = useMutation({
-    mutationFn: ({ id, data }: { id: string; data: Partial<QuickLink> }) => 
-      quickLinkService.updateLink(id, data),
+    mutationFn: ({ id, data }: { id: string; data: Partial<QuickLink> }) => quickLinkService.updateLink(id, data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['quick-links'] });
-      queryClient.invalidateQueries({ queryKey: ['quick-link-categories'] });
+      queryClient.invalidateQueries({ queryKey: ['quick-links-categories'] });
       toast.success('Link atualizado com sucesso!');
-      closeDialog();
+      handleCloseDialog();
     },
-    onError: (err: any) => {
-      toast.error(err.response?.data?.error || 'Erro ao atualizar link');
-    }
+    onError: () => toast.error('Erro ao atualizar link.'),
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: (id: string) => quickLinkService.deleteLink(id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['quick-links'] });
+      queryClient.invalidateQueries({ queryKey: ['quick-links-categories'] });
+      toast.success('Link excluído com sucesso!');
+      setLinkToDelete(null);
+    },
+    onError: () => toast.error('Erro ao excluir link.'),
   });
 
   const toggleFavoriteMutation = useMutation({
@@ -90,95 +97,73 @@ export function Links() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['quick-links'] });
     },
-    onError: () => {
-      toast.error('Erro ao alternar favorito');
-    }
+    onError: () => toast.error('Erro ao alternar favorito.'),
   });
 
-  const deleteMutation = useMutation({
-    mutationFn: (id: string) => quickLinkService.deleteLink(id),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['quick-links'] });
-      queryClient.invalidateQueries({ queryKey: ['quick-link-categories'] });
-      toast.success('Link excluído com sucesso');
-      setLinkToDelete(null);
-    },
-    onError: (err: any) => {
-      toast.error(err.response?.data?.error || 'Erro ao excluir link');
+  const handleOpenDialog = (link?: QuickLink) => {
+    if (link) {
+      setLinkToEdit(link);
+      setFormTitle(link.title);
+      setFormUrl(link.url);
+      setFormCategory(link.category || 'Geral');
+      setIsCustomCategory(false);
+      setCustomCategoryInput('');
+      setFormDescription(link.description || '');
+      setFormIsFavorite(link.isFavorite);
+    } else {
+      setLinkToEdit(null);
+      setFormTitle('');
+      setFormUrl('');
+      setFormCategory('Geral');
+      setIsCustomCategory(false);
+      setCustomCategoryInput('');
+      setFormDescription('');
+      setFormIsFavorite(false);
     }
-  });
-
-  const handleOpenCreate = () => {
-    setEditingLink(null);
-    setFormTitle('');
-    setFormUrl('');
-    setFormCategory(categories[0]?.name || 'Geral');
-    setIsCreatingNewCategory(false);
-    setNewCategoryName('');
-    setFormDescription('');
-    setFormIsFavorite(false);
     setIsDialogOpen(true);
   };
 
-  const handleOpenEdit = (link: QuickLink) => {
-    setEditingLink(link);
-    setFormTitle(link.title);
-    setFormUrl(link.url);
-    setFormCategory(link.category);
-    setIsCreatingNewCategory(false);
-    setNewCategoryName('');
-    setFormDescription(link.description || '');
-    setFormIsFavorite(link.isFavorite);
-    setIsDialogOpen(true);
-  };
-
-  const closeDialog = () => {
+  const handleCloseDialog = () => {
     setIsDialogOpen(false);
-    setEditingLink(null);
+    setLinkToEdit(null);
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSave = (e: React.FormEvent) => {
     e.preventDefault();
-
-    if (!formTitle.trim()) {
-      toast.error('Informe o título do link');
+    if (!formTitle.trim() || !formUrl.trim()) {
+      toast.error('Preencha o título e a URL do link.');
       return;
     }
 
-    if (!formUrl.trim()) {
-      toast.error('Informe a URL');
-      return;
+    const finalCategory = isCustomCategory 
+      ? (customCategoryInput.trim() || 'Geral')
+      : formCategory;
+
+    let formattedUrl = formUrl.trim();
+    if (!formattedUrl.startsWith('http://') && !formattedUrl.startsWith('https://')) {
+      formattedUrl = `https://${formattedUrl}`;
     }
 
-    let normalizedUrl = formUrl.trim();
-    if (!/^https?:\/\//i.test(normalizedUrl)) {
-      normalizedUrl = `http://${normalizedUrl}`;
-    }
-
-    const finalCategory = isCreatingNewCategory && newCategoryName.trim()
-      ? newCategoryName.trim()
-      : (formCategory || 'Geral');
-
-    const payload = {
+    const payload: Partial<QuickLink> = {
       title: formTitle.trim(),
-      url: normalizedUrl,
+      url: formattedUrl,
       category: finalCategory,
-      description: formDescription.trim() || null,
+      description: formDescription.trim() || undefined,
       isFavorite: formIsFavorite,
     };
 
-    if (editingLink) {
-      updateMutation.mutate({ id: editingLink.id, data: payload });
+    if (linkToEdit) {
+      updateMutation.mutate({ id: linkToEdit.id, data: payload });
     } else {
       createMutation.mutate(payload);
     }
   };
 
-  const handleCopyUrl = (e: React.MouseEvent, link: QuickLink) => {
+  const handleCopy = (e: React.MouseEvent, id: string, url: string) => {
     e.stopPropagation();
-    navigator.clipboard.writeText(link.url);
-    setCopiedId(link.id);
-    toast.success('URL copiada!');
+    navigator.clipboard.writeText(url);
+    setCopiedId(id);
+    toast.success('Link copiado para a área de transferência!');
     setTimeout(() => setCopiedId(null), 2000);
   };
 
@@ -187,194 +172,196 @@ export function Links() {
   };
 
   return (
-    <div className="space-y-8 animate-in fade-in duration-500">
-      {/* Header Banner */}
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-gradient-to-r from-card via-card/80 to-primary/5 p-6 rounded-3xl border border-border shadow-sm">
+    <div className="space-y-6 animate-in fade-in duration-500 max-w-7xl mx-auto">
+      {/* Top Header */}
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
-          <div className="flex items-center gap-2">
-            <div className="w-9 h-9 rounded-xl bg-primary/10 flex items-center justify-center text-primary">
-              <Globe className="w-5 h-5" />
-            </div>
-            <h1 className="text-3xl font-bold tracking-tight text-foreground">Links Úteis</h1>
-          </div>
-          <p className="text-muted-foreground mt-2 text-sm sm:text-base">
+          <h1 className="text-3xl font-bold tracking-tight flex items-center gap-2">
+            <Globe className="w-8 h-8 text-primary" />
+            Links Úteis
+          </h1>
+          <p className="text-muted-foreground mt-1">
             Acesso rápido aos painéis administrativos, roteadores, sistemas e ferramentas web.
           </p>
         </div>
-        <Button onClick={handleOpenCreate} className="shrink-0 shadow-md hover:shadow-primary/20">
+        <Button onClick={() => handleOpenDialog()}>
           <Plus className="w-4 h-4 mr-2" />
           Novo Link
         </Button>
       </div>
 
       {/* Filter and Search Bar */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-card/50 p-4 rounded-3xl border border-border shadow-sm">
-        <div className="flex items-center gap-2 overflow-x-auto pb-1 md:pb-0 scrollbar-none">
-          <Badge 
-            variant={selectedCategory === 'ALL' && !favoriteOnly ? 'default' : 'outline'}
-            onClick={() => { setSelectedCategory('ALL'); setFavoriteOnly(false); }}
-            className={`px-3.5 py-1.5 text-xs font-medium rounded-full cursor-pointer transition-all shrink-0 ${
-              selectedCategory === 'ALL' && !favoriteOnly ? 'shadow-sm' : 'hover:bg-muted text-muted-foreground'
-            }`}
-          >
-            Todos ({links.length})
-          </Badge>
-          <Badge 
-            variant={favoriteOnly ? 'default' : 'outline'}
-            onClick={() => { setFavoriteOnly(!favoriteOnly); }}
-            className={`px-3.5 py-1.5 text-xs font-medium rounded-full cursor-pointer transition-all shrink-0 gap-1 ${
-              favoriteOnly ? 'bg-amber-500 hover:bg-amber-600 text-white' : 'hover:bg-muted text-muted-foreground'
-            }`}
-          >
-            <Star className={`w-3 h-3 ${favoriteOnly ? 'fill-white' : 'fill-none'}`} />
-            Favoritos
-          </Badge>
-          {categories.map((cat) => (
-            <Badge 
-              key={cat.name}
-              variant={selectedCategory === cat.name && !favoriteOnly ? 'default' : 'outline'}
-              onClick={() => { setSelectedCategory(cat.name); setFavoriteOnly(false); }}
-              className={`px-3.5 py-1.5 text-xs font-medium rounded-full cursor-pointer transition-all shrink-0 ${
-                selectedCategory === cat.name && !favoriteOnly ? 'shadow-sm' : 'hover:bg-muted text-muted-foreground'
-              }`}
-            >
-              {cat.name} ({cat.count})
-            </Badge>
-          ))}
-        </div>
-
-        <div className="relative w-full md:w-72 shrink-0">
-          <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
+      <div className="flex flex-col md:flex-row gap-4 items-stretch md:items-center justify-between">
+        <div className="relative flex-1">
+          <Search className="absolute left-3.5 top-3 h-4 w-4 text-muted-foreground" />
           <Input 
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Buscar por título ou URL..." 
-            className="pl-9 pr-8 bg-muted/40 h-9 rounded-xl text-sm"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Pesquisar por título, URL ou descrição..."
+            className="pl-10 h-10 bg-card rounded-xl border-border"
           />
-          {searchQuery && (
+          {search && (
             <button 
-              onClick={() => setSearchQuery('')}
-              className="absolute right-2.5 top-2.5 text-muted-foreground hover:text-foreground"
+              onClick={() => setSearch('')}
+              className="absolute right-3 top-2.5 text-xs text-muted-foreground hover:text-foreground"
             >
               <X className="w-4 h-4" />
             </button>
           )}
         </div>
+
+        {/* Filter Pills */}
+        <div className="flex items-center gap-2 overflow-x-auto pb-1 max-w-full">
+          <Button
+            size="sm"
+            variant={favoriteOnly ? "default" : "outline"}
+            onClick={() => setFavoriteOnly(!favoriteOnly)}
+            className={`rounded-xl text-xs gap-1.5 h-9 shrink-0 ${
+              favoriteOnly 
+                ? "bg-amber-500 hover:bg-amber-600 text-white border-transparent" 
+                : "text-muted-foreground hover:text-amber-500 hover:border-amber-500/50"
+            }`}
+          >
+            <Star className={`w-3.5 h-3.5 ${favoriteOnly ? "fill-white" : ""}`} />
+            Favoritos
+          </Button>
+
+          <Button
+            size="sm"
+            variant={selectedCategory === 'ALL' && !favoriteOnly ? "default" : "outline"}
+            onClick={() => { setSelectedCategory('ALL'); }}
+            className="rounded-xl text-xs h-9 shrink-0"
+          >
+            Todos
+          </Button>
+
+          {categories.map((c) => (
+            <Button
+              key={c.name}
+              size="sm"
+              variant={selectedCategory === c.name ? "default" : "outline"}
+              onClick={() => {
+                setSelectedCategory(c.name);
+              }}
+              className="rounded-xl text-xs h-9 shrink-0 gap-1.5"
+            >
+              <span>{c.name}</span>
+              <span className="text-[10px] opacity-70 bg-muted/50 px-1.5 py-0.2 rounded-full font-mono">
+                {c.count}
+              </span>
+            </Button>
+          ))}
+        </div>
       </div>
 
-      {/* Standardized Grid of Cards */}
+      {/* Grid of Links */}
       {isLoading ? (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-          {[1, 2, 3, 4, 5, 6].map(i => (
-            <Card key={i} className="animate-pulse h-[180px] bg-card/60 rounded-2xl" />
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+          {[...Array(8)].map((_, i) => (
+            <div key={i} className="h-[148px] rounded-2xl bg-card/60 animate-pulse border border-border" />
           ))}
         </div>
       ) : links.length === 0 ? (
-        <div className="text-center py-16 px-4 bg-card/40 rounded-3xl border border-dashed border-border">
-          <Bookmark className="w-12 h-12 mx-auto text-muted-foreground/40 mb-3" />
-          <h3 className="text-lg font-semibold text-foreground">Nenhum link encontrado</h3>
-          <p className="text-muted-foreground text-sm max-w-md mx-auto mt-1">
-            {searchQuery || selectedCategory !== 'ALL' || favoriteOnly
-              ? 'Tente ajustar sua busca ou selecionar outra categoria.'
-              : 'Cadastre o primeiro link rápido para facilitar o acesso da equipe.'}
+        <div className="py-16 text-center bg-card/40 rounded-3xl border border-dashed border-border flex flex-col items-center justify-center p-6">
+          <div className="w-12 h-12 rounded-2xl bg-primary/10 flex items-center justify-center text-primary mb-3">
+            <Globe className="w-6 h-6" />
+          </div>
+          <h3 className="text-base font-semibold text-foreground">Nenhum link encontrado</h3>
+          <p className="text-xs text-muted-foreground mt-1 max-w-sm">
+            {search || selectedCategory !== 'ALL' || favoriteOnly
+              ? "Nenhum link corresponde aos filtros selecionados."
+              : "Cadastre links úteis e portais de acesso frequente para a equipe."}
           </p>
-          <Button onClick={handleOpenCreate} className="mt-4">
-            <Plus className="w-4 h-4 mr-2" />
-            Adicionar Link
-          </Button>
+          {(search || selectedCategory !== 'ALL' || favoriteOnly) && (
+            <Button 
+              variant="outline" 
+              size="sm"
+              onClick={() => { setSearch(''); setSelectedCategory('ALL'); setFavoriteOnly(false); }}
+              className="mt-4 rounded-xl text-xs"
+            >
+              Limpar filtros
+            </Button>
+          )}
         </div>
       ) : (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
           {links.map((link) => (
             <Card 
-              key={link.id} 
-              className="group relative rounded-2xl border border-border/70 bg-card hover:border-primary/40 hover:shadow-md transition-all duration-200 p-4 flex flex-col justify-between h-[185px]"
+              key={link.id}
+              className="group relative rounded-2xl border border-border/70 bg-card hover:border-primary/40 hover:shadow-md transition-all duration-200 p-3.5 flex flex-col justify-between gap-2.5 h-[148px]"
             >
-              {/* Top Row: Category Tag (Left) & Actions (Right: Star, Edit, Delete) */}
+              {/* 1. Header: Tag (Left) & Actions (Right) */}
               <div className="flex items-center justify-between gap-2">
-                <Badge 
-                  variant="outline" 
-                  className="text-[11px] font-medium px-2 py-0.5 rounded-md border-border/70 text-muted-foreground bg-muted/30 truncate max-w-[150px]"
-                >
-                  {link.category}
+                <Badge variant="outline" className="text-[11px] font-medium px-2 py-0.5 rounded-md border-border/70 text-muted-foreground bg-muted/30 truncate max-w-[130px]">
+                  {link.category || 'Geral'}
                 </Badge>
-
+                
                 <div className="flex items-center gap-1">
                   <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      toggleFavoriteMutation.mutate(link.id);
-                    }}
-                    className="p-1 rounded-md hover:bg-muted text-muted-foreground hover:text-amber-500 transition-colors"
-                    title={link.isFavorite ? 'Remover dos favoritos' : 'Adicionar aos favoritos'}
+                    onClick={() => toggleFavoriteMutation.mutate(link.id)}
+                    title={link.isFavorite ? "Remover dos favoritos" : "Favoritar"}
+                    className={`p-1 rounded-md transition-colors ${
+                      link.isFavorite 
+                        ? "text-amber-400 hover:text-amber-500" 
+                        : "text-muted-foreground/60 hover:text-amber-400"
+                    }`}
                   >
-                    <Star className={`w-4 h-4 ${link.isFavorite ? 'fill-amber-400 text-amber-400' : 'fill-none'}`} />
+                    <Star className={`w-4 h-4 ${link.isFavorite ? "fill-amber-400" : ""}`} />
                   </button>
 
                   <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      handleOpenEdit(link);
-                    }}
-                    className="p-1 rounded-md hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"
+                    onClick={() => handleOpenDialog(link)}
                     title="Editar link"
+                    className="p-1 rounded-md text-muted-foreground hover:text-foreground transition-colors"
                   >
                     <Edit3 className="w-4 h-4" />
                   </button>
 
                   <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setLinkToDelete(link.id);
-                    }}
-                    className="p-1 rounded-md hover:bg-destructive/10 text-destructive/80 hover:text-destructive transition-colors"
+                    onClick={() => setLinkToDelete(link.id)}
                     title="Excluir link"
+                    className="p-1 rounded-md text-muted-foreground hover:text-destructive transition-colors"
                   >
                     <Trash2 className="w-4 h-4" />
                   </button>
                 </div>
               </div>
 
-              {/* Middle Row: Icon Box (Left) & Title/Description (Right) */}
-              <div className="flex items-center gap-3 my-auto">
-                <div 
-                  onClick={() => handleOpenUrl(link.url)}
-                  className="w-10 h-10 rounded-xl bg-primary/10 border border-primary/20 flex items-center justify-center text-primary shrink-0 cursor-pointer group-hover:scale-105 transition-transform"
-                  title="Abrir link"
-                >
-                  <ExternalLink className="w-5 h-5" />
+              {/* 2. Middle Row: Icon (Left) & Title/Subtitle (Right) */}
+              <div className="flex items-center gap-3">
+                <div className="w-9 h-9 rounded-xl bg-primary/10 border border-primary/20 flex items-center justify-center text-primary shrink-0">
+                  <Globe className="w-4.5 h-4.5" />
                 </div>
                 <div className="min-w-0 flex-1">
                   <h3 
                     onClick={() => handleOpenUrl(link.url)}
-                    className="font-semibold text-sm text-foreground hover:text-primary transition-colors truncate cursor-pointer leading-tight" 
+                    className="font-semibold text-sm text-foreground hover:text-primary transition-colors cursor-pointer truncate leading-tight"
                     title={link.title}
                   >
                     {link.title}
                   </h3>
-                  <p className="text-xs text-muted-foreground truncate mt-0.5">
-                    {link.description || link.category}
+                  <p className="text-xs text-muted-foreground truncate mt-0.5" title={link.description || link.url}>
+                    {link.description || link.url.replace(/^https?:\/\//, '')}
                   </p>
                 </div>
               </div>
 
-              {/* Bottom Row: Standardized URL Bar with Copy Icon */}
+              {/* 3. Bottom Row: Standard URL Box */}
               <div 
                 onClick={() => handleOpenUrl(link.url)}
-                className="w-full bg-muted/40 hover:bg-muted/70 border border-border/70 rounded-xl px-3 py-2 flex items-center justify-between gap-2 text-xs font-mono text-muted-foreground hover:text-foreground transition-all cursor-pointer"
-                title="Clique para abrir o link"
+                className="w-full bg-muted/40 hover:bg-primary/10 border border-border/60 hover:border-primary/30 rounded-xl px-2.5 py-1.5 flex items-center justify-between cursor-pointer transition-colors group/url"
               >
-                <span className="truncate flex-1">
-                  {link.url.replace(/^https?:\/\//i, '')}
-                </span>
+                <div className="flex items-center gap-1.5 min-w-0 flex-1 pr-2">
+                  <ExternalLink className="w-3.5 h-3.5 text-muted-foreground group-hover/url:text-primary shrink-0" />
+                  <span className="text-xs text-muted-foreground group-hover/url:text-primary truncate font-mono">
+                    {link.url.replace(/^https?:\/\//, '')}
+                  </span>
+                </div>
                 <button
                   type="button"
-                  onClick={(e) => handleCopyUrl(e, link)}
-                  className="p-1 rounded hover:bg-background/80 text-muted-foreground hover:text-foreground shrink-0 transition-colors"
+                  onClick={(e) => handleCopy(e, link.id, link.url)}
                   title="Copiar URL"
+                  className="p-1 text-muted-foreground hover:text-foreground hover:bg-background rounded-md transition-colors shrink-0"
                 >
                   {copiedId === link.id ? (
                     <Check className="w-3.5 h-3.5 text-emerald-500" />
@@ -388,134 +375,136 @@ export function Links() {
         </div>
       )}
 
-      {/* Create / Edit Dialog */}
+      {/* Dialog: Create / Edit */}
       <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
-        <DialogContent className="max-w-md">
+        <DialogContent className="max-w-md rounded-2xl">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
-              <Sparkles className="w-5 h-5 text-primary" />
-              {editingLink ? 'Editar Link Útil' : 'Novo Link Útil'}
+              <Globe className="w-5 h-5 text-primary" />
+              {linkToEdit ? "Editar Link Útil" : "Adicionar Novo Link"}
             </DialogTitle>
           </DialogHeader>
 
-          <form onSubmit={handleSubmit} className="space-y-4 py-2">
-            <div className="space-y-1.5">
-              <Label htmlFor="link-title">Título do Link *</Label>
-              <Input 
+          <form onSubmit={handleSave} className="space-y-4 py-2">
+            <div>
+              <Label htmlFor="link-title" className="text-xs font-semibold">
+                Título do Link <span className="text-destructive">*</span>
+              </Label>
+              <Input
                 id="link-title"
                 value={formTitle}
                 onChange={(e) => setFormTitle(e.target.value)}
-                placeholder="Ex: Proxmox VE (Cluster Matriz)"
+                placeholder="Ex: Roteador Matriz, GLPI, Protheus..."
+                className="mt-1 rounded-xl"
                 required
               />
             </div>
 
-            <div className="space-y-1.5">
-              <Label htmlFor="link-url">URL / Endereço Web *</Label>
-              <Input 
+            <div>
+              <Label htmlFor="link-url" className="text-xs font-semibold">
+                Endereço URL <span className="text-destructive">*</span>
+              </Label>
+              <Input
                 id="link-url"
                 value={formUrl}
                 onChange={(e) => setFormUrl(e.target.value)}
-                placeholder="Ex: https://192.168.0.5:8006 ou http://suporte.local"
+                placeholder="https://exemplo.com ou 192.168.1.1"
+                className="mt-1 rounded-xl font-mono text-sm"
                 required
               />
             </div>
 
-            <div className="space-y-1.5">
+            <div>
               <div className="flex items-center justify-between">
-                <Label>Categoria *</Label>
-                <Button 
-                  type="button" 
-                  variant="ghost" 
-                  size="sm" 
-                  onClick={() => setIsCreatingNewCategory(!isCreatingNewCategory)}
-                  className="h-6 text-xs text-primary p-0"
+                <Label className="text-xs font-semibold">Categoria</Label>
+                <button
+                  type="button"
+                  onClick={() => setIsCustomCategory(!isCustomCategory)}
+                  className="text-xs text-primary hover:underline font-medium"
                 >
-                  {isCreatingNewCategory ? 'Escolher existente' : '+ Nova categoria'}
-                </Button>
+                  {isCustomCategory ? "Selecionar existente" : "+ Criar nova categoria"}
+                </button>
               </div>
 
-              {isCreatingNewCategory ? (
-                <Input 
-                  value={newCategoryName}
-                  onChange={(e) => setNewCategoryName(e.target.value)}
-                  placeholder="Nome da nova categoria..."
+              {isCustomCategory ? (
+                <Input
+                  value={customCategoryInput}
+                  onChange={(e) => setCustomCategoryInput(e.target.value)}
+                  placeholder="Nome da nova categoria"
+                  className="mt-1.5 rounded-xl"
                   autoFocus
                 />
               ) : (
                 <Select value={formCategory} onValueChange={setFormCategory}>
-                  <SelectTrigger>
-                    <SelectValue placeholder="Selecione a categoria" />
+                  <SelectTrigger className="mt-1.5 rounded-xl">
+                    <SelectValue placeholder="Selecione uma categoria" />
                   </SelectTrigger>
                   <SelectContent>
-                    {categories.length > 0 ? (
-                      categories.map(cat => (
-                        <SelectItem key={cat.name} value={cat.name}>
-                          {cat.name}
-                        </SelectItem>
-                      ))
-                    ) : (
-                      <>
-                        <SelectItem value="Geral">Geral</SelectItem>
-                        <SelectItem value="Monitoramento">Monitoramento</SelectItem>
-                        <SelectItem value="Infraestrutura">Infraestrutura</SelectItem>
-                        <SelectItem value="Sistemas">Sistemas</SelectItem>
-                        <SelectItem value="Redes">Redes</SelectItem>
-                      </>
-                    )}
+                    <SelectItem value="Geral">Geral</SelectItem>
+                    <SelectItem value="Infraestrutura">Infraestrutura</SelectItem>
+                    <SelectItem value="Sistemas Web">Sistemas Web</SelectItem>
+                    <SelectItem value="Roteadores & Switches">Roteadores & Switches</SelectItem>
+                    <SelectItem value="Portais & Intranet">Portais & Intranet</SelectItem>
+                    {categories
+                      .filter(c => !["Geral", "Infraestrutura", "Sistemas Web", "Roteadores & Switches", "Portais & Intranet"].includes(c.name))
+                      .map((c) => (
+                        <SelectItem key={c.name} value={c.name}>{c.name}</SelectItem>
+                      ))}
                   </SelectContent>
                 </Select>
               )}
             </div>
 
-            <div className="space-y-1.5">
-              <Label htmlFor="link-desc">Descrição (Opcional)</Label>
-              <Textarea 
+            <div>
+              <Label htmlFor="link-desc" className="text-xs font-semibold">
+                Descrição ou Instrução (Opcional)
+              </Label>
+              <Textarea
                 id="link-desc"
                 value={formDescription}
                 onChange={(e) => setFormDescription(e.target.value)}
-                placeholder="Breve descrição do que é este painel ou sistema..."
-                className="h-20 text-sm"
+                placeholder="Breve resumo sobre o que este link acessa..."
+                rows={2}
+                className="mt-1 rounded-xl text-sm resize-none"
               />
             </div>
 
-            <div className="flex items-center space-x-2 pt-1">
-              <Checkbox 
-                id="link-fav" 
-                checked={formIsFavorite} 
-                onCheckedChange={(checked) => setFormIsFavorite(!!checked)} 
+            <div className="flex items-center gap-2 pt-1">
+              <input
+                type="checkbox"
+                id="is-fav"
+                checked={formIsFavorite}
+                onChange={(e) => setFormIsFavorite(e.target.checked)}
+                className="rounded text-primary focus:ring-primary h-4 w-4"
               />
-              <Label htmlFor="link-fav" className="text-sm font-normal cursor-pointer">
-                Destacar como favorito no topo
+              <Label htmlFor="is-fav" className="text-xs cursor-pointer font-medium">
+                Fixar este link nos Favoritos ⭐
               </Label>
             </div>
 
-            <DialogFooter className="pt-3">
-              <Button type="button" variant="outline" onClick={closeDialog}>
+            <DialogFooter className="pt-3 gap-2">
+              <Button type="button" variant="outline" onClick={handleCloseDialog} className="rounded-xl">
                 Cancelar
               </Button>
-              <Button type="submit" disabled={createMutation.isPending || updateMutation.isPending}>
-                {createMutation.isPending || updateMutation.isPending ? 'Salvando...' : (editingLink ? 'Salvar Alterações' : 'Criar Link')}
+              <Button 
+                type="submit" 
+                disabled={createMutation.isPending || updateMutation.isPending}
+                className="rounded-xl"
+              >
+                {createMutation.isPending || updateMutation.isPending ? "Salvando..." : "Salvar Link"}
               </Button>
             </DialogFooter>
           </form>
         </DialogContent>
       </Dialog>
 
-      {/* Delete Confirm Dialog */}
-      <ConfirmDialog 
+      {/* Confirm Delete */}
+      <ConfirmDialog
         open={!!linkToDelete}
         onOpenChange={(open) => !open && setLinkToDelete(null)}
-        onConfirm={() => {
-          if (linkToDelete) {
-            deleteMutation.mutate(linkToDelete);
-          }
-        }}
+        onConfirm={() => linkToDelete && deleteMutation.mutate(linkToDelete)}
         title="Excluir Link Útil"
-        description="Tem certeza que deseja excluir este link dos atalhos da equipe?"
-        confirmText="Sim, Excluir"
-        cancelText="Cancelar"
-        variant="destructive"
+        description="Tem certeza que deseja excluir este link rápido? Esta ação não pode ser desfeita."
       />
     </div>
   );

@@ -6,7 +6,7 @@ import path from 'path';
 export class ToolController {
   static async getTools(req: Request, res: Response) {
     try {
-      const { search, category } = req.query;
+      const { search, category, favoriteOnly } = req.query;
 
       const where: any = {};
 
@@ -22,9 +22,14 @@ export class ToolController {
         where.category = String(category);
       }
 
+      if (favoriteOnly === 'true') {
+        where.isFavorite = true;
+      }
+
       const tools = await prisma.internalTool.findMany({
         where,
         orderBy: [
+          { isFavorite: 'desc' },
           { category: 'asc' },
           { name: 'asc' },
         ],
@@ -63,7 +68,7 @@ export class ToolController {
 
   static async createTool(req: Request, res: Response) {
     try {
-      const { name, description, category, version, externalUrl } = req.body;
+      const { name, description, category, version, externalUrl, isFavorite } = req.body;
 
       if (!name) {
         return res.status(400).json({ error: 'Nome da ferramenta é obrigatório' });
@@ -90,6 +95,7 @@ export class ToolController {
           fileName,
           fileSize,
           externalUrl: externalUrl || null,
+          isFavorite: isFavorite === 'true' || isFavorite === true,
         },
       });
 
@@ -103,7 +109,7 @@ export class ToolController {
   static async updateTool(req: Request, res: Response) {
     try {
       const id = String(req.params.id);
-      const { name, description, category, version, externalUrl, removeFile } = req.body;
+      const { name, description, category, version, externalUrl, removeFile, isFavorite } = req.body;
 
       const existing = await prisma.internalTool.findUnique({ where: { id } });
       if (!existing) {
@@ -146,6 +152,7 @@ export class ToolController {
           category: category ?? existing.category,
           version: version !== undefined ? version : existing.version,
           externalUrl: externalUrl !== undefined ? externalUrl : existing.externalUrl,
+          isFavorite: isFavorite !== undefined ? (isFavorite === 'true' || isFavorite === true) : existing.isFavorite,
           fileUrl,
           fileName,
           fileSize,
@@ -156,6 +163,29 @@ export class ToolController {
     } catch (error) {
       console.error('Erro ao atualizar ferramenta:', error);
       return res.status(500).json({ error: 'Erro ao atualizar ferramenta' });
+    }
+  }
+
+  static async toggleFavorite(req: Request, res: Response) {
+    try {
+      const id = String(req.params.id);
+
+      const existing = await prisma.internalTool.findUnique({ where: { id } });
+      if (!existing) {
+        return res.status(404).json({ error: 'Ferramenta não encontrada' });
+      }
+
+      const updated = await prisma.internalTool.update({
+        where: { id },
+        data: {
+          isFavorite: !existing.isFavorite,
+        },
+      });
+
+      return res.json(updated);
+    } catch (error) {
+      console.error('Erro ao alternar favorito da ferramenta:', error);
+      return res.status(500).json({ error: 'Erro ao alternar favorito da ferramenta' });
     }
   }
 

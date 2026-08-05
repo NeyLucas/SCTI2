@@ -2,7 +2,7 @@ import React, { useState, useRef } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { 
   Search, Wrench, Download, Plus, ExternalLink, 
-  Trash2, Edit3, X, UploadCloud, Sparkles 
+  Trash2, Edit3, X, UploadCloud, Star, Sparkles 
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -19,509 +19,589 @@ import { toolService, InternalTool } from "@/services/toolService";
 
 export function Tools() {
   const queryClient = useQueryClient();
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
-  // Filter States
-  const [searchQuery, setSearchQuery] = useState('');
+  // Filters
+  const [search, setSearch] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<string>('ALL');
+  const [favoriteOnly, setFavoriteOnly] = useState(false);
 
-  // Dialog States
+  // Dialogs
   const [isDialogOpen, setIsDialogOpen] = useState(false);
-  const [editingTool, setEditingTool] = useState<InternalTool | null>(null);
+  const [toolToEdit, setToolToEdit] = useState<InternalTool | null>(null);
   const [toolToDelete, setToolToDelete] = useState<string | null>(null);
 
-  // Form States
+  // Form State
   const [formName, setFormName] = useState('');
-  const [formDescription, setFormDescription] = useState('');
   const [formCategory, setFormCategory] = useState('Utilitários');
-  const [isCreatingNewCategory, setIsCreatingNewCategory] = useState(false);
-  const [newCategoryName, setNewCategoryName] = useState('');
+  const [isCustomCategory, setIsCustomCategory] = useState(false);
+  const [customCategoryInput, setCustomCategoryInput] = useState('');
   const [formVersion, setFormVersion] = useState('');
+  const [formDescription, setFormDescription] = useState('');
   const [formExternalUrl, setFormExternalUrl] = useState('');
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [removeExistingFile, setRemoveExistingFile] = useState(false);
-  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [formIsFavorite, setFormIsFavorite] = useState(false);
 
-  // Fetch Tools
+  // Query: Tools
   const { data: tools = [], isLoading } = useQuery({
-    queryKey: ['internal-tools', searchQuery, selectedCategory],
+    queryKey: ['internal-tools', search, selectedCategory, favoriteOnly],
     queryFn: () => toolService.getTools({
-      search: searchQuery || undefined,
+      search: search || undefined,
       category: selectedCategory !== 'ALL' ? selectedCategory : undefined,
-    })
+      favoriteOnly: favoriteOnly || undefined,
+    }),
   });
 
-  // Fetch Categories
+  // Query: Categories
   const { data: categories = [] } = useQuery({
-    queryKey: ['internal-tool-categories'],
-    queryFn: () => toolService.getCategories()
+    queryKey: ['internal-tools-categories'],
+    queryFn: () => toolService.getCategories(),
   });
 
   // Mutations
   const createMutation = useMutation({
-    mutationFn: (formData: FormData) => toolService.createTool(formData),
+    mutationFn: toolService.createTool,
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['internal-tools'] });
-      queryClient.invalidateQueries({ queryKey: ['internal-tool-categories'] });
+      queryClient.invalidateQueries({ queryKey: ['internal-tools-categories'] });
       toast.success('Ferramenta cadastrada com sucesso!');
-      closeDialog();
+      handleCloseDialog();
     },
-    onError: (err: any) => {
-      toast.error(err.response?.data?.error || 'Erro ao cadastrar ferramenta');
-    }
+    onError: () => toast.error('Erro ao cadastrar ferramenta.'),
   });
 
   const updateMutation = useMutation({
-    mutationFn: ({ id, formData }: { id: string; formData: FormData }) => 
-      toolService.updateTool(id, formData),
+    mutationFn: ({ id, formData }: { id: string; formData: FormData }) => toolService.updateTool(id, formData),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['internal-tools'] });
-      queryClient.invalidateQueries({ queryKey: ['internal-tool-categories'] });
+      queryClient.invalidateQueries({ queryKey: ['internal-tools-categories'] });
       toast.success('Ferramenta atualizada com sucesso!');
-      closeDialog();
+      handleCloseDialog();
     },
-    onError: (err: any) => {
-      toast.error(err.response?.data?.error || 'Erro ao atualizar ferramenta');
-    }
+    onError: () => toast.error('Erro ao atualizar ferramenta.'),
   });
 
   const deleteMutation = useMutation({
-    mutationFn: (id: string) => toolService.deleteTool(id),
+    mutationFn: toolService.deleteTool,
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['internal-tools'] });
-      queryClient.invalidateQueries({ queryKey: ['internal-tool-categories'] });
-      toast.success('Ferramenta excluída com sucesso');
+      queryClient.invalidateQueries({ queryKey: ['internal-tools-categories'] });
+      toast.success('Ferramenta excluída com sucesso!');
       setToolToDelete(null);
     },
-    onError: (err: any) => {
-      toast.error(err.response?.data?.error || 'Erro ao excluir ferramenta');
-    }
+    onError: () => toast.error('Erro ao excluir ferramenta.'),
   });
 
-  const handleOpenCreate = () => {
-    setEditingTool(null);
-    setFormName('');
-    setFormDescription('');
-    setFormCategory(categories[0]?.name || 'Utilitários');
-    setIsCreatingNewCategory(false);
-    setNewCategoryName('');
-    setFormVersion('');
-    setFormExternalUrl('');
-    setSelectedFile(null);
-    setRemoveExistingFile(false);
+  const toggleFavoriteMutation = useMutation({
+    mutationFn: toolService.toggleFavorite,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['internal-tools'] });
+    },
+    onError: () => toast.error('Erro ao alternar favorito.'),
+  });
+
+  const handleOpenDialog = (tool?: InternalTool) => {
+    if (tool) {
+      setToolToEdit(tool);
+      setFormName(tool.name);
+      setFormCategory(tool.category || 'Utilitários');
+      setIsCustomCategory(false);
+      setCustomCategoryInput('');
+      setFormVersion(tool.version || '');
+      setFormDescription(tool.description || '');
+      setFormExternalUrl(tool.externalUrl || '');
+      setSelectedFile(null);
+      setRemoveExistingFile(false);
+      setFormIsFavorite(tool.isFavorite);
+    } else {
+      setToolToEdit(null);
+      setFormName('');
+      setFormCategory('Utilitários');
+      setIsCustomCategory(false);
+      setCustomCategoryInput('');
+      setFormVersion('');
+      setFormDescription('');
+      setFormExternalUrl('');
+      setSelectedFile(null);
+      setRemoveExistingFile(false);
+      setFormIsFavorite(false);
+    }
     setIsDialogOpen(true);
   };
 
-  const handleOpenEdit = (tool: InternalTool) => {
-    setEditingTool(tool);
-    setFormName(tool.name);
-    setFormDescription(tool.description || '');
-    setFormCategory(tool.category);
-    setIsCreatingNewCategory(false);
-    setNewCategoryName('');
-    setFormVersion(tool.version || '');
-    setFormExternalUrl(tool.externalUrl || '');
-    setSelectedFile(null);
-    setRemoveExistingFile(false);
-    setIsDialogOpen(true);
-  };
-
-  const closeDialog = () => {
+  const handleCloseDialog = () => {
     setIsDialogOpen(false);
-    setEditingTool(null);
+    setToolToEdit(null);
+    setSelectedFile(null);
+    if (fileInputRef.current) fileInputRef.current.value = '';
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSave = (e: React.FormEvent) => {
     e.preventDefault();
-
     if (!formName.trim()) {
-      toast.error('Informe o nome do programa / ferramenta');
+      toast.error('Informe o nome da ferramenta.');
       return;
     }
 
-    const finalCategory = isCreatingNewCategory && newCategoryName.trim()
-      ? newCategoryName.trim()
-      : (formCategory || 'Utilitários');
+    const finalCategory = isCustomCategory 
+      ? (customCategoryInput.trim() || 'Utilitários')
+      : formCategory;
 
     const formData = new FormData();
     formData.append('name', formName.trim());
-    formData.append('description', formDescription.trim());
     formData.append('category', finalCategory);
     if (formVersion.trim()) formData.append('version', formVersion.trim());
+    if (formDescription.trim()) formData.append('description', formDescription.trim());
     if (formExternalUrl.trim()) formData.append('externalUrl', formExternalUrl.trim());
-    if (selectedFile) formData.append('file', selectedFile);
-    if (removeExistingFile) formData.append('removeFile', 'true');
+    formData.append('isFavorite', String(formIsFavorite));
 
-    if (editingTool) {
-      updateMutation.mutate({ id: editingTool.id, formData });
+    if (selectedFile) {
+      formData.append('file', selectedFile);
+    }
+
+    if (toolToEdit) {
+      if (removeExistingFile) {
+        formData.append('removeFile', 'true');
+      }
+      updateMutation.mutate({ id: toolToEdit.id, formData });
     } else {
       createMutation.mutate(formData);
     }
   };
 
-  const handleActionClick = (tool: InternalTool) => {
-    if (tool.fileUrl) {
-      const downloadName = encodeURIComponent(tool.fileName || `${tool.name}.exe`);
-      const link = document.createElement('a');
-      link.href = `${tool.fileUrl}?download=true&filename=${downloadName}`;
-      link.setAttribute('download', tool.fileName || `${tool.name}.exe`);
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-      toast.success(`Iniciando download de ${tool.name}...`);
-    } else if (tool.externalUrl) {
-      window.open(tool.externalUrl, '_blank', 'noopener,noreferrer');
+  const handleDownload = (fileUrl: string, fileName?: string | null) => {
+    const fullUrl = fileUrl.startsWith('http') ? fileUrl : `http://localhost:3000${fileUrl}`;
+    const link = document.createElement('a');
+    link.href = fullUrl;
+    link.download = fileName || 'download';
+    link.target = '_blank';
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  };
+
+  const handleOpenExternal = (url: string) => {
+    let formatted = url;
+    if (!formatted.startsWith('http://') && !formatted.startsWith('https://')) {
+      formatted = `https://${formatted}`;
     }
+    window.open(formatted, '_blank', 'noopener,noreferrer');
   };
 
   return (
-    <div className="space-y-8 animate-in fade-in duration-500">
-      {/* Header Banner */}
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-gradient-to-r from-card via-card/80 to-primary/5 p-6 rounded-3xl border border-border shadow-sm">
+    <div className="space-y-6 animate-in fade-in duration-500 max-w-7xl mx-auto">
+      {/* Top Header */}
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
-          <div className="flex items-center gap-2">
-            <div className="w-9 h-9 rounded-xl bg-primary/10 flex items-center justify-center text-primary">
-              <Wrench className="w-5 h-5" />
-            </div>
-            <h1 className="text-3xl font-bold tracking-tight text-foreground">Ferramentas Internas</h1>
-          </div>
-          <p className="text-muted-foreground mt-2 text-sm sm:text-base">
-            Programas executáveis, utilitários de diagnóstico, instaladores e scripts para agilizar o atendimento de TI.
+          <h1 className="text-3xl font-bold tracking-tight flex items-center gap-2">
+            <Wrench className="w-8 h-8 text-primary" />
+            Ferramentas & Utilitários
+          </h1>
+          <p className="text-muted-foreground mt-1">
+            Softwares de suporte, instaladores, scripts e ferramentas operacionais da equipe de TI.
           </p>
         </div>
-        <Button onClick={handleOpenCreate} className="shrink-0 shadow-md hover:shadow-primary/20">
+        <Button onClick={() => handleOpenDialog()}>
           <Plus className="w-4 h-4 mr-2" />
-          Novo Executável
+          Nova Ferramenta
         </Button>
       </div>
 
       {/* Filter and Search Bar */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-card/50 p-4 rounded-3xl border border-border shadow-sm">
-        <div className="flex items-center gap-2 overflow-x-auto pb-1 md:pb-0 scrollbar-none">
-          <Badge 
-            variant={selectedCategory === 'ALL' ? 'default' : 'outline'}
-            onClick={() => setSelectedCategory('ALL')}
-            className={`px-3.5 py-1.5 text-xs font-medium rounded-full cursor-pointer transition-all shrink-0 ${
-              selectedCategory === 'ALL' ? 'shadow-sm' : 'hover:bg-muted text-muted-foreground'
-            }`}
-          >
-            Todas ({tools.length})
-          </Badge>
-          {categories.map((cat) => (
-            <Badge 
-              key={cat.name}
-              variant={selectedCategory === cat.name ? 'default' : 'outline'}
-              onClick={() => setSelectedCategory(cat.name)}
-              className={`px-3.5 py-1.5 text-xs font-medium rounded-full cursor-pointer transition-all shrink-0 ${
-                selectedCategory === cat.name ? 'shadow-sm' : 'hover:bg-muted text-muted-foreground'
-              }`}
-            >
-              {cat.name} ({cat.count})
-            </Badge>
-          ))}
-        </div>
-
-        <div className="relative w-full md:w-72 shrink-0">
-          <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
+      <div className="flex flex-col md:flex-row gap-4 items-stretch md:items-center justify-between">
+        <div className="relative flex-1">
+          <Search className="absolute left-3.5 top-3 h-4 w-4 text-muted-foreground" />
           <Input 
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Buscar ferramentas..." 
-            className="pl-9 pr-8 bg-muted/40 h-9 rounded-xl text-sm"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Pesquisar por nome, versão, executável ou descrição..."
+            className="pl-10 h-10 bg-card rounded-xl border-border"
           />
-          {searchQuery && (
+          {search && (
             <button 
-              onClick={() => setSearchQuery('')}
-              className="absolute right-2.5 top-2.5 text-muted-foreground hover:text-foreground"
+              onClick={() => setSearch('')}
+              className="absolute right-3 top-2.5 text-xs text-muted-foreground hover:text-foreground"
             >
               <X className="w-4 h-4" />
             </button>
           )}
         </div>
+
+        {/* Filter Pills */}
+        <div className="flex items-center gap-2 overflow-x-auto pb-1 max-w-full">
+          <Button
+            size="sm"
+            variant={favoriteOnly ? "default" : "outline"}
+            onClick={() => setFavoriteOnly(!favoriteOnly)}
+            className={`rounded-xl text-xs gap-1.5 h-9 shrink-0 ${
+              favoriteOnly 
+                ? "bg-amber-500 hover:bg-amber-600 text-white border-transparent" 
+                : "text-muted-foreground hover:text-amber-500 hover:border-amber-500/50"
+            }`}
+          >
+            <Star className={`w-3.5 h-3.5 ${favoriteOnly ? "fill-white" : ""}`} />
+            Favoritos
+          </Button>
+
+          <Button
+            size="sm"
+            variant={selectedCategory === 'ALL' && !favoriteOnly ? "default" : "outline"}
+            onClick={() => { setSelectedCategory('ALL'); }}
+            className="rounded-xl text-xs h-9 shrink-0"
+          >
+            Todos
+          </Button>
+
+          {categories.map((c) => (
+            <Button
+              key={c.name}
+              size="sm"
+              variant={selectedCategory === c.name ? "default" : "outline"}
+              onClick={() => {
+                setSelectedCategory(c.name);
+              }}
+              className="rounded-xl text-xs h-9 shrink-0 gap-1.5"
+            >
+              <span>{c.name}</span>
+              <span className="text-[10px] opacity-70 bg-muted/50 px-1.5 py-0.2 rounded-full font-mono">
+                {c.count}
+              </span>
+            </Button>
+          ))}
+        </div>
       </div>
 
-      {/* Standardized Grid of Cards */}
+      {/* Grid of Tools */}
       {isLoading ? (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-          {[1, 2, 3, 4, 5, 6].map(i => (
-            <Card key={i} className="animate-pulse h-[180px] bg-card/60 rounded-2xl" />
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+          {[...Array(8)].map((_, i) => (
+            <div key={i} className="h-[148px] rounded-2xl bg-card/60 animate-pulse border border-border" />
           ))}
         </div>
       ) : tools.length === 0 ? (
-        <div className="text-center py-16 px-4 bg-card/40 rounded-3xl border border-dashed border-border">
-          <Wrench className="w-12 h-12 mx-auto text-muted-foreground/40 mb-3" />
-          <h3 className="text-lg font-semibold text-foreground">Nenhuma ferramenta encontrada</h3>
-          <p className="text-muted-foreground text-sm max-w-md mx-auto mt-1">
-            {searchQuery || selectedCategory !== 'ALL'
-              ? 'Tente alterar a pesquisa ou selecionar outra categoria.'
-              : 'Cadastre a primeira ferramenta ou instalador para a equipe técnica.'}
+        <div className="py-16 text-center bg-card/40 rounded-3xl border border-dashed border-border flex flex-col items-center justify-center p-6">
+          <div className="w-12 h-12 rounded-2xl bg-primary/10 flex items-center justify-center text-primary mb-3">
+            <Wrench className="w-6 h-6" />
+          </div>
+          <h3 className="text-base font-semibold text-foreground">Nenhuma ferramenta encontrada</h3>
+          <p className="text-xs text-muted-foreground mt-1 max-w-sm">
+            {search || selectedCategory !== 'ALL' || favoriteOnly
+              ? "Nenhuma ferramenta corresponde aos filtros selecionados."
+              : "Cadastre utilitários, instaladores ou links para executáveis rápidos."}
           </p>
-          <Button onClick={handleOpenCreate} className="mt-4">
-            <Plus className="w-4 h-4 mr-2" />
-            Cadastrar Ferramenta
-          </Button>
+          {(search || selectedCategory !== 'ALL' || favoriteOnly) && (
+            <Button 
+              variant="outline" 
+              size="sm"
+              onClick={() => { setSearch(''); setSelectedCategory('ALL'); setFavoriteOnly(false); }}
+              className="mt-4 rounded-xl text-xs"
+            >
+              Limpar filtros
+            </Button>
+          )}
         </div>
       ) : (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-          {tools.map((tool) => (
-            <Card 
-              key={tool.id} 
-              className="group relative rounded-2xl border border-border/70 bg-card hover:border-primary/40 hover:shadow-md transition-all duration-200 p-4 flex flex-col justify-between h-[185px]"
-            >
-              {/* Top Row: Category Tag (Left) & Actions (Right: Edit, Delete) */}
-              <div className="flex items-center justify-between gap-2">
-                <Badge 
-                  variant="outline" 
-                  className="text-[11px] font-medium px-2 py-0.5 rounded-md border-border/70 text-muted-foreground bg-muted/30 truncate max-w-[150px]"
-                >
-                  {tool.category}
-                </Badge>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+          {tools.map((tool) => {
+            const hasFile = !!tool.fileUrl;
+            const hasExternal = !!tool.externalUrl;
+            const subtitle = tool.version 
+              ? `v${tool.version}${tool.description ? ` • ${tool.description}` : ''}`
+              : (tool.description || (tool.fileSize ? `${tool.fileSize}` : 'Utilitário interno'));
 
-                <div className="flex items-center gap-1">
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      handleOpenEdit(tool);
-                    }}
-                    className="p-1 rounded-md hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"
-                    title="Editar ferramenta"
-                  >
-                    <Edit3 className="w-4 h-4" />
-                  </button>
+            return (
+              <Card 
+                key={tool.id}
+                className="group relative rounded-2xl border border-border/70 bg-card hover:border-primary/40 hover:shadow-md transition-all duration-200 p-3.5 flex flex-col justify-between gap-2.5 h-[148px]"
+              >
+                {/* 1. Header: Tag (Left) & Actions (Right) */}
+                <div className="flex items-center justify-between gap-2">
+                  <Badge variant="outline" className="text-[11px] font-medium px-2 py-0.5 rounded-md border-border/70 text-muted-foreground bg-muted/30 truncate max-w-[130px]">
+                    {tool.category || 'Utilitários'}
+                  </Badge>
+                  
+                  <div className="flex items-center gap-1">
+                    <button
+                      onClick={() => toggleFavoriteMutation.mutate(tool.id)}
+                      title={tool.isFavorite ? "Remover dos favoritos" : "Favoritar"}
+                      className={`p-1 rounded-md transition-colors ${
+                        tool.isFavorite 
+                          ? "text-amber-400 hover:text-amber-500" 
+                          : "text-muted-foreground/60 hover:text-amber-400"
+                      }`}
+                    >
+                      <Star className={`w-4 h-4 ${tool.isFavorite ? "fill-amber-400" : ""}`} />
+                    </button>
 
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setToolToDelete(tool.id);
-                    }}
-                    className="p-1 rounded-md hover:bg-destructive/10 text-destructive/80 hover:text-destructive transition-colors"
-                    title="Excluir ferramenta"
-                  >
-                    <Trash2 className="w-4 h-4" />
-                  </button>
+                    <button
+                      onClick={() => handleOpenDialog(tool)}
+                      title="Editar ferramenta"
+                      className="p-1 rounded-md text-muted-foreground hover:text-foreground transition-colors"
+                    >
+                      <Edit3 className="w-4 h-4" />
+                    </button>
+
+                    <button
+                      onClick={() => setToolToDelete(tool.id)}
+                      title="Excluir ferramenta"
+                      className="p-1 rounded-md text-muted-foreground hover:text-destructive transition-colors"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
                 </div>
-              </div>
 
-              {/* Middle Row: Icon Box (Left) & Title/Subtitle (Right) */}
-              <div className="flex items-center gap-3 my-auto">
-                <div 
-                  onClick={() => handleActionClick(tool)}
-                  className="w-10 h-10 rounded-xl bg-primary/10 border border-primary/20 flex items-center justify-center text-primary shrink-0 cursor-pointer group-hover:scale-105 transition-transform"
-                  title="Executar ação"
-                >
-                  <Wrench className="w-5 h-5" />
+                {/* 2. Middle Row: Icon (Left) & Title/Subtitle (Right) */}
+                <div className="flex items-center gap-3">
+                  <div className="w-9 h-9 rounded-xl bg-primary/10 border border-primary/20 flex items-center justify-center text-primary shrink-0">
+                    <Wrench className="w-4.5 h-4.5" />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <h3 
+                      onClick={() => {
+                        if (hasFile) handleDownload(tool.fileUrl!, tool.fileName);
+                        else if (hasExternal) handleOpenExternal(tool.externalUrl!);
+                      }}
+                      className="font-semibold text-sm text-foreground hover:text-primary transition-colors cursor-pointer truncate leading-tight"
+                      title={tool.name}
+                    >
+                      {tool.name}
+                    </h3>
+                    <p className="text-xs text-muted-foreground truncate mt-0.5" title={subtitle}>
+                      {subtitle}
+                    </p>
+                  </div>
                 </div>
-                <div className="min-w-0 flex-1">
-                  <h3 
-                    onClick={() => handleActionClick(tool)}
-                    className="font-semibold text-sm text-foreground hover:text-primary transition-colors truncate cursor-pointer leading-tight" 
-                    title={tool.name}
-                  >
-                    {tool.name}
-                  </h3>
-                  <p className="text-xs text-muted-foreground truncate mt-0.5">
-                    {tool.version ? `v${tool.version}` : ''}
-                    {tool.version && (tool.fileSize || tool.description) ? ' • ' : ''}
-                    {tool.fileSize || tool.description || 'Utilitário'}
-                  </p>
-                </div>
-              </div>
 
-              {/* Bottom Row: Action Button (Download or Página Oficial de Download) */}
-              <div>
-                {tool.fileUrl ? (
+                {/* 3. Bottom Row: Standard Action Button */}
+                {hasFile ? (
                   <Button
+                    size="sm"
                     variant="outline"
-                    onClick={() => handleActionClick(tool)}
-                    className="w-full h-9 rounded-xl text-xs font-medium flex items-center justify-center gap-2 border-border/70 hover:border-primary/50 hover:bg-primary/5 hover:text-primary transition-all"
+                    onClick={() => handleDownload(tool.fileUrl!, tool.fileName)}
+                    className="w-full h-8 text-xs font-medium rounded-xl border-border hover:border-primary/40 bg-muted/30 hover:bg-primary/10 hover:text-primary flex items-center justify-center gap-1.5 transition-colors"
                   >
-                    <span>Download</span>
-                    <Download className="w-4 h-4" />
+                    <Download className="w-3.5 h-3.5" />
+                    <span>Download {tool.fileSize ? `(${tool.fileSize})` : ''}</span>
                   </Button>
-                ) : (
+                ) : hasExternal ? (
                   <Button
+                    size="sm"
                     variant="outline"
-                    onClick={() => handleActionClick(tool)}
-                    className="w-full h-9 rounded-xl text-xs font-medium flex items-center justify-center gap-2 border-border/70 hover:border-primary/50 hover:bg-primary/5 hover:text-primary transition-all"
+                    onClick={() => handleOpenExternal(tool.externalUrl!)}
+                    className="w-full h-8 text-xs font-medium rounded-xl border-border hover:border-primary/40 bg-muted/30 hover:bg-primary/10 hover:text-primary flex items-center justify-center gap-1.5 transition-colors"
                   >
-                    <ExternalLink className="w-4 h-4" />
+                    <ExternalLink className="w-3.5 h-3.5" />
                     <span>Página oficial de download</span>
                   </Button>
+                ) : (
+                  <div className="w-full h-8 text-xs text-muted-foreground flex items-center justify-center bg-muted/20 rounded-xl border border-dashed border-border/60">
+                    Sem arquivo anexado
+                  </div>
                 )}
-              </div>
-            </Card>
-          ))}
+              </Card>
+            );
+          })}
         </div>
       )}
 
-      {/* Create / Edit Dialog */}
+      {/* Dialog: Create / Edit */}
       <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
-        <DialogContent className="max-w-lg">
+        <DialogContent className="max-w-lg rounded-2xl">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
-              <Sparkles className="w-5 h-5 text-primary" />
-              {editingTool ? 'Editar Ferramenta' : 'Nova Ferramenta Interna'}
+              <Wrench className="w-5 h-5 text-primary" />
+              {toolToEdit ? "Editar Ferramenta" : "Nova Ferramenta Interna"}
             </DialogTitle>
           </DialogHeader>
 
-          <form onSubmit={handleSubmit} className="space-y-4 py-2">
-            <div className="space-y-1.5">
-              <Label htmlFor="tool-name">Nome do Utilitário / Executável *</Label>
-              <Input 
-                id="tool-name"
-                value={formName}
-                onChange={(e) => setFormName(e.target.value)}
-                placeholder="Ex: AnyDesk Corporativo, PuTTY SSH, etc."
-                required
-              />
-            </div>
-
-            <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-1.5">
-                <div className="flex items-center justify-between">
-                  <Label>Categoria *</Label>
-                  <Button 
-                    type="button" 
-                    variant="ghost" 
-                    size="sm" 
-                    onClick={() => setIsCreatingNewCategory(!isCreatingNewCategory)}
-                    className="h-6 text-[11px] text-primary p-0"
-                  >
-                    {isCreatingNewCategory ? 'Existente' : '+ Nova'}
-                  </Button>
-                </div>
-
-                {isCreatingNewCategory ? (
-                  <Input 
-                    value={newCategoryName}
-                    onChange={(e) => setNewCategoryName(e.target.value)}
-                    placeholder="Nome da categoria..."
-                    autoFocus
-                  />
-                ) : (
-                  <Select value={formCategory} onValueChange={setFormCategory}>
-                    <SelectTrigger>
-                      <SelectValue placeholder="Selecione..." />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {categories.length > 0 ? (
-                        categories.map(cat => (
-                          <SelectItem key={cat.name} value={cat.name}>
-                            {cat.name}
-                          </SelectItem>
-                        ))
-                      ) : (
-                        <>
-                          <SelectItem value="Utilitários">Utilitários</SelectItem>
-                          <SelectItem value="Acesso Remoto">Acesso Remoto</SelectItem>
-                          <SelectItem value="Redes">Redes</SelectItem>
-                          <SelectItem value="Automação">Automação</SelectItem>
-                        </>
-                      )}
-                    </SelectContent>
-                  </Select>
-                )}
+          <form onSubmit={handleSave} className="space-y-4 py-2">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div className="sm:col-span-2">
+                <Label htmlFor="tool-name" className="text-xs font-semibold">
+                  Nome da Ferramenta <span className="text-destructive">*</span>
+                </Label>
+                <Input
+                  id="tool-name"
+                  value={formName}
+                  onChange={(e) => setFormName(e.target.value)}
+                  placeholder="Ex: AnyDesk, Advanced IP Scanner..."
+                  className="mt-1 rounded-xl"
+                  required
+                />
               </div>
 
-              <div className="space-y-1.5">
-                <Label htmlFor="tool-ver">Versão (Opcional)</Label>
-                <Input 
-                  id="tool-ver"
+              <div>
+                <Label htmlFor="tool-version" className="text-xs font-semibold">
+                  Versão
+                </Label>
+                <Input
+                  id="tool-version"
                   value={formVersion}
                   onChange={(e) => setFormVersion(e.target.value)}
                   placeholder="Ex: 8.0.1"
+                  className="mt-1 rounded-xl"
                 />
               </div>
             </div>
 
-            <div className="space-y-1.5">
-              <Label htmlFor="tool-desc">Descrição / Instruções de Uso</Label>
-              <Textarea 
+            <div>
+              <div className="flex items-center justify-between">
+                <Label className="text-xs font-semibold">Categoria</Label>
+                <button
+                  type="button"
+                  onClick={() => setIsCustomCategory(!isCustomCategory)}
+                  className="text-xs text-primary hover:underline font-medium"
+                >
+                  {isCustomCategory ? "Selecionar existente" : "+ Criar nova categoria"}
+                </button>
+              </div>
+
+              {isCustomCategory ? (
+                <Input
+                  value={customCategoryInput}
+                  onChange={(e) => setCustomCategoryInput(e.target.value)}
+                  placeholder="Nome da nova categoria"
+                  className="mt-1.5 rounded-xl"
+                  autoFocus
+                />
+              ) : (
+                <Select value={formCategory} onValueChange={setFormCategory}>
+                  <SelectTrigger className="mt-1.5 rounded-xl">
+                    <SelectValue placeholder="Selecione uma categoria" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="Utilitários">Utilitários</SelectItem>
+                    <SelectItem value="Acesso Remoto">Acesso Remoto</SelectItem>
+                    <SelectItem value="Diagnóstico de Rede">Diagnóstico de Rede</SelectItem>
+                    <SelectItem value="Segurança & Backup">Segurança & Backup</SelectItem>
+                    <SelectItem value="Instaladores & Drivers">Instaladores & Drivers</SelectItem>
+                    <SelectItem value="Scripts Operacionais">Scripts Operacionais</SelectItem>
+                    {categories
+                      .filter(c => !["Utilitários", "Acesso Remoto", "Diagnóstico de Rede", "Segurança & Backup", "Instaladores & Drivers", "Scripts Operacionais"].includes(c.name))
+                      .map((c) => (
+                        <SelectItem key={c.name} value={c.name}>{c.name}</SelectItem>
+                      ))}
+                  </SelectContent>
+                </Select>
+              )}
+            </div>
+
+            <div>
+              <Label htmlFor="tool-desc" className="text-xs font-semibold">
+                Descrição ou Instrução de Uso
+              </Label>
+              <Textarea
                 id="tool-desc"
                 value={formDescription}
                 onChange={(e) => setFormDescription(e.target.value)}
-                placeholder="Para que serve este executável e parâmetros recomendados..."
-                className="h-20 text-sm"
+                placeholder="Finalidade desta ferramenta e instruções para a equipe..."
+                rows={2}
+                className="mt-1 rounded-xl text-sm resize-none"
               />
             </div>
 
-            <div className="space-y-2 pt-1 border-t border-border">
-              <Label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                Arquivo Executável ou Link de Download
+            <div>
+              <Label htmlFor="tool-url" className="text-xs font-semibold">
+                Link Externo / Página de Download Oficial
               </Label>
-
-              <div className="space-y-1.5">
-                <Label htmlFor="tool-url" className="text-xs">Link Externo / Download Oficial</Label>
-                <Input 
-                  id="tool-url"
-                  value={formExternalUrl}
-                  onChange={(e) => setFormExternalUrl(e.target.value)}
-                  placeholder="Ex: https://download.anydesk.com/AnyDesk.exe"
-                  className="text-xs font-mono"
-                />
-              </div>
-
-              <div className="space-y-1.5 pt-1">
-                <Label className="text-xs">Ou enviar arquivo (.exe, .msi, .zip, .bat, .ps1)</Label>
-                <input 
-                  type="file" 
-                  ref={fileInputRef} 
-                  onChange={(e) => setSelectedFile(e.target.files?.[0] || null)} 
-                  className="hidden" 
-                />
-
-                <Button 
-                  type="button" 
-                  variant="outline" 
-                  onClick={() => fileInputRef.current?.click()}
-                  className="w-full border-dashed h-16 flex items-center justify-center gap-2 hover:bg-muted/50 text-xs"
-                >
-                  <UploadCloud className="w-4 h-4 text-primary" />
-                  <span>{selectedFile ? selectedFile.name : (editingTool?.fileName ? `Substituir: ${editingTool.fileName}` : 'Selecionar arquivo para upload')}</span>
-                </Button>
-
-                {editingTool?.fileName && !selectedFile && !removeExistingFile && (
-                  <div className="flex items-center justify-between text-xs p-2 bg-muted/40 rounded-lg">
-                    <span className="truncate">Arquivo atual: {editingTool.fileName}</span>
-                    <button 
-                      type="button" 
-                      onClick={() => setRemoveExistingFile(true)}
-                      className="text-destructive hover:underline ml-2"
-                    >
-                      Remover
-                    </button>
-                  </div>
-                )}
-              </div>
+              <Input
+                id="tool-url"
+                value={formExternalUrl}
+                onChange={(e) => setFormExternalUrl(e.target.value)}
+                placeholder="https://exemplo.com/download"
+                className="mt-1 rounded-xl font-mono text-sm"
+              />
             </div>
 
-            <DialogFooter className="pt-3">
-              <Button type="button" variant="outline" onClick={closeDialog}>
+            {/* File Upload Section */}
+            <div className="border border-border/80 rounded-2xl p-3.5 bg-muted/20">
+              <Label className="text-xs font-semibold flex items-center justify-between">
+                <span>Anexo de Executável / Instalador Local</span>
+                {toolToEdit?.fileName && !removeExistingFile && (
+                  <span className="text-[11px] text-muted-foreground">
+                    Atual: <strong>{toolToEdit.fileName}</strong> ({toolToEdit.fileSize})
+                  </span>
+                )}
+              </Label>
+
+              {toolToEdit?.fileName && !removeExistingFile && (
+                <div className="mt-2 flex items-center justify-between text-xs bg-card p-2 rounded-xl border border-border">
+                  <span className="truncate max-w-[280px] font-mono">{toolToEdit.fileName}</span>
+                  <button
+                    type="button"
+                    onClick={() => setRemoveExistingFile(true)}
+                    className="text-destructive hover:underline text-xs"
+                  >
+                    Remover anexo
+                  </button>
+                </div>
+              )}
+
+              {(!toolToEdit?.fileName || removeExistingFile) && (
+                <div className="mt-2">
+                  <input
+                    type="file"
+                    ref={fileInputRef}
+                    onChange={(e) => setSelectedFile(e.target.files?.[0] || null)}
+                    className="hidden"
+                    id="tool-file-input"
+                  />
+                  <label
+                    htmlFor="tool-file-input"
+                    className="flex flex-col items-center justify-center border-2 border-dashed border-border hover:border-primary/50 bg-card/60 hover:bg-card/80 p-3 rounded-xl cursor-pointer transition-colors text-center"
+                  >
+                    <UploadCloud className="w-6 h-6 text-muted-foreground mb-1" />
+                    <span className="text-xs font-medium text-foreground">
+                      {selectedFile ? selectedFile.name : "Clique para selecionar o instalador (.exe, .msi, .zip, .ps1)"}
+                    </span>
+                    {selectedFile && (
+                      <span className="text-[10px] text-muted-foreground mt-0.5 font-mono">
+                        {(selectedFile.size / (1024 * 1024)).toFixed(2)} MB
+                      </span>
+                    )}
+                  </label>
+                </div>
+              )}
+            </div>
+
+            <div className="flex items-center gap-2 pt-1">
+              <input
+                type="checkbox"
+                id="tool-fav"
+                checked={formIsFavorite}
+                onChange={(e) => setFormIsFavorite(e.target.checked)}
+                className="rounded text-primary focus:ring-primary h-4 w-4"
+              />
+              <Label htmlFor="tool-fav" className="text-xs cursor-pointer font-medium">
+                Fixar esta ferramenta nos Favoritos ⭐
+              </Label>
+            </div>
+
+            <DialogFooter className="pt-3 gap-2">
+              <Button type="button" variant="outline" onClick={handleCloseDialog} className="rounded-xl">
                 Cancelar
               </Button>
-              <Button type="submit" disabled={createMutation.isPending || updateMutation.isPending}>
-                {createMutation.isPending || updateMutation.isPending ? 'Salvando...' : (editingTool ? 'Salvar Alterações' : 'Cadastrar Ferramenta')}
+              <Button 
+                type="submit" 
+                disabled={createMutation.isPending || updateMutation.isPending}
+                className="rounded-xl"
+              >
+                {createMutation.isPending || updateMutation.isPending ? "Salvando..." : "Salvar Ferramenta"}
               </Button>
             </DialogFooter>
           </form>
         </DialogContent>
       </Dialog>
 
-      {/* Delete Confirm Dialog */}
-      <ConfirmDialog 
+      {/* Confirm Delete */}
+      <ConfirmDialog
         open={!!toolToDelete}
         onOpenChange={(open) => !open && setToolToDelete(null)}
-        onConfirm={() => {
-          if (toolToDelete) {
-            deleteMutation.mutate(toolToDelete);
-          }
-        }}
+        onConfirm={() => toolToDelete && deleteMutation.mutate(toolToDelete)}
         title="Excluir Ferramenta"
-        description="Tem certeza que deseja excluir esta ferramenta e seu executável anexado?"
-        confirmText="Sim, Excluir"
-        cancelText="Cancelar"
-        variant="destructive"
+        description="Tem certeza que deseja excluir esta ferramenta? O executável associado também será removido do servidor."
       />
     </div>
   );

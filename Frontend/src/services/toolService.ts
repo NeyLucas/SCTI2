@@ -10,6 +10,7 @@ export interface InternalTool {
   fileName?: string | null;
   externalUrl?: string | null;
   fileSize?: string | null;
+  isFavorite: boolean;
   createdAt: string;
   updatedAt: string;
 }
@@ -22,6 +23,7 @@ export interface ToolCategory {
 export interface ToolFilterParams {
   search?: string;
   category?: string;
+  favoriteOnly?: boolean;
 }
 
 export const toolService = {
@@ -50,6 +52,11 @@ export const toolService = {
         'Content-Type': 'multipart/form-data',
       },
     });
+    return response.data;
+  },
+
+  toggleFavorite: async (id: string): Promise<InternalTool> => {
+    const response = await api.patch(`/tools/${id}/favorite`);
     return response.data;
   },
 

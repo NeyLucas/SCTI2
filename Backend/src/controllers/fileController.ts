@@ -18,7 +18,7 @@ function getFileTypeFromExt(filename: string): string {
 export class FileController {
   static async getFiles(req: Request, res: Response) {
     try {
-      const { search, category, type } = req.query;
+      const { search, category, type, favoriteOnly } = req.query;
 
       const where: any = {};
 
@@ -39,6 +39,10 @@ export class FileController {
         where.fileType = String(type);
       }
 
+      if (favoriteOnly === 'true') {
+        where.isFavorite = true;
+      }
+
       const files = await prisma.sharedFile.findMany({
         where,
         include: {
@@ -46,7 +50,10 @@ export class FileController {
             select: { id: true, name: true, role: true },
           },
         },
-        orderBy: { createdAt: 'desc' },
+        orderBy: [
+          { isFavorite: 'desc' },
+          { createdAt: 'desc' },
+        ],
       });
 
       return res.json(files);
@@ -91,7 +98,7 @@ export class FileController {
         return res.status(401).json({ error: 'Não autorizado' });
       }
 
-      const { name, category, description } = req.body;
+      const { name, category, description, isFavorite } = req.body;
       const originalName = req.file.originalname;
       const fileUrl = `/uploads/${req.file.filename}`;
       const sizeInMb = (req.file.size / (1024 * 1024)).toFixed(2);
@@ -107,6 +114,7 @@ export class FileController {
           fileType,
           category: category ? String(category).trim() : 'Documentos',
           description: description ? String(description).trim() : null,
+          isFavorite: isFavorite === 'true' || isFavorite === true,
           uploadedById: userId,
         },
         include: {
@@ -126,7 +134,7 @@ export class FileController {
   static async updateFile(req: Request, res: Response) {
     try {
       const id = String(req.params.id);
-      const { name, category, description } = req.body;
+      const { name, category, description, isFavorite } = req.body;
 
       const existing = await prisma.sharedFile.findUnique({ where: { id } });
       if (!existing) {
@@ -139,6 +147,7 @@ export class FileController {
           name: name !== undefined ? String(name).trim() : existing.name,
           category: category !== undefined ? String(category).trim() : existing.category,
           description: description !== undefined ? String(description).trim() : existing.description,
+          isFavorite: isFavorite !== undefined ? (isFavorite === 'true' || isFavorite === true) : existing.isFavorite,
         },
         include: {
           uploadedBy: {
@@ -151,6 +160,34 @@ export class FileController {
     } catch (error) {
       console.error('Erro ao atualizar dados do arquivo:', error);
       return res.status(500).json({ error: 'Erro ao atualizar dados do arquivo' });
+    }
+  }
+
+  static async toggleFavorite(req: Request, res: Response) {
+    try {
+      const id = String(req.params.id);
+
+      const existing = await prisma.sharedFile.findUnique({ where: { id } });
+      if (!existing) {
+        return res.status(404).json({ error: 'Arquivo não encontrado' });
+      }
+
+      const updated = await prisma.sharedFile.update({
+        where: { id },
+        data: {
+          isFavorite: !existing.isFavorite,
+        },
+        include: {
+          uploadedBy: {
+            select: { id: true, name: true, role: true },
+          },
+        },
+      });
+
+      return res.json(updated);
+    } catch (error) {
+      console.error('Erro ao alternar favorito do arquivo:', error);
+      return res.status(500).json({ error: 'Erro ao alternar favorito do arquivo' });
     }
   }
 

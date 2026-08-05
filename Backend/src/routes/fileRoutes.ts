@@ -9,6 +9,7 @@ router.get('/', requireAuth, FileController.getFiles);
 router.get('/categories', requireAuth, FileController.getCategories);
 router.post('/', requireAuth, upload.single('file'), FileController.createFile);
 router.put('/:id', requireAuth, FileController.updateFile);
+router.patch('/:id/favorite', requireAuth, FileController.toggleFavorite);
 router.delete('/:id', requireAuth, FileController.deleteFile);
 
 export default router;

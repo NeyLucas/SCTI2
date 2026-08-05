@@ -3,8 +3,10 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { 
   Plus, Search, FileText, Download, Trash2, Edit3, 
   UploadCloud, X, FolderOpen, FileCode, Image as ImageIcon, 
-  FileArchive, Network, File, Sparkles 
+  FileArchive, FileCheck, Star, Sparkles, Filter 
 } from "lucide-react";
+import { format, parseISO } from "date-fns";
+import { ptBR } from "date-fns/locale";
 import { toast } from "sonner";
 
 import { Card } from "@/components/ui/card";
@@ -18,501 +20,636 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { fileService, SharedFile } from "@/services/fileService";
 
-function getFileIcon(type: string) {
-  switch (type.toLowerCase()) {
+function getFileIcon(fileType: string) {
+  switch (fileType) {
     case 'pdf':
-      return <FileText className="w-5 h-5 text-red-500" />;
+      return <FileText className="w-4.5 h-4.5 text-rose-500" />;
     case 'script':
-      return <FileCode className="w-5 h-5 text-blue-500" />;
-    case 'diagram':
-      return <Network className="w-5 h-5 text-emerald-500" />;
+      return <FileCode className="w-4.5 h-4.5 text-amber-500" />;
     case 'image':
-      return <ImageIcon className="w-5 h-5 text-purple-500" />;
+      return <ImageIcon className="w-4.5 h-4.5 text-blue-500" />;
     case 'archive':
-      return <FileArchive className="w-5 h-5 text-amber-500" />;
+      return <FileArchive className="w-4.5 h-4.5 text-purple-500" />;
+    case 'diagram':
+      return <FileCheck className="w-4.5 h-4.5 text-emerald-500" />;
     default:
-      return <File className="w-5 h-5 text-muted-foreground" />;
+      return <FileText className="w-4.5 h-4.5 text-primary" />;
   }
 }
 
 export function Files() {
   const queryClient = useQueryClient();
-
-  // Filter States
-  const [searchQuery, setSearchQuery] = useState('');
-  const [selectedCategory, setSelectedCategory] = useState<string>('ALL');
-  const [selectedType, setSelectedType] = useState<string>('ALL');
-
-  // Dialog States
-  const [isUploadDialogOpen, setIsUploadDialogOpen] = useState(false);
-  const [editingFile, setEditingFile] = useState<SharedFile | null>(null);
-  const [fileToDelete, setFileToDelete] = useState<string | null>(null);
-
-  // Form States
-  const [formName, setFormName] = useState('');
-  const [formCategory, setFormCategory] = useState('Documentos');
-  const [isCreatingNewCategory, setIsCreatingNewCategory] = useState(false);
-  const [newCategoryName, setNewCategoryName] = useState('');
-  const [formDescription, setFormDescription] = useState('');
-  const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  // Fetch Files
+  // Filters
+  const [search, setSearch] = useState('');
+  const [selectedCategory, setSelectedCategory] = useState<string>('ALL');
+  const [selectedType, setSelectedType] = useState<string>('ALL');
+  const [favoriteOnly, setFavoriteOnly] = useState(false);
+
+  // Dialogs
+  const [isUploadOpen, setIsUploadOpen] = useState(false);
+  const [fileToEdit, setFileToEdit] = useState<SharedFile | null>(null);
+  const [fileToDelete, setFileToDelete] = useState<string | null>(null);
+
+  // Form state
+  const [formName, setFormName] = useState('');
+  const [formCategory, setFormCategory] = useState('Documentos');
+  const [isCustomCategory, setIsCustomCategory] = useState(false);
+  const [customCategoryInput, setCustomCategoryInput] = useState('');
+  const [formDescription, setFormDescription] = useState('');
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [formIsFavorite, setFormIsFavorite] = useState(false);
+
+  // Query: Files
   const { data: files = [], isLoading } = useQuery({
-    queryKey: ['shared-files', searchQuery, selectedCategory, selectedType],
+    queryKey: ['shared-files', search, selectedCategory, selectedType, favoriteOnly],
     queryFn: () => fileService.getFiles({
-      search: searchQuery || undefined,
+      search: search || undefined,
       category: selectedCategory !== 'ALL' ? selectedCategory : undefined,
       type: selectedType !== 'ALL' ? selectedType : undefined,
-    })
+      favoriteOnly: favoriteOnly || undefined,
+    }),
   });
 
-  // Fetch Categories
+  // Query: Categories
   const { data: categories = [] } = useQuery({
-    queryKey: ['shared-file-categories'],
-    queryFn: () => fileService.getCategories()
+    queryKey: ['shared-files-categories'],
+    queryFn: () => fileService.getCategories(),
   });
 
   // Mutations
-  const createMutation = useMutation({
-    mutationFn: (formData: FormData) => fileService.createFile(formData),
+  const uploadMutation = useMutation({
+    mutationFn: fileService.createFile,
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['shared-files'] });
-      queryClient.invalidateQueries({ queryKey: ['shared-file-categories'] });
+      queryClient.invalidateQueries({ queryKey: ['shared-files-categories'] });
       toast.success('Arquivo enviado com sucesso!');
-      closeDialog();
+      handleCloseUpload();
     },
-    onError: (err: any) => {
-      toast.error(err.response?.data?.error || 'Erro ao enviar arquivo');
-    }
+    onError: () => toast.error('Erro ao enviar arquivo.'),
   });
 
   const updateMutation = useMutation({
-    mutationFn: ({ id, data }: { id: string; data: any }) => 
-      fileService.updateFile(id, data),
+    mutationFn: ({ id, data }: { id: string; data: any }) => fileService.updateFile(id, data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['shared-files'] });
-      queryClient.invalidateQueries({ queryKey: ['shared-file-categories'] });
-      toast.success('Informações do arquivo atualizadas!');
-      closeDialog();
+      queryClient.invalidateQueries({ queryKey: ['shared-files-categories'] });
+      toast.success('Arquivo atualizado com sucesso!');
+      setFileToEdit(null);
     },
-    onError: (err: any) => {
-      toast.error(err.response?.data?.error || 'Erro ao atualizar arquivo');
-    }
+    onError: () => toast.error('Erro ao atualizar arquivo.'),
   });
 
   const deleteMutation = useMutation({
-    mutationFn: (id: string) => fileService.deleteFile(id),
+    mutationFn: fileService.deleteFile,
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['shared-files'] });
-      queryClient.invalidateQueries({ queryKey: ['shared-file-categories'] });
-      toast.success('Arquivo removido com sucesso');
+      queryClient.invalidateQueries({ queryKey: ['shared-files-categories'] });
+      toast.success('Arquivo excluído com sucesso!');
       setFileToDelete(null);
     },
-    onError: (err: any) => {
-      toast.error(err.response?.data?.error || 'Erro ao excluir arquivo');
-    }
+    onError: () => toast.error('Erro ao excluir arquivo.'),
+  });
+
+  const toggleFavoriteMutation = useMutation({
+    mutationFn: fileService.toggleFavorite,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['shared-files'] });
+    },
+    onError: () => toast.error('Erro ao alternar favorito.'),
   });
 
   const handleOpenUpload = () => {
-    setEditingFile(null);
     setFormName('');
-    setFormCategory(categories[0]?.name || 'Documentos');
-    setIsCreatingNewCategory(false);
-    setNewCategoryName('');
+    setFormCategory('Documentos');
+    setIsCustomCategory(false);
+    setCustomCategoryInput('');
     setFormDescription('');
     setSelectedFile(null);
-    setIsUploadDialogOpen(true);
+    setFormIsFavorite(false);
+    setIsUploadOpen(true);
+  };
+
+  const handleCloseUpload = () => {
+    setIsUploadOpen(false);
+    setSelectedFile(null);
+    if (fileInputRef.current) fileInputRef.current.value = '';
   };
 
   const handleOpenEdit = (file: SharedFile) => {
-    setEditingFile(file);
+    setFileToEdit(file);
     setFormName(file.name);
-    setFormCategory(file.category);
-    setIsCreatingNewCategory(false);
-    setNewCategoryName('');
+    setFormCategory(file.category || 'Documentos');
+    setIsCustomCategory(false);
+    setCustomCategoryInput('');
     setFormDescription(file.description || '');
-    setSelectedFile(null);
-    setIsUploadDialogOpen(true);
+    setFormIsFavorite(file.isFavorite);
   };
 
-  const closeDialog = () => {
-    setIsUploadDialogOpen(false);
-    setEditingFile(null);
-  };
-
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleUploadSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-
-    const finalCategory = isCreatingNewCategory && newCategoryName.trim()
-      ? newCategoryName.trim()
-      : (formCategory || 'Documentos');
-
-    if (editingFile) {
-      updateMutation.mutate({
-        id: editingFile.id,
-        data: {
-          name: formName.trim() || editingFile.originalName,
-          category: finalCategory,
-          description: formDescription.trim() || null,
-        }
-      });
-    } else {
-      if (!selectedFile) {
-        toast.error('Selecione um arquivo para enviar');
-        return;
-      }
-
-      const formData = new FormData();
-      formData.append('file', selectedFile);
-      formData.append('name', formName.trim() || selectedFile.name);
-      formData.append('category', finalCategory);
-      if (formDescription.trim()) formData.append('description', formDescription.trim());
-
-      createMutation.mutate(formData);
+    if (!selectedFile) {
+      toast.error('Selecione um arquivo para enviar.');
+      return;
     }
+
+    const finalCategory = isCustomCategory 
+      ? (customCategoryInput.trim() || 'Documentos')
+      : formCategory;
+
+    const formData = new FormData();
+    formData.append('file', selectedFile);
+    if (formName.trim()) formData.append('name', formName.trim());
+    formData.append('category', finalCategory);
+    if (formDescription.trim()) formData.append('description', formDescription.trim());
+    formData.append('isFavorite', String(formIsFavorite));
+
+    uploadMutation.mutate(formData);
   };
 
-  const handleDownload = (file: SharedFile) => {
-    const downloadName = encodeURIComponent(file.originalName || file.name);
+  const handleEditSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!fileToEdit) return;
+
+    const finalCategory = isCustomCategory 
+      ? (customCategoryInput.trim() || 'Documentos')
+      : formCategory;
+
+    updateMutation.mutate({
+      id: fileToEdit.id,
+      data: {
+        name: formName.trim() || fileToEdit.name,
+        category: finalCategory,
+        description: formDescription.trim() || undefined,
+        isFavorite: formIsFavorite,
+      }
+    });
+  };
+
+  const handleDownload = (fileUrl: string, originalName: string) => {
+    const fullUrl = fileUrl.startsWith('http') ? fileUrl : `http://localhost:3000${fileUrl}`;
     const link = document.createElement('a');
-    link.href = `${file.fileUrl}?download=true&filename=${downloadName}`;
-    link.setAttribute('download', file.originalName || file.name);
+    link.href = fullUrl;
+    link.download = originalName || 'download';
+    link.target = '_blank';
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
-    toast.success(`Iniciando download de ${file.name}...`);
   };
 
-  const fileTypes = [
-    { id: 'ALL', label: 'Todos os Tipos' },
-    { id: 'pdf', label: 'PDFs' },
-    { id: 'script', label: 'Scripts (.ps1, .bat)' },
-    { id: 'diagram', label: 'Diagramas (.vsdx)' },
-    { id: 'image', label: 'Imagens' },
-    { id: 'document', label: 'Documentos' },
-    { id: 'archive', label: 'Compactados' },
-  ];
-
   return (
-    <div className="space-y-8 animate-in fade-in duration-500">
-      {/* Header Banner */}
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-gradient-to-r from-card via-card/80 to-primary/5 p-6 rounded-3xl border border-border shadow-sm">
+    <div className="space-y-6 animate-in fade-in duration-500 max-w-7xl mx-auto">
+      {/* Top Header */}
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
-          <div className="flex items-center gap-2">
-            <div className="w-9 h-9 rounded-xl bg-primary/10 flex items-center justify-center text-primary">
-              <FolderOpen className="w-5 h-5" />
-            </div>
-            <h1 className="text-3xl font-bold tracking-tight text-foreground">Repositório de Arquivos</h1>
-          </div>
-          <p className="text-muted-foreground mt-2 text-sm sm:text-base">
-            Documentos, procedimentos, manuais, scripts operacionais, assets e mídias compartilhadas do departamento de TI.
+          <h1 className="text-3xl font-bold tracking-tight flex items-center gap-2">
+            <FolderOpen className="w-8 h-8 text-primary" />
+            Repositório de Arquivos
+          </h1>
+          <p className="text-muted-foreground mt-1">
+            Armazenamento compartilhado para drivers, diagramas, scripts, ISOs e documentações operacionais.
           </p>
         </div>
-        <Button onClick={handleOpenUpload} className="shrink-0 shadow-md hover:shadow-primary/20">
+        <Button onClick={handleOpenUpload}>
           <Plus className="w-4 h-4 mr-2" />
           Fazer Upload
         </Button>
       </div>
 
       {/* Filter and Search Bar */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-card/50 p-4 rounded-3xl border border-border shadow-sm">
-        <div className="flex items-center gap-2 overflow-x-auto pb-1 md:pb-0 scrollbar-none">
-          <Badge 
-            variant={selectedCategory === 'ALL' && selectedType === 'ALL' ? 'default' : 'outline'}
-            onClick={() => { setSelectedCategory('ALL'); setSelectedType('ALL'); }}
-            className={`px-3.5 py-1.5 text-xs font-medium rounded-full cursor-pointer transition-all shrink-0 ${
-              selectedCategory === 'ALL' && selectedType === 'ALL' ? 'shadow-sm' : 'hover:bg-muted text-muted-foreground'
-            }`}
-          >
-            Todos ({files.length})
-          </Badge>
-          {categories.map((cat) => (
-            <Badge 
-              key={cat.name}
-              variant={selectedCategory === cat.name ? 'default' : 'outline'}
-              onClick={() => { setSelectedCategory(cat.name); }}
-              className={`px-3.5 py-1.5 text-xs font-medium rounded-full cursor-pointer transition-all shrink-0 ${
-                selectedCategory === cat.name ? 'shadow-sm' : 'hover:bg-muted text-muted-foreground'
-              }`}
+      <div className="flex flex-col md:flex-row gap-4 items-stretch md:items-center justify-between">
+        <div className="relative flex-1">
+          <Search className="absolute left-3.5 top-3 h-4 w-4 text-muted-foreground" />
+          <Input 
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Pesquisar por nome do arquivo, extensão ou categoria..."
+            className="pl-10 h-10 bg-card rounded-xl border-border"
+          />
+          {search && (
+            <button 
+              onClick={() => setSearch('')}
+              className="absolute right-3 top-2.5 text-xs text-muted-foreground hover:text-foreground"
             >
-              {cat.name} ({cat.count})
-            </Badge>
-          ))}
+              <X className="w-4 h-4" />
+            </button>
+          )}
         </div>
 
-        <div className="flex items-center gap-2">
-          <Select value={selectedType} onValueChange={setSelectedType}>
-            <SelectTrigger className="w-36 h-9 text-xs rounded-xl bg-muted/40">
-              <SelectValue placeholder="Tipo de arquivo" />
-            </SelectTrigger>
-            <SelectContent>
-              {fileTypes.map(t => (
-                <SelectItem key={t.id} value={t.id} className="text-xs">
-                  {t.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+        {/* Filter Pills */}
+        <div className="flex items-center gap-2 overflow-x-auto pb-1 max-w-full">
+          <Button
+            size="sm"
+            variant={favoriteOnly ? "default" : "outline"}
+            onClick={() => setFavoriteOnly(!favoriteOnly)}
+            className={`rounded-xl text-xs gap-1.5 h-9 shrink-0 ${
+              favoriteOnly 
+                ? "bg-amber-500 hover:bg-amber-600 text-white border-transparent" 
+                : "text-muted-foreground hover:text-amber-500 hover:border-amber-500/50"
+            }`}
+          >
+            <Star className={`w-3.5 h-3.5 ${favoriteOnly ? "fill-white" : ""}`} />
+            Favoritos
+          </Button>
 
-          <div className="relative w-full sm:w-64 shrink-0">
-            <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
-            <Input 
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Buscar arquivos..." 
-              className="pl-9 pr-8 bg-muted/40 h-9 rounded-xl text-sm"
-            />
-            {searchQuery && (
-              <button 
-                onClick={() => setSearchQuery('')}
-                className="absolute right-2.5 top-2.5 text-muted-foreground hover:text-foreground"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            )}
-          </div>
+          <Button
+            size="sm"
+            variant={selectedCategory === 'ALL' && !favoriteOnly ? "default" : "outline"}
+            onClick={() => { setSelectedCategory('ALL'); }}
+            className="rounded-xl text-xs h-9 shrink-0"
+          >
+            Todos
+          </Button>
+
+          {categories.map((c) => (
+            <Button
+              key={c.name}
+              size="sm"
+              variant={selectedCategory === c.name ? "default" : "outline"}
+              onClick={() => {
+                setSelectedCategory(c.name);
+              }}
+              className="rounded-xl text-xs h-9 shrink-0 gap-1.5"
+            >
+              <span>{c.name}</span>
+              <span className="text-[10px] opacity-70 bg-muted/50 px-1.5 py-0.2 rounded-full font-mono">
+                {c.count}
+              </span>
+            </Button>
+          ))}
         </div>
       </div>
 
-      {/* Standardized Grid of Cards */}
+      {/* Grid of Files */}
       {isLoading ? (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-          {[1, 2, 3, 4, 5, 6].map(i => (
-            <Card key={i} className="animate-pulse h-[180px] bg-card/60 rounded-2xl" />
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+          {[...Array(8)].map((_, i) => (
+            <div key={i} className="h-[148px] rounded-2xl bg-card/60 animate-pulse border border-border" />
           ))}
         </div>
       ) : files.length === 0 ? (
-        <div className="text-center py-16 px-4 bg-card/40 rounded-3xl border border-dashed border-border">
-          <FolderOpen className="w-12 h-12 mx-auto text-muted-foreground/40 mb-3" />
-          <h3 className="text-lg font-semibold text-foreground">Nenhum arquivo encontrado</h3>
-          <p className="text-muted-foreground text-sm max-w-md mx-auto mt-1">
-            {searchQuery || selectedCategory !== 'ALL' || selectedType !== 'ALL'
-              ? 'Nenhum resultado corresponde aos filtros selecionados.'
-              : 'Faça upload de manuais, scripts ou documentos para compartilhar com o setor.'}
+        <div className="py-16 text-center bg-card/40 rounded-3xl border border-dashed border-border flex flex-col items-center justify-center p-6">
+          <div className="w-12 h-12 rounded-2xl bg-primary/10 flex items-center justify-center text-primary mb-3">
+            <FolderOpen className="w-6 h-6" />
+          </div>
+          <h3 className="text-base font-semibold text-foreground">Nenhum arquivo encontrado</h3>
+          <p className="text-xs text-muted-foreground mt-1 max-w-sm">
+            {search || selectedCategory !== 'ALL' || favoriteOnly
+              ? "Nenhum arquivo corresponde aos filtros aplicados."
+              : "Envie manuais, scripts, instaladores ou diagramas de rede para o repositório."}
           </p>
-          <Button onClick={handleOpenUpload} className="mt-4">
-            <Plus className="w-4 h-4 mr-2" />
-            Upload de Arquivo
-          </Button>
+          {(search || selectedCategory !== 'ALL' || favoriteOnly) && (
+            <Button 
+              variant="outline" 
+              size="sm"
+              onClick={() => { setSearch(''); setSelectedCategory('ALL'); setFavoriteOnly(false); }}
+              className="mt-4 rounded-xl text-xs"
+            >
+              Limpar filtros
+            </Button>
+          )}
         </div>
       ) : (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-          {files.map((file) => (
-            <Card 
-              key={file.id} 
-              className="group relative rounded-2xl border border-border/70 bg-card hover:border-primary/40 hover:shadow-md transition-all duration-200 p-4 flex flex-col justify-between h-[185px]"
-            >
-              {/* Top Row: Category Tag (Left) & Actions (Right: Edit, Delete) */}
-              <div className="flex items-center justify-between gap-2">
-                <Badge 
-                  variant="outline" 
-                  className="text-[11px] font-medium px-2 py-0.5 rounded-md border-border/70 text-muted-foreground bg-muted/30 truncate max-w-[150px]"
-                >
-                  {file.category}
-                </Badge>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+          {files.map((file) => {
+            const formattedDate = file.createdAt 
+              ? format(parseISO(file.createdAt), "dd/MM/yyyy", { locale: ptBR })
+              : '';
+            const subtitle = `${file.fileSize}${file.description ? ` • ${file.description}` : ''}`;
 
-                <div className="flex items-center gap-1">
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      handleOpenEdit(file);
-                    }}
-                    className="p-1 rounded-md hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"
-                    title="Editar informações"
-                  >
-                    <Edit3 className="w-4 h-4" />
-                  </button>
+            return (
+              <Card 
+                key={file.id}
+                className="group relative rounded-2xl border border-border/70 bg-card hover:border-primary/40 hover:shadow-md transition-all duration-200 p-3.5 flex flex-col justify-between gap-2.5 h-[148px]"
+              >
+                {/* 1. Header: Tag (Left) & Actions (Right) */}
+                <div className="flex items-center justify-between gap-2">
+                  <Badge variant="outline" className="text-[11px] font-medium px-2 py-0.5 rounded-md border-border/70 text-muted-foreground bg-muted/30 truncate max-w-[130px]">
+                    {file.category || 'Documentos'}
+                  </Badge>
+                  
+                  <div className="flex items-center gap-1">
+                    <button
+                      onClick={() => toggleFavoriteMutation.mutate(file.id)}
+                      title={file.isFavorite ? "Remover dos favoritos" : "Favoritar"}
+                      className={`p-1 rounded-md transition-colors ${
+                        file.isFavorite 
+                          ? "text-amber-400 hover:text-amber-500" 
+                          : "text-muted-foreground/60 hover:text-amber-400"
+                      }`}
+                    >
+                      <Star className={`w-4 h-4 ${file.isFavorite ? "fill-amber-400" : ""}`} />
+                    </button>
 
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setFileToDelete(file.id);
-                    }}
-                    className="p-1 rounded-md hover:bg-destructive/10 text-destructive/80 hover:text-destructive transition-colors"
-                    title="Excluir arquivo"
-                  >
-                    <Trash2 className="w-4 h-4" />
-                  </button>
+                    <button
+                      onClick={() => handleOpenEdit(file)}
+                      title="Editar informações"
+                      className="p-1 rounded-md text-muted-foreground hover:text-foreground transition-colors"
+                    >
+                      <Edit3 className="w-4 h-4" />
+                    </button>
+
+                    <button
+                      onClick={() => setFileToDelete(file.id)}
+                      title="Excluir arquivo"
+                      className="p-1 rounded-md text-muted-foreground hover:text-destructive transition-colors"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
                 </div>
-              </div>
 
-              {/* Middle Row: Icon Box (Left) & Title/Size (Right) */}
-              <div className="flex items-center gap-3 my-auto">
-                <div 
-                  onClick={() => handleDownload(file)}
-                  className="w-10 h-10 rounded-xl bg-primary/10 border border-primary/20 flex items-center justify-center shrink-0 cursor-pointer group-hover:scale-105 transition-transform"
-                  title="Baixar arquivo"
-                >
-                  {getFileIcon(file.fileType)}
+                {/* 2. Middle Row: Icon (Left) & Title/Subtitle (Right) */}
+                <div className="flex items-center gap-3">
+                  <div className="w-9 h-9 rounded-xl bg-primary/10 border border-primary/20 flex items-center justify-center text-primary shrink-0">
+                    {getFileIcon(file.fileType)}
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <h3 
+                      onClick={() => handleDownload(file.fileUrl, file.originalName)}
+                      className="font-semibold text-sm text-foreground hover:text-primary transition-colors cursor-pointer truncate leading-tight"
+                      title={file.name}
+                    >
+                      {file.name}
+                    </h3>
+                    <p className="text-xs text-muted-foreground truncate mt-0.5" title={subtitle}>
+                      {subtitle}
+                    </p>
+                  </div>
                 </div>
-                <div className="min-w-0 flex-1">
-                  <h3 
-                    onClick={() => handleDownload(file)}
-                    className="font-semibold text-sm text-foreground hover:text-primary transition-colors truncate cursor-pointer leading-tight" 
-                    title={file.name}
-                  >
-                    {file.name}
-                  </h3>
-                  <p className="text-xs text-muted-foreground truncate mt-0.5 font-mono">
-                    {file.fileSize}
-                    {file.description ? ` • ${file.description}` : ''}
-                  </p>
-                </div>
-              </div>
 
-              {/* Bottom Row: Action Button (Download) */}
-              <div>
+                {/* 3. Bottom Row: Standard Download Button */}
                 <Button
+                  size="sm"
                   variant="outline"
-                  onClick={() => handleDownload(file)}
-                  className="w-full h-9 rounded-xl text-xs font-medium flex items-center justify-center gap-2 border-border/70 hover:border-primary/50 hover:bg-primary/5 hover:text-primary transition-all"
+                  onClick={() => handleDownload(file.fileUrl, file.originalName)}
+                  className="w-full h-8 text-xs font-medium rounded-xl border-border hover:border-primary/40 bg-muted/30 hover:bg-primary/10 hover:text-primary flex items-center justify-center gap-1.5 transition-colors"
                 >
-                  <span>Download</span>
-                  <Download className="w-4 h-4" />
+                  <Download className="w-3.5 h-3.5" />
+                  <span>Download ({file.fileSize})</span>
                 </Button>
-              </div>
-            </Card>
-          ))}
+              </Card>
+            );
+          })}
         </div>
       )}
 
-      {/* Upload / Edit Dialog */}
-      <Dialog open={isUploadDialogOpen} onOpenChange={setIsUploadDialogOpen}>
-        <DialogContent className="max-w-lg">
+      {/* Dialog: Upload File */}
+      <Dialog open={isUploadOpen} onOpenChange={setIsUploadOpen}>
+        <DialogContent className="max-w-md rounded-2xl">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
-              <Sparkles className="w-5 h-5 text-primary" />
-              {editingFile ? 'Editar Informações do Arquivo' : 'Upload de Arquivo'}
+              <UploadCloud className="w-5 h-5 text-primary" />
+              Upload de Arquivo
             </DialogTitle>
           </DialogHeader>
 
-          <form onSubmit={handleSubmit} className="space-y-4 py-2">
-            {!editingFile && (
-              <div className="space-y-1.5">
-                <Label>Selecionar Arquivo *</Label>
-                <input 
-                  type="file" 
-                  ref={fileInputRef} 
-                  onChange={(e) => {
-                    const f = e.target.files?.[0] || null;
-                    setSelectedFile(f);
-                    if (f && !formName) {
-                      setFormName(f.name);
-                    }
-                  }} 
-                  className="hidden" 
-                />
+          <form onSubmit={handleUploadSubmit} className="space-y-4 py-2">
+            <div>
+              <input
+                type="file"
+                ref={fileInputRef}
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  if (file) {
+                    setSelectedFile(file);
+                    if (!formName) setFormName(file.name);
+                  }
+                }}
+                className="hidden"
+                id="file-upload-input"
+              />
+              <label
+                htmlFor="file-upload-input"
+                className="flex flex-col items-center justify-center border-2 border-dashed border-border hover:border-primary/50 bg-muted/20 hover:bg-muted/40 p-6 rounded-2xl cursor-pointer transition-colors text-center"
+              >
+                <UploadCloud className="w-8 h-8 text-primary mb-2" />
+                <span className="text-sm font-semibold text-foreground">
+                  {selectedFile ? selectedFile.name : "Clique para selecionar o arquivo"}
+                </span>
+                <span className="text-xs text-muted-foreground mt-1">
+                  {selectedFile 
+                    ? `${(selectedFile.size / (1024 * 1024)).toFixed(2)} MB` 
+                    : "Suporta PDF, Scripts, Imagens, ZIPs, ISOs, Diagramas..."}
+                </span>
+              </label>
+            </div>
 
-                <Button 
-                  type="button" 
-                  variant="outline" 
-                  onClick={() => fileInputRef.current?.click()}
-                  className="w-full border-dashed h-20 flex flex-col items-center justify-center gap-1.5 hover:bg-muted/50 text-xs"
-                >
-                  <UploadCloud className="w-6 h-6 text-primary" />
-                  <span className="font-semibold">{selectedFile ? selectedFile.name : 'Clique para procurar arquivo no computador'}</span>
-                  <span className="text-[10px] text-muted-foreground">PDF, Word, Excel, Scripts (.ps1, .bat), Diagramas, Imagens, etc.</span>
-                </Button>
-              </div>
-            )}
-
-            <div className="space-y-1.5">
-              <Label htmlFor="file-name">Nome de Exibição</Label>
-              <Input 
-                id="file-name"
+            <div>
+              <Label htmlFor="upload-name" className="text-xs font-semibold">
+                Nome de Exibição (Opcional)
+              </Label>
+              <Input
+                id="upload-name"
                 value={formName}
                 onChange={(e) => setFormName(e.target.value)}
-                placeholder="Ex: Manual de Telefonia Grandstream 2026"
+                placeholder="Ex: Manual de Configuração Mikrotik"
+                className="mt-1 rounded-xl"
               />
             </div>
 
-            <div className="space-y-1.5">
+            <div>
               <div className="flex items-center justify-between">
-                <Label>Categoria *</Label>
-                <Button 
-                  type="button" 
-                  variant="ghost" 
-                  size="sm" 
-                  onClick={() => setIsCreatingNewCategory(!isCreatingNewCategory)}
-                  className="h-6 text-xs text-primary p-0"
+                <Label className="text-xs font-semibold">Categoria</Label>
+                <button
+                  type="button"
+                  onClick={() => setIsCustomCategory(!isCustomCategory)}
+                  className="text-xs text-primary hover:underline font-medium"
                 >
-                  {isCreatingNewCategory ? 'Escolher existente' : '+ Nova categoria'}
-                </Button>
+                  {isCustomCategory ? "Selecionar existente" : "+ Criar nova categoria"}
+                </button>
               </div>
 
-              {isCreatingNewCategory ? (
-                <Input 
-                  value={newCategoryName}
-                  onChange={(e) => setNewCategoryName(e.target.value)}
-                  placeholder="Nome da categoria..."
+              {isCustomCategory ? (
+                <Input
+                  value={customCategoryInput}
+                  onChange={(e) => setCustomCategoryInput(e.target.value)}
+                  placeholder="Nome da nova categoria"
+                  className="mt-1.5 rounded-xl"
                   autoFocus
                 />
               ) : (
                 <Select value={formCategory} onValueChange={setFormCategory}>
-                  <SelectTrigger>
-                    <SelectValue placeholder="Selecione a categoria" />
+                  <SelectTrigger className="mt-1.5 rounded-xl">
+                    <SelectValue placeholder="Selecione uma categoria" />
                   </SelectTrigger>
                   <SelectContent>
-                    {categories.length > 0 ? (
-                      categories.map(cat => (
-                        <SelectItem key={cat.name} value={cat.name}>
-                          {cat.name}
-                        </SelectItem>
-                      ))
-                    ) : (
-                      <>
-                        <SelectItem value="Documentos">Documentos</SelectItem>
-                        <SelectItem value="Manuais">Manuais</SelectItem>
-                        <SelectItem value="Scripts & Automação">Scripts & Automação</SelectItem>
-                        <SelectItem value="Documentação">Documentação</SelectItem>
-                        <SelectItem value="Assets & Mídia">Assets & Mídia</SelectItem>
-                      </>
-                    )}
+                    <SelectItem value="Documentos">Documentos</SelectItem>
+                    <SelectItem value="Diagramas de Rede">Diagramas de Rede</SelectItem>
+                    <SelectItem value="Scripts & Automação">Scripts & Automação</SelectItem>
+                    <SelectItem value="Instaladores & Drivers">Instaladores & Drivers</SelectItem>
+                    <SelectItem value="Imagens & ISOs">Imagens & ISOs</SelectItem>
+                    <SelectItem value="Políticas de TI">Políticas de TI</SelectItem>
+                    {categories
+                      .filter(c => !["Documentos", "Diagramas de Rede", "Scripts & Automação", "Instaladores & Drivers", "Imagens & ISOs", "Políticas de TI"].includes(c.name))
+                      .map((c) => (
+                        <SelectItem key={c.name} value={c.name}>{c.name}</SelectItem>
+                      ))}
                   </SelectContent>
                 </Select>
               )}
             </div>
 
-            <div className="space-y-1.5">
-              <Label htmlFor="file-desc">Descrição / Observações (Opcional)</Label>
-              <Textarea 
-                id="file-desc"
+            <div>
+              <Label htmlFor="upload-desc" className="text-xs font-semibold">
+                Descrição ou Instruções
+              </Label>
+              <Textarea
+                id="upload-desc"
                 value={formDescription}
                 onChange={(e) => setFormDescription(e.target.value)}
-                placeholder="Para que serve este documento, versão ou detalhes importantes..."
-                className="h-20 text-sm"
+                placeholder="Finalidade deste arquivo e informações adicionais..."
+                rows={2}
+                className="mt-1 rounded-xl text-sm resize-none"
               />
             </div>
 
-            <DialogFooter className="pt-3">
-              <Button type="button" variant="outline" onClick={closeDialog}>
+            <div className="flex items-center gap-2 pt-1">
+              <input
+                type="checkbox"
+                id="upload-fav"
+                checked={formIsFavorite}
+                onChange={(e) => setFormIsFavorite(e.target.checked)}
+                className="rounded text-primary focus:ring-primary h-4 w-4"
+              />
+              <Label htmlFor="upload-fav" className="text-xs cursor-pointer font-medium">
+                Fixar este arquivo nos Favoritos ⭐
+              </Label>
+            </div>
+
+            <DialogFooter className="pt-3 gap-2">
+              <Button type="button" variant="outline" onClick={handleCloseUpload} className="rounded-xl">
                 Cancelar
               </Button>
-              <Button type="submit" disabled={createMutation.isPending || updateMutation.isPending}>
-                {createMutation.isPending || updateMutation.isPending ? 'Salvando...' : (editingFile ? 'Salvar Alterações' : 'Enviar Arquivo')}
+              <Button 
+                type="submit" 
+                disabled={uploadMutation.isPending || !selectedFile}
+                className="rounded-xl"
+              >
+                {uploadMutation.isPending ? "Enviando..." : "Enviar Arquivo"}
               </Button>
             </DialogFooter>
           </form>
         </DialogContent>
       </Dialog>
 
-      {/* Delete Confirm Dialog */}
-      <ConfirmDialog 
+      {/* Dialog: Edit File metadata */}
+      <Dialog open={!!fileToEdit} onOpenChange={(open) => !open && setFileToEdit(null)}>
+        <DialogContent className="max-w-md rounded-2xl">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Edit3 className="w-5 h-5 text-primary" />
+              Editar Arquivo
+            </DialogTitle>
+          </DialogHeader>
+
+          <form onSubmit={handleEditSubmit} className="space-y-4 py-2">
+            <div>
+              <Label htmlFor="edit-name" className="text-xs font-semibold">
+                Nome de Exibição
+              </Label>
+              <Input
+                id="edit-name"
+                value={formName}
+                onChange={(e) => setFormName(e.target.value)}
+                className="mt-1 rounded-xl"
+                required
+              />
+            </div>
+
+            <div>
+              <div className="flex items-center justify-between">
+                <Label className="text-xs font-semibold">Categoria</Label>
+                <button
+                  type="button"
+                  onClick={() => setIsCustomCategory(!isCustomCategory)}
+                  className="text-xs text-primary hover:underline font-medium"
+                >
+                  {isCustomCategory ? "Selecionar existente" : "+ Criar nova categoria"}
+                </button>
+              </div>
+
+              {isCustomCategory ? (
+                <Input
+                  value={customCategoryInput}
+                  onChange={(e) => setCustomCategoryInput(e.target.value)}
+                  placeholder="Nome da nova categoria"
+                  className="mt-1.5 rounded-xl"
+                  autoFocus
+                />
+              ) : (
+                <Select value={formCategory} onValueChange={setFormCategory}>
+                  <SelectTrigger className="mt-1.5 rounded-xl">
+                    <SelectValue placeholder="Selecione uma categoria" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="Documentos">Documentos</SelectItem>
+                    <SelectItem value="Diagramas de Rede">Diagramas de Rede</SelectItem>
+                    <SelectItem value="Scripts & Automação">Scripts & Automação</SelectItem>
+                    <SelectItem value="Instaladores & Drivers">Instaladores & Drivers</SelectItem>
+                    <SelectItem value="Imagens & ISOs">Imagens & ISOs</SelectItem>
+                    <SelectItem value="Políticas de TI">Políticas de TI</SelectItem>
+                    {categories
+                      .filter(c => !["Documentos", "Diagramas de Rede", "Scripts & Automação", "Instaladores & Drivers", "Imagens & ISOs", "Políticas de TI"].includes(c.name))
+                      .map((c) => (
+                        <SelectItem key={c.name} value={c.name}>{c.name}</SelectItem>
+                      ))}
+                  </SelectContent>
+                </Select>
+              )}
+            </div>
+
+            <div>
+              <Label htmlFor="edit-desc" className="text-xs font-semibold">
+                Descrição ou Instruções
+              </Label>
+              <Textarea
+                id="edit-desc"
+                value={formDescription}
+                onChange={(e) => setFormDescription(e.target.value)}
+                placeholder="Finalidade deste arquivo..."
+                rows={2}
+                className="mt-1 rounded-xl text-sm resize-none"
+              />
+            </div>
+
+            <div className="flex items-center gap-2 pt-1">
+              <input
+                type="checkbox"
+                id="edit-fav"
+                checked={formIsFavorite}
+                onChange={(e) => setFormIsFavorite(e.target.checked)}
+                className="rounded text-primary focus:ring-primary h-4 w-4"
+              />
+              <Label htmlFor="edit-fav" className="text-xs cursor-pointer font-medium">
+                Fixar este arquivo nos Favoritos ⭐
+              </Label>
+            </div>
+
+            <DialogFooter className="pt-3 gap-2">
+              <Button type="button" variant="outline" onClick={() => setFileToEdit(null)} className="rounded-xl">
+                Cancelar
+              </Button>
+              <Button 
+                type="submit" 
+                disabled={updateMutation.isPending}
+                className="rounded-xl"
+              >
+                {updateMutation.isPending ? "Salvando..." : "Salvar Alterações"}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Confirm Delete */}
+      <ConfirmDialog
         open={!!fileToDelete}
         onOpenChange={(open) => !open && setFileToDelete(null)}
-        onConfirm={() => {
-          if (fileToDelete) {
-            deleteMutation.mutate(fileToDelete);
-          }
-        }}
+        onConfirm={() => fileToDelete && deleteMutation.mutate(fileToDelete)}
         title="Excluir Arquivo"
-        description="Tem certeza que deseja excluir permanentemente este arquivo do repositório compartilhado?"
-        confirmText="Sim, Excluir"
-        cancelText="Cancelar"
-        variant="destructive"
+        description="Tem certeza que deseja excluir este arquivo do repositório? Ele será removido permanentemente do disco."
       />
     </div>
   );

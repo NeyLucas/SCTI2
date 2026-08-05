@@ -309,21 +309,19 @@ export function Knowledge() {
   };
 
   return (
-    <div className="space-y-8 animate-in fade-in duration-500">
-      {/* Top Banner & Header */}
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-gradient-to-r from-card via-card/80 to-primary/5 p-6 rounded-3xl border border-border shadow-sm">
+    <div className="space-y-6 animate-in fade-in duration-500 max-w-7xl mx-auto">
+      {/* Top Header */}
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
-          <div className="flex items-center gap-2">
-            <div className="w-9 h-9 rounded-xl bg-primary/10 flex items-center justify-center text-primary">
-              <BookOpen className="w-5 h-5" />
-            </div>
-            <h1 className="text-3xl font-bold tracking-tight text-foreground">Base de Conhecimento</h1>
-          </div>
-          <p className="text-muted-foreground mt-2 text-sm sm:text-base">
+          <h1 className="text-3xl font-bold tracking-tight flex items-center gap-2">
+            <BookOpen className="w-8 h-8 text-primary" />
+            Base de Conhecimento
+          </h1>
+          <p className="text-muted-foreground mt-1">
             Documentação técnica, manuais de sistemas, procedimentos operacionais padrão (SOP) e soluções.
           </p>
         </div>
-        <Button onClick={handleOpenCreate} className="shrink-0 shadow-md hover:shadow-primary/20">
+        <Button onClick={handleOpenCreate}>
           <Plus className="w-4 h-4 mr-2" />
           Novo Artigo
         </Button>
