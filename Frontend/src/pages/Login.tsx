@@ -192,7 +192,7 @@ export function Login() {
           </div>
           
           <div className="p-8">
-            <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
+            <form onSubmit={handleSubmit(onSubmit)} className="space-y-6" autoComplete="off">
               <div className="space-y-2">
                 <Label htmlFor="email">E-mail corporativo</Label>
                 <div className="relative">
@@ -200,7 +200,7 @@ export function Login() {
                   <Input 
                     id="email" 
                     type="email" 
-                    autoComplete="username"
+                    autoComplete="off"
                     placeholder="nome@serrana.com.br" 
                     className="pl-10 bg-white dark:bg-slate-900 border-border"
                     {...register("email")}
