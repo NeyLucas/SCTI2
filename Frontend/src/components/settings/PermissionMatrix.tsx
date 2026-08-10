@@ -144,7 +144,7 @@ export function PermissionMatrix() {
             <TabsTrigger 
               key={role.id} 
               value={role.id}
-              className="w-full justify-start text-left px-4 py-3 data-[state=active]:bg-white data-[state=active]:shadow-sm border border-transparent data-[state=active]:border-border"
+              className="w-full justify-start text-left px-4 py-3 transition-all duration-200 rounded-md hover:bg-slate-200/50 dark:hover:bg-slate-800/50 text-muted-foreground hover:text-foreground data-[state=active]:text-foreground data-[state=active]:bg-white dark:data-[state=active]:bg-slate-950 data-[state=active]:shadow-sm border border-transparent data-[state=active]:border-border"
             >
               {role.label}
             </TabsTrigger>
