@@ -44,10 +44,11 @@ Este documento serve como nosso mapa principal do projeto. Trabalhamos iterativa
 - [x] Modelar e integrar Repositório de Arquivos com filtros por tipo, tamanho e downloads reais (`Files.tsx`).
 
 ### Fase 7: Painel Administrativo, Gestão de Acessos e Parametrizações Globais (Fase Atual)
-- [ ] **Gestão Completa de Usuários e Equipe (`Users.tsx`):** CRUD real integrado à API, modais de cadastro/edição com Zod, redefinição de senha, alternância de status ativo/inativo e trava contra exclusão do último admin.
-- [ ] **Controle de Acesso Granular e RBAC Dinâmico:** Matriz visual de permissões por papel (`ADMIN`, `SUPERVISOR`, `ASSISTENTE`, `AUXILIAR`, `ESTAGIARIO`, `APRENDIZ`), middleware de autorização no Backend e hooks de permissão no Frontend.
-- [ ] **Central de Cadastros Base / Tabelas Auxiliares:** Gestão administrativa completa de Filiais (`Branch`), Categorias de Inventário, Categorias de Senhas, Tipos de IP, Categorias de Conhecimento, Links, Ferramentas e Arquivos.
-- [ ] **Parametrizações Gerais do Sistema (`Settings.tsx`):** Painel modular para Dados da Empresa, Políticas de Sessão/Segurança, Regras de Comunicação (validade de Avisos/Recados), Alertas de Estoque Mínimo, Limites de Upload e Diagnóstico do Sistema.
+- [ ] **Gestão Completa de Usuários e Equipe (`Users.tsx`):** CRUD real integrado à API, modais de cadastro/edição. Inclusão da flag `isAdmin` isolada do cargo. Política de Senha Provisória e tela de "Primeiro Acesso".
+- [ ] **Controle de Acesso Granular e RBAC Dinâmico:** Matriz visual de permissões por papel, middleware de autorização no Backend e hooks de permissão no Frontend.
+- [ ] **Central de Cadastros Híbrida / Tabelas Auxiliares:** Gestão administrativa completa de Filiais (`Branch`), Categorias de Inventário, Categorias de Senhas, Tipos de IP, etc., mantendo a capacidade de criação inline nos modais originais.
+- [ ] **Parametrizações Globais do Sistema (`Settings.tsx`):** Painel modular para Dados da Empresa (Nome, Logo, Favicon dinâmicos), Políticas de Sessão (Lembrar Acesso, Senha Padrão), Regras de Comunicação, Alertas de Estoque e Limites de Upload.
+- [ ] **Estratégia Global de Cache:** Implementação de `@tanstack/react-query` no Frontend e `node-cache` no Backend para otimizar chamadas e zerar o congestionamento do banco PostgreSQL.
 
 ### Fase 8: Polimento, Segurança e Validação Final
 - [ ] Revisão de segurança de rotas, headers e CORS.
