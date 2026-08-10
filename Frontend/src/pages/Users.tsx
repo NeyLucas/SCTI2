@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Plus, Edit, Trash, Search, MoreHorizontal, UserCheck, UserX, KeyRound, ShieldAlert } from "lucide-react";
+import { Plus, Edit, Trash, Search, MoreHorizontal, UserCheck, UserX, KeyRound, ShieldAlert, Filter } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import { toast } from "sonner";
@@ -18,6 +19,9 @@ export function Users() {
   const queryClient = useQueryClient();
   const { user: currentUser } = useAuth();
   const [searchTerm, setSearchTerm] = useState("");
+  const [filterRole, setFilterRole] = useState("ALL");
+  const [filterStatus, setFilterStatus] = useState("ALL");
+  const [filterAdmin, setFilterAdmin] = useState("ALL");
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [selectedUser, setSelectedUser] = useState<any>(null);
@@ -73,10 +77,18 @@ export function Users() {
     setIsModalOpen(true);
   };
 
-  const filteredUsers = (usersData || []).filter((user: any) => 
-    user.name.toLowerCase().includes(searchTerm.toLowerCase()) || 
-    user.email.toLowerCase().includes(searchTerm.toLowerCase())
-  );
+  const filteredUsers = (usersData || []).filter((user: any) => {
+    const matchesSearch = user.name.toLowerCase().includes(searchTerm.toLowerCase()) || 
+                          user.email.toLowerCase().includes(searchTerm.toLowerCase());
+    
+    const matchesRole = filterRole === "ALL" || user.role === filterRole;
+    const matchesStatus = filterStatus === "ALL" || user.status === filterStatus;
+    const matchesAdmin = filterAdmin === "ALL" || 
+                        (filterAdmin === "ADMIN" && user.isAdmin) || 
+                        (filterAdmin === "DEFAULT" && !user.isAdmin);
+
+    return matchesSearch && matchesRole && matchesStatus && matchesAdmin;
+  });
 
   return (
     <div className="space-y-8 animate-in fade-in duration-500">
@@ -93,16 +105,61 @@ export function Users() {
 
       <Card>
         <CardHeader className="pb-4">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <CardTitle>Equipe ({filteredUsers.length})</CardTitle>
-            <div className="relative w-full sm:w-64">
-              <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-              <Input 
-                placeholder="Buscar usuário..." 
-                className="pl-9 w-full bg-white dark:bg-slate-900 border-border" 
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-              />
+          <div className="flex flex-col gap-4">
+            <div className="flex items-center justify-between">
+              <CardTitle>Equipe ({filteredUsers.length})</CardTitle>
+            </div>
+            
+            <div className="flex flex-col sm:flex-row gap-3">
+              <div className="relative flex-1">
+                <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+                <Input 
+                  placeholder="Buscar usuário..." 
+                  className="pl-9 w-full bg-white dark:bg-slate-900 border-border" 
+                  value={searchTerm}
+                  onChange={(e) => setSearchTerm(e.target.value)}
+                />
+              </div>
+
+              <div className="flex flex-wrap sm:flex-nowrap gap-2">
+                <Select value={filterRole} onValueChange={setFilterRole}>
+                  <SelectTrigger className="w-[140px] bg-white dark:bg-slate-900">
+                    <Filter className="w-3 h-3 mr-2 text-muted-foreground" />
+                    <SelectValue placeholder="Papel" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="ALL">Todos os Papéis</SelectItem>
+                    <SelectItem value="ADMIN">Administrador</SelectItem>
+                    <SelectItem value="SUPERVISOR">Supervisor</SelectItem>
+                    <SelectItem value="ASSISTENTE">Assistente</SelectItem>
+                    <SelectItem value="AUXILIAR">Auxiliar</SelectItem>
+                    <SelectItem value="ESTAGIARIO">Estagiário</SelectItem>
+                    <SelectItem value="APRENDIZ">Aprendiz</SelectItem>
+                  </SelectContent>
+                </Select>
+
+                <Select value={filterAdmin} onValueChange={setFilterAdmin}>
+                  <SelectTrigger className="w-[140px] bg-white dark:bg-slate-900">
+                    <SelectValue placeholder="Privilégios" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="ALL">Qualquer Privilégio</SelectItem>
+                    <SelectItem value="ADMIN">Admin Global</SelectItem>
+                    <SelectItem value="DEFAULT">Padrão</SelectItem>
+                  </SelectContent>
+                </Select>
+
+                <Select value={filterStatus} onValueChange={setFilterStatus}>
+                  <SelectTrigger className="w-[120px] bg-white dark:bg-slate-900">
+                    <SelectValue placeholder="Status" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="ALL">Qualquer Status</SelectItem>
+                    <SelectItem value="ACTIVE">Ativos</SelectItem>
+                    <SelectItem value="INACTIVE">Inativos</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
             </div>
           </div>
         </CardHeader>
@@ -110,11 +167,11 @@ export function Users() {
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Usuário</TableHead>
-                <TableHead>Papel</TableHead>
-                <TableHead>Privilégios</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead className="text-right">Ações</TableHead>
+                <TableHead className="w-full">Usuário</TableHead>
+                <TableHead className="w-[1%] whitespace-nowrap">Papel</TableHead>
+                <TableHead className="w-[1%] whitespace-nowrap">Privilégios</TableHead>
+                <TableHead className="w-[1%] whitespace-nowrap">Status</TableHead>
+                <TableHead className="w-[1%] whitespace-nowrap text-right">Ações</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -145,10 +202,10 @@ export function Users() {
                         </div>
                       </div>
                     </TableCell>
-                    <TableCell>
+                    <TableCell className="w-[1%] whitespace-nowrap">
                       <Badge variant="outline" className="bg-background">{user.role}</Badge>
                     </TableCell>
-                    <TableCell>
+                    <TableCell className="w-[1%] whitespace-nowrap">
                       {user.isAdmin ? (
                         <Badge variant="destructive" className="bg-destructive/10 text-destructive border-transparent text-[10px] gap-1 hover:bg-destructive/20">
                           <ShieldAlert className="w-3 h-3" /> Admin Global
@@ -157,7 +214,7 @@ export function Users() {
                         <span className="text-muted-foreground text-xs italic">Padrão</span>
                       )}
                     </TableCell>
-                    <TableCell>
+                    <TableCell className="w-[1%] whitespace-nowrap">
                       {user.status === 'ACTIVE' ? (
                         <Badge variant="success" className="text-[10px] uppercase gap-1 bg-success/20 text-success hover:bg-success/30 border-transparent">
                           <UserCheck className="w-3 h-3" /> Ativo
@@ -168,7 +225,7 @@ export function Users() {
                         </Badge>
                       )}
                     </TableCell>
-                    <TableCell className="text-right">
+                    <TableCell className="text-right w-[1%] whitespace-nowrap">
                       <DropdownMenu>
                         <DropdownMenuTrigger asChild>
                           <Button variant="ghost" size="icon">
