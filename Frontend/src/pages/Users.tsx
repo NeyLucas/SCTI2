@@ -124,7 +124,6 @@ export function Users() {
               <div className="flex flex-wrap sm:flex-nowrap gap-2">
                 <Select value={filterRole} onValueChange={setFilterRole}>
                   <SelectTrigger className="w-[160px] bg-white dark:bg-slate-900">
-                    <Filter className="w-3 h-3 mr-2 text-muted-foreground" />
                     <SelectValue placeholder="Papel" />
                   </SelectTrigger>
                   <SelectContent>
