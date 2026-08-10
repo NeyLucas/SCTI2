@@ -20,6 +20,10 @@ api.interceptors.response.use(
   (response) => response,
   (error) => {
     if (error.response?.status === 401) {
+      // Não redirecionar/recarregar se o erro 401 vier de uma tentativa de login
+      if (error.config?.url?.includes('/auth/login')) {
+        return Promise.reject(error);
+      }
       // Token expirado ou inválido
       useAuth.getState().logout();
       window.location.href = '/login';
