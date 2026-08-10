@@ -139,8 +139,10 @@ export function Login() {
       
       navigate("/");
     } catch (error: any) {
-      if (error.response?.status === 401) {
-        toast.error("Credenciais inválidas");
+      if (error.response?.data?.error) {
+        toast.error(error.response.data.error);
+      } else if (error.response?.status === 401 || error.response?.status === 403) {
+        toast.error("Credenciais inválidas ou acesso negado");
       } else {
         toast.error("Erro de conexão com o servidor");
       }

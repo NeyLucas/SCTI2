@@ -29,7 +29,7 @@ export const login = async (req: Request, res: Response) => {
   });
 
   if (!user) {
-    return res.status(401).json({ error: 'Credenciais inválidas' });
+    return res.status(401).json({ error: 'Usuário não cadastrado' });
   }
 
   if (user.status === 'INACTIVE') {
@@ -38,7 +38,7 @@ export const login = async (req: Request, res: Response) => {
 
   const validPassword = await bcrypt.compare(password, user.password);
   if (!validPassword) {
-    return res.status(401).json({ error: 'Credenciais inválidas' });
+    return res.status(401).json({ error: 'Senha incorreta' });
   }
 
   const token = signToken(user.id, user.role);
