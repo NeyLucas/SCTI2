@@ -97,6 +97,7 @@ export function Login() {
   const [showPassword, setShowPassword] = useState(false);
   const [showNewPassword, setShowNewPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  const [shake, setShake] = useState(false);
   const navigate = useNavigate();
   const { login } = useAuth();
   const { theme, setTheme } = useTheme();
@@ -104,7 +105,7 @@ export function Login() {
   const [pendingAuth, setPendingAuth] = useState<PendingAuth>(null);
   const [rememberMe, setRememberMe] = useState(true);
   
-  const { register, handleSubmit, formState: { errors } } = useForm<LoginForm>({
+  const { register, handleSubmit, setError, formState: { errors } } = useForm<LoginForm>({
     resolver: zodResolver(loginSchema),
   });
 
@@ -139,10 +140,17 @@ export function Login() {
       
       navigate("/");
     } catch (error: any) {
-      if (error.response?.data?.error) {
-        toast.error(error.response.data.error);
+      setShake(true);
+      setTimeout(() => setShake(false), 500);
+
+      const errorMessage = error.response?.data?.error;
+
+      if (errorMessage === 'Usuário não cadastrado' || errorMessage === 'Conta inativa. Contate o administrador.') {
+        setError("email", { type: "server", message: errorMessage });
+      } else if (errorMessage === 'Senha incorreta') {
+        setError("password", { type: "server", message: errorMessage });
       } else if (error.response?.status === 401 || error.response?.status === 403) {
-        toast.error("Credenciais inválidas ou acesso negado");
+        setError("password", { type: "server", message: "Credenciais inválidas ou acesso negado" });
       } else {
         toast.error("Erro de conexão com o servidor");
       }
@@ -245,7 +253,11 @@ export function Login() {
         </Button>
       </div>
 
-      <div className="w-full max-w-md relative z-10 animate-in fade-in-50 slide-in-from-bottom-4 duration-500">
+      <motion.div 
+        animate={shake ? { x: [-10, 10, -10, 10, 0] } : {}}
+        transition={{ duration: 0.4 }}
+        className="w-full max-w-md relative z-10 animate-in fade-in-50 slide-in-from-bottom-4 duration-500"
+      >
         <div className="bg-white dark:bg-card rounded-3xl shadow-2xl overflow-hidden border border-border/80">
           <div className="p-8 text-center border-b border-border/50">
             <div className="w-16 h-16 bg-primary/20 rounded-xl flex items-center justify-center mx-auto mb-4 shadow-lg shadow-primary/20">
@@ -269,11 +281,11 @@ export function Login() {
                     type="email" 
                     autoComplete="off"
                     placeholder="nome@serrana.com.br" 
-                    className="pl-10 bg-white dark:bg-slate-900 border-border"
+                    className={`pl-10 bg-white dark:bg-slate-900 ${errors.email ? 'border-destructive focus-visible:ring-destructive' : 'border-border'}`}
                     {...register("email")}
                   />
                 </div>
-                {errors.email && <p className="text-xs text-destructive">{errors.email.message}</p>}
+                {errors.email && <p className="text-xs text-destructive font-medium mt-1">{errors.email.message}</p>}
               </div>
               
               <div className="space-y-2">
@@ -285,7 +297,7 @@ export function Login() {
                     type={showPassword ? "text" : "password"} 
                     autoComplete="current-password"
                     placeholder="••••••••" 
-                    className="pl-10 pr-10 bg-white dark:bg-slate-900 border-border"
+                    className={`pl-10 pr-10 bg-white dark:bg-slate-900 ${errors.password ? 'border-destructive focus-visible:ring-destructive' : 'border-border'}`}
                     {...register("password")}
                   />
                   <button
@@ -301,7 +313,7 @@ export function Login() {
                     )}
                   </button>
                 </div>
-                {errors.password && <p className="text-xs text-destructive">{errors.password.message}</p>}
+                {errors.password && <p className="text-xs text-destructive font-medium mt-1">{errors.password.message}</p>}
               </div>
 
               <div className="flex items-center space-x-2">
@@ -407,7 +419,7 @@ export function Login() {
             )}
           </div>
         </div>
-      </div>
+      </motion.div>
     </div>
   );
 }
