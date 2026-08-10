@@ -4,7 +4,7 @@ import { useAuth } from "@/store/useAuth";
 
 export type ResourceAction = "view" | "create" | "edit" | "delete";
 
-export function usePermissions(resource: string) {
+export function useAllPermissions() {
   const { user } = useAuth();
 
   const { data: rbacMatrix, isLoading } = useQuery({
@@ -21,39 +21,32 @@ export function usePermissions(resource: string) {
       }
       return null;
     },
-    staleTime: Infinity, // Mantém no cache infinitamente até que a configuração seja alterada
+    staleTime: Infinity,
   });
 
-  // Administrador Global tem acesso imediato e total a tudo.
-  if (user?.isAdmin) {
-    return {
-      canView: true,
-      canCreate: true,
-      canEdit: true,
-      canDelete: true,
-      isLoading: false
-    };
-  }
+  const checkPermission = (resource: string, action: ResourceAction): boolean => {
+    if (user?.isAdmin) return true;
+    if (isLoading || !rbacMatrix || !user?.role) return false;
 
-  // Se estiver carregando ou não houver matriz, bloquear acesso preventivamente.
-  if (isLoading || !rbacMatrix || !user?.role) {
-    return {
-      canView: false,
-      canCreate: false,
-      canEdit: false,
-      canDelete: false,
-      isLoading: true
-    };
-  }
-
-  const rolePermissions = rbacMatrix[user.role] || {};
-  const resourcePermissions = rolePermissions[resource] || [];
+    const rolePermissions = rbacMatrix[user.role] || {};
+    const resourcePermissions = rolePermissions[resource] || [];
+    return resourcePermissions.includes(action);
+  };
 
   return {
-    canView: resourcePermissions.includes("view"),
-    canCreate: resourcePermissions.includes("create"),
-    canEdit: resourcePermissions.includes("edit"),
-    canDelete: resourcePermissions.includes("delete"),
-    isLoading: false
+    checkPermission,
+    isLoading
+  };
+}
+
+export function usePermissions(resource: string) {
+  const { checkPermission, isLoading } = useAllPermissions();
+
+  return {
+    canView: checkPermission(resource, "view"),
+    canCreate: checkPermission(resource, "create"),
+    canEdit: checkPermission(resource, "edit"),
+    canDelete: checkPermission(resource, "delete"),
+    isLoading
   };
 }

@@ -14,6 +14,7 @@ import { toast } from "sonner";
 import { UserModal } from "@/components/users/UserModal";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { useAuth } from "@/store/useAuth";
+import { usePermissions } from "@/hooks/usePermissions";
 
 export function Users() {
   const queryClient = useQueryClient();
@@ -29,13 +30,15 @@ export function Users() {
   const [userToDelete, setUserToDelete] = useState<any>(null);
   const [userToReset, setUserToReset] = useState<any>(null);
 
-  const { data: usersData, isLoading } = useQuery({
+  const { data: usersData, isLoading: usersLoading } = useQuery({
     queryKey: ['users'],
     queryFn: async () => {
       const response = await api.get('/users');
       return response.data.users;
     }
   });
+
+  const { canCreate, canEdit, canDelete } = usePermissions("users");
 
   const deleteMutation = useMutation({
     mutationFn: async (id: string) => {
@@ -97,10 +100,11 @@ export function Users() {
           <h1 className="text-3xl font-bold tracking-tight text-foreground">Usuários do Sistema</h1>
           <p className="text-muted-foreground mt-2">Gerencie os acessos, cargos e permissões da equipe.</p>
         </div>
-        <Button className="shrink-0" onClick={handleCreate}>
-          <Plus className="w-4 h-4 mr-2" />
-          Novo Usuário
-        </Button>
+        {canCreate && (
+          <Button className="shrink-0" onClick={handleCreate}>
+            <Plus className="w-4 h-4 mr-2" /> Novo Usuário
+          </Button>
+        )}
       </div>
 
       <Card>
@@ -225,29 +229,40 @@ export function Users() {
                       )}
                     </TableCell>
                     <TableCell className="text-right">
-                      <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                          <Button variant="ghost" size="icon">
-                            <MoreHorizontal className="w-4 h-4" />
-                          </Button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end">
-                          <DropdownMenuItem className="cursor-pointer" onClick={() => handleEdit(user)}>
-                            <Edit className="w-4 h-4 mr-2" /> Editar
-                          </DropdownMenuItem>
-                          <DropdownMenuItem className="cursor-pointer text-amber-500 focus:bg-amber-500/10 focus:text-amber-500" onClick={() => setUserToReset(user)}>
-                            <KeyRound className="w-4 h-4 mr-2" /> Redefinir Senha
-                          </DropdownMenuItem>
-                          <DropdownMenuSeparator />
-                          <DropdownMenuItem 
-                            className="cursor-pointer text-destructive focus:bg-destructive/10 focus:text-destructive" 
-                            onClick={() => setUserToDelete(user)}
-                            disabled={currentUser?.id === user.id}
-                          >
-                            <Trash className="w-4 h-4 mr-2" /> Excluir
-                          </DropdownMenuItem>
-                        </DropdownMenuContent>
-                      </DropdownMenu>
+                      {(canEdit || canDelete) && (
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <Button variant="ghost" size="icon">
+                              <MoreHorizontal className="w-4 h-4" />
+                            </Button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="end">
+                            {canEdit && (
+                              <>
+                                <DropdownMenuItem className="cursor-pointer" onClick={() => handleEdit(user)}>
+                                  <Edit className="w-4 h-4 mr-2" /> Editar
+                                </DropdownMenuItem>
+                                <DropdownMenuItem className="cursor-pointer text-amber-500 focus:bg-amber-500/10 focus:text-amber-500" onClick={() => setUserToReset(user)}>
+                                  <KeyRound className="w-4 h-4 mr-2" /> Redefinir Senha
+                                </DropdownMenuItem>
+                              </>
+                            )}
+                            
+                            {canDelete && (
+                              <>
+                                {canEdit && <DropdownMenuSeparator />}
+                                <DropdownMenuItem 
+                                  className="cursor-pointer text-destructive focus:bg-destructive/10 focus:text-destructive" 
+                                  onClick={() => setUserToDelete(user)}
+                                  disabled={currentUser?.id === user.id}
+                                >
+                                  <Trash className="w-4 h-4 mr-2" /> Excluir
+                                </DropdownMenuItem>
+                              </>
+                            )}
+                          </DropdownMenuContent>
+                        </DropdownMenu>
+                      )}
                     </TableCell>
                   </TableRow>
                 ))

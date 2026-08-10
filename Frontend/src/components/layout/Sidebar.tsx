@@ -3,6 +3,7 @@ import { NavLink, useLocation } from "react-router-dom";
 import { cn } from "@/lib/utils";
 import { LayoutDashboard, MessageSquare, CheckSquare, Server, Library, Users, Settings, UserCircle, BellRing, PackageSearch, ChevronLeft, ChevronRight, Mountain, X, Smartphone, ScanLine, Package } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
+import { useAllPermissions } from "@/hooks/usePermissions";
 
 const NAV_ITEMS = [
   { name: 'Dashboard', path: '/', icon: LayoutDashboard },
@@ -12,34 +13,34 @@ const NAV_ITEMS = [
       { name: 'Recados', path: '/recados' },
     ]
   },
-  { name: 'Tarefas', path: '/tarefas', icon: CheckSquare },
+  { name: 'Tarefas', path: '/tarefas', icon: CheckSquare, resource: 'tasks' },
   { name: 'Lembretes', path: '/lembretes', icon: BellRing },
   { name: 'Recursos', path: '/recursos', icon: Server,
     subItems: [
-      { name: 'Wi-Fis', path: '/wifi' },
-      { name: 'Senhas', path: '/senhas' },
-      { name: 'IPs', path: '/ips' },
-      { name: 'Rede', path: '/rede' },
+      { name: 'Wi-Fis', path: '/wifi', resource: 'network' },
+      { name: 'Senhas', path: '/senhas', resource: 'passwords' },
+      { name: 'IPs', path: '/ips', resource: 'network' },
+      { name: 'Rede', path: '/rede', resource: 'network' },
     ]
   },
   { name: 'Controle', path: '/controle', icon: PackageSearch,
     subItems: [
-      { name: 'Inventário', path: '/inventario' },
-      { name: 'Celulares & Tablets', path: '/controle/celulares' },
-      { name: 'Coletores', path: '/controle/coletores' },
-      { name: 'Notebooks', path: '/controle/notebooks' },
+      { name: 'Inventário', path: '/inventario', resource: 'inventory' },
+      { name: 'Celulares & Tablets', path: '/controle/celulares', resource: 'devices' },
+      { name: 'Coletores', path: '/controle/coletores', resource: 'devices' },
+      { name: 'Notebooks', path: '/controle/notebooks', resource: 'inventory' },
     ]
   },
   { name: 'Biblioteca', path: '/biblioteca', icon: Library,
     subItems: [
-      { name: 'Links', path: '/links' },
-      { name: 'Arquivos', path: '/arquivos' },
-      { name: 'Ferramentas', path: '/ferramentas' },
-      { name: 'Base de Conhecimento', path: '/conhecimento' },
+      { name: 'Links', path: '/links', resource: 'links' },
+      { name: 'Arquivos', path: '/arquivos', resource: 'files' },
+      { name: 'Ferramentas', path: '/ferramentas', resource: 'tools' },
+      { name: 'Base de Conhecimento', path: '/conhecimento', resource: 'knowledge' },
     ]
   },
-  { name: 'Usuários', path: '/usuarios', icon: Users },
-  { name: 'Configurações', path: '/configuracoes', icon: Settings },
+  { name: 'Usuários', path: '/usuarios', icon: Users, resource: 'users' },
+  { name: 'Configurações', path: '/configuracoes', icon: Settings, resource: 'settings' },
 ];
 
 interface SidebarProps {
@@ -51,6 +52,7 @@ export function Sidebar({ isMobileOpen = false, onMobileClose }: SidebarProps) {
   const [isCollapsed, setIsCollapsed] = useState(false);
   const [expandedMenus, setExpandedMenus] = useState<string[]>(NAV_ITEMS.map(i => i.name));
   const location = useLocation();
+  const { checkPermission, isLoading } = useAllPermissions();
 
   // Close mobile menu on route change
   useEffect(() => {
@@ -110,8 +112,29 @@ export function Sidebar({ isMobileOpen = false, onMobileClose }: SidebarProps) {
       
       <div className="flex-1 overflow-y-auto overflow-x-hidden py-4 px-3 space-y-1">
         {NAV_ITEMS.map((item) => {
+          // Filtrar items e sub-items baseados na permissão
+          let canViewItem = true;
+          let allowedSubItems = item.subItems;
+
+          if (item.resource && !checkPermission(item.resource, 'view')) {
+            canViewItem = false;
+          }
+
+          if (item.subItems) {
+            allowedSubItems = item.subItems.filter(sub => {
+              if (sub.resource && !checkPermission(sub.resource, 'view')) return false;
+              return true;
+            });
+            // Se o item pai for um agrupador e todos os filhos sumirem, esconde o pai também
+            if (allowedSubItems.length === 0) {
+              canViewItem = false;
+            }
+          }
+
+          if (!canViewItem) return null;
+
           const isExpanded = expandedMenus.includes(item.name);
-          const hasSubItems = !!item.subItems;
+          const hasSubItems = allowedSubItems && allowedSubItems.length > 0;
           
           return (
             <div key={item.name}>
@@ -161,7 +184,7 @@ export function Sidebar({ isMobileOpen = false, onMobileClose }: SidebarProps) {
                     className="overflow-hidden"
                   >
                     <div className="ml-9 mt-1 mb-2 space-y-1 border-l border-white/10 pl-2">
-                      {item.subItems!.map((subItem) => (
+                      {allowedSubItems!.map((subItem) => (
                         <NavLink
                           key={subItem.name}
                           to={subItem.path}
