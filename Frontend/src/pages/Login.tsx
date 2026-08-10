@@ -97,7 +97,6 @@ export function Login() {
   const [showPassword, setShowPassword] = useState(false);
   const [showNewPassword, setShowNewPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
-  const [shake, setShake] = useState(false);
   const navigate = useNavigate();
   const { login } = useAuth();
   const { theme, setTheme } = useTheme();
@@ -140,9 +139,6 @@ export function Login() {
       
       navigate("/");
     } catch (error: any) {
-      setShake(true);
-      setTimeout(() => setShake(false), 500);
-
       const errorMessage = error.response?.data?.error;
 
       if (errorMessage === 'Usuário não cadastrado' || errorMessage === 'Conta inativa. Contate o administrador.') {
@@ -253,11 +249,7 @@ export function Login() {
         </Button>
       </div>
 
-      <motion.div 
-        animate={shake ? { x: [-10, 10, -10, 10, 0] } : {}}
-        transition={{ duration: 0.4 }}
-        className="w-full max-w-md relative z-10 animate-in fade-in-50 slide-in-from-bottom-4 duration-500"
-      >
+      <div className="w-full max-w-md relative z-10 animate-in fade-in-50 slide-in-from-bottom-4 duration-500">
         <div className="bg-white dark:bg-card rounded-3xl shadow-2xl overflow-hidden border border-border/80">
           <div className="p-8 text-center border-b border-border/50">
             <div className="w-16 h-16 bg-primary/20 rounded-xl flex items-center justify-center mx-auto mb-4 shadow-lg shadow-primary/20">
@@ -419,7 +411,7 @@ export function Login() {
             )}
           </div>
         </div>
-      </motion.div>
+      </div>
     </div>
   );
 }
