@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { Save, Settings as SettingsIcon, Shield, Package, LayoutGrid, ShieldAlert, KeyRound } from "lucide-react";
+import { Switch } from "@/components/ui/switch";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -141,8 +142,15 @@ export function Settings() {
             <CardDescription>Regras e configurações globais de segurança.</CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
+             <div className="flex items-center justify-between">
+                <div className="space-y-0.5">
+                  <Label>Timeout da Sessão</Label>
+                  <p className="text-sm text-muted-foreground">Desconectar usuários inativos automaticamente.</p>
+                </div>
+                <Switch id="enableTimeout" defaultChecked />
+             </div>
              <div className="grid gap-2">
-              <Label htmlFor="sessionTimeout">Timeout da Sessão (Minutos)</Label>
+              <Label htmlFor="sessionTimeout" className="text-muted-foreground">Tempo limite (Minutos)</Label>
               <Input id="sessionTimeout" type="number" defaultValue="60" />
             </div>
              <Button variant="outline" className="mt-2">Atualizar Políticas</Button>

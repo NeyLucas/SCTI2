@@ -96,6 +96,21 @@ export function PermissionMatrix() {
     });
   };
 
+  const handleToggleAll = (module: string) => {
+    setLocalMatrix((prev: any) => {
+      const newMatrix = { ...prev };
+      if (!newMatrix[selectedRole]) newMatrix[selectedRole] = {};
+      
+      const current = newMatrix[selectedRole][module] || [];
+      if (current.length === ACTIONS.length) {
+        newMatrix[selectedRole][module] = [];
+      } else {
+        newMatrix[selectedRole][module] = ACTIONS.map(a => a.id);
+      }
+      return newMatrix;
+    });
+  };
+
   const handleSave = () => {
     saveMutation.mutate(localMatrix);
   };
@@ -118,7 +133,7 @@ export function PermissionMatrix() {
         </Button>
       </div>
 
-      <Tabs defaultValue="SUPERVISOR" value={selectedRole} onValueChange={setSelectedRole} className="w-full flex flex-col md:flex-row gap-6">
+      <Tabs defaultValue="SUPERVISOR" value={selectedRole} onValueChange={setSelectedRole} className="w-full flex flex-col md:flex-row gap-6 items-start">
         <TabsList className="flex flex-col h-auto w-full md:w-48 bg-transparent space-y-1">
           {ROLES.map((role) => (
             <TabsTrigger 
@@ -140,11 +155,21 @@ export function PermissionMatrix() {
               return (
                 <Card key={mod.id} className="overflow-hidden">
                   <CardHeader className="bg-slate-50/50 dark:bg-slate-900/20 pb-3 py-3 px-4 border-b">
-                    <div className="flex items-center gap-2">
-                      <div className="p-1.5 bg-primary/10 text-primary rounded-md">
-                        <Icon className="w-4 h-4" />
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-2">
+                        <div className="p-1.5 bg-primary/10 text-primary rounded-md">
+                          <Icon className="w-4 h-4" />
+                        </div>
+                        <CardTitle className="text-base">{mod.label}</CardTitle>
                       </div>
-                      <CardTitle className="text-base">{mod.label}</CardTitle>
+                      <Button 
+                        variant="ghost" 
+                        size="sm" 
+                        className="h-7 px-2 text-[11px]" 
+                        onClick={() => handleToggleAll(mod.id)}
+                      >
+                        {currentPermissions.length === ACTIONS.length ? "Desmarcar Todos" : "Marcar Todos"}
+                      </Button>
                     </div>
                   </CardHeader>
                   <CardContent className="p-4 grid grid-cols-2 gap-y-4 gap-x-2">
