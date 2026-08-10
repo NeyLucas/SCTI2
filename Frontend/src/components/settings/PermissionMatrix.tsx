@@ -122,7 +122,7 @@ export function PermissionMatrix() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-slate-50 dark:bg-slate-900/50 p-4 rounded-lg border border-border">
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-card p-4 rounded-lg border border-border">
         <div>
           <h3 className="text-lg font-semibold flex items-center gap-2">
             <ShieldAlert className="w-5 h-5 text-primary" /> 
@@ -144,7 +144,7 @@ export function PermissionMatrix() {
             <TabsTrigger 
               key={role.id} 
               value={role.id}
-              className="w-full justify-start text-left px-4 py-3 transition-all duration-200 rounded-md hover:bg-slate-200/50 dark:hover:bg-slate-800/50 text-muted-foreground hover:text-foreground data-[state=active]:text-foreground data-[state=active]:bg-background data-[state=active]:shadow-sm border border-transparent data-[state=active]:border-border"
+              className="w-full justify-start text-left px-4 py-3 transition-all duration-200 rounded-md hover:bg-muted text-muted-foreground hover:text-foreground data-[state=active]:text-primary data-[state=active]:bg-primary/10 data-[state=active]:font-medium border border-transparent data-[state=active]:border-primary/20"
             >
               {role.label}
             </TabsTrigger>
@@ -159,7 +159,7 @@ export function PermissionMatrix() {
 
               return (
                 <Card key={mod.id} className="overflow-hidden">
-                  <CardHeader className="bg-slate-50/50 dark:bg-slate-900/20 pb-3 py-3 px-4 border-b">
+                  <CardHeader className="bg-muted/30 pb-3 py-3 px-4 border-b">
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-2">
                         <div className="p-1.5 bg-primary/10 text-primary rounded-md">
