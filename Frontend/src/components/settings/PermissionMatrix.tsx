@@ -1,0 +1,178 @@
+import { useState } from "react";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { api } from "@/lib/api";
+import { toast } from "sonner";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Switch } from "@/components/ui/switch";
+import { Label } from "@/components/ui/label";
+import { Button } from "@/components/ui/button";
+import { Save, ShieldAlert, Loader2, Users, LayoutList, Package, Wifi, KeyRound, Smartphone, BookOpen, Link, Wrench, FolderSync, Settings } from "lucide-react";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+
+const ROLES = [
+  { id: "SUPERVISOR", label: "Supervisor" },
+  { id: "ASSISTENTE", label: "Assistente" },
+  { id: "AUXILIAR", label: "Auxiliar" },
+  { id: "ESTAGIARIO", label: "Estagiário" },
+  { id: "APRENDIZ", label: "Aprendiz" },
+];
+
+const MODULES = [
+  { id: "users", label: "Usuários & Equipe", icon: Users },
+  { id: "tasks", label: "Tarefas & Demandas", icon: LayoutList },
+  { id: "inventory", label: "Inventário Geral", icon: Package },
+  { id: "network", label: "Redes & IPs", icon: Wifi },
+  { id: "passwords", label: "Senhas & Acessos", icon: KeyRound },
+  { id: "devices", label: "Dispositivos Móveis", icon: Smartphone },
+  { id: "knowledge", label: "Base de Conhecimento", icon: BookOpen },
+  { id: "links", label: "Links Úteis", icon: Link },
+  { id: "tools", label: "Ferramentas", icon: Wrench },
+  { id: "files", label: "Arquivos & Docs", icon: FolderSync },
+  { id: "settings", label: "Configurações", icon: Settings },
+];
+
+const ACTIONS = [
+  { id: "view", label: "Visualizar" },
+  { id: "create", label: "Criar" },
+  { id: "edit", label: "Editar" },
+  { id: "delete", label: "Excluir" },
+];
+
+export function PermissionMatrix() {
+  const queryClient = useQueryClient();
+  const [selectedRole, setSelectedRole] = useState("SUPERVISOR");
+  const [localMatrix, setLocalMatrix] = useState<any>(null);
+
+  const { isLoading } = useQuery({
+    queryKey: ['settings', 'RBAC_MATRIX'],
+    queryFn: async () => {
+      const response = await api.get('/settings?keys=RBAC_MATRIX');
+      const setting = response.data.find((s: any) => s.key === 'RBAC_MATRIX');
+      const matrix = setting && setting.value ? JSON.parse(setting.value) : {};
+      setLocalMatrix(matrix);
+      return matrix;
+    }
+  });
+
+  const saveMutation = useMutation({
+    mutationFn: async (newMatrix: any) => {
+      await api.post('/settings', {
+        settings: [{ key: 'RBAC_MATRIX', value: JSON.stringify(newMatrix) }]
+      });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['settings', 'RBAC_MATRIX'] });
+      toast.success("Permissões salvas com sucesso!");
+    },
+    onError: () => {
+      toast.error("Erro ao salvar permissões.");
+    }
+  });
+
+  if (isLoading || !localMatrix) {
+    return (
+      <div className="flex justify-center p-8">
+        <Loader2 className="w-6 h-6 animate-spin text-muted-foreground" />
+      </div>
+    );
+  }
+
+  const handleToggle = (module: string, action: string, checked: boolean) => {
+    setLocalMatrix((prev: any) => {
+      const newMatrix = { ...prev };
+      if (!newMatrix[selectedRole]) newMatrix[selectedRole] = {};
+      if (!newMatrix[selectedRole][module]) newMatrix[selectedRole][module] = [];
+      
+      let currentActions = [...newMatrix[selectedRole][module]];
+      
+      if (checked && !currentActions.includes(action)) {
+        currentActions.push(action);
+      } else if (!checked) {
+        currentActions = currentActions.filter(a => a !== action);
+      }
+      
+      newMatrix[selectedRole][module] = currentActions;
+      return newMatrix;
+    });
+  };
+
+  const handleSave = () => {
+    saveMutation.mutate(localMatrix);
+  };
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-slate-50 dark:bg-slate-900/50 p-4 rounded-lg border border-border">
+        <div>
+          <h3 className="text-lg font-semibold flex items-center gap-2">
+            <ShieldAlert className="w-5 h-5 text-primary" /> 
+            Matriz de Acesso (RBAC)
+          </h3>
+          <p className="text-sm text-muted-foreground mt-1">
+            Selecione o cargo e ative/desative as permissões em cada módulo. Administradores globais sempre têm acesso total.
+          </p>
+        </div>
+        <Button onClick={handleSave} disabled={saveMutation.isPending} className="shrink-0">
+          {saveMutation.isPending ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Save className="w-4 h-4 mr-2" />}
+          Salvar Permissões
+        </Button>
+      </div>
+
+      <Tabs defaultValue="SUPERVISOR" value={selectedRole} onValueChange={setSelectedRole} className="w-full flex flex-col md:flex-row gap-6">
+        <TabsList className="flex flex-col h-auto w-full md:w-48 bg-transparent space-y-1">
+          {ROLES.map((role) => (
+            <TabsTrigger 
+              key={role.id} 
+              value={role.id}
+              className="w-full justify-start text-left px-4 py-3 data-[state=active]:bg-white data-[state=active]:shadow-sm border border-transparent data-[state=active]:border-border"
+            >
+              {role.label}
+            </TabsTrigger>
+          ))}
+        </TabsList>
+
+        <div className="flex-1 w-full min-h-[400px]">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            {MODULES.map((mod) => {
+              const currentPermissions = localMatrix?.[selectedRole]?.[mod.id] || [];
+              const Icon = mod.icon;
+
+              return (
+                <Card key={mod.id} className="overflow-hidden">
+                  <CardHeader className="bg-slate-50/50 dark:bg-slate-900/20 pb-3 py-3 px-4 border-b">
+                    <div className="flex items-center gap-2">
+                      <div className="p-1.5 bg-primary/10 text-primary rounded-md">
+                        <Icon className="w-4 h-4" />
+                      </div>
+                      <CardTitle className="text-base">{mod.label}</CardTitle>
+                    </div>
+                  </CardHeader>
+                  <CardContent className="p-4 grid grid-cols-2 gap-y-4 gap-x-2">
+                    {ACTIONS.map((action) => {
+                      const isChecked = currentPermissions.includes(action.id);
+                      return (
+                        <div key={action.id} className="flex items-center space-x-2">
+                          <Switch 
+                            id={`${selectedRole}-${mod.id}-${action.id}`}
+                            checked={isChecked}
+                            onCheckedChange={(c) => handleToggle(mod.id, action.id, c)}
+                          />
+                          <Label 
+                            htmlFor={`${selectedRole}-${mod.id}-${action.id}`}
+                            className={`text-sm cursor-pointer ${isChecked ? 'text-foreground' : 'text-muted-foreground'}`}
+                          >
+                            {action.label}
+                          </Label>
+                        </div>
+                      );
+                    })}
+                  </CardContent>
+                </Card>
+              );
+            })}
+          </div>
+        </div>
+      </Tabs>
+    </div>
+  );
+}

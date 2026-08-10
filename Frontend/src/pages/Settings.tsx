@@ -1,11 +1,13 @@
 import React, { useState, useEffect } from "react";
-import { Save, Settings as SettingsIcon, Shield, Package } from "lucide-react";
+import { Save, Settings as SettingsIcon, Shield, Package, LayoutGrid, ShieldAlert, KeyRound } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { toast } from "sonner";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { PermissionMatrix } from "@/components/settings/PermissionMatrix";
 
 export function Settings() {
   const [categories, setCategories] = useState<any[]>([]);
@@ -82,7 +84,33 @@ export function Settings() {
         <p className="text-muted-foreground mt-2">Parametrização do sistema Central TI.</p>
       </div>
 
-      <div className="grid gap-6">
+      <Tabs defaultValue="geral" className="w-full">
+        <TabsList className="mb-6 bg-transparent h-auto p-0 gap-6 border-b rounded-none w-full justify-start overflow-x-auto">
+          <TabsTrigger 
+            value="geral" 
+            className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:shadow-none px-2 py-3"
+          >
+            <SettingsIcon className="w-4 h-4 mr-2" />
+            Parâmetros Gerais
+          </TabsTrigger>
+          <TabsTrigger 
+            value="inventario"
+            className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:shadow-none px-2 py-3"
+          >
+            <Package className="w-4 h-4 mr-2" />
+            Inventário
+          </TabsTrigger>
+          <TabsTrigger 
+            value="rbac"
+            className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:shadow-none px-2 py-3"
+          >
+            <ShieldAlert className="w-4 h-4 mr-2" />
+            Permissões (RBAC)
+          </TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="geral" className="animate-in fade-in duration-300">
+          <div className="grid gap-6">
         <Card>
           <CardHeader>
             <div className="flex items-center gap-2">
@@ -120,7 +148,10 @@ export function Settings() {
              <Button variant="outline" className="mt-2">Atualizar Políticas</Button>
           </CardContent>
         </Card>
+        </div>
+        </TabsContent>
 
+        <TabsContent value="inventario" className="animate-in fade-in duration-300">
         <Card>
           <CardHeader>
             <div className="flex items-center gap-2">
@@ -195,7 +226,12 @@ export function Settings() {
             </Button>
           </CardContent>
         </Card>
-      </div>
+        </TabsContent>
+
+        <TabsContent value="rbac" className="animate-in fade-in duration-300">
+          <PermissionMatrix />
+        </TabsContent>
+      </Tabs>
     </div>
   );
 }
