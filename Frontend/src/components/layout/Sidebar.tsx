@@ -17,7 +17,7 @@ const NAV_ITEMS = [
   { name: 'Lembretes', path: '/lembretes', icon: BellRing },
   { name: 'Recursos', path: '/recursos', icon: Server,
     subItems: [
-      { name: 'Wi-Fis', path: '/wifi', resource: 'network' },
+      { name: 'Wi-Fis', path: '/wifi', resource: 'wifis' },
       { name: 'Senhas', path: '/senhas', resource: 'passwords' },
       { name: 'IPs', path: '/ips', resource: 'network' },
       { name: 'Rede', path: '/rede', resource: 'network' },
@@ -27,8 +27,8 @@ const NAV_ITEMS = [
     subItems: [
       { name: 'Inventário', path: '/inventario', resource: 'inventory' },
       { name: 'Celulares & Tablets', path: '/controle/celulares', resource: 'devices' },
-      { name: 'Coletores', path: '/controle/coletores', resource: 'devices' },
-      { name: 'Notebooks', path: '/controle/notebooks', resource: 'inventory' },
+      { name: 'Coletores', path: '/controle/coletores', resource: 'collectors' },
+      { name: 'Notebooks', path: '/controle/notebooks', resource: 'notebooks' },
     ]
   },
   { name: 'Biblioteca', path: '/biblioteca', icon: Library,

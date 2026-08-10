@@ -6,7 +6,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
-import { Save, ShieldAlert, Loader2, Users, LayoutList, Package, Wifi, KeyRound, Smartphone, BookOpen, Link, Wrench, FolderSync, Settings } from "lucide-react";
+import { Save, ShieldAlert, Loader2, Users, LayoutList, Package, Wifi, KeyRound, Smartphone, BookOpen, Link, Wrench, FolderSync, Settings, Laptop, ScanLine } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 const ROLES = [
@@ -29,6 +29,9 @@ const MODULES = [
   { id: "tools", label: "Ferramentas", icon: Wrench },
   { id: "files", label: "Arquivos & Docs", icon: FolderSync },
   { id: "settings", label: "Configurações", icon: Settings },
+  { id: "notebooks", label: "Notebooks", icon: Laptop },
+  { id: "wifis", label: "Wi-Fis", icon: Wifi },
+  { id: "collectors", label: "Coletores", icon: ScanLine },
 ];
 
 const ACTIONS = [

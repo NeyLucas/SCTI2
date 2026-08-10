@@ -55,7 +55,7 @@ export default function App() {
             <Route path="/lembretes" element={<Reminders />} />
 
             <Route path="/recursos" element={<Navigate to="/wifi" replace />} />
-            <Route path="/wifi" element={<ProtectedRoute resource="network"><Wifi /></ProtectedRoute>} />
+            <Route path="/wifi" element={<ProtectedRoute resource="wifis"><Wifi /></ProtectedRoute>} />
             <Route path="/senhas" element={<ProtectedRoute resource="passwords"><Passwords /></ProtectedRoute>} />
             <Route path="/ips" element={<ProtectedRoute resource="network"><IPs /></ProtectedRoute>} />
             <Route path="/rede" element={<ProtectedRoute resource="network"><Network /></ProtectedRoute>} />
@@ -63,8 +63,8 @@ export default function App() {
             <Route path="/controle" element={<Navigate to="/inventario" replace />} />
             <Route path="/inventario" element={<ProtectedRoute resource="inventory"><Inventory /></ProtectedRoute>} />
             <Route path="/controle/celulares" element={<ProtectedRoute resource="devices"><Mobiles /></ProtectedRoute>} />
-            <Route path="/controle/coletores" element={<ProtectedRoute resource="devices"><Collectors /></ProtectedRoute>} />
-            <Route path="/controle/notebooks" element={<ProtectedRoute resource="inventory"><Notebooks /></ProtectedRoute>} />
+            <Route path="/controle/coletores" element={<ProtectedRoute resource="collectors"><Collectors /></ProtectedRoute>} />
+            <Route path="/controle/notebooks" element={<ProtectedRoute resource="notebooks"><Notebooks /></ProtectedRoute>} />
 
             <Route path="/biblioteca" element={<Navigate to="/links" replace />} />
             <Route path="/links" element={<ProtectedRoute resource="links"><Links /></ProtectedRoute>} />

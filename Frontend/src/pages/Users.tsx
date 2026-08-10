@@ -178,7 +178,7 @@ export function Users() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {isLoading ? (
+              {usersLoading ? (
                 <TableRow>
                   <TableCell colSpan={5} className="text-center py-8 text-muted-foreground">
                     Carregando usuários...
