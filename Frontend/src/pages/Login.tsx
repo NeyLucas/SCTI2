@@ -13,14 +13,24 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useTheme } from "@/components/theme-provider";
 import { toast } from "sonner";
-import { ChangePasswordModal } from "@/components/auth/ChangePasswordModal";
+import { Loader2 } from "lucide-react";
 
 const loginSchema = z.object({
   email: z.string().email("E-mail inválido"),
   password: z.string().min(6, "A senha deve ter no mínimo 6 caracteres"),
 });
 
+const changePasswordSchema = z.object({
+  currentPassword: z.string().min(1, "A senha atual é obrigatória"),
+  newPassword: z.string().min(6, "A nova senha deve ter pelo menos 6 caracteres"),
+  confirmPassword: z.string().min(6, "A confirmação de senha é obrigatória"),
+}).refine((data) => data.newPassword === data.confirmPassword, {
+  message: "As senhas não coincidem",
+  path: ["confirmPassword"],
+});
+
 type LoginForm = z.infer<typeof loginSchema>;
+type ChangePasswordForm = z.infer<typeof changePasswordSchema>;
 
 type PendingAuth = {
   user: any;
@@ -85,6 +95,8 @@ const FloatingIcons = () => {
 export function Login() {
   const [isLoading, setIsLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
+  const [showNewPassword, setShowNewPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const navigate = useNavigate();
   const { login } = useAuth();
   const { theme, setTheme } = useTheme();
@@ -94,6 +106,14 @@ export function Login() {
   
   const { register, handleSubmit, formState: { errors } } = useForm<LoginForm>({
     resolver: zodResolver(loginSchema),
+  });
+
+  const { 
+    register: registerChange, 
+    handleSubmit: handleSubmitChange, 
+    formState: { errors: errorsChange } 
+  } = useForm<ChangePasswordForm>({
+    resolver: zodResolver(changePasswordSchema),
   });
 
   const onSubmit = async (data: LoginForm) => {
@@ -129,26 +149,38 @@ export function Login() {
     }
   };
 
-  const handlePasswordChanged = () => {
-    if (pendingAuth) {
+  const onChangePassword = async (data: ChangePasswordForm) => {
+    if (!pendingAuth) return;
+    setIsLoading(true);
+    try {
+      await api.post('/auth/change-password', {
+        currentPassword: data.currentPassword,
+        newPassword: data.newPassword,
+      }, {
+        headers: {
+          Authorization: `Bearer ${pendingAuth.token}`
+        }
+      });
+      toast.success("Senha atualizada com sucesso!");
       login({
         ...pendingAuth.user,
         mustChangePassword: false,
         avatar: ''
       }, pendingAuth.token, rememberMe);
       navigate("/");
+    } catch (error: any) {
+      if (error.response?.status === 400 && error.response.data?.error === 'Senha atual incorreta') {
+        toast.error("Senha atual incorreta. Tente novamente.");
+      } else {
+        toast.error("Erro ao alterar senha. Tente novamente mais tarde.");
+      }
+    } finally {
+      setIsLoading(false);
     }
   };
 
   return (
     <div className="min-h-screen bg-background flex flex-col justify-center items-center p-4 relative overflow-hidden">
-      {pendingAuth && (
-        <ChangePasswordModal 
-          token={pendingAuth.token} 
-          onSuccess={handlePasswordChanged} 
-          onCancel={() => setPendingAuth(null)} 
-        />
-      )}
       {/* Animated fluid background */}
       <motion.div 
         className="absolute w-[60vw] h-[60vw] blur-[120px] pointer-events-none opacity-40 dark:opacity-20"
@@ -218,11 +250,14 @@ export function Login() {
               <Server className="w-8 h-8 text-primary" />
             </div>
             <h1 className="text-2xl font-bold tracking-tight text-foreground">SCTI - <span className="text-primary">Serrana</span></h1>
-            <p className="text-muted-foreground mt-2 text-sm">Faça login para gerenciar os recursos</p>
+            <p className="text-muted-foreground mt-2 text-sm">
+              {pendingAuth ? "Atualização obrigatória de senha" : "Faça login para gerenciar os recursos"}
+            </p>
           </div>
           
           <div className="p-8">
-            <form onSubmit={handleSubmit(onSubmit)} className="space-y-6" autoComplete="off">
+            {!pendingAuth ? (
+              <form onSubmit={handleSubmit(onSubmit)} className="space-y-6" autoComplete="off">
               <div className="space-y-2">
                 <Label htmlFor="email">E-mail corporativo</Label>
                 <div className="relative">
@@ -281,9 +316,93 @@ export function Login() {
               </div>
               
               <Button type="submit" className="w-full shadow-lg shadow-primary/25" disabled={isLoading}>
+                {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                 {isLoading ? "Entrando..." : "Entrar no sistema"}
               </Button>
             </form>
+            ) : (
+            <form onSubmit={handleSubmitChange(onChangePassword)} className="space-y-6" autoComplete="off">
+              <div className="bg-primary/5 border border-primary/20 rounded-lg p-3 mb-2 text-sm text-primary/80">
+                Como este é o seu primeiro acesso (ou sua senha foi redefinida), por questões de segurança, você precisa definir uma nova senha definitiva.
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="currentPassword">Senha Atual (Provisória)</Label>
+                <div className="relative">
+                  <Lock className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
+                  <Input 
+                    id="currentPassword" 
+                    type={showPassword ? "text" : "password"} 
+                    placeholder="Sua senha atual..." 
+                    className="pl-10 pr-10 bg-white dark:bg-slate-900 border-border"
+                    {...registerChange("currentPassword")}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword(!showPassword)}
+                    className="absolute right-3 top-2.5 text-muted-foreground hover:text-foreground transition-colors focus:outline-none"
+                  >
+                    {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  </button>
+                </div>
+                {errorsChange.currentPassword && <p className="text-xs text-destructive">{errorsChange.currentPassword.message}</p>}
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="newPassword">Nova Senha</Label>
+                <div className="relative">
+                  <Lock className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
+                  <Input 
+                    id="newPassword" 
+                    type={showNewPassword ? "text" : "password"} 
+                    placeholder="Mínimo de 6 caracteres..." 
+                    className="pl-10 pr-10 bg-white dark:bg-slate-900 border-border"
+                    {...registerChange("newPassword")}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowNewPassword(!showNewPassword)}
+                    className="absolute right-3 top-2.5 text-muted-foreground hover:text-foreground transition-colors focus:outline-none"
+                  >
+                    {showNewPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  </button>
+                </div>
+                {errorsChange.newPassword && <p className="text-xs text-destructive">{errorsChange.newPassword.message}</p>}
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="confirmPassword">Confirme a Nova Senha</Label>
+                <div className="relative">
+                  <Lock className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
+                  <Input 
+                    id="confirmPassword" 
+                    type={showConfirmPassword ? "text" : "password"} 
+                    placeholder="Repita a nova senha..." 
+                    className="pl-10 pr-10 bg-white dark:bg-slate-900 border-border"
+                    {...registerChange("confirmPassword")}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowConfirmPassword(!showConfirmPassword)}
+                    className="absolute right-3 top-2.5 text-muted-foreground hover:text-foreground transition-colors focus:outline-none"
+                  >
+                    {showConfirmPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  </button>
+                </div>
+                {errorsChange.confirmPassword && <p className="text-xs text-destructive">{errorsChange.confirmPassword.message}</p>}
+              </div>
+
+              <div className="flex space-x-3 pt-2">
+                <Button type="button" variant="outline" className="w-full" onClick={() => setPendingAuth(null)}>
+                  Voltar
+                </Button>
+                <Button type="submit" className="w-full shadow-lg shadow-primary/25" disabled={isLoading}>
+                  {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                  Salvar
+                </Button>
+              </div>
+            </form>
+            )}
           </div>
         </div>
       </div>
