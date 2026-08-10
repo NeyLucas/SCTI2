@@ -123,7 +123,7 @@ export function Users() {
 
               <div className="flex flex-wrap sm:flex-nowrap gap-2">
                 <Select value={filterRole} onValueChange={setFilterRole}>
-                  <SelectTrigger className="w-[140px] bg-white dark:bg-slate-900">
+                  <SelectTrigger className="w-[160px] bg-white dark:bg-slate-900">
                     <Filter className="w-3 h-3 mr-2 text-muted-foreground" />
                     <SelectValue placeholder="Papel" />
                   </SelectTrigger>
@@ -139,7 +139,7 @@ export function Users() {
                 </Select>
 
                 <Select value={filterAdmin} onValueChange={setFilterAdmin}>
-                  <SelectTrigger className="w-[140px] bg-white dark:bg-slate-900">
+                  <SelectTrigger className="w-[180px] bg-white dark:bg-slate-900">
                     <SelectValue placeholder="Privilégios" />
                   </SelectTrigger>
                   <SelectContent>
@@ -150,7 +150,7 @@ export function Users() {
                 </Select>
 
                 <Select value={filterStatus} onValueChange={setFilterStatus}>
-                  <SelectTrigger className="w-[120px] bg-white dark:bg-slate-900">
+                  <SelectTrigger className="w-[160px] bg-white dark:bg-slate-900">
                     <SelectValue placeholder="Status" />
                   </SelectTrigger>
                   <SelectContent>
@@ -167,11 +167,11 @@ export function Users() {
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead className="w-full">Usuário</TableHead>
-                <TableHead className="w-[1%] whitespace-nowrap">Papel</TableHead>
-                <TableHead className="w-[1%] whitespace-nowrap">Privilégios</TableHead>
-                <TableHead className="w-[1%] whitespace-nowrap">Status</TableHead>
-                <TableHead className="w-[1%] whitespace-nowrap text-right">Ações</TableHead>
+                <TableHead>Usuário</TableHead>
+                <TableHead>Papel</TableHead>
+                <TableHead>Privilégios</TableHead>
+                <TableHead>Status</TableHead>
+                <TableHead className="text-right">Ações</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -202,10 +202,10 @@ export function Users() {
                         </div>
                       </div>
                     </TableCell>
-                    <TableCell className="w-[1%] whitespace-nowrap">
+                    <TableCell>
                       <Badge variant="outline" className="bg-background">{user.role}</Badge>
                     </TableCell>
-                    <TableCell className="w-[1%] whitespace-nowrap">
+                    <TableCell>
                       {user.isAdmin ? (
                         <Badge variant="destructive" className="bg-destructive/10 text-destructive border-transparent text-[10px] gap-1 hover:bg-destructive/20">
                           <ShieldAlert className="w-3 h-3" /> Admin Global
@@ -214,7 +214,7 @@ export function Users() {
                         <span className="text-muted-foreground text-xs italic">Padrão</span>
                       )}
                     </TableCell>
-                    <TableCell className="w-[1%] whitespace-nowrap">
+                    <TableCell>
                       {user.status === 'ACTIVE' ? (
                         <Badge variant="success" className="text-[10px] uppercase gap-1 bg-success/20 text-success hover:bg-success/30 border-transparent">
                           <UserCheck className="w-3 h-3" /> Ativo
@@ -225,7 +225,7 @@ export function Users() {
                         </Badge>
                       )}
                     </TableCell>
-                    <TableCell className="text-right w-[1%] whitespace-nowrap">
+                    <TableCell className="text-right">
                       <DropdownMenu>
                         <DropdownMenuTrigger asChild>
                           <Button variant="ghost" size="icon">
