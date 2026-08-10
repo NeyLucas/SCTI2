@@ -13,6 +13,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useTheme } from "@/components/theme-provider";
 import { toast } from "sonner";
+import { ChangePasswordModal } from "@/components/auth/ChangePasswordModal";
 
 const loginSchema = z.object({
   email: z.string().email("E-mail inválido"),
@@ -20,6 +21,11 @@ const loginSchema = z.object({
 });
 
 type LoginForm = z.infer<typeof loginSchema>;
+
+type PendingAuth = {
+  user: any;
+  token: string;
+} | null;
 
 const FloatingIcons = () => {
   const icons = [Monitor, Network, Database, Shield, Server, Wifi];
@@ -83,12 +89,11 @@ export function Login() {
   const { login } = useAuth();
   const { theme, setTheme } = useTheme();
   
+  const [pendingAuth, setPendingAuth] = useState<PendingAuth>(null);
+  const [rememberMe, setRememberMe] = useState(true);
+  
   const { register, handleSubmit, formState: { errors } } = useForm<LoginForm>({
     resolver: zodResolver(loginSchema),
-    defaultValues: {
-      email: "admin@serrana.com.br",
-      password: "password123"
-    }
   });
 
   const onSubmit = async (data: LoginForm) => {
@@ -101,10 +106,16 @@ export function Login() {
 
       const { user, token } = response.data;
       
+      if (user.mustChangePassword) {
+        setPendingAuth({ user, token });
+        setIsLoading(false);
+        return;
+      }
+
       login({
         ...user,
-        avatar: '' // Limpa o avatar mockado para usar a inicial por padrão
-      }, token);
+        avatar: '' 
+      }, token, rememberMe);
       
       navigate("/");
     } catch (error: any) {
@@ -118,8 +129,26 @@ export function Login() {
     }
   };
 
+  const handlePasswordChanged = () => {
+    if (pendingAuth) {
+      login({
+        ...pendingAuth.user,
+        mustChangePassword: false,
+        avatar: ''
+      }, pendingAuth.token, rememberMe);
+      navigate("/");
+    }
+  };
+
   return (
     <div className="min-h-screen bg-background flex flex-col justify-center items-center p-4 relative overflow-hidden">
+      {pendingAuth && (
+        <ChangePasswordModal 
+          token={pendingAuth.token} 
+          onSuccess={handlePasswordChanged} 
+          onCancel={() => setPendingAuth(null)} 
+        />
+      )}
       {/* Animated fluid background */}
       <motion.div 
         className="absolute w-[60vw] h-[60vw] blur-[120px] pointer-events-none opacity-40 dark:opacity-20"
@@ -239,7 +268,13 @@ export function Login() {
               </div>
 
               <div className="flex items-center space-x-2">
-                <input type="checkbox" id="remember" className="rounded border-border text-primary focus:ring-primary h-4 w-4 bg-white dark:bg-slate-900" />
+                <input 
+                  type="checkbox" 
+                  id="remember" 
+                  checked={rememberMe}
+                  onChange={(e) => setRememberMe(e.target.checked)}
+                  className="rounded border-border text-primary focus:ring-primary h-4 w-4 bg-white dark:bg-slate-900" 
+                />
                 <label htmlFor="remember" className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70">
                   Lembrar meu acesso
                 </label>
