@@ -32,6 +32,9 @@ export function Mobiles() {
   const [itemToDelete, setItemToDelete] = useState<string | null>(null);
   const [returnWithDefect, setReturnWithDefect] = useState(false);
 
+  const [customBranchMode, setCustomBranchMode] = useState(false);
+  const [newBranchName, setNewBranchName] = useState("");
+
   const [formData, setFormData] = useState({
     id: "",
     name: "",
@@ -66,10 +69,8 @@ export function Mobiles() {
 
   const fetchBranches = async () => {
     try {
-      const res = await fetch('http://localhost:3000/api/admin/branches', {
-        headers: { Authorization: `Bearer ${localStorage.getItem('token')}` }
-      });
-      if (res.ok) setBranches(await res.json());
+      const res = await api.get('/branches');
+      setBranches(res.data);
     } catch (e) {
       console.error(e);
     }
@@ -107,11 +108,26 @@ export function Mobiles() {
   const availableInventoryModels = inventoryItems.filter(item => activeCategoryId && item.categoryId === activeCategoryId);
 
   const handleSave = async () => {
-    if (!formData.name || !formData.type || !formData.branchId || !formData.userName || !formData.email || !formData.emailPassword) {
+    if (!formData.type || (!customBranchMode && !formData.branchId) || (customBranchMode && !newBranchName.trim()) || !formData.userName || !formData.email || !formData.emailPassword) {
       toast.error("Preencha todos os campos obrigatórios!");
       return;
     }
     
+    let finalBranchId = formData.branchId;
+
+    if (customBranchMode && newBranchName.trim()) {
+      try {
+        const res = await api.post('/branches', { name: newBranchName.trim() });
+        finalBranchId = res.data.id;
+        setBranches([...branches, res.data]); // Update local list immediately
+      } catch (err) {
+        toast.error("Erro ao criar a nova filial.");
+        return;
+      }
+    }
+
+    const payload = { ...formData, branchId: finalBranchId };
+
     const method = formData.id ? "PUT" : "POST";
     const url = formData.id ? `http://localhost:3000/api/mobiles/${formData.id}` : `http://localhost:3000/api/mobiles`;
 
@@ -119,7 +135,7 @@ export function Mobiles() {
       const res = await fetch(url, {
         method,
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(formData)
+        body: JSON.stringify(payload)
       });
       if (res.ok) {
         toast.success(formData.id ? "Aparelho atualizado!" : "Aparelho adicionado!");
@@ -187,6 +203,8 @@ export function Mobiles() {
         branchId: ""
       });
     }
+    setCustomBranchMode(false);
+    setNewBranchName("");
     setIsModalOpen(true);
   };
 
@@ -419,17 +437,43 @@ export function Mobiles() {
                 </Select>
               </div>
               <div className="grid gap-2">
-                <Label>Filial</Label>
-                <Select value={formData.branchId} onValueChange={v => setFormData({...formData, branchId: v})}>
-                  <SelectTrigger>
-                    <SelectValue placeholder="Selecione..." />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {branches.map(b => (
-                      <SelectItem key={b.id} value={b.id}>{b.name}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                <div className="flex justify-between items-center">
+                  <Label>Filial</Label>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCustomBranchMode(!customBranchMode);
+                      if (!customBranchMode) {
+                        setFormData({...formData, branchId: ''});
+                      } else {
+                        setNewBranchName('');
+                      }
+                    }}
+                    className="text-xs text-primary hover:underline"
+                  >
+                    {customBranchMode ? "Selecionar Existente" : "Criar Nova"}
+                  </button>
+                </div>
+                
+                {customBranchMode ? (
+                  <Input 
+                    placeholder="Nome da nova filial..." 
+                    value={newBranchName}
+                    onChange={(e) => setNewBranchName(e.target.value)}
+                    required
+                  />
+                ) : (
+                  <Select value={formData.branchId} onValueChange={v => setFormData({...formData, branchId: v})}>
+                    <SelectTrigger>
+                      <SelectValue placeholder="Selecione..." />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {branches.map(b => (
+                        <SelectItem key={b.id} value={b.id}>{b.name}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                )}
               </div>
             </div>
 

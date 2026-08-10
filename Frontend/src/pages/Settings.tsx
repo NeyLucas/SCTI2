@@ -9,6 +9,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { toast } from "sonner";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { PermissionMatrix } from "@/components/settings/PermissionMatrix";
+import { BaseRegisters } from "@/components/settings/BaseRegisters";
+import { usePermissions } from "@/hooks/usePermissions";
 import { motion, AnimatePresence } from "framer-motion";
 
 export function Settings() {
@@ -19,6 +21,9 @@ export function Settings() {
   const [notebookCategory, setNotebookCategory] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [enableTimeout, setEnableTimeout] = useState(true);
+
+  const { canView: canViewRBAC } = usePermissions("settings");
+  const { canView: canViewBaseRegisters } = usePermissions("base_registers");
 
   useEffect(() => {
     fetchCategories();
@@ -103,13 +108,24 @@ export function Settings() {
             <Package className="w-4 h-4 mr-2" />
             Inventário
           </TabsTrigger>
-          <TabsTrigger 
-            value="rbac"
-            className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:shadow-none px-2 py-3"
-          >
-            <ShieldAlert className="w-4 h-4 mr-2" />
-            Permissões (RBAC)
-          </TabsTrigger>
+          {canViewRBAC && (
+            <TabsTrigger 
+              value="permissions"
+              className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:shadow-none px-2 py-3"
+            >
+              <ShieldAlert className="w-4 h-4 mr-2" />
+              Controle de Acessos
+            </TabsTrigger>
+          )}
+          {canViewBaseRegisters && (
+            <TabsTrigger 
+              value="base_registers"
+              className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:shadow-none px-2 py-3"
+            >
+              <LayoutGrid className="w-4 h-4 mr-2" />
+              Cadastros Base
+            </TabsTrigger>
+          )}
         </TabsList>
 
         <TabsContent value="geral" className="animate-in fade-in duration-300">
@@ -252,10 +268,18 @@ export function Settings() {
         </Card>
         </TabsContent>
 
-        <TabsContent value="rbac" className="animate-in fade-in duration-300">
-          <PermissionMatrix />
-        </TabsContent>
-      </Tabs>
+          {canViewRBAC && (
+            <TabsContent value="permissions" className="m-0 mt-6">
+              <PermissionMatrix />
+            </TabsContent>
+          )}
+
+          {canViewBaseRegisters && (
+            <TabsContent value="base_registers" className="m-0 mt-6">
+              <BaseRegisters />
+            </TabsContent>
+          )}
+        </Tabs>
     </div>
   );
 }

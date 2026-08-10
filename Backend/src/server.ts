@@ -32,6 +32,9 @@ import knowledgeRoutes from './routes/knowledgeRoutes';
 import linkRoutes from './routes/linkRoutes';
 import toolRoutes from './routes/toolRoutes';
 import fileRoutes from './routes/fileRoutes';
+import auxiliaryRoutes from './routes/auxiliaryRoutes';
+import authMiddleware from './middlewares/auth';
+import { setupSwagger } from './swagger';
 
 dotenv.config();
 
@@ -74,6 +77,7 @@ app.use('/api/dashboard', dashboardRoutes);
 app.use('/api/notices', noticeRoutes);
 app.use('/api/messages', messageRoutes);
 app.use('/api/admin', adminRoutes);
+app.use('/api', auxiliaryRoutes);
 app.use('/api/wifi', wifiRoutes);
 app.use('/api/passwords', passwordRoutes);
 app.use('/api/ips', ipRoutes);

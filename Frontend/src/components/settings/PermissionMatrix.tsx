@@ -32,6 +32,7 @@ const MODULES = [
   { id: "tools", label: "Ferramentas", icon: Wrench },
   { id: "files", label: "Arquivos & Docs", icon: FolderSync },
   { id: "settings", label: "Configurações", icon: Settings },
+  { id: "base_registers", label: "Cadastros Base", icon: Package },
 ];
 
 const ACTIONS = [

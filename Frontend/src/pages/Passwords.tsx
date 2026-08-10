@@ -26,6 +26,9 @@ export function Passwords() {
   const [notesPwd, setNotesPwd] = useState<any>(null);
   const [pwdToDelete, setPwdToDelete] = useState<string | null>(null);
 
+  const [customCategoryMode, setCustomCategoryMode] = useState(false);
+  const [newCategoryName, setNewCategoryName] = useState("");
+
   const [formData, setFormData] = useState({
     title: '',
     username: '',
@@ -39,7 +42,7 @@ export function Passwords() {
   const { data: categories = [] } = useQuery({
     queryKey: ['password-categories'],
     queryFn: async () => {
-      const res = await api.get('/admin/password-categories');
+      const res = await api.get('/password-categories');
       return res.data;
     }
   });
@@ -80,12 +83,26 @@ export function Passwords() {
     }
   });
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    let finalCategoryId = formData.categoryId;
+
+    if (customCategoryMode && newCategoryName.trim()) {
+      try {
+        const res = await api.post('/password-categories', { name: newCategoryName.trim() });
+        finalCategoryId = res.data.id;
+      } catch (err) {
+        toast.error("Erro ao criar a nova categoria.");
+        return;
+      }
+    }
+
+    const payload = { ...formData, categoryId: finalCategoryId };
+
     if (editingPwd) {
-      updateMutation.mutate(formData);
+      updateMutation.mutate(payload);
     } else {
-      createMutation.mutate(formData);
+      createMutation.mutate(payload);
     }
   };
 
@@ -99,12 +116,16 @@ export function Passwords() {
       notes: pwd.notes || '',
       categoryId: pwd.categoryId
     });
+    setCustomCategoryMode(false);
+    setNewCategoryName("");
     setIsModalOpen(true);
   };
 
   const openNewModal = () => {
     setEditingPwd(null);
     setFormData({ title: '', username: '', password: '', url: '', notes: '', categoryId: '' });
+    setCustomCategoryMode(false);
+    setNewCategoryName("");
     setIsModalOpen(true);
   };
 
@@ -272,17 +293,43 @@ export function Passwords() {
                 />
               </div>
               <div className="grid gap-2">
-                <Label htmlFor="category">Categoria</Label>
-                <Select value={formData.categoryId} onValueChange={(val) => setFormData({...formData, categoryId: val})} required>
-                  <SelectTrigger>
-                    <SelectValue placeholder="Selecione a categoria" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {categories.map((c: any) => (
-                      <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                <div className="flex justify-between items-center">
+                  <Label htmlFor="category">Categoria</Label>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCustomCategoryMode(!customCategoryMode);
+                      if (!customCategoryMode) {
+                        setFormData({...formData, categoryId: ''});
+                      } else {
+                        setNewCategoryName('');
+                      }
+                    }}
+                    className="text-xs text-primary hover:underline"
+                  >
+                    {customCategoryMode ? "Selecionar Existente" : "Criar Nova"}
+                  </button>
+                </div>
+                
+                {customCategoryMode ? (
+                  <Input 
+                    placeholder="Nome da nova categoria..." 
+                    value={newCategoryName}
+                    onChange={(e) => setNewCategoryName(e.target.value)}
+                    required
+                  />
+                ) : (
+                  <Select value={formData.categoryId} onValueChange={(val) => setFormData({...formData, categoryId: val})} required>
+                    <SelectTrigger>
+                      <SelectValue placeholder="Selecione a categoria" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {categories.map((c: any) => (
+                        <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                )}
               </div>
               <div className="grid gap-2">
                 <Label htmlFor="username">Usuário / Login (Opcional)</Label>
