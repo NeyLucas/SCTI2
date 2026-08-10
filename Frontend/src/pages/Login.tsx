@@ -273,7 +273,7 @@ export function Login() {
                     type="email" 
                     autoComplete="off"
                     placeholder="nome@serrana.com.br" 
-                    className={`pl-10 bg-white dark:bg-slate-900 ${errors.email ? 'border-destructive focus-visible:ring-destructive' : 'border-border'}`}
+                    className={`pl-10 bg-background ${errors.email ? 'border-destructive focus-visible:ring-destructive' : 'border-border'}`}
                     {...register("email")}
                   />
                 </div>
@@ -289,7 +289,7 @@ export function Login() {
                     type={showPassword ? "text" : "password"} 
                     autoComplete="current-password"
                     placeholder="••••••••" 
-                    className={`pl-10 pr-10 bg-white dark:bg-slate-900 ${errors.password ? 'border-destructive focus-visible:ring-destructive' : 'border-border'}`}
+                    className={`pl-10 pr-10 bg-background ${errors.password ? 'border-destructive focus-visible:ring-destructive' : 'border-border'}`}
                     {...register("password")}
                   />
                   <button
@@ -314,7 +314,7 @@ export function Login() {
                   id="remember" 
                   checked={rememberMe}
                   onChange={(e) => setRememberMe(e.target.checked)}
-                  className="rounded border-border text-primary focus:ring-primary h-4 w-4 bg-white dark:bg-slate-900" 
+                  className="rounded border-border text-primary focus:ring-primary h-4 w-4 bg-background" 
                 />
                 <label htmlFor="remember" className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70">
                   Lembrar meu acesso
@@ -340,7 +340,7 @@ export function Login() {
                     id="currentPassword" 
                     type={showPassword ? "text" : "password"} 
                     placeholder="Sua senha atual..." 
-                    className="pl-10 pr-10 bg-white dark:bg-slate-900 border-border"
+                    className="pl-10 pr-10 bg-background border-border"
                     {...registerChange("currentPassword")}
                   />
                   <button
@@ -362,7 +362,7 @@ export function Login() {
                     id="newPassword" 
                     type={showNewPassword ? "text" : "password"} 
                     placeholder="Mínimo de 6 caracteres..." 
-                    className="pl-10 pr-10 bg-white dark:bg-slate-900 border-border"
+                    className="pl-10 pr-10 bg-background border-border"
                     {...registerChange("newPassword")}
                   />
                   <button
@@ -384,7 +384,7 @@ export function Login() {
                     id="confirmPassword" 
                     type={showConfirmPassword ? "text" : "password"} 
                     placeholder="Repita a nova senha..." 
-                    className="pl-10 pr-10 bg-white dark:bg-slate-900 border-border"
+                    className="pl-10 pr-10 bg-background border-border"
                     {...registerChange("confirmPassword")}
                   />
                   <button

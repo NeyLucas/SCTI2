@@ -216,7 +216,7 @@ export function Tools() {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Pesquisar por nome, versão, executável ou descrição..."
-            className="pl-10 h-10 bg-white dark:bg-slate-900 rounded-xl border-border"
+            className="pl-10 h-10 bg-background rounded-xl border-border"
           />
           {search && (
             <button 

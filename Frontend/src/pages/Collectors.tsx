@@ -216,14 +216,14 @@ export function Collectors() {
               placeholder="Filtrar por coletor, email ou usuário remoto..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="pl-9 bg-white dark:bg-slate-900 border-border"
+              className="pl-9 bg-background border-border"
             />
           </div>
         </div>
 
         <div className="w-[200px]">
           <Select value={branchFilter} onValueChange={setBranchFilter}>
-            <SelectTrigger className="bg-white dark:bg-slate-900 border-border">
+            <SelectTrigger className="bg-background border-border">
               <SelectValue placeholder="Filial" />
             </SelectTrigger>
             <SelectContent>
@@ -237,7 +237,7 @@ export function Collectors() {
 
         <div className="w-[160px]">
           <Select value={defectiveFilter} onValueChange={setDefectiveFilter}>
-            <SelectTrigger className="bg-white dark:bg-slate-900 border-border">
+            <SelectTrigger className="bg-background border-border">
               <SelectValue placeholder="Avaria" />
             </SelectTrigger>
             <SelectContent>

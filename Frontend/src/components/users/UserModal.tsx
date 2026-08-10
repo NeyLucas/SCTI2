@@ -145,7 +145,7 @@ export function UserModal({ isOpen, onClose, onSuccess, user }: UserModalProps) 
             <input 
               type="checkbox" 
               id="isAdmin" 
-              className="rounded border-border text-primary focus:ring-primary h-4 w-4 bg-white dark:bg-slate-900"
+              className="rounded border-border text-primary focus:ring-primary h-4 w-4 bg-background"
               checked={isAdminValue}
               onChange={(e) => setValue("isAdmin", e.target.checked)}
             />

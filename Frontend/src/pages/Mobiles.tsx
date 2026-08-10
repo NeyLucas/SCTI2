@@ -237,14 +237,14 @@ export function Mobiles() {
               placeholder="Filtrar por usuário, RCA, aparelho, número, email..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="pl-9 bg-white dark:bg-slate-900 border-border"
+              className="pl-9 bg-background border-border"
             />
           </div>
         </div>
 
         <div className="w-[140px]">
           <Select value={typeFilter} onValueChange={setTypeFilter}>
-            <SelectTrigger className="bg-white dark:bg-slate-900 border-border">
+            <SelectTrigger className="bg-background border-border">
               <SelectValue placeholder="Tipo" />
             </SelectTrigger>
             <SelectContent>
@@ -257,7 +257,7 @@ export function Mobiles() {
 
         <div className="w-[180px]">
           <Select value={branchFilter} onValueChange={setBranchFilter}>
-            <SelectTrigger className="bg-white dark:bg-slate-900 border-border">
+            <SelectTrigger className="bg-background border-border">
               <SelectValue placeholder="Filial" />
             </SelectTrigger>
             <SelectContent>
@@ -271,7 +271,7 @@ export function Mobiles() {
 
         <div className="w-[160px]">
           <Select value={defectiveFilter} onValueChange={setDefectiveFilter}>
-            <SelectTrigger className="bg-white dark:bg-slate-900 border-border">
+            <SelectTrigger className="bg-background border-border">
               <SelectValue placeholder="Avaria" />
             </SelectTrigger>
             <SelectContent>

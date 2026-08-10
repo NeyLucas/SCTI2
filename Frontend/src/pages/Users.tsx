@@ -115,7 +115,7 @@ export function Users() {
                 <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
                 <Input 
                   placeholder="Buscar usuário..." 
-                  className="pl-9 w-full bg-white dark:bg-slate-900 border-border" 
+                  className="pl-9 w-full bg-background border-border" 
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
                 />
@@ -123,7 +123,7 @@ export function Users() {
 
               <div className="flex flex-wrap sm:flex-nowrap gap-2">
                 <Select value={filterRole} onValueChange={setFilterRole}>
-                  <SelectTrigger className="w-[160px] bg-white dark:bg-slate-900">
+                  <SelectTrigger className="w-[160px] bg-background">
                     <SelectValue placeholder="Papel" />
                   </SelectTrigger>
                   <SelectContent>
@@ -138,7 +138,7 @@ export function Users() {
                 </Select>
 
                 <Select value={filterAdmin} onValueChange={setFilterAdmin}>
-                  <SelectTrigger className="w-[180px] bg-white dark:bg-slate-900">
+                  <SelectTrigger className="w-[180px] bg-background">
                     <SelectValue placeholder="Privilégios" />
                   </SelectTrigger>
                   <SelectContent>
@@ -149,7 +149,7 @@ export function Users() {
                 </Select>
 
                 <Select value={filterStatus} onValueChange={setFilterStatus}>
-                  <SelectTrigger className="w-[160px] bg-white dark:bg-slate-900">
+                  <SelectTrigger className="w-[160px] bg-background">
                     <SelectValue placeholder="Status" />
                   </SelectTrigger>
                   <SelectContent>

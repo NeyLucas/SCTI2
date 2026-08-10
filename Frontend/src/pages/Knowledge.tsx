@@ -440,7 +440,7 @@ export function Knowledge() {
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
           placeholder="Pesquisar por erro, software, procedimento, tags ou comando..." 
-          className="pl-12 pr-10 bg-white dark:bg-slate-900 h-12 text-base rounded-2xl shadow-sm border-border w-full focus-visible:ring-primary" 
+          className="pl-12 pr-10 bg-background h-12 text-base rounded-2xl shadow-sm border-border w-full focus-visible:ring-primary" 
         />
         {searchQuery && (
           <button 
@@ -751,7 +751,7 @@ export function Knowledge() {
                     value={formTitle}
                     onChange={(e) => setFormTitle(e.target.value)}
                     placeholder="Título do Procedimento / Artigo Técnico..."
-                    className="text-base md:text-lg font-bold bg-white dark:bg-slate-900 border-border focus:border-primary h-10 px-3 rounded-xl transition-all shadow-2xs"
+                    className="text-base md:text-lg font-bold bg-background border-border focus:border-primary h-10 px-3 rounded-xl transition-all shadow-2xs"
                     required
                     autoFocus
                   />
