@@ -79,7 +79,7 @@ export function PermissionMatrix() {
 
   const handleToggle = (module: string, action: string, checked: boolean) => {
     setLocalMatrix((prev: any) => {
-      const newMatrix = { ...prev };
+      const newMatrix = JSON.parse(JSON.stringify(prev));
       if (!newMatrix[selectedRole]) newMatrix[selectedRole] = {};
       if (!newMatrix[selectedRole][module]) newMatrix[selectedRole][module] = [];
       
@@ -88,7 +88,12 @@ export function PermissionMatrix() {
       if (checked && !currentActions.includes(action)) {
         currentActions.push(action);
       } else if (!checked) {
-        currentActions = currentActions.filter(a => a !== action);
+        currentActions = currentActions.filter((a: string) => a !== action);
+      }
+      
+      // Regra de negócio: Se tirar a visualização, remove todas as outras permissões
+      if (action === "view" && !checked) {
+        currentActions = [];
       }
       
       newMatrix[selectedRole][module] = currentActions;
@@ -98,14 +103,14 @@ export function PermissionMatrix() {
 
   const handleToggleAll = (module: string) => {
     setLocalMatrix((prev: any) => {
-      const newMatrix = { ...prev };
+      const newMatrix = JSON.parse(JSON.stringify(prev));
       if (!newMatrix[selectedRole]) newMatrix[selectedRole] = {};
       
       const current = newMatrix[selectedRole][module] || [];
       if (current.length === ACTIONS.length) {
-        newMatrix[selectedRole][module] = [];
+        newMatrix[selectedRole][module] = []; // Desmarca todos
       } else {
-        newMatrix[selectedRole][module] = ACTIONS.map(a => a.id);
+        newMatrix[selectedRole][module] = ACTIONS.map(a => a.id); // Marca todos
       }
       return newMatrix;
     });
@@ -175,16 +180,20 @@ export function PermissionMatrix() {
                   <CardContent className="p-4 grid grid-cols-2 gap-y-4 gap-x-2">
                     {ACTIONS.map((action) => {
                       const isChecked = currentPermissions.includes(action.id);
+                      const hasView = currentPermissions.includes("view");
+                      const isDisabled = action.id !== "view" && !hasView;
+
                       return (
                         <div key={action.id} className="flex items-center space-x-2">
                           <Switch 
                             id={`${selectedRole}-${mod.id}-${action.id}`}
                             checked={isChecked}
                             onCheckedChange={(c) => handleToggle(mod.id, action.id, c)}
+                            disabled={isDisabled}
                           />
                           <Label 
                             htmlFor={`${selectedRole}-${mod.id}-${action.id}`}
-                            className={`text-sm cursor-pointer ${isChecked ? 'text-foreground' : 'text-muted-foreground'}`}
+                            className={`text-sm ${isDisabled ? 'text-muted-foreground/50 cursor-not-allowed' : (isChecked ? 'text-foreground cursor-pointer' : 'text-muted-foreground cursor-pointer')}`}
                           >
                             {action.label}
                           </Label>

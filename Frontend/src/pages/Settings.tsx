@@ -17,6 +17,7 @@ export function Settings() {
   const [collectorCategory, setCollectorCategory] = useState("");
   const [notebookCategory, setNotebookCategory] = useState("");
   const [isLoading, setIsLoading] = useState(false);
+  const [enableTimeout, setEnableTimeout] = useState(true);
 
   useEffect(() => {
     fetchCategories();
@@ -147,12 +148,14 @@ export function Settings() {
                   <Label>Timeout da Sessão</Label>
                   <p className="text-sm text-muted-foreground">Desconectar usuários inativos automaticamente.</p>
                 </div>
-                <Switch id="enableTimeout" defaultChecked />
+                <Switch id="enableTimeout" checked={enableTimeout} onCheckedChange={setEnableTimeout} />
              </div>
-             <div className="grid gap-2">
-              <Label htmlFor="sessionTimeout" className="text-muted-foreground">Tempo limite (Minutos)</Label>
-              <Input id="sessionTimeout" type="number" defaultValue="60" />
-            </div>
+             {enableTimeout && (
+               <div className="grid gap-2 animate-in fade-in slide-in-from-top-2 duration-300">
+                <Label htmlFor="sessionTimeout" className="text-muted-foreground">Tempo limite (Minutos)</Label>
+                <Input id="sessionTimeout" type="number" defaultValue="60" />
+               </div>
+             )}
              <Button variant="outline" className="mt-2">Atualizar Políticas</Button>
           </CardContent>
         </Card>
