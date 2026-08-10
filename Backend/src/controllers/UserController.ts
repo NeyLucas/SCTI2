@@ -6,38 +6,134 @@ import { z } from 'zod';
 const createUserSchema = z.object({
   name: z.string().min(2),
   email: z.string().email(),
-  password: z.string().min(6),
   role: z.enum(['ADMIN', 'SUPERVISOR', 'ASSISTENTE', 'AUXILIAR', 'ESTAGIARIO', 'APRENDIZ']),
+  isAdmin: z.boolean().optional(),
+});
+
+const updateUserSchema = z.object({
+  name: z.string().min(2).optional(),
+  email: z.string().email().optional(),
+  role: z.enum(['ADMIN', 'SUPERVISOR', 'ASSISTENTE', 'AUXILIAR', 'ESTAGIARIO', 'APRENDIZ']).optional(),
+  status: z.enum(['ACTIVE', 'INACTIVE']).optional(),
+  isAdmin: z.boolean().optional(),
 });
 
 export const listUsers = async (req: Request, res: Response) => {
   const users = await prisma.user.findMany({
-    select: { id: true, name: true, email: true, role: true, createdAt: true },
+    select: { id: true, name: true, email: true, role: true, status: true, isAdmin: true, mustChangePassword: true, createdAt: true },
     orderBy: { createdAt: 'desc' },
   });
   return res.json({ users });
 };
 
+const getDefaultPassword = async () => {
+  const setting = await prisma.appSetting.findUnique({ where: { key: 'DEFAULT_PASSWORD' } });
+  return setting?.value || 'padrao';
+};
+
 export const createUser = async (req: Request, res: Response) => {
-  const { name, email, password, role } = createUserSchema.parse(req.body);
+  const { name, email, role, isAdmin = false } = createUserSchema.parse(req.body);
 
   const existing = await prisma.user.findUnique({ where: { email } });
   if (existing) {
     return res.status(400).json({ error: 'Email já cadastrado.' });
   }
 
-  const hashedPassword = await bcrypt.hash(password, 10);
+  const defaultPassword = await getDefaultPassword();
+  const hashedPassword = await bcrypt.hash(defaultPassword, 10);
 
   const user = await prisma.user.create({
-    data: { name, email, password: hashedPassword, role },
-    select: { id: true, name: true, email: true, role: true, createdAt: true },
+    data: { 
+      name, 
+      email, 
+      password: hashedPassword, 
+      role, 
+      isAdmin,
+      mustChangePassword: true,
+      status: 'ACTIVE'
+    },
+    select: { id: true, name: true, email: true, role: true, status: true, isAdmin: true, createdAt: true },
   });
 
   return res.status(201).json({ user });
 };
 
+export const updateUser = async (req: Request, res: Response) => {
+  const id = req.params.id as string;
+  const data = updateUserSchema.parse(req.body);
+
+  const existing = await prisma.user.findUnique({ where: { id } });
+  if (!existing) return res.status(404).json({ error: 'Usuário não encontrado' });
+
+  // Se estiver removendo privilégio de admin ou inativando, verificar se não é o último admin
+  if (data.status === 'INACTIVE' || data.isAdmin === false || (data.role && data.role !== 'ADMIN' && existing.role === 'ADMIN')) {
+    const adminCount = await prisma.user.count({
+      where: {
+        id: { not: id },
+        status: 'ACTIVE',
+        OR: [{ isAdmin: true }, { role: 'ADMIN' }]
+      }
+    });
+    if (adminCount === 0) {
+      return res.status(400).json({ error: 'Não é possível remover privilégios ou inativar o único administrador ativo do sistema.' });
+    }
+  }
+
+  if (data.email && data.email !== existing.email) {
+    const emailInUse = await prisma.user.findUnique({ where: { email: data.email } });
+    if (emailInUse) return res.status(400).json({ error: 'E-mail já está em uso' });
+  }
+
+  const updatedUser = await prisma.user.update({
+    where: { id },
+    data,
+    select: { id: true, name: true, email: true, role: true, status: true, isAdmin: true, createdAt: true },
+  });
+
+  return res.json({ user: updatedUser });
+};
+
+export const resetPassword = async (req: Request, res: Response) => {
+  const id = req.params.id as string;
+  
+  const defaultPassword = await getDefaultPassword();
+  const hashedPassword = await bcrypt.hash(defaultPassword, 10);
+
+  await prisma.user.update({
+    where: { id },
+    data: {
+      password: hashedPassword,
+      mustChangePassword: true
+    }
+  });
+
+  return res.json({ message: 'Senha redefinida para a senha padrão com sucesso.' });
+};
+
 export const deleteUser = async (req: Request, res: Response) => {
   const id = req.params.id as string;
+  // @ts-ignore req.user comes from authMiddleware
+  const currentUserId = req.user?.userId;
+
+  if (id === currentUserId) {
+    return res.status(400).json({ error: 'Não é possível excluir a própria conta.' });
+  }
+
+  const existing = await prisma.user.findUnique({ where: { id } });
+  if (!existing) return res.status(404).json({ error: 'Usuário não encontrado' });
+
+  if (existing.isAdmin || existing.role === 'ADMIN') {
+    const adminCount = await prisma.user.count({
+      where: {
+        id: { not: id },
+        status: 'ACTIVE',
+        OR: [{ isAdmin: true }, { role: 'ADMIN' }]
+      }
+    });
+    if (adminCount === 0) {
+      return res.status(400).json({ error: 'Não é possível excluir o único administrador ativo do sistema.' });
+    }
+  }
 
   await prisma.user.delete({ where: { id } });
 

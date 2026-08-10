@@ -6,14 +6,22 @@ datasource db {
   provider = "postgresql"
 }
 
+enum UserStatus {
+  ACTIVE
+  INACTIVE
+}
+
 model User {
-  id        String   @id @default(uuid())
-  name      String
-  email     String   @unique
-  password  String
-  role      Role     @default(APRENDIZ)
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  id                 String     @id @default(uuid())
+  name               String
+  email              String     @unique
+  password           String
+  role               Role       @default(APRENDIZ)
+  status             UserStatus @default(ACTIVE)
+  isAdmin            Boolean    @default(false)
+  mustChangePassword Boolean    @default(true)
+  createdAt          DateTime   @default(now())
+  updatedAt          DateTime   @updatedAt
 
   requestedTasks TaskRequest[] @relation("RequestedTasks")
   assignedTasks  Task[]        @relation("AssignedTasks")
