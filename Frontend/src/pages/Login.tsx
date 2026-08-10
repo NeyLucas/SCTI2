@@ -250,7 +250,7 @@ export function Login() {
       </div>
 
       <div className="w-full max-w-md relative z-10 animate-in fade-in-50 slide-in-from-bottom-4 duration-500">
-        <div className="bg-white dark:bg-card rounded-3xl shadow-2xl overflow-hidden border border-border/80">
+        <div className="bg-card rounded-3xl shadow-2xl overflow-hidden border border-border/80">
           <div className="p-8 text-center border-b border-border/50">
             <div className="w-16 h-16 bg-primary/20 rounded-xl flex items-center justify-center mx-auto mb-4 shadow-lg shadow-primary/20">
               <Server className="w-8 h-8 text-primary" />
