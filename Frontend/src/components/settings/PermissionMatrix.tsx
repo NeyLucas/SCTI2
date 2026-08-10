@@ -22,16 +22,16 @@ const MODULES = [
   { id: "tasks", label: "Tarefas & Demandas", icon: LayoutList },
   { id: "inventory", label: "Inventário Geral", icon: Package },
   { id: "network", label: "Redes & IPs", icon: Wifi },
-  { id: "passwords", label: "Senhas & Acessos", icon: KeyRound },
+  { id: "passwords", label: "Senhas", icon: KeyRound },
+  { id: "wifis", label: "Wi-Fis", icon: Wifi },
   { id: "devices", label: "Dispositivos Móveis", icon: Smartphone },
+  { id: "notebooks", label: "Notebooks", icon: Laptop },
+  { id: "collectors", label: "Coletores", icon: ScanLine },
   { id: "knowledge", label: "Base de Conhecimento", icon: BookOpen },
   { id: "links", label: "Links Úteis", icon: Link },
   { id: "tools", label: "Ferramentas", icon: Wrench },
   { id: "files", label: "Arquivos & Docs", icon: FolderSync },
   { id: "settings", label: "Configurações", icon: Settings },
-  { id: "notebooks", label: "Notebooks", icon: Laptop },
-  { id: "wifis", label: "Wi-Fis", icon: Wifi },
-  { id: "collectors", label: "Coletores", icon: ScanLine },
 ];
 
 const ACTIONS = [
