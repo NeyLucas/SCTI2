@@ -9,6 +9,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { toast } from "sonner";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { PermissionMatrix } from "@/components/settings/PermissionMatrix";
+import { motion, AnimatePresence } from "framer-motion";
 
 export function Settings() {
   const [categories, setCategories] = useState<any[]>([]);
@@ -150,13 +151,25 @@ export function Settings() {
                 </div>
                 <Switch id="enableTimeout" checked={enableTimeout} onCheckedChange={setEnableTimeout} />
              </div>
-             {enableTimeout && (
-               <div className="grid gap-2 animate-in fade-in slide-in-from-top-2 duration-300">
-                <Label htmlFor="sessionTimeout" className="text-muted-foreground">Tempo limite (Minutos)</Label>
-                <Input id="sessionTimeout" type="number" defaultValue="60" />
-               </div>
-             )}
-             <Button variant="outline" className="mt-2">Atualizar Políticas</Button>
+             <AnimatePresence>
+               {enableTimeout && (
+                 <motion.div
+                   initial={{ opacity: 0, height: 0 }}
+                   animate={{ opacity: 1, height: "auto" }}
+                   exit={{ opacity: 0, height: 0 }}
+                   transition={{ duration: 0.3, ease: "easeInOut" }}
+                   className="overflow-hidden"
+                 >
+                   <div className="pt-4 space-y-4">
+                     <div className="grid gap-2">
+                      <Label htmlFor="sessionTimeout" className="text-muted-foreground">Tempo limite (Minutos)</Label>
+                      <Input id="sessionTimeout" type="number" defaultValue="60" />
+                     </div>
+                     <Button variant="outline">Atualizar Políticas</Button>
+                   </div>
+                 </motion.div>
+               )}
+             </AnimatePresence>
           </CardContent>
         </Card>
         </div>
