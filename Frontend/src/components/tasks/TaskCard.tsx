@@ -1,6 +1,6 @@
 import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { Task } from '@/types';
+import { Task, TaskPrioritySla } from '@/types';
 import { Badge } from '@/components/ui/badge';
 import { Paperclip, Clock, MessageSquare, AlertCircle } from 'lucide-react';
 import { formatDistanceToNow, parseISO } from 'date-fns';
@@ -31,24 +31,12 @@ export default function TaskCard({ task, isOverlay, onClick }: TaskCardProps) {
     transition,
   };
 
-  const getPriorityColor = (priority: string) => {
-    switch(priority) {
-      case 'URGENT': return 'border-red-500/50 bg-red-500/10 text-red-500';
-      case 'HIGH': return 'border-purple-500/50 bg-purple-500/10 text-purple-600';
-      case 'MEDIUM': return 'border-yellow-500/50 bg-yellow-500/10 text-yellow-500';
-      case 'LOW': return 'border-blue-500/50 bg-blue-500/10 text-blue-500';
-      default: return 'border-border bg-background';
-    }
+  const getPriorityColor = (priority?: TaskPrioritySla) => {
+    return priority?.color || '#64748b';
   };
 
-  const getPriorityLabel = (priority: string) => {
-    switch(priority) {
-      case 'URGENT': return 'Urgente (SLA 2h)';
-      case 'HIGH': return 'Alta (SLA 4h)';
-      case 'MEDIUM': return 'Média (SLA 12h)';
-      case 'LOW': return 'Baixa (SLA 24h)';
-      default: return priority;
-    }
+  const getPriorityLabel = (priority?: TaskPrioritySla) => {
+    return priority?.name || 'Geral';
   };
 
   return (
@@ -64,15 +52,15 @@ export default function TaskCard({ task, isOverlay, onClick }: TaskCardProps) {
     >
       <div className="flex justify-between items-start mb-2">
         <div className="flex flex-col gap-1 items-start">
-          <Badge variant="outline" className={`text-[10px] font-semibold px-2 py-0 border ${getPriorityColor(request.priority)}`}>
+          <Badge variant="outline" className={`text-[10px] font-semibold px-2 py-0 border`} style={{ color: getPriorityColor(request.priority), borderColor: getPriorityColor(request.priority) }}>
             {getPriorityLabel(request.priority)}
           </Badge>
           {task.status === 'DONE' && (
             <Badge className="bg-emerald-500/10 text-emerald-600 border-emerald-500/20 text-[9px] px-1.5 py-0">Aprovado - Aguardando grupo</Badge>
           )}
         </div>
-        {request.priority === 'URGENT' && (
-          <AlertCircle className="w-4 h-4 text-red-500 animate-pulse" />
+        {request.priority?.name.toLowerCase().includes('urgente') && (
+          <AlertCircle className="w-4 h-4 animate-pulse" style={{ color: getPriorityColor(request.priority) }} />
         )}
       </div>
 

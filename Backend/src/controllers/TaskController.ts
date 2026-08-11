@@ -36,12 +36,13 @@ export const getBoardTasks = async (req: AuthRequest, res: Response) => {
         request: {
           include: {
             requester: { select: { id: true, name: true, role: true } },
-            attachments: true
+            attachments: true,
+            priority: true
           }
         },
         assignee: { select: { id: true, name: true } },
       },
-      orderBy: { request: { priority: 'desc' } }
+      orderBy: { request: { requestedAt: 'desc' } }
     });
     res.json(tasks);
   } catch (error) {
@@ -57,6 +58,7 @@ export const getRequestedTasks = async (req: AuthRequest, res: Response) => {
       where: { requesterId: userId },
       include: {
         requester: { select: { id: true, name: true } },
+        priority: true,
         tasks: {
           include: {
             assignee: { select: { id: true, name: true, role: true } }
@@ -91,7 +93,7 @@ export const createTask = async (req: AuthRequest, res: Response) => {
       data: {
         title,
         description,
-        priority,
+        priorityId: priority,
         requesterId,
         tasks: {
           create: arrAssigneeIds.map((id: string) => ({
@@ -253,7 +255,8 @@ export const getHistoryTasks = async (req: AuthRequest, res: Response) => {
         request: {
           include: {
             requester: { select: { id: true, name: true, role: true } },
-            attachments: true
+            attachments: true,
+            priority: true
           }
         },
         assignee: { select: { id: true, name: true } },
@@ -286,7 +289,7 @@ export const editTask = async (req: AuthRequest, res: Response) => {
     // 1. Atualizar campos básicos
     await prisma.taskRequest.update({
       where: { id: id as string },
-      data: { title, description, priority, editedAt: new Date() },
+      data: { title, description, priorityId: priority, editedAt: new Date() },
     });
 
     // 2. Gerenciar Responsáveis (Assignees)

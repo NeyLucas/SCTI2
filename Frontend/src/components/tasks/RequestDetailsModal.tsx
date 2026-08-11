@@ -5,7 +5,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import { TaskRequest, Task } from '@/types';
+import { TaskRequest, Task, TaskPrioritySla } from '@/types';
 import { Badge } from '@/components/ui/badge';
 import { format, parseISO } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
@@ -23,24 +23,12 @@ export default function RequestDetailsModal({ request, open, onOpenChange }: Req
   
   if (!request) return null;
 
-  const getPriorityLabel = (priority: string) => {
-    switch(priority) {
-      case 'URGENT': return 'Urgente (SLA 2h)';
-      case 'HIGH': return 'Alta (SLA 4h)';
-      case 'MEDIUM': return 'Média (SLA 12h)';
-      case 'LOW': return 'Baixa (SLA 24h)';
-      default: return priority;
-    }
+  const getPriorityLabel = (priority?: TaskPrioritySla) => {
+    return priority?.name || 'Geral';
   };
 
-  const getPriorityBadgeClass = (priority: string) => {
-    switch(priority) {
-      case 'URGENT': return 'border-red-500/50 bg-red-500/10 text-red-500';
-      case 'HIGH': return 'border-purple-500/50 bg-purple-500/10 text-purple-600';
-      case 'MEDIUM': return 'border-yellow-500/50 bg-yellow-500/10 text-yellow-500';
-      case 'LOW': return 'border-blue-500/50 bg-blue-500/10 text-blue-500';
-      default: return 'border-border bg-background';
-    }
+  const getPriorityBadgeClass = (priority?: TaskPrioritySla) => {
+    return priority?.color || '#64748b';
   };
 
   const hasAwaitingTask = (tasks: Task[]) => {
@@ -77,7 +65,7 @@ export default function RequestDetailsModal({ request, open, onOpenChange }: Req
         <div className="bg-muted/30 px-6 py-4 border-b">
           <div className="flex items-center justify-between mb-2">
             <div className="flex items-center gap-3">
-              <Badge variant="outline" className={`font-semibold px-2.5 py-0.5 border ${getPriorityBadgeClass(request.priority)}`}>
+              <Badge variant="outline" className={`font-semibold px-2.5 py-0.5 border`} style={{ color: getPriorityBadgeClass(request.priority), borderColor: getPriorityBadgeClass(request.priority) }}>
                 {getPriorityLabel(request.priority)}
               </Badge>
               {getGroupStatus()}

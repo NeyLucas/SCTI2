@@ -1,5 +1,7 @@
 import React, { useState } from 'react';
-import { TaskRequest, Task } from '@/types';
+import { useQuery } from '@tanstack/react-query';
+import { api } from '@/lib/api';
+import { TaskRequest, Task, TaskPrioritySla } from '@/types';
 import { Card, CardContent } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
@@ -43,6 +45,14 @@ export default function RequestedTasksTable({ requests, onConfirmTask, onConfirm
     setExpandedRows(prev => ({ ...prev, [id]: !prev[id] }));
   };
 
+  const { data: taskPriorities = [] } = useQuery<TaskPrioritySla[]>({
+    queryKey: ['taskPriorities'],
+    queryFn: async () => {
+      const res = await api.get('/task-priorities');
+      return res.data;
+    }
+  });
+
   const handleCopyId = (id: string, e: React.MouseEvent) => {
     e.stopPropagation();
     navigator.clipboard.writeText(id);
@@ -61,14 +71,8 @@ export default function RequestedTasksTable({ requests, onConfirmTask, onConfirm
     }
   };
 
-  const getPriorityBadge = (priority: string) => {
-    switch (priority) {
-      case 'URGENT': return <span className="text-red-500 font-medium text-xs">Urgente</span>;
-      case 'HIGH': return <span className="text-purple-600 font-medium text-xs">Alta</span>;
-      case 'MEDIUM': return <span className="text-yellow-500 font-medium text-xs">Média</span>;
-      case 'LOW': return <span className="text-blue-500 font-medium text-xs">Baixa</span>;
-      default: return <span className="text-muted-foreground text-xs">{priority}</span>;
-    }
+  const getPriorityBadge = (priority?: TaskPrioritySla) => {
+    return <span className="font-medium text-xs" style={{ color: priority?.color || '#64748b' }}>{priority?.name || 'Geral'}</span>;
   };
 
   const hasAwaitingTask = (tasks: Task[]) => {
@@ -113,7 +117,7 @@ export default function RequestedTasksTable({ requests, onConfirmTask, onConfirm
     if (!matchSearch) return false;
 
     // 2. Priority
-    if (priorityFilter !== 'ALL' && request.priority !== priorityFilter) return false;
+    if (priorityFilter !== 'ALL' && request.priorityId !== priorityFilter) return false;
 
     // 3. Status Global
     if (statusFilter !== 'ALL' && getGroupStatusString(request) !== statusFilter) return false;
@@ -192,10 +196,9 @@ export default function RequestedTasksTable({ requests, onConfirmTask, onConfirm
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="ALL">Todas Prioridades</SelectItem>
-            <SelectItem value="URGENT">Urgente</SelectItem>
-            <SelectItem value="HIGH">Alta</SelectItem>
-            <SelectItem value="MEDIUM">Média</SelectItem>
-            <SelectItem value="LOW">Baixa</SelectItem>
+            {taskPriorities.map(p => (
+              <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>
+            ))}
           </SelectContent>
         </Select>
         <Select value={statusFilter} onValueChange={setStatusFilter}>

@@ -24,6 +24,7 @@ export function Settings() {
 
   const { canView: canViewRBAC } = usePermissions("settings");
   const { canView: canViewBaseRegisters } = usePermissions("base_registers");
+  const { canView: canViewInventoryIntegration } = usePermissions("inventory_integration");
 
   useEffect(() => {
     fetchCategories();
@@ -101,13 +102,15 @@ export function Settings() {
             <SettingsIcon className="w-4 h-4 mr-2" />
             Parâmetros Gerais
           </TabsTrigger>
-          <TabsTrigger 
-            value="inventario"
-            className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:shadow-none px-2 py-3"
-          >
-            <Package className="w-4 h-4 mr-2" />
-            Inventário
-          </TabsTrigger>
+          {canViewInventoryIntegration && (
+            <TabsTrigger 
+              value="inventario"
+              className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:shadow-none px-2 py-3"
+            >
+              <Package className="w-4 h-4 mr-2" />
+              Inventário
+            </TabsTrigger>
+          )}
           {canViewRBAC && (
             <TabsTrigger 
               value="permissions"
@@ -191,82 +194,85 @@ export function Settings() {
         </div>
         </TabsContent>
 
-        <TabsContent value="inventario" className="animate-in fade-in duration-300">
-        <Card>
-          <CardHeader>
-            <div className="flex items-center gap-2">
-              <Package className="w-5 h-5 text-primary" />
-              <CardTitle>Integração de Inventário</CardTitle>
-            </div>
-            <CardDescription>Vincule as categorias do inventário geral com os módulos de controle para contagem automática por modelo.</CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="grid gap-2">
-              <Label htmlFor="mobileCat">Categoria para Celulares</Label>
-              <Select value={mobileCategory} onValueChange={setMobileCategory}>
-                <SelectTrigger id="mobileCat">
-                  <SelectValue placeholder="Selecione uma categoria..." />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="none">Nenhuma (Desativar abatimento)</SelectItem>
-                  {categories.map(c => (
-                    <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-
-            <div className="grid gap-2">
-              <Label htmlFor="tabletCat">Categoria para Tablets</Label>
-              <Select value={tabletCategory} onValueChange={setTabletCategory}>
-                <SelectTrigger id="tabletCat">
-                  <SelectValue placeholder="Selecione uma categoria..." />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="none">Nenhuma (Desativar abatimento)</SelectItem>
-                  {categories.map(c => (
-                    <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-
-            <div className="grid gap-2">
-              <Label htmlFor="collCat">Categoria para Coletores</Label>
-              <Select value={collectorCategory} onValueChange={setCollectorCategory}>
-                <SelectTrigger id="collCat">
-                  <SelectValue placeholder="Selecione uma categoria..." />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="none">Nenhuma (Desativar abatimento)</SelectItem>
-                  {categories.map(c => (
-                    <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-
-            <div className="grid gap-2">
-              <Label htmlFor="nbCat">Categoria para Notebooks</Label>
-              <Select value={notebookCategory} onValueChange={setNotebookCategory}>
-                <SelectTrigger id="nbCat">
-                  <SelectValue placeholder="Selecione uma categoria..." />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="none">Nenhuma (Desativar abatimento)</SelectItem>
-                  {categories.map(c => (
-                    <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-
-            <Button onClick={handleSaveInventorySettings} disabled={isLoading} className="mt-2">
-              <Save className="w-4 h-4 mr-2" /> Salvar Integrações
-            </Button>
-          </CardContent>
-        </Card>
-        </TabsContent>
+        {canViewInventoryIntegration && (
+          <TabsContent value="inventario" className="animate-in fade-in duration-300">
+            <Card>
+              <CardHeader>
+                <div className="flex items-center gap-2">
+                  <Package className="w-5 h-5 text-primary" />
+                  <CardTitle>Integração de Inventário</CardTitle>
+                </div>
+                <CardDescription>
+                  Vincule as categorias do inventário aos respectivos módulos de dispositivos para funcionamento correto das listagens de estoque.
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-6">
+                <div className="grid gap-6 md:grid-cols-2">
+                  <div className="grid gap-2">
+                    <Label>Categoria para Dispositivos Móveis (Celulares)</Label>
+                    <Select value={mobileCategory} onValueChange={setMobileCategory}>
+                      <SelectTrigger>
+                        <SelectValue placeholder="Selecione..." />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {categories.map(c => (
+                          <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="grid gap-2">
+                    <Label>Categoria para Dispositivos Móveis (Tablets)</Label>
+                    <Select value={tabletCategory} onValueChange={setTabletCategory}>
+                      <SelectTrigger>
+                        <SelectValue placeholder="Selecione..." />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {categories.map(c => (
+                          <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="grid gap-2">
+                    <Label>Categoria para Coletores</Label>
+                    <Select value={collectorCategory} onValueChange={setCollectorCategory}>
+                      <SelectTrigger>
+                        <SelectValue placeholder="Selecione..." />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {categories.map(c => (
+                          <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="grid gap-2">
+                    <Label>Categoria para Notebooks</Label>
+                    <Select value={notebookCategory} onValueChange={setNotebookCategory}>
+                      <SelectTrigger>
+                        <SelectValue placeholder="Selecione..." />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {categories.map(c => (
+                          <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </div>
+                <Button 
+                  onClick={handleSaveInventorySettings} 
+                  disabled={isLoading}
+                  className="w-full md:w-auto"
+                >
+                  <Save className="w-4 h-4 mr-2" />
+                  Salvar Integração
+                </Button>
+              </CardContent>
+            </Card>
+          </TabsContent>
+        )}
 
           {canViewRBAC && (
             <TabsContent value="permissions" className="m-0 mt-6">

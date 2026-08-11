@@ -1,6 +1,8 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { noticeService, Notice, NoticeAttachment } from '@/services/noticeService';
+import { NoticePriority } from '@/types';
+import { api } from '@/lib/api';
 import { useAuth } from '@/store/useAuth';
 import { getSocket } from '@/lib/socket';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
@@ -29,7 +31,7 @@ export function Notices() {
   // Form State
   const [title, setTitle] = useState('');
   const [content, setContent] = useState('');
-  const [priority, setPriority] = useState<'LOW'|'MEDIUM'|'HIGH'|'URGENT'>('MEDIUM');
+  const [priority, setPriority] = useState<string>('');
   const [expirationPreset, setExpirationPreset] = useState<string>('1'); // '1', '2', '3', 'custom'
   const [customDate, setCustomDate] = useState<string>('');
   const [files, setFiles] = useState<File[]>([]);
@@ -44,6 +46,14 @@ export function Notices() {
   const { data: history = [], isLoading: isLoadingHistory } = useQuery<Notice[]>({
     queryKey: ['notices', 'history'],
     queryFn: () => noticeService.getHistory()
+  });
+
+  const { data: noticePriorities = [] } = useQuery<NoticePriority[]>({
+    queryKey: ['noticePriorities'],
+    queryFn: async () => {
+      const res = await api.get('/notice-priorities');
+      return res.data;
+    }
   });
 
   useEffect(() => {
@@ -97,7 +107,7 @@ export function Notices() {
   const resetForm = () => {
     setTitle('');
     setContent('');
-    setPriority('MEDIUM');
+    setPriority('');
     setExpirationPreset('1');
     setCustomDate('');
     setFiles([]);
@@ -116,7 +126,7 @@ export function Notices() {
       setEditNoticeId(notice.id);
       setTitle(notice.title);
       setContent(notice.content);
-      setPriority(notice.priority);
+      setPriority(notice.priority?.id || '');
       // Determine expiration
       setExpirationPreset('custom');
       setCustomDate(toLocalISOString(new Date(notice.expiresAt)));
@@ -179,24 +189,12 @@ export function Notices() {
     }
   };
 
-  const getPriorityColor = (p: string) => {
-    switch(p) {
-      case 'URGENT': return 'bg-destructive/10 text-destructive border-destructive/20';
-      case 'HIGH': return 'bg-purple-500/10 text-purple-600 border-purple-500/20';
-      case 'MEDIUM': return 'bg-warning/10 text-warning border-warning/20';
-      case 'LOW': return 'bg-success/10 text-success border-success/20';
-      default: return 'bg-muted text-muted-foreground border-border';
-    }
+  const getPriorityColor = (p?: NoticePriority) => {
+    return p?.color || '#64748b';
   };
 
-  const getPriorityLabel = (p: string) => {
-    switch(p) {
-      case 'URGENT': return 'Urgente';
-      case 'HIGH': return 'Alta';
-      case 'MEDIUM': return 'Médio';
-      case 'LOW': return 'Baixo';
-      default: return 'Geral';
-    }
+  const getPriorityLabel = (p?: NoticePriority) => {
+    return p?.name || 'Sem Prioridade';
   };
 
   const canEdit = (notice: Notice) => {
@@ -209,7 +207,7 @@ export function Notices() {
       className={`flex flex-col relative overflow-hidden transition-all hover:shadow-md cursor-pointer ${notice.pinned ? 'bg-primary/5 ring-1 ring-primary/20' : ''}`}
       onClick={() => setSelectedNotice(notice)}
     >
-      <div className={`absolute top-0 left-0 w-1 h-full ${notice.priority === 'URGENT' ? 'bg-destructive' : notice.priority === 'HIGH' ? 'bg-purple-500' : notice.priority === 'MEDIUM' ? 'bg-warning' : 'bg-success'}`} />
+      <div className="absolute top-0 left-0 w-1 h-full" style={{ backgroundColor: getPriorityColor(notice.priority) }} />
       
       <CardHeader className="pb-3 relative z-10">
         <div className="flex justify-between items-start gap-4 mb-2">
@@ -219,7 +217,7 @@ export function Notices() {
                 <Pin className="w-3 h-3" /> Fixado
               </Badge>
             )}
-            <Badge variant="outline" className={`${getPriorityColor(notice.priority)} px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider border`}>
+            <Badge variant="outline" className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider border`} style={{ color: getPriorityColor(notice.priority), borderColor: getPriorityColor(notice.priority) }}>
               {getPriorityLabel(notice.priority)}
             </Badge>
             {isHistory && (
@@ -315,15 +313,19 @@ export function Notices() {
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div className="space-y-2">
                     <Label>Prioridade</Label>
-                    <Select value={priority} onValueChange={(v: any) => setPriority(v)}>
+                    <Select value={priority} onValueChange={(v: string) => setPriority(v)}>
                       <SelectTrigger>
                         <SelectValue placeholder="Selecione a prioridade" />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="LOW">Baixa</SelectItem>
-                        <SelectItem value="MEDIUM">Média</SelectItem>
-                        <SelectItem value="HIGH">Alta</SelectItem>
-                        <SelectItem value="URGENT">Urgente</SelectItem>
+                        {noticePriorities.map(p => (
+                          <SelectItem key={p.id} value={p.id}>
+                            <div className="flex items-center gap-2">
+                              <div className="w-3 h-3 rounded-full" style={{ backgroundColor: p.color }} />
+                              {p.name}
+                            </div>
+                          </SelectItem>
+                        ))}
                       </SelectContent>
                     </Select>
                   </div>
@@ -473,7 +475,7 @@ export function Notices() {
               <div className="bg-muted/30 px-6 py-4 border-b">
                 <div className="flex items-center justify-between mb-2">
                   <div className="flex items-center gap-3">
-                    <Badge variant="outline" className={`font-semibold px-2.5 py-0.5 border ${getPriorityColor(selectedNotice.priority)}`}>
+                    <Badge variant="outline" className={`font-semibold px-2.5 py-0.5 border`} style={{ color: getPriorityColor(selectedNotice.priority), borderColor: getPriorityColor(selectedNotice.priority) }}>
                       {getPriorityLabel(selectedNotice.priority)}
                     </Badge>
                     {selectedNotice.pinned && (
@@ -508,7 +510,7 @@ export function Notices() {
                     </div>
                     <div>
                       <span className="text-muted-foreground block">Prioridade</span>
-                      <span className="font-medium">{getPriorityLabel(selectedNotice.priority)}</span>
+                      <span className="font-medium" style={{ color: getPriorityColor(selectedNotice.priority) }}>{getPriorityLabel(selectedNotice.priority)}</span>
                     </div>
                     <div>
                       <span className="text-muted-foreground block">Criado em</span>

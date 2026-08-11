@@ -1,20 +1,29 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import { toast } from "sonner";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { Plus, Trash, Edit, Network, Building2, Package, KeyRound } from "lucide-react";
+import { Plus, Trash, Edit, Network, Building2, Package, KeyRound, Flag } from "lucide-react";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { usePermissions } from "@/hooks/usePermissions";
 
 export function BaseRegisters() {
   const [activeTab, setActiveTab] = useState("branches");
+  const { canView: canViewBranches } = usePermissions("branches");
+  const { canView: canViewPriority } = usePermissions("priority_management");
+
+  useEffect(() => {
+    if (activeTab === "branches" && !canViewBranches) {
+      setActiveTab("passwords");
+    }
+  }, [canViewBranches, activeTab]);
 
   return (
-    <div className="grid grid-cols-1 md:grid-cols-4 gap-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
+    <div className="grid grid-cols-1 md:grid-cols-3 gap-6 items-start animate-in fade-in slide-in-from-bottom-4 duration-500">
       <div className="md:col-span-1">
-        <Card className="h-full bg-card">
+        <Card className="bg-card">
           <CardHeader>
             <CardTitle className="text-lg">Tabelas</CardTitle>
             <CardDescription>
@@ -23,46 +32,250 @@ export function BaseRegisters() {
           </CardHeader>
           <CardContent className="p-0">
             <div className="flex flex-col space-y-1 p-2">
-              <Button 
-                variant={activeTab === "branches" ? "secondary" : "ghost"} 
-                className="justify-start"
-                onClick={() => setActiveTab("branches")}
-              >
-                <Building2 className="w-4 h-4 mr-2" /> Filiais
-              </Button>
+              {canViewBranches && (
+                <Button 
+                  variant={activeTab === "branches" ? "secondary" : "ghost"} 
+                  className="justify-start whitespace-normal h-auto py-2 text-left"
+                  onClick={() => setActiveTab("branches")}
+                >
+                  <Building2 className="w-4 h-4 mr-2 shrink-0" /> Filiais
+                </Button>
+              )}
               <Button 
                 variant={activeTab === "passwords" ? "secondary" : "ghost"} 
-                className="justify-start"
+                className="justify-start whitespace-normal h-auto py-2 text-left"
                 onClick={() => setActiveTab("passwords")}
               >
-                <KeyRound className="w-4 h-4 mr-2" /> Categorias de Senhas
+                <KeyRound className="w-4 h-4 mr-2 shrink-0" /> Categorias de Senhas
               </Button>
               <Button 
                 variant={activeTab === "ips" ? "secondary" : "ghost"} 
-                className="justify-start"
+                className="justify-start whitespace-normal h-auto py-2 text-left"
                 onClick={() => setActiveTab("ips")}
               >
-                <Network className="w-4 h-4 mr-2" /> Tipos de IP
+                <Network className="w-4 h-4 mr-2 shrink-0" /> Tipos de IP
               </Button>
               <Button 
                 variant={activeTab === "inventory" ? "secondary" : "ghost"} 
-                className="justify-start"
+                className="justify-start whitespace-normal h-auto py-2 text-left"
                 onClick={() => setActiveTab("inventory")}
               >
-                <Package className="w-4 h-4 mr-2" /> Categorias de Inventário
+                <Package className="w-4 h-4 mr-2 shrink-0" /> Categorias de Inventário
               </Button>
+              {canViewPriority && (
+                <>
+                  <Button 
+                    variant={activeTab === "task-priorities" ? "secondary" : "ghost"} 
+                    className="justify-start whitespace-normal h-auto py-2 text-left"
+                    onClick={() => setActiveTab("task-priorities")}
+                  >
+                    <Flag className="w-4 h-4 mr-2 shrink-0" /> Prioridades (Tarefas)
+                  </Button>
+                  <Button 
+                    variant={activeTab === "notice-priorities" ? "secondary" : "ghost"} 
+                    className="justify-start whitespace-normal h-auto py-2 text-left"
+                    onClick={() => setActiveTab("notice-priorities")}
+                  >
+                    <Flag className="w-4 h-4 mr-2 shrink-0" /> Prioridades (Avisos)
+                  </Button>
+                </>
+              )}
             </div>
           </CardContent>
         </Card>
       </div>
 
-      <div className="md:col-span-3">
-        {activeTab === "branches" && <RegisterTable title="Filiais" endpoint="/branches" queryKey="branches" />}
+      <div className="md:col-span-2">
+        {activeTab === "branches" && canViewBranches && <RegisterTable title="Filiais" endpoint="/branches" queryKey="branches" />}
         {activeTab === "passwords" && <RegisterTable title="Categorias de Senhas" endpoint="/password-categories" queryKey="password-categories" />}
         {activeTab === "ips" && <RegisterTable title="Tipos de IP" endpoint="/ip-types" queryKey="ip-types" />}
         {activeTab === "inventory" && <RegisterTable title="Categorias de Inventário" endpoint="/inventory-categories" queryKey="inventory-categories" />}
+        {activeTab === "task-priorities" && canViewPriority && <PriorityTable title="Prioridades (Tarefas)" endpoint="/task-priorities" queryKey="taskPriorities" />}
+        {activeTab === "notice-priorities" && canViewPriority && <PriorityTable title="Prioridades (Avisos)" endpoint="/notice-priorities" queryKey="noticePriorities" />}
       </div>
     </div>
+  );
+}
+
+function PriorityTable({ title, endpoint, queryKey }: { title: string, endpoint: string, queryKey: string }) {
+  const queryClient = useQueryClient();
+  const [newValue, setNewValue] = useState("");
+  const [newColor, setNewColor] = useState("#64748b");
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editValue, setEditValue] = useState("");
+  const [editColor, setEditColor] = useState("");
+  const [itemToDelete, setItemToDelete] = useState<any>(null);
+
+  const { data: items, isLoading } = useQuery({
+    queryKey: [queryKey],
+    queryFn: async () => {
+      const response = await api.get(endpoint);
+      return response.data;
+    }
+  });
+
+  const createMutation = useMutation({
+    mutationFn: async (data: { name: string, color: string }) => {
+      await api.post(endpoint, data);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: [queryKey] });
+      setNewValue("");
+      setNewColor("#64748b");
+      toast.success(`${title} criado com sucesso!`);
+    },
+    onError: () => toast.error("Erro ao criar registro.")
+  });
+
+  const updateMutation = useMutation({
+    mutationFn: async ({ id, name, color }: { id: string, name: string, color: string }) => {
+      await api.put(`${endpoint}/${id}`, { name, color });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: [queryKey] });
+      setEditingId(null);
+      toast.success("Registro atualizado com sucesso!");
+    },
+    onError: () => toast.error("Erro ao atualizar registro.")
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: async (id: string) => {
+      await api.delete(`${endpoint}/${id}`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: [queryKey] });
+      setItemToDelete(null);
+      toast.success("Registro excluído com sucesso!");
+    },
+    onError: (error: any) => {
+      toast.error(error.response?.data?.error || "Erro ao excluir registro.");
+      setItemToDelete(null);
+    }
+  });
+
+  const handleCreate = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newValue.trim()) return;
+    createMutation.mutate({ name: newValue.trim(), color: newColor });
+  };
+
+  const handleUpdate = (e: React.FormEvent, id: string) => {
+    e.preventDefault();
+    if (!editValue.trim()) return;
+    updateMutation.mutate({ id, name: editValue.trim(), color: editColor });
+  };
+
+  return (
+    <Card className="h-full bg-card">
+      <CardHeader>
+        <CardTitle>{title}</CardTitle>
+        <CardDescription>
+          Gerencie os registros de {title.toLowerCase()} que serão usados nos formulários do sistema.
+        </CardDescription>
+      </CardHeader>
+      <CardContent>
+        <form onSubmit={handleCreate} className="flex gap-2 mb-6">
+          <Input 
+            placeholder={`Novo nome`}
+            value={newValue}
+            onChange={(e) => setNewValue(e.target.value)}
+            disabled={createMutation.isPending}
+            className="bg-background flex-1"
+          />
+          <Input 
+            type="color"
+            value={newColor}
+            onChange={(e) => setNewColor(e.target.value)}
+            disabled={createMutation.isPending}
+            className="w-14 h-10 p-1 cursor-pointer bg-background"
+            title="Cor da etiqueta"
+          />
+          <Button type="submit" disabled={createMutation.isPending || !newValue.trim()}>
+            <Plus className="w-4 h-4 mr-2" /> Adicionar
+          </Button>
+        </form>
+
+        <div className="border rounded-md overflow-hidden bg-background">
+          <div className="max-h-[400px] overflow-y-auto">
+            {isLoading ? (
+              <div className="p-8 text-center text-muted-foreground">Carregando...</div>
+            ) : items?.length === 0 ? (
+              <div className="p-8 text-center text-muted-foreground">Nenhum registro encontrado.</div>
+            ) : (
+              <ul className="divide-y">
+                {items?.map((item: any) => (
+                  <li key={item.id} className="p-3 flex items-center justify-between hover:bg-slate-50 dark:hover:bg-slate-900/50 transition-colors">
+                    {editingId === item.id ? (
+                      <form onSubmit={(e) => handleUpdate(e, item.id)} className="flex gap-2 w-full mr-2">
+                        <Input 
+                          autoFocus
+                          value={editValue}
+                          onChange={(e) => setEditValue(e.target.value)}
+                          className="h-8 text-sm bg-background flex-1"
+                        />
+                        <Input 
+                          type="color"
+                          value={editColor}
+                          onChange={(e) => setEditColor(e.target.value)}
+                          className="w-10 h-8 p-0 border-0 cursor-pointer"
+                        />
+                        <Button type="submit" size="sm" variant="default" disabled={!editValue.trim() || updateMutation.isPending}>
+                          Salvar
+                        </Button>
+                        <Button type="button" size="sm" variant="ghost" onClick={() => setEditingId(null)}>
+                          Cancelar
+                        </Button>
+                      </form>
+                    ) : (
+                      <>
+                        <div className="flex items-center gap-2">
+                          <div className="w-3 h-3 rounded-full border border-border" style={{ backgroundColor: item.color || '#64748b' }} />
+                          <span className="font-medium">{item.name}</span>
+                        </div>
+                        <div className="flex items-center gap-1">
+                          <Button 
+                            variant="ghost" 
+                            size="icon" 
+                            className="h-8 w-8 text-muted-foreground hover:text-foreground"
+                            onClick={() => {
+                              setEditingId(item.id);
+                              setEditValue(item.name);
+                              setEditColor(item.color || '#64748b');
+                            }}
+                          >
+                            <Edit className="w-4 h-4" />
+                          </Button>
+                          <Button 
+                            variant="ghost" 
+                            size="icon" 
+                            className="h-8 w-8 text-destructive hover:text-destructive hover:bg-destructive/10"
+                            onClick={() => setItemToDelete(item)}
+                          >
+                            <Trash className="w-4 h-4" />
+                          </Button>
+                        </div>
+                      </>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </div>
+
+        <ConfirmDialog 
+          isOpen={!!itemToDelete}
+          onClose={() => setItemToDelete(null)}
+          onConfirm={() => itemToDelete && deleteMutation.mutate(itemToDelete.id)}
+          title="Excluir Registro"
+          description={`Tem certeza que deseja excluir "${itemToDelete?.name}"? Esta ação não pode ser desfeita.`}
+          confirmText="Excluir"
+          cancelText="Cancelar"
+          variant="destructive"
+        />
+      </CardContent>
+    </Card>
   );
 }
 
@@ -211,19 +424,18 @@ function RegisterTable({ title, endpoint, queryKey }: { title: string, endpoint:
             )}
           </div>
         </div>
-      </CardContent>
 
-      <ConfirmDialog
-        isOpen={!!itemToDelete}
-        onClose={() => setItemToDelete(null)}
-        onConfirm={() => deleteMutation.mutate(itemToDelete?.id)}
-        title="Excluir Registro"
-        description={`Tem certeza que deseja excluir "${itemToDelete?.name}"? Esta ação não poderá ser desfeita.`}
-        confirmText="Excluir"
-        cancelText="Cancelar"
-        variant="destructive"
-        isLoading={deleteMutation.isPending}
-      />
+        <ConfirmDialog 
+          isOpen={!!itemToDelete}
+          onClose={() => setItemToDelete(null)}
+          onConfirm={() => itemToDelete && deleteMutation.mutate(itemToDelete.id)}
+          title="Excluir Registro"
+          description={`Tem certeza que deseja excluir "${itemToDelete?.name}"? Esta ação não pode ser desfeita.`}
+          confirmText="Excluir"
+          cancelText="Cancelar"
+          variant="destructive"
+        />
+      </CardContent>
     </Card>
   );
 }

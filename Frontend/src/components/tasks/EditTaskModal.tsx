@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import {
   Dialog,
   DialogContent,
@@ -11,7 +12,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { TaskRequest, TaskPriority, User } from '@/types';
+import { TaskRequest, TaskPrioritySla, User } from '@/types';
 import { taskService } from '@/services/taskService';
 import { api } from '@/lib/api';
 import { X, UploadCloud, Loader2, Paperclip } from 'lucide-react';
@@ -30,11 +31,19 @@ export default function EditTaskModal({ request, open, onOpenChange, onSuccess }
   
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
-  const [priority, setPriority] = useState<TaskPriority>('MEDIUM');
+  const [priority, setPriority] = useState<string>('');
   
   const [assigneeIds, setAssigneeIds] = useState<string[]>([]);
   const [retainedAttachments, setRetainedAttachments] = useState<{id: string, name: string}[]>([]);
   const [newFiles, setNewFiles] = useState<File[]>([]);
+
+  const { data: taskPriorities = [] } = useQuery<TaskPrioritySla[]>({
+    queryKey: ['taskPriorities'],
+    queryFn: async () => {
+      const res = await api.get('/task-priorities');
+      return res.data;
+    }
+  });
 
   useEffect(() => {
     if (open) {
@@ -48,7 +57,7 @@ export default function EditTaskModal({ request, open, onOpenChange, onSuccess }
     if (open && request) {
       setTitle(request.title || '');
       setDescription(request.description || '');
-      setPriority(request.priority);
+      setPriority(request.priorityId || '');
       
       const currentAssignees = request.tasks?.map(t => t.assigneeId) || [];
       setAssigneeIds(currentAssignees);
@@ -154,15 +163,19 @@ export default function EditTaskModal({ request, open, onOpenChange, onSuccess }
 
           <div className="space-y-2">
             <Label>Prioridade / SLA</Label>
-            <Select value={priority} onValueChange={(v: TaskPriority) => setPriority(v)}>
+            <Select value={priority} onValueChange={(v: string) => setPriority(v)}>
               <SelectTrigger>
                 <SelectValue placeholder="Selecione a prioridade" />
               </SelectTrigger>
               <SelectContent className="bg-card">
-                <SelectItem value="LOW">Baixa (24h)</SelectItem>
-                <SelectItem value="MEDIUM">Média (12h)</SelectItem>
-                <SelectItem value="HIGH">Alta (4h)</SelectItem>
-                <SelectItem value="URGENT">Urgente (2h)</SelectItem>
+                {taskPriorities.map(p => (
+                  <SelectItem key={p.id} value={p.id}>
+                    <div className="flex items-center gap-2">
+                      <div className="w-3 h-3 rounded-full" style={{ backgroundColor: p.color }} />
+                      {p.name}
+                    </div>
+                  </SelectItem>
+                ))}
               </SelectContent>
             </Select>
           </div>

@@ -1,5 +1,7 @@
 import React, { useState } from 'react';
-import { Task } from '@/types';
+import { useQuery } from '@tanstack/react-query';
+import { api } from '@/lib/api';
+import { Task, TaskPrioritySla } from '@/types';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Card, CardContent } from '@/components/ui/card';
@@ -40,7 +42,7 @@ export default function HistoryTasksTable({ tasks }: HistoryTasksTableProps) {
     if (!matchSearch) return false;
 
     // 2. Priority
-    if (priorityFilter !== 'ALL' && task.request?.priority !== priorityFilter) return false;
+    if (priorityFilter !== 'ALL' && task.request?.priorityId !== priorityFilter) return false;
 
     // 3. Requester
     if (requesterFilter !== 'ALL' && task.request?.requester?.id !== requesterFilter) return false;
@@ -58,6 +60,14 @@ export default function HistoryTasksTable({ tasks }: HistoryTasksTableProps) {
     return true;
   });
 
+  const { data: taskPriorities = [] } = useQuery<TaskPrioritySla[]>({
+    queryKey: ['taskPriorities'],
+    queryFn: async () => {
+      const res = await api.get('/task-priorities');
+      return res.data;
+    }
+  });
+
   // Pagination Logic
   const totalPages = Math.ceil(filteredTasks.length / pageSize);
   const startIndex = (currentPage - 1) * pageSize;
@@ -68,14 +78,8 @@ export default function HistoryTasksTable({ tasks }: HistoryTasksTableProps) {
     setCurrentPage(1);
   }, [search, priorityFilter, requesterFilter, startDate, endDate, pageSize]);
 
-  const getPriorityBadge = (priority: string) => {
-    switch (priority) {
-      case 'URGENT': return <span className="text-red-500 font-medium text-xs">Urgente</span>;
-      case 'HIGH': return <span className="text-purple-600 font-medium text-xs">Alta</span>;
-      case 'MEDIUM': return <span className="text-yellow-500 font-medium text-xs">Média</span>;
-      case 'LOW': return <span className="text-blue-500 font-medium text-xs">Baixa</span>;
-      default: return <span className="text-muted-foreground text-xs">{priority}</span>;
-    }
+  const getPriorityBadge = (priority?: TaskPrioritySla) => {
+    return <span className="font-medium text-xs" style={{ color: priority?.color || '#64748b' }}>{priority?.name || 'Geral'}</span>;
   };
 
   return (
@@ -105,10 +109,9 @@ export default function HistoryTasksTable({ tasks }: HistoryTasksTableProps) {
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="ALL">Todas Prioridades</SelectItem>
-            <SelectItem value="URGENT">Urgente</SelectItem>
-            <SelectItem value="HIGH">Alta</SelectItem>
-            <SelectItem value="MEDIUM">Média</SelectItem>
-            <SelectItem value="LOW">Baixa</SelectItem>
+            {taskPriorities.map(p => (
+              <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>
+            ))}
           </SelectContent>
         </Select>
         <div className="flex items-center gap-2">
@@ -171,7 +174,7 @@ export default function HistoryTasksTable({ tasks }: HistoryTasksTableProps) {
                       <span className="text-sm truncate max-w-[150px]">{task.request?.requester?.name}</span>
                     </div>
                   </TableCell>
-                  <TableCell>{getPriorityBadge(task.request?.priority || 'MEDIUM')}</TableCell>
+                  <TableCell>{getPriorityBadge(task.request?.priority)}</TableCell>
                   <TableCell>
                     <Badge className="bg-green-500/10 text-green-500 border-green-500/20">Concluído</Badge>
                   </TableCell>

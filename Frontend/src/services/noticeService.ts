@@ -1,4 +1,5 @@
 import { api } from '@/lib/api';
+import { NoticePriority } from '@/types';
 
 export interface NoticeAttachment {
   id: string;
@@ -12,7 +13,8 @@ export interface Notice {
   id: string;
   title: string;
   content: string;
-  priority: 'LOW' | 'MEDIUM' | 'HIGH' | 'URGENT';
+  priorityId: string;
+  priority?: NoticePriority;
   pinned: boolean;
   authorId: string;
   createdAt: string;

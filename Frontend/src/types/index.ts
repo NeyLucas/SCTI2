@@ -8,7 +8,17 @@ export interface User {
   createdAt: string;
 }
 
-export type TaskPriority = 'LOW' | 'MEDIUM' | 'HIGH' | 'URGENT';
+export interface TaskPrioritySla {
+  id: string;
+  name: string;
+  color: string;
+}
+
+export interface NoticePriority {
+  id: string;
+  name: string;
+  color: string;
+}
 export type TaskStatus = 'TODO' | 'IN_PROGRESS' | 'AWAITING_CONFIRMATION' | 'DONE' | 'ARCHIVED';
 
 export interface TaskAttachment {
@@ -36,7 +46,8 @@ export interface TaskRequest {
   id: string;
   title: string;
   description: string | null;
-  priority: TaskPriority;
+  priorityId: string;
+  priority?: TaskPrioritySla;
   requesterId: string;
   
   requestedAt: string;

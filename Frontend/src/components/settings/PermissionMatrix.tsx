@@ -6,7 +6,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
-import { Save, ShieldAlert, Loader2, Users, LayoutList, Package, Wifi, KeyRound, Smartphone, BookOpen, Link, Wrench, FolderSync, Settings, Laptop, ScanLine } from "lucide-react";
+import { Save, ShieldAlert, Loader2, Users, LayoutList, Package, Wifi, KeyRound, Smartphone, BookOpen, Link, Wrench, FolderSync, Settings, Laptop, ScanLine, Building2, Flag } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 const ROLES = [
@@ -17,22 +17,49 @@ const ROLES = [
   { id: "APRENDIZ", label: "Aprendiz" },
 ];
 
-const MODULES = [
-  { id: "users", label: "Usuários & Equipe", icon: Users },
-  { id: "tasks", label: "Tarefas & Demandas", icon: LayoutList },
-  { id: "inventory", label: "Inventário Geral", icon: Package },
-  { id: "network", label: "Redes & IPs", icon: Wifi },
-  { id: "passwords", label: "Senhas", icon: KeyRound },
-  { id: "wifis", label: "Wi-Fis", icon: Wifi },
-  { id: "devices", label: "Dispositivos Móveis", icon: Smartphone },
-  { id: "notebooks", label: "Notebooks", icon: Laptop },
-  { id: "collectors", label: "Coletores", icon: ScanLine },
-  { id: "knowledge", label: "Base de Conhecimento", icon: BookOpen },
-  { id: "links", label: "Links Úteis", icon: Link },
-  { id: "tools", label: "Ferramentas", icon: Wrench },
-  { id: "files", label: "Arquivos & Docs", icon: FolderSync },
-  { id: "settings", label: "Configurações", icon: Settings },
-  { id: "base_registers", label: "Cadastros Base", icon: Package },
+const MODULE_GROUPS = [
+  {
+    id: "geral",
+    label: "Geral",
+    modules: [
+      { id: "users", label: "Usuários & Equipe", icon: Users },
+      { id: "tasks", label: "Tarefas & Demandas", icon: LayoutList },
+      { id: "settings", label: "Configurações", icon: Settings },
+      { id: "base_registers", label: "Cadastros Base", icon: Package },
+      { id: "branches", label: "Filiais", icon: Building2 },
+      { id: "priority_management", label: "Gestão de Prioridades", icon: Flag },
+    ]
+  },
+  {
+    id: "inventario",
+    label: "Inventário & Equipamentos",
+    modules: [
+      { id: "inventory", label: "Inventário Geral", icon: Package },
+      { id: "devices", label: "Dispositivos Móveis", icon: Smartphone },
+      { id: "notebooks", label: "Notebooks", icon: Laptop },
+      { id: "collectors", label: "Coletores", icon: ScanLine },
+      { id: "inventory_integration", label: "Integração (Inventário)", icon: FolderSync },
+    ]
+  },
+  {
+    id: "redes_acessos",
+    label: "Redes & Acessos",
+    modules: [
+      { id: "network", label: "Redes & IPs", icon: Wifi },
+      { id: "passwords", label: "Senhas", icon: KeyRound },
+      { id: "wifis", label: "Wi-Fis", icon: Wifi },
+    ]
+  },
+  {
+    id: "biblioteca",
+    label: "Biblioteca & Docs",
+    modules: [
+      { id: "knowledge", label: "Base de Conhecimento", icon: BookOpen },
+      { id: "links", label: "Links Úteis", icon: Link },
+      { id: "tools", label: "Ferramentas", icon: Wrench },
+      { id: "files", label: "Arquivos & Docs", icon: FolderSync },
+    ]
+  }
 ];
 
 const ACTIONS = [
@@ -52,7 +79,12 @@ export function PermissionMatrix() {
     queryFn: async () => {
       const response = await api.get('/settings?keys=RBAC_MATRIX');
       const setting = response.data.find((s: any) => s.key === 'RBAC_MATRIX');
-      const matrix = setting && setting.value ? JSON.parse(setting.value) : {};
+      let matrix = {};
+      try {
+        matrix = setting && setting.value ? JSON.parse(setting.value) : {};
+      } catch(e) {
+        matrix = {};
+      }
       setLocalMatrix(matrix);
       return matrix;
     }
@@ -156,59 +188,73 @@ export function PermissionMatrix() {
         </TabsList>
 
         <div className="flex-1 w-full min-h-[400px]">
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-            {MODULES.map((mod) => {
-              const currentPermissions = localMatrix?.[selectedRole]?.[mod.id] || [];
-              const Icon = mod.icon;
+          <Tabs defaultValue="geral" className="w-full">
+            <TabsList className="mb-4 flex flex-wrap h-auto bg-muted/50 p-1">
+              {MODULE_GROUPS.map(g => (
+                 <TabsTrigger key={g.id} value={g.id} className="text-xs sm:text-sm">
+                   {g.label}
+                 </TabsTrigger>
+              ))}
+            </TabsList>
+            
+            {MODULE_GROUPS.map(g => (
+              <TabsContent key={g.id} value={g.id}>
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                  {g.modules.map((mod) => {
+                    const currentPermissions = localMatrix?.[selectedRole]?.[mod.id] || [];
+                    const Icon = mod.icon;
 
-              return (
-                <Card key={mod.id} className="overflow-hidden">
-                  <CardHeader className="bg-muted/30 pb-3 py-3 px-4 border-b">
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-2">
-                        <div className="p-1.5 bg-primary/10 text-primary rounded-md">
-                          <Icon className="w-4 h-4" />
-                        </div>
-                        <CardTitle className="text-base">{mod.label}</CardTitle>
-                      </div>
-                      <Button 
-                        variant="ghost" 
-                        size="sm" 
-                        className="h-7 px-2 text-[11px]" 
-                        onClick={() => handleToggleAll(mod.id)}
-                      >
-                        {currentPermissions.length === ACTIONS.length ? "Desmarcar Todos" : "Marcar Todos"}
-                      </Button>
-                    </div>
-                  </CardHeader>
-                  <CardContent className="p-4 grid grid-cols-2 gap-y-4 gap-x-2">
-                    {ACTIONS.map((action) => {
-                      const isChecked = currentPermissions.includes(action.id);
-                      const hasView = currentPermissions.includes("view");
-                      const isDisabled = action.id !== "view" && !hasView;
+                    return (
+                      <Card key={mod.id} className="overflow-hidden">
+                        <CardHeader className="bg-muted/30 pb-3 py-3 px-4 border-b">
+                          <div className="flex items-center justify-between">
+                            <div className="flex items-center gap-2">
+                              <div className="p-1.5 bg-primary/10 text-primary rounded-md">
+                                <Icon className="w-4 h-4" />
+                              </div>
+                              <CardTitle className="text-base">{mod.label}</CardTitle>
+                            </div>
+                            <Button 
+                              variant="ghost" 
+                              size="sm" 
+                              className="h-7 px-2 text-[11px]" 
+                              onClick={() => handleToggleAll(mod.id)}
+                            >
+                              {currentPermissions.length === ACTIONS.length ? "Desmarcar Todos" : "Marcar Todos"}
+                            </Button>
+                          </div>
+                        </CardHeader>
+                        <CardContent className="p-4 grid grid-cols-2 gap-y-4 gap-x-2">
+                          {ACTIONS.map((action) => {
+                            const isChecked = currentPermissions.includes(action.id);
+                            const hasView = currentPermissions.includes("view");
+                            const isDisabled = action.id !== "view" && !hasView;
 
-                      return (
-                        <div key={action.id} className="flex items-center space-x-2">
-                          <Switch 
-                            id={`${selectedRole}-${mod.id}-${action.id}`}
-                            checked={isChecked}
-                            onCheckedChange={(c) => handleToggle(mod.id, action.id, c)}
-                            disabled={isDisabled}
-                          />
-                          <Label 
-                            htmlFor={`${selectedRole}-${mod.id}-${action.id}`}
-                            className={`text-sm ${isDisabled ? 'text-muted-foreground/50 cursor-not-allowed' : (isChecked ? 'text-foreground cursor-pointer' : 'text-muted-foreground cursor-pointer')}`}
-                          >
-                            {action.label}
-                          </Label>
-                        </div>
-                      );
-                    })}
-                  </CardContent>
-                </Card>
-              );
-            })}
-          </div>
+                            return (
+                              <div key={action.id} className="flex items-center space-x-2">
+                                <Switch 
+                                  id={`${selectedRole}-${mod.id}-${action.id}`}
+                                  checked={isChecked}
+                                  onCheckedChange={(c) => handleToggle(mod.id, action.id, c)}
+                                  disabled={isDisabled}
+                                />
+                                <Label 
+                                  htmlFor={`${selectedRole}-${mod.id}-${action.id}`}
+                                  className={`text-sm ${isDisabled ? 'text-muted-foreground/50 cursor-not-allowed' : (isChecked ? 'text-foreground cursor-pointer' : 'text-muted-foreground cursor-pointer')}`}
+                                >
+                                  {action.label}
+                                </Label>
+                              </div>
+                            );
+                          })}
+                        </CardContent>
+                      </Card>
+                    );
+                  })}
+                </div>
+              </TabsContent>
+            ))}
+          </Tabs>
         </div>
       </Tabs>
     </div>

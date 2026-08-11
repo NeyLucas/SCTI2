@@ -15,12 +15,13 @@ async function main() {
   
   const admin = await prisma.user.upsert({
     where: { email: 'admin@serrana.com.br' },
-    update: {},
+    update: { isAdmin: true },
     create: {
       name: 'Administrador SCTI',
       email: 'admin@serrana.com.br',
       password: hashedPassword,
       role: 'ADMIN',
+      isAdmin: true,
     },
   });
 
@@ -97,6 +98,40 @@ async function main() {
     where: { name: 'Coletor' },
     update: {},
     create: { name: 'Coletor' },
+  });
+
+  // Task Priorities
+  const tp1 = await prisma.taskPrioritySla.upsert({
+    where: { name: 'Normal' },
+    update: {},
+    create: { name: 'Normal', color: '#10b981' },
+  });
+  const tp2 = await prisma.taskPrioritySla.upsert({
+    where: { name: 'Alta' },
+    update: {},
+    create: { name: 'Alta', color: '#f59e0b' },
+  });
+  const tp3 = await prisma.taskPrioritySla.upsert({
+    where: { name: 'Urgente' },
+    update: {},
+    create: { name: 'Urgente', color: '#ef4444' },
+  });
+
+  // Notice Priorities
+  const np1 = await prisma.noticePriority.upsert({
+    where: { name: 'Informativo' },
+    update: {},
+    create: { name: 'Informativo', color: '#3b82f6' },
+  });
+  const np2 = await prisma.noticePriority.upsert({
+    where: { name: 'Atenção' },
+    update: {},
+    create: { name: 'Atenção', color: '#f59e0b' },
+  });
+  const np3 = await prisma.noticePriority.upsert({
+    where: { name: 'Crítico' },
+    update: {},
+    create: { name: 'Crítico', color: '#ef4444' },
   });
 
   // --- SEED BASE DE CONHECIMENTO ---
@@ -298,7 +333,36 @@ async function main() {
     });
   }
 
-  console.log('Seed das tabelas auxiliares, Base de Conhecimento, Links, Ferramentas e Arquivos concluído.');
+  // --- SEED CONFIGURAÇÕES & RBAC ---
+  const defaultRbacMatrix = JSON.stringify({
+    SUPERVISOR: { users: ["view"], settings: [] },
+    ASSISTENTE: { users: ["view"], settings: [] },
+    AUXILIAR: { users: [], settings: [] },
+    ESTAGIARIO: { users: [], settings: [] },
+    APRENDIZ: { users: [], settings: [] },
+  });
+
+  await prisma.appSetting.upsert({
+    where: { key: 'RBAC_MATRIX' },
+    update: {},
+    create: {
+      key: 'RBAC_MATRIX',
+      value: defaultRbacMatrix,
+      description: 'Matriz de permissões dinâmicas para controle de acesso (RBAC).'
+    }
+  });
+
+  const taskPrio1 = await prisma.taskPrioritySla.upsert({ where: { name: 'Baixa (24h)' }, update: {}, create: { name: 'Baixa (24h)', color: '#10b981' } });
+  const taskPrio2 = await prisma.taskPrioritySla.upsert({ where: { name: 'Média (12h)' }, update: {}, create: { name: 'Média (12h)', color: '#3b82f6' } });
+  const taskPrio3 = await prisma.taskPrioritySla.upsert({ where: { name: 'Alta (4h)' }, update: {}, create: { name: 'Alta (4h)', color: '#f59e0b' } });
+  const taskPrio4 = await prisma.taskPrioritySla.upsert({ where: { name: 'Urgente (2h)' }, update: {}, create: { name: 'Urgente (2h)', color: '#ef4444' } });
+
+  const noticePrio1 = await prisma.noticePriority.upsert({ where: { name: 'Baixa' }, update: {}, create: { name: 'Baixa', color: '#10b981' } });
+  const noticePrio2 = await prisma.noticePriority.upsert({ where: { name: 'Média' }, update: {}, create: { name: 'Média', color: '#3b82f6' } });
+  const noticePrio3 = await prisma.noticePriority.upsert({ where: { name: 'Alta' }, update: {}, create: { name: 'Alta', color: '#f59e0b' } });
+  const noticePrio4 = await prisma.noticePriority.upsert({ where: { name: 'Urgente' }, update: {}, create: { name: 'Urgente', color: '#ef4444' } });
+
+  console.log('Seed das tabelas auxiliares, Base de Conhecimento, Links, Ferramentas, Arquivos, RBAC e Prioridades concluído.');
 }
 
 main()

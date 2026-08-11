@@ -33,8 +33,6 @@ import linkRoutes from './routes/linkRoutes';
 import toolRoutes from './routes/toolRoutes';
 import fileRoutes from './routes/fileRoutes';
 import auxiliaryRoutes from './routes/auxiliaryRoutes';
-import authMiddleware from './middlewares/auth';
-import { setupSwagger } from './swagger';
 
 dotenv.config();
 

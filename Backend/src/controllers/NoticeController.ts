@@ -16,12 +16,12 @@ export class NoticeController {
         },
         orderBy: [
           { pinned: 'desc' },
-          { priority: 'desc' },
           { createdAt: 'desc' }
         ],
         include: {
           author: { select: { id: true, name: true, role: true } },
-          attachments: true
+          attachments: true,
+          priority: true
         }
       });
       return res.json(notices);
@@ -46,7 +46,8 @@ export class NoticeController {
         orderBy: { createdAt: 'desc' },
         include: { 
           author: { select: { id: true, name: true, role: true } },
-          attachments: true 
+          attachments: true,
+          priority: true
         }
       });
       return res.json(notices);
@@ -79,7 +80,7 @@ export class NoticeController {
         data: {
           title,
           content,
-          priority: priority || 'MEDIUM',
+          priorityId: priority,
           authorId,
           expiresAt: parsedExpiresAt,
           historyExpiresAt: parsedHistoryExpiresAt,
@@ -92,7 +93,8 @@ export class NoticeController {
         },
         include: {
           author: { select: { id: true, name: true, role: true } },
-          attachments: true
+          attachments: true,
+          priority: true
         }
       });
 
@@ -149,7 +151,7 @@ export class NoticeController {
         data: { 
           title, 
           content, 
-          priority, 
+          priorityId: priority, 
           expiresAt: parsedExpiresAt,
           historyExpiresAt: parsedHistoryExpiresAt,
           attachments: {
@@ -161,7 +163,8 @@ export class NoticeController {
         },
         include: {
           author: { select: { id: true, name: true, role: true } },
-          attachments: true
+          attachments: true,
+          priority: true
         }
       });
 
@@ -190,7 +193,8 @@ export class NoticeController {
         data: { pinned },
         include: {
           author: { select: { id: true, name: true, role: true } },
-          attachments: true
+          attachments: true,
+          priority: true
         }
       });
 

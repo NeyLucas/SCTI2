@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import {
   Dialog,
   DialogContent,
@@ -11,7 +12,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { User, TaskPriority } from '@/types';
+import { User, TaskPrioritySla } from '@/types';
 import { api } from '@/lib/api';
 import { taskService } from '@/services/taskService';
 import { X, UploadCloud, Loader2 } from 'lucide-react';
@@ -29,9 +30,17 @@ export default function CreateTaskModal({ open, onOpenChange, onSuccess }: Creat
   
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
-  const [priority, setPriority] = useState<TaskPriority>('MEDIUM');
+  const [priority, setPriority] = useState<string>('');
   const [assigneeIds, setAssigneeIds] = useState<string[]>([]);
   const [files, setFiles] = useState<File[]>([]);
+
+  const { data: taskPriorities = [] } = useQuery<TaskPrioritySla[]>({
+    queryKey: ['taskPriorities'],
+    queryFn: async () => {
+      const res = await api.get('/task-priorities');
+      return res.data;
+    }
+  });
 
   useEffect(() => {
     if (open) {
@@ -69,7 +78,7 @@ export default function CreateTaskModal({ open, onOpenChange, onSuccess }: Creat
       // Reset form
       setTitle('');
       setDescription('');
-      setPriority('MEDIUM');
+      setPriority('');
       setAssigneeIds([]);
       setFiles([]);
     } catch (error) {
@@ -129,15 +138,19 @@ export default function CreateTaskModal({ open, onOpenChange, onSuccess }: Creat
 
           <div className="space-y-2">
             <Label>Prioridade / SLA</Label>
-            <Select value={priority} onValueChange={(v: TaskPriority) => setPriority(v)}>
+            <Select value={priority} onValueChange={(v: string) => setPriority(v)}>
               <SelectTrigger>
                 <SelectValue placeholder="Selecione a prioridade" />
               </SelectTrigger>
               <SelectContent className="bg-card">
-                <SelectItem value="LOW">Baixa (24h)</SelectItem>
-                <SelectItem value="MEDIUM">Média (12h)</SelectItem>
-                <SelectItem value="HIGH">Alta (4h)</SelectItem>
-                <SelectItem value="URGENT">Urgente (2h)</SelectItem>
+                {taskPriorities.map(p => (
+                  <SelectItem key={p.id} value={p.id}>
+                    <div className="flex items-center gap-2">
+                      <div className="w-3 h-3 rounded-full" style={{ backgroundColor: p.color }} />
+                      {p.name}
+                    </div>
+                  </SelectItem>
+                ))}
               </SelectContent>
             </Select>
           </div>

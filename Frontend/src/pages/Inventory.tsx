@@ -38,6 +38,8 @@ export function Inventory() {
   
   const [categoryName, setCategoryName] = useState("");
   const [editingCategoryId, setEditingCategoryId] = useState("");
+  const [customCategoryMode, setCustomCategoryMode] = useState(false);
+  const [newCategoryName, setNewCategoryName] = useState("");
   const [itemToDelete, setItemToDelete] = useState<string | null>(null);
   const [categoryToDelete, setCategoryToDelete] = useState<string | null>(null);
   const [selectedDescription, setSelectedDescription] = useState<{ name: string; description: string } | null>(null);
@@ -66,10 +68,35 @@ export function Inventory() {
   };
 
   const handleSaveItem = async () => {
-    if (!formData.name || !formData.categoryId) {
+    if (!formData.name || (!customCategoryMode && !formData.categoryId) || (customCategoryMode && !newCategoryName.trim())) {
       toast.error("Nome e Categoria são obrigatórios!");
       return;
     }
+    
+    let finalCategoryId = formData.categoryId;
+
+    if (customCategoryMode && newCategoryName.trim()) {
+      try {
+        const res = await fetch(`http://localhost:3000/api/inventory/categories`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name: newCategoryName.trim() })
+        });
+        if (res.ok) {
+            const data = await res.json();
+            finalCategoryId = data.id;
+            setCategories(prev => [...prev, data]);
+        } else {
+            toast.error("Erro ao criar a nova categoria.");
+            return;
+        }
+      } catch (err) {
+        toast.error("Erro ao criar a nova categoria.");
+        return;
+      }
+    }
+
+    const payload = { ...formData, categoryId: finalCategoryId };
     
     const method = formData.id ? "PUT" : "POST";
     const url = formData.id ? `http://localhost:3000/api/inventory/items/${formData.id}` : `http://localhost:3000/api/inventory/items`;
@@ -78,7 +105,7 @@ export function Inventory() {
       const res = await fetch(url, {
         method,
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(formData)
+        body: JSON.stringify(payload)
       });
       if (res.ok) {
         toast.success(formData.id ? "Item atualizado!" : "Item criado!");
@@ -362,17 +389,42 @@ return (
             </div>
             
             <div className="grid gap-2">
-              <Label>Categoria</Label>
-              <Select value={formData.categoryId} onValueChange={v => setFormData({...formData, categoryId: v})}>
-                <SelectTrigger>
-                  <SelectValue placeholder="Selecione..." />
-                </SelectTrigger>
-                <SelectContent>
-                  {categories.map(c => (
-                    <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              <div className="flex justify-between items-center">
+                <Label>Categoria</Label>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCustomCategoryMode(!customCategoryMode);
+                    if (!customCategoryMode) {
+                      setFormData({...formData, categoryId: ''});
+                    } else {
+                      setNewCategoryName('');
+                    }
+                  }}
+                  className="text-xs text-primary hover:underline"
+                >
+                  {customCategoryMode ? "Selecionar Existente" : "Criar Nova"}
+                </button>
+              </div>
+              {customCategoryMode ? (
+                <Input 
+                  placeholder="Nome da nova categoria..." 
+                  value={newCategoryName}
+                  onChange={(e) => setNewCategoryName(e.target.value)}
+                  required
+                />
+              ) : (
+                <Select value={formData.categoryId} onValueChange={v => setFormData({...formData, categoryId: v})}>
+                  <SelectTrigger>
+                    <SelectValue placeholder="Selecione..." />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {categories.map(c => (
+                      <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              )}
             </div>
 
             <div className="grid grid-cols-3 gap-4">
