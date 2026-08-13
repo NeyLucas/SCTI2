@@ -1,8 +1,7 @@
 import { Request, Response } from 'express';
 import { prisma } from '../server';
 import bcrypt from 'bcrypt';
-
-
+import { invalidateRbacCache } from '../middlewares/rbacMiddleware';
 
 // Lista configurações pelo array de chaves
 export const getSettings = async (req: Request, res: Response) => {
@@ -42,6 +41,10 @@ export const saveSettings = async (req: Request, res: Response) => {
     );
 
     await prisma.$transaction(upserts);
+
+    if (settings.some(s => s.key === 'RBAC_MATRIX')) {
+      invalidateRbacCache();
+    }
 
     res.json({ success: true });
   } catch (error) {

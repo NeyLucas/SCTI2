@@ -11,14 +11,16 @@ import { usePermissions } from "@/hooks/usePermissions";
 
 export function BaseRegisters() {
   const [activeTab, setActiveTab] = useState("branches");
-  const { canView: canViewBranches } = usePermissions("branches");
-  const { canView: canViewPriority } = usePermissions("priority_management");
+  const { canView: canViewBaseRegisters, canCreate: canCreateBase, canEdit: canEditBase, canDelete: canDeleteBase } = usePermissions("base_registers");
+  const { canView: canViewBranches, canCreate: canCreateBranches, canEdit: canEditBranches, canDelete: canDeleteBranches } = usePermissions("branches");
+  const { canView: canViewPriority, canCreate: canCreatePriority, canEdit: canEditPriority, canDelete: canDeletePriority } = usePermissions("priority_management");
 
   useEffect(() => {
     if (activeTab === "branches" && !canViewBranches) {
-      setActiveTab("passwords");
+      if (canViewBaseRegisters) setActiveTab("passwords");
+      else if (canViewPriority) setActiveTab("task-priorities");
     }
-  }, [canViewBranches, activeTab]);
+  }, [canViewBranches, canViewBaseRegisters, canViewPriority, activeTab]);
 
   return (
     <div className="grid grid-cols-1 md:grid-cols-3 gap-6 items-start animate-in fade-in slide-in-from-bottom-4 duration-500">
@@ -41,56 +43,60 @@ export function BaseRegisters() {
                   <Building2 className="w-4 h-4 mr-2 shrink-0" /> Filiais
                 </Button>
               )}
-              <Button 
-                variant={activeTab === "passwords" ? "secondary" : "ghost"} 
-                className="justify-start whitespace-normal h-auto py-2 text-left"
-                onClick={() => setActiveTab("passwords")}
-              >
-                <KeyRound className="w-4 h-4 mr-2 shrink-0" /> Categorias de Senhas
-              </Button>
-              <Button 
-                variant={activeTab === "ips" ? "secondary" : "ghost"} 
-                className="justify-start whitespace-normal h-auto py-2 text-left"
-                onClick={() => setActiveTab("ips")}
-              >
-                <Network className="w-4 h-4 mr-2 shrink-0" /> Tipos de IP
-              </Button>
+              {canViewBaseRegisters && (
+                <>
+                  <Button 
+                    variant={activeTab === "passwords" ? "secondary" : "ghost"} 
+                    className="justify-start whitespace-normal h-auto py-2 text-left"
+                    onClick={() => setActiveTab("passwords")}
+                  >
+                    <KeyRound className="w-4 h-4 mr-2 shrink-0" /> Categorias de Senhas
+                  </Button>
+                  <Button 
+                    variant={activeTab === "ips" ? "secondary" : "ghost"} 
+                    className="justify-start whitespace-normal h-auto py-2 text-left"
+                    onClick={() => setActiveTab("ips")}
+                  >
+                    <Network className="w-4 h-4 mr-2 shrink-0" /> Tipos de IP
+                  </Button>
 
-              <Button 
-                variant={activeTab === "link-categories" ? "secondary" : "ghost"} 
-                className="justify-start whitespace-normal h-auto py-2 text-left"
-                onClick={() => setActiveTab("link-categories")}
-              >
-                <Link className="w-4 h-4 mr-2 shrink-0" /> Categorias de Links
-              </Button>
-              <Button 
-                variant={activeTab === "file-categories" ? "secondary" : "ghost"} 
-                className="justify-start whitespace-normal h-auto py-2 text-left"
-                onClick={() => setActiveTab("file-categories")}
-              >
-                <Folder className="w-4 h-4 mr-2 shrink-0" /> Categorias de Arquivos
-              </Button>
-              <Button 
-                variant={activeTab === "tool-categories" ? "secondary" : "ghost"} 
-                className="justify-start whitespace-normal h-auto py-2 text-left"
-                onClick={() => setActiveTab("tool-categories")}
-              >
-                <Wrench className="w-4 h-4 mr-2 shrink-0" /> Categorias de Utilitários
-              </Button>
-              <Button 
-                variant={activeTab === "knowledge-categories" ? "secondary" : "ghost"} 
-                className="justify-start whitespace-normal h-auto py-2 text-left"
-                onClick={() => setActiveTab("knowledge-categories")}
-              >
-                <BookOpen className="w-4 h-4 mr-2 shrink-0" /> Categorias de Base de Conhecimento
-              </Button>
-              <Button 
-                variant={activeTab === "inventory" ? "secondary" : "ghost"} 
-                className="justify-start whitespace-normal h-auto py-2 text-left"
-                onClick={() => setActiveTab("inventory")}
-              >
-                <Package className="w-4 h-4 mr-2 shrink-0" /> Categorias de Inventário
-              </Button>
+                  <Button 
+                    variant={activeTab === "link-categories" ? "secondary" : "ghost"} 
+                    className="justify-start whitespace-normal h-auto py-2 text-left"
+                    onClick={() => setActiveTab("link-categories")}
+                  >
+                    <Link className="w-4 h-4 mr-2 shrink-0" /> Categorias de Links
+                  </Button>
+                  <Button 
+                    variant={activeTab === "file-categories" ? "secondary" : "ghost"} 
+                    className="justify-start whitespace-normal h-auto py-2 text-left"
+                    onClick={() => setActiveTab("file-categories")}
+                  >
+                    <Folder className="w-4 h-4 mr-2 shrink-0" /> Categorias de Arquivos
+                  </Button>
+                  <Button 
+                    variant={activeTab === "tool-categories" ? "secondary" : "ghost"} 
+                    className="justify-start whitespace-normal h-auto py-2 text-left"
+                    onClick={() => setActiveTab("tool-categories")}
+                  >
+                    <Wrench className="w-4 h-4 mr-2 shrink-0" /> Categorias de Utilitários
+                  </Button>
+                  <Button 
+                    variant={activeTab === "knowledge-categories" ? "secondary" : "ghost"} 
+                    className="justify-start whitespace-normal h-auto py-2 text-left"
+                    onClick={() => setActiveTab("knowledge-categories")}
+                  >
+                    <BookOpen className="w-4 h-4 mr-2 shrink-0" /> Categorias de Base de Conhecimento
+                  </Button>
+                  <Button 
+                    variant={activeTab === "inventory" ? "secondary" : "ghost"} 
+                    className="justify-start whitespace-normal h-auto py-2 text-left"
+                    onClick={() => setActiveTab("inventory")}
+                  >
+                    <Package className="w-4 h-4 mr-2 shrink-0" /> Categorias de Inventário
+                  </Button>
+                </>
+              )}
               {canViewPriority && (
                 <>
                   <Button 
@@ -115,24 +121,24 @@ export function BaseRegisters() {
       </div>
 
       <div className="md:col-span-2">
-        {activeTab === "branches" && canViewBranches && <RegisterTable title="Filiais" endpoint="/branches" queryKey="branches" />}
-        {activeTab === "passwords" && <RegisterTable title="Categorias de Senhas" endpoint="/password-categories" queryKey="password-categories" />}
-        {activeTab === "ips" && <RegisterTable title="Tipos de IP" endpoint="/ip-types" queryKey="ip-types" />}
-        {activeTab === "inventory" && <RegisterTable title="Categorias de Inventário" endpoint="/inventory-categories" queryKey="inventory-categories" />}
+        {activeTab === "branches" && canViewBranches && <RegisterTable title="Filiais" endpoint="/branches" queryKey="branches" canCreate={canCreateBranches} canEdit={canEditBranches} canDelete={canDeleteBranches} />}
+        {activeTab === "passwords" && canViewBaseRegisters && <RegisterTable title="Categorias de Senhas" endpoint="/password-categories" queryKey="password-categories" canCreate={canCreateBase} canEdit={canEditBase} canDelete={canDeleteBase} />}
+        {activeTab === "ips" && canViewBaseRegisters && <RegisterTable title="Tipos de IP" endpoint="/ip-types" queryKey="ip-types" canCreate={canCreateBase} canEdit={canEditBase} canDelete={canDeleteBase} />}
+        {activeTab === "inventory" && canViewBaseRegisters && <RegisterTable title="Categorias de Inventário" endpoint="/inventory-categories" queryKey="inventory-categories" canCreate={canCreateBase} canEdit={canEditBase} canDelete={canDeleteBase} />}
 
-        {activeTab === "link-categories" && <RegisterTable title="Categorias de Links" endpoint="/link-categories" queryKey="link-categories" />}
-        {activeTab === "file-categories" && <RegisterTable title="Categorias de Arquivos" endpoint="/file-categories" queryKey="file-categories" />}
-        {activeTab === "tool-categories" && <RegisterTable title="Categorias de Utilitários" endpoint="/tool-categories" queryKey="tool-categories" />}
-        {activeTab === "knowledge-categories" && <RegisterTable title="Categorias da Base de Conhecimento" endpoint="/knowledge-categories" queryKey="knowledge-categories" />}
+        {activeTab === "link-categories" && canViewBaseRegisters && <RegisterTable title="Categorias de Links" endpoint="/link-categories" queryKey="link-categories" canCreate={canCreateBase} canEdit={canEditBase} canDelete={canDeleteBase} />}
+        {activeTab === "file-categories" && canViewBaseRegisters && <RegisterTable title="Categorias de Arquivos" endpoint="/file-categories" queryKey="file-categories" canCreate={canCreateBase} canEdit={canEditBase} canDelete={canDeleteBase} />}
+        {activeTab === "tool-categories" && canViewBaseRegisters && <RegisterTable title="Categorias de Utilitários" endpoint="/tool-categories" queryKey="tool-categories" canCreate={canCreateBase} canEdit={canEditBase} canDelete={canDeleteBase} />}
+        {activeTab === "knowledge-categories" && canViewBaseRegisters && <RegisterTable title="Categorias da Base de Conhecimento" endpoint="/knowledge-categories" queryKey="knowledge-categories" canCreate={canCreateBase} canEdit={canEditBase} canDelete={canDeleteBase} />}
 
-        {activeTab === "task-priorities" && canViewPriority && <PriorityTable title="Prioridades (Tarefas)" endpoint="/task-priorities" queryKey="taskPriorities" />}
-        {activeTab === "notice-priorities" && canViewPriority && <PriorityTable title="Prioridades (Avisos)" endpoint="/notice-priorities" queryKey="noticePriorities" />}
+        {activeTab === "task-priorities" && canViewPriority && <PriorityTable title="Prioridades (Tarefas)" endpoint="/task-priorities" queryKey="taskPriorities" canCreate={canCreatePriority} canEdit={canEditPriority} canDelete={canDeletePriority} />}
+        {activeTab === "notice-priorities" && canViewPriority && <PriorityTable title="Prioridades (Avisos)" endpoint="/notice-priorities" queryKey="noticePriorities" canCreate={canCreatePriority} canEdit={canEditPriority} canDelete={canDeletePriority} />}
       </div>
     </div>
   );
 }
 
-function PriorityTable({ title, endpoint, queryKey }: { title: string, endpoint: string, queryKey: string }) {
+function PriorityTable({ title, endpoint, queryKey, canCreate, canEdit, canDelete }: { title: string, endpoint: string, queryKey: string, canCreate: boolean, canEdit: boolean, canDelete: boolean }) {
   const queryClient = useQueryClient();
   const [newValue, setNewValue] = useState("");
   const [newColor, setNewColor] = useState("#64748b");
@@ -210,26 +216,28 @@ function PriorityTable({ title, endpoint, queryKey }: { title: string, endpoint:
         </CardDescription>
       </CardHeader>
       <CardContent>
-        <form onSubmit={handleCreate} className="flex gap-2 mb-6">
-          <Input 
-            placeholder={`Novo nome`}
-            value={newValue}
-            onChange={(e) => setNewValue(e.target.value)}
-            disabled={createMutation.isPending}
-            className="bg-background flex-1"
-          />
-          <Input 
-            type="color"
-            value={newColor}
-            onChange={(e) => setNewColor(e.target.value)}
-            disabled={createMutation.isPending}
-            className="w-14 h-10 p-1 cursor-pointer bg-background"
-            title="Cor da etiqueta"
-          />
-          <Button type="submit" disabled={createMutation.isPending || !newValue.trim()}>
-            <Plus className="w-4 h-4 mr-2" /> Adicionar
-          </Button>
-        </form>
+        {canCreate && (
+          <form onSubmit={handleCreate} className="flex gap-2 mb-6">
+            <Input 
+              placeholder={`Novo nome`}
+              value={newValue}
+              onChange={(e) => setNewValue(e.target.value)}
+              disabled={createMutation.isPending}
+              className="bg-background flex-1"
+            />
+            <Input 
+              type="color"
+              value={newColor}
+              onChange={(e) => setNewColor(e.target.value)}
+              disabled={createMutation.isPending}
+              className="w-14 h-10 p-1 cursor-pointer bg-background"
+              title="Cor da etiqueta"
+            />
+            <Button type="submit" disabled={createMutation.isPending || !newValue.trim()}>
+              <Plus className="w-4 h-4 mr-2" /> Adicionar
+            </Button>
+          </form>
+        )}
 
         <div className="border rounded-md overflow-hidden bg-background">
           <div className="max-h-[400px] overflow-y-auto">
@@ -269,26 +277,30 @@ function PriorityTable({ title, endpoint, queryKey }: { title: string, endpoint:
                           <span className="font-medium">{item.name}</span>
                         </div>
                         <div className="flex items-center gap-1">
-                          <Button 
-                            variant="ghost" 
-                            size="icon" 
-                            className="h-8 w-8 text-muted-foreground hover:text-foreground"
-                            onClick={() => {
-                              setEditingId(item.id);
-                              setEditValue(item.name);
-                              setEditColor(item.color || '#64748b');
-                            }}
-                          >
-                            <Edit className="w-4 h-4" />
-                          </Button>
-                          <Button 
-                            variant="ghost" 
-                            size="icon" 
-                            className="h-8 w-8 text-destructive hover:text-destructive hover:bg-destructive/10"
-                            onClick={() => setItemToDelete(item)}
-                          >
-                            <Trash className="w-4 h-4" />
-                          </Button>
+                          {canEdit && (
+                            <Button 
+                              variant="ghost" 
+                              size="icon" 
+                              className="h-8 w-8 text-muted-foreground hover:text-foreground"
+                              onClick={() => {
+                                setEditingId(item.id);
+                                setEditValue(item.name);
+                                setEditColor(item.color || '#64748b');
+                              }}
+                            >
+                              <Edit className="w-4 h-4" />
+                            </Button>
+                          )}
+                          {canDelete && (
+                            <Button 
+                              variant="ghost" 
+                              size="icon" 
+                              className="h-8 w-8 text-destructive hover:text-destructive hover:bg-destructive/10"
+                              onClick={() => setItemToDelete(item)}
+                            >
+                              <Trash className="w-4 h-4" />
+                            </Button>
+                          )}
                         </div>
                       </>
                     )}
@@ -314,7 +326,7 @@ function PriorityTable({ title, endpoint, queryKey }: { title: string, endpoint:
   );
 }
 
-function RegisterTable({ title, endpoint, queryKey }: { title: string, endpoint: string, queryKey: string }) {
+function RegisterTable({ title, endpoint, queryKey, canCreate, canEdit, canDelete }: { title: string, endpoint: string, queryKey: string, canCreate: boolean, canEdit: boolean, canDelete: boolean }) {
   const queryClient = useQueryClient();
   const [newValue, setNewValue] = useState("");
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -389,18 +401,20 @@ function RegisterTable({ title, endpoint, queryKey }: { title: string, endpoint:
         </CardDescription>
       </CardHeader>
       <CardContent>
-        <form onSubmit={handleCreate} className="flex gap-2 mb-6">
-          <Input 
-            placeholder={`Novo nome para ${title.toLowerCase()}`}
-            value={newValue}
-            onChange={(e) => setNewValue(e.target.value)}
-            disabled={createMutation.isPending}
-            className="bg-background"
-          />
-          <Button type="submit" disabled={createMutation.isPending || !newValue.trim()}>
-            <Plus className="w-4 h-4 mr-2" /> Adicionar
-          </Button>
-        </form>
+        {canCreate && (
+          <form onSubmit={handleCreate} className="flex gap-2 mb-6">
+            <Input 
+              placeholder={`Novo nome para ${title.toLowerCase()}`}
+              value={newValue}
+              onChange={(e) => setNewValue(e.target.value)}
+              disabled={createMutation.isPending}
+              className="bg-background"
+            />
+            <Button type="submit" disabled={createMutation.isPending || !newValue.trim()}>
+              <Plus className="w-4 h-4 mr-2" /> Adicionar
+            </Button>
+          </form>
+        )}
 
         <div className="border rounded-md overflow-hidden bg-background">
           <div className="max-h-[400px] overflow-y-auto">
@@ -431,25 +445,29 @@ function RegisterTable({ title, endpoint, queryKey }: { title: string, endpoint:
                       <>
                         <span className="font-medium">{item.name}</span>
                         <div className="flex items-center gap-1">
-                          <Button 
-                            variant="ghost" 
-                            size="icon" 
-                            className="h-8 w-8 text-muted-foreground hover:text-foreground"
-                            onClick={() => {
-                              setEditingId(item.id);
-                              setEditValue(item.name);
-                            }}
-                          >
-                            <Edit className="w-4 h-4" />
-                          </Button>
-                          <Button 
-                            variant="ghost" 
-                            size="icon" 
-                            className="h-8 w-8 text-destructive hover:text-destructive hover:bg-destructive/10"
-                            onClick={() => setItemToDelete(item)}
-                          >
-                            <Trash className="w-4 h-4" />
-                          </Button>
+                          {canEdit && (
+                            <Button 
+                              variant="ghost" 
+                              size="icon" 
+                              className="h-8 w-8 text-muted-foreground hover:text-foreground"
+                              onClick={() => {
+                                setEditingId(item.id);
+                                setEditValue(item.name);
+                              }}
+                            >
+                              <Edit className="w-4 h-4" />
+                            </Button>
+                          )}
+                          {canDelete && (
+                            <Button 
+                              variant="ghost" 
+                              size="icon" 
+                              className="h-8 w-8 text-destructive hover:text-destructive hover:bg-destructive/10"
+                              onClick={() => setItemToDelete(item)}
+                            >
+                              <Trash className="w-4 h-4" />
+                            </Button>
+                          )}
                         </div>
                       </>
                     )}

@@ -14,6 +14,7 @@ import { PolicySettings } from "@/components/settings/PolicySettings";
 import { DiagnosticSettings } from "@/components/settings/DiagnosticSettings";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useAuth } from "@/store/useAuth";
+import { api } from "@/lib/api";
 
 export function Settings() {
   const [categories, setCategories] = useState<any[]>([]);
@@ -25,7 +26,9 @@ export function Settings() {
 
   const { canView: canViewRBAC } = usePermissions("settings");
   const { canView: canViewBaseRegisters } = usePermissions("base_registers");
-  const { canView: canViewInventoryIntegration } = usePermissions("inventory_integration");
+  const { canView: canViewBranches } = usePermissions("branches");
+  const { canView: canViewPriority } = usePermissions("priority_management");
+  const { canView: canViewInventoryIntegration, canEdit: canEditInventoryIntegration } = usePermissions("inventory_integration");
   const { user } = useAuth();
   // We'll rely on the backend strictly for the Diagnostics tab, but we can show the tab if they might be global admin
   // Actually, we'll just show it to everyone, and the component handles 'Acesso Negado' 
@@ -38,13 +41,8 @@ export function Settings() {
 
   const fetchCategories = async () => {
     try {
-      const res = await fetch('http://localhost:3000/api/inventory/categories', {
-        headers: { 'Authorization': `Bearer ${localStorage.getItem('token')}` }
-      });
-      if (res.ok) {
-        const data = await res.json();
-        setCategories(data);
-      }
+      const res = await api.get('/inventory/categories');
+      setCategories(res.data);
     } catch (e) {
       console.error(e);
     }
@@ -52,18 +50,13 @@ export function Settings() {
 
   const fetchSettings = async () => {
     try {
-      const res = await fetch('http://localhost:3000/api/settings?keys=INVENTORY_CATEGORY_MOBILE,INVENTORY_CATEGORY_TABLET,INVENTORY_CATEGORY_COLLECTOR,INVENTORY_CATEGORY_NOTEBOOK', {
-        headers: { 'Authorization': `Bearer ${localStorage.getItem('token')}` }
+      const res = await api.get('/settings?keys=INVENTORY_CATEGORY_MOBILE,INVENTORY_CATEGORY_TABLET,INVENTORY_CATEGORY_COLLECTOR,INVENTORY_CATEGORY_NOTEBOOK');
+      res.data.forEach((s: any) => {
+        if (s.key === 'INVENTORY_CATEGORY_MOBILE') setMobileCategory(s.value);
+        if (s.key === 'INVENTORY_CATEGORY_TABLET') setTabletCategory(s.value);
+        if (s.key === 'INVENTORY_CATEGORY_COLLECTOR') setCollectorCategory(s.value);
+        if (s.key === 'INVENTORY_CATEGORY_NOTEBOOK') setNotebookCategory(s.value);
       });
-      if (res.ok) {
-        const data = await res.json();
-        data.forEach((s: any) => {
-          if (s.key === 'INVENTORY_CATEGORY_MOBILE') setMobileCategory(s.value);
-          if (s.key === 'INVENTORY_CATEGORY_TABLET') setTabletCategory(s.value);
-          if (s.key === 'INVENTORY_CATEGORY_COLLECTOR') setCollectorCategory(s.value);
-          if (s.key === 'INVENTORY_CATEGORY_NOTEBOOK') setNotebookCategory(s.value);
-        });
-      }
     } catch (e) {
       console.error(e);
     }
@@ -78,21 +71,10 @@ export function Settings() {
         { key: 'INVENTORY_CATEGORY_COLLECTOR', value: collectorCategory },
         { key: 'INVENTORY_CATEGORY_NOTEBOOK', value: notebookCategory }
       ];
-      const res = await fetch('http://localhost:3000/api/settings', {
-        method: 'POST',
-        headers: { 
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${localStorage.getItem('token')}` 
-        },
-        body: JSON.stringify({ settings: settingsToSave })
-      });
-      if (res.ok) {
-        toast.success("Configurações de inventário salvas com sucesso!");
-      } else {
-        toast.error("Erro ao salvar configurações.");
-      }
+      await api.post('/settings', { settings: settingsToSave });
+      toast.success("Configurações de inventário salvas com sucesso!");
     } catch (e) {
-      toast.error("Erro na comunicação com o servidor.");
+      toast.error("Erro ao salvar configurações ou na comunicação com o servidor.");
     } finally {
       setIsLoading(false);
     }
@@ -143,7 +125,7 @@ export function Settings() {
             </TabsTrigger>
           )}
 
-          {canViewBaseRegisters && (
+          {(canViewBaseRegisters || canViewBranches || canViewPriority) && (
             <TabsTrigger 
               value="base_registers"
               className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:shadow-none px-2 py-3"
@@ -237,14 +219,16 @@ export function Settings() {
                     </Select>
                   </div>
                 </div>
-                <Button 
-                  onClick={handleSaveInventorySettings} 
-                  disabled={isLoading}
-                  className="w-full md:w-auto"
-                >
-                  <Save className="w-4 h-4 mr-2" />
-                  Salvar Integração
-                </Button>
+                {canEditInventoryIntegration && (
+                  <Button 
+                    onClick={handleSaveInventorySettings} 
+                    disabled={isLoading}
+                    className="w-full md:w-auto"
+                  >
+                    <Save className="w-4 h-4 mr-2" />
+                    Salvar Integração
+                  </Button>
+                )}
               </CardContent>
             </Card>
           </TabsContent>
@@ -256,7 +240,7 @@ export function Settings() {
           </TabsContent>
         )}
 
-        {canViewBaseRegisters && (
+        {(canViewBaseRegisters || canViewBranches || canViewPriority) && (
           <TabsContent value="base_registers" className="m-0 mt-6">
             <BaseRegisters />
           </TabsContent>

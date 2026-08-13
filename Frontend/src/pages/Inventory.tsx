@@ -12,6 +12,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { cn } from "@/lib/utils";
+import { api } from "@/lib/api";
+import { usePermissions } from "@/hooks/usePermissions";
 
 export function Inventory() {
   const [items, setItems] = useState<any[]>([]);
@@ -22,6 +24,8 @@ export function Inventory() {
   const [inUseFilter, setInUseFilter] = useState("ALL");
   const [defectiveFilter, setDefectiveFilter] = useState("ALL");
   const [sortConfig, setSortConfig] = useState<{ key: string, direction: 'asc' | 'desc' } | null>(null);
+  const { canCreate, canEdit, canDelete } = usePermissions("inventory");
+  const { canView: canViewCat, canCreate: canCreateCat, canEdit: canEditCat, canDelete: canDeleteCat } = usePermissions("inventory_integration");
   
   const [isItemModalOpen, setIsItemModalOpen] = useState(false);
   const [isCategoryModalOpen, setIsCategoryModalOpen] = useState(false);
@@ -51,8 +55,8 @@ export function Inventory() {
 
   const fetchItems = async () => {
     try {
-      const res = await fetch('http://localhost:3000/api/inventory/items');
-      if (res.ok) setItems(await res.json());
+      const res = await api.get('/inventory/items');
+      setItems(res.data);
     } catch (e) {
       console.error(e);
     }
@@ -60,8 +64,8 @@ export function Inventory() {
 
   const fetchCategories = async () => {
     try {
-      const res = await fetch('http://localhost:3000/api/inventory/categories');
-      if (res.ok) setCategories(await res.json());
+      const res = await api.get('/inventory/categories');
+      setCategories(res.data);
     } catch (e) {
       console.error(e);
     }
@@ -77,19 +81,9 @@ export function Inventory() {
 
     if (customCategoryMode && newCategoryName.trim()) {
       try {
-        const res = await fetch(`http://localhost:3000/api/inventory/categories`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ name: newCategoryName.trim() })
-        });
-        if (res.ok) {
-            const data = await res.json();
-            finalCategoryId = data.id;
-            setCategories(prev => [...prev, data]);
-        } else {
-            toast.error("Erro ao criar a nova categoria.");
-            return;
-        }
+        const res = await api.post('/inventory/categories', { name: newCategoryName.trim() });
+        finalCategoryId = res.data.id;
+        setCategories(prev => [...prev, res.data]);
       } catch (err) {
         toast.error("Erro ao criar a nova categoria.");
         return;
@@ -97,21 +91,16 @@ export function Inventory() {
     }
 
     const payload = { ...formData, categoryId: finalCategoryId };
-    
-    const method = formData.id ? "PUT" : "POST";
-    const url = formData.id ? `http://localhost:3000/api/inventory/items/${formData.id}` : `http://localhost:3000/api/inventory/items`;
 
     try {
-      const res = await fetch(url, {
-        method,
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload)
-      });
-      if (res.ok) {
-        toast.success(formData.id ? "Item atualizado!" : "Item criado!");
-        setIsItemModalOpen(false);
-        fetchItems();
+      if (formData.id) {
+        await api.put(`/inventory/items/${formData.id}`, payload);
+      } else {
+        await api.post('/inventory/items', payload);
       }
+      toast.success(formData.id ? "Item atualizado!" : "Item criado!");
+      setIsItemModalOpen(false);
+      fetchItems();
     } catch (e) {
       toast.error("Erro ao salvar item.");
     }
@@ -120,11 +109,9 @@ export function Inventory() {
   const handleDeleteItem = async () => {
     if (!itemToDelete) return;
     try {
-      const res = await fetch(`http://localhost:3000/api/inventory/items/${itemToDelete}`, { method: 'DELETE' });
-      if (res.ok) {
-        toast.success("Excluído com sucesso!");
-        fetchItems();
-      }
+      await api.delete(`/inventory/items/${itemToDelete}`);
+      toast.success("Excluído com sucesso!");
+      fetchItems();
     } catch (e) {
       toast.error("Erro ao excluir item.");
     } finally {
@@ -134,21 +121,17 @@ export function Inventory() {
 
   const handleSaveCategory = async () => {
     if (!categoryName) return toast.error("Nome da categoria é obrigatório");
-    const method = editingCategoryId ? "PUT" : "POST";
-    const url = editingCategoryId ? `http://localhost:3000/api/inventory/categories/${editingCategoryId}` : `http://localhost:3000/api/inventory/categories`;
-
+    
     try {
-      const res = await fetch(url, {
-        method,
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name: categoryName })
-      });
-      if (res.ok) {
-        toast.success(editingCategoryId ? "Categoria atualizada!" : "Categoria criada!");
-        setCategoryName("");
-        setEditingCategoryId("");
-        fetchCategories();
+      if (editingCategoryId) {
+        await api.put(`/inventory/categories/${editingCategoryId}`, { name: categoryName });
+      } else {
+        await api.post('/inventory/categories', { name: categoryName });
       }
+      toast.success(editingCategoryId ? "Categoria atualizada!" : "Categoria criada!");
+      setCategoryName("");
+      setEditingCategoryId("");
+      fetchCategories();
     } catch (e) {
       toast.error("Erro ao salvar categoria.");
     }
@@ -157,11 +140,9 @@ export function Inventory() {
   const handleDeleteCategory = async () => {
     if (!categoryToDelete) return;
     try {
-      const res = await fetch(`http://localhost:3000/api/inventory/categories/${categoryToDelete}`, { method: 'DELETE' });
-      if (res.ok) {
-        toast.success("Excluída com sucesso!");
-        fetchCategories();
-      }
+      await api.delete(`/inventory/categories/${categoryToDelete}`);
+      toast.success("Excluída com sucesso!");
+      fetchCategories();
     } catch (e) {
       toast.error("Erro ao excluir categoria.");
     } finally {
@@ -233,14 +214,18 @@ return (
           </p>
         </div>
         <div className="flex gap-2">
-          <Button variant="outline" onClick={() => setIsCategoryModalOpen(true)}>
-            <Tags className="w-4 h-4 mr-2" />
-            Categorias
-          </Button>
-          <Button onClick={() => openItemModal()}>
-            <Plus className="w-4 h-4 mr-2" />
-            Novo Item
-          </Button>
+          {canViewCat && (
+            <Button variant="outline" onClick={() => setIsCategoryModalOpen(true)}>
+              <Tags className="w-4 h-4 mr-2" />
+              Categorias
+            </Button>
+          )}
+          {canCreate && (
+            <Button onClick={() => openItemModal()}>
+              <Plus className="w-4 h-4 mr-2" />
+              Novo Item
+            </Button>
+          )}
         </div>
       </div>
 
@@ -315,7 +300,7 @@ return (
                   Em Uso <SortIcon columnKey="qtyInUse" />
                 </TableHead>
                 <TableHead className="w-1/4">Descrição</TableHead>
-                <TableHead className="text-right">Ações</TableHead>
+                {(canEdit || canDelete) && <TableHead className="text-right">Ações</TableHead>}
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -351,23 +336,29 @@ return (
                         {item.description || "-"}
                       </div>
                     </TableCell>
-                    <TableCell className="text-right">
-                      <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                          <Button variant="ghost" size="icon">
-                            <MoreHorizontal className="w-4 h-4" />
-                          </Button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end">
-                          <DropdownMenuItem onClick={() => openItemModal(item)} className="cursor-pointer">
-                            <Edit className="w-4 h-4 mr-2" /> Editar
-                          </DropdownMenuItem>
-                          <DropdownMenuItem onClick={() => setItemToDelete(item.id)} className="cursor-pointer text-destructive focus:bg-destructive/10">
-                            <Trash className="w-4 h-4 mr-2" /> Excluir
-                          </DropdownMenuItem>
-                        </DropdownMenuContent>
-                      </DropdownMenu>
-                    </TableCell>
+                    {(canEdit || canDelete) && (
+                      <TableCell className="text-right">
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <Button variant="ghost" size="icon">
+                              <MoreHorizontal className="w-4 h-4" />
+                            </Button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="end">
+                            {canEdit && (
+                              <DropdownMenuItem onClick={() => openItemModal(item)} className="cursor-pointer">
+                                <Edit className="w-4 h-4 mr-2" /> Editar
+                              </DropdownMenuItem>
+                            )}
+                            {canDelete && (
+                              <DropdownMenuItem onClick={() => setItemToDelete(item.id)} className="cursor-pointer text-destructive focus:bg-destructive/10">
+                                <Trash className="w-4 h-4 mr-2" /> Excluir
+                              </DropdownMenuItem>
+                            )}
+                          </DropdownMenuContent>
+                        </DropdownMenu>
+                      </TableCell>
+                    )}
                   </TableRow>
                 ))
               )}
@@ -465,18 +456,22 @@ return (
           </DialogHeader>
           <div className="space-y-4 py-4">
             <div className="flex gap-2">
-              <Input 
-                placeholder="Nome da Categoria" 
-                value={categoryName} 
-                onChange={e => setCategoryName(e.target.value)} 
-              />
-              <Button onClick={handleSaveCategory}>
-                {editingCategoryId ? "Atualizar" : "Adicionar"}
-              </Button>
-              {editingCategoryId && (
-                <Button variant="ghost" onClick={() => { setEditingCategoryId(""); setCategoryName(""); }}>
-                  Cancelar
-                </Button>
+              {canCreateCat && (
+                <>
+                  <Input 
+                    placeholder="Nome da Categoria" 
+                    value={categoryName} 
+                    onChange={e => setCategoryName(e.target.value)} 
+                  />
+                  <Button onClick={handleSaveCategory}>
+                    {editingCategoryId ? "Atualizar" : "Adicionar"}
+                  </Button>
+                  {editingCategoryId && (
+                    <Button variant="ghost" onClick={() => { setEditingCategoryId(""); setCategoryName(""); }}>
+                      Cancelar
+                    </Button>
+                  )}
+                </>
               )}
             </div>
             
@@ -486,23 +481,29 @@ return (
                   {categories.map(c => (
                     <TableRow key={c.id}>
                       <TableCell>{c.name}</TableCell>
-                      <TableCell className="text-right">
-                        <DropdownMenu>
-                          <DropdownMenuTrigger asChild>
-                            <Button variant="ghost" size="icon">
-                              <MoreHorizontal className="w-4 h-4" />
-                            </Button>
-                          </DropdownMenuTrigger>
-                          <DropdownMenuContent align="end">
-                            <DropdownMenuItem onClick={() => { setEditingCategoryId(c.id); setCategoryName(c.name); }} className="cursor-pointer">
-                              <Edit className="w-4 h-4 mr-2" /> Editar
-                            </DropdownMenuItem>
-                            <DropdownMenuItem onClick={() => setCategoryToDelete(c.id)} className="cursor-pointer text-destructive focus:bg-destructive/10">
-                              <Trash className="w-4 h-4 mr-2" /> Excluir
-                            </DropdownMenuItem>
-                          </DropdownMenuContent>
-                        </DropdownMenu>
-                      </TableCell>
+                      {(canEditCat || canDeleteCat) && (
+                        <TableCell className="text-right">
+                          <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                              <Button variant="ghost" size="icon">
+                                <MoreHorizontal className="w-4 h-4" />
+                              </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end">
+                              {canEditCat && (
+                                <DropdownMenuItem onClick={() => { setEditingCategoryId(c.id); setCategoryName(c.name); }} className="cursor-pointer">
+                                  <Edit className="w-4 h-4 mr-2" /> Editar
+                                </DropdownMenuItem>
+                              )}
+                              {canDeleteCat && (
+                                <DropdownMenuItem onClick={() => setCategoryToDelete(c.id)} className="cursor-pointer text-destructive focus:bg-destructive/10">
+                                  <Trash className="w-4 h-4 mr-2" /> Excluir
+                                </DropdownMenuItem>
+                              )}
+                            </DropdownMenuContent>
+                          </DropdownMenu>
+                        </TableCell>
+                      )}
                     </TableRow>
                   ))}
                 </TableBody>

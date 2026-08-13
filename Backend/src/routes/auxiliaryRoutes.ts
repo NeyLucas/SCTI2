@@ -1,4 +1,6 @@
 import { Router } from 'express';
+import { requireAuth } from '../middlewares/authMiddleware';
+import { requirePermission } from '../middlewares/rbacMiddleware';
 import {
   getBranches, createBranch, updateBranch, deleteBranch,
   getPasswordCategories, createPasswordCategory, updatePasswordCategory, deletePasswordCategory,
@@ -14,65 +16,66 @@ import {
 
 const router = Router();
 
+router.use(requireAuth);
+
 // Branches (Filiais)
-router.get('/branches', getBranches);
-router.post('/branches', createBranch);
-router.put('/branches/:id', updateBranch);
-router.delete('/branches/:id', deleteBranch);
+router.get('/branches', requirePermission('branches', 'view'), getBranches);
+router.post('/branches', requirePermission('branches', 'create'), createBranch);
+router.put('/branches/:id', requirePermission('branches', 'edit'), updateBranch);
+router.delete('/branches/:id', requirePermission('branches', 'delete'), deleteBranch);
 
 // Password Categories
-router.get('/password-categories', getPasswordCategories);
-router.post('/password-categories', createPasswordCategory);
-router.put('/password-categories/:id', updatePasswordCategory);
-router.delete('/password-categories/:id', deletePasswordCategory);
+router.get('/password-categories', requirePermission('base_registers', 'view'), getPasswordCategories);
+router.post('/password-categories', requirePermission('base_registers', 'create'), createPasswordCategory);
+router.put('/password-categories/:id', requirePermission('base_registers', 'edit'), updatePasswordCategory);
+router.delete('/password-categories/:id', requirePermission('base_registers', 'delete'), deletePasswordCategory);
 
 // IP Types
-router.get('/ip-types', getIpTypes);
-router.post('/ip-types', createIpType);
-router.put('/ip-types/:id', updateIpType);
-router.delete('/ip-types/:id', deleteIpType);
+router.get('/ip-types', requirePermission('base_registers', 'view'), getIpTypes);
+router.post('/ip-types', requirePermission('base_registers', 'create'), createIpType);
+router.put('/ip-types/:id', requirePermission('base_registers', 'edit'), updateIpType);
+router.delete('/ip-types/:id', requirePermission('base_registers', 'delete'), deleteIpType);
 
 // Inventory Categories
-router.get('/inventory-categories', getInventoryCategories);
-router.post('/inventory-categories', createInventoryCategory);
-router.put('/inventory-categories/:id', updateInventoryCategory);
-router.delete('/inventory-categories/:id', deleteInventoryCategory);
+router.get('/inventory-categories', requirePermission('base_registers', 'view'), getInventoryCategories);
+router.post('/inventory-categories', requirePermission('base_registers', 'create'), createInventoryCategory);
+router.put('/inventory-categories/:id', requirePermission('base_registers', 'edit'), updateInventoryCategory);
+router.delete('/inventory-categories/:id', requirePermission('base_registers', 'delete'), deleteInventoryCategory);
 
 // Task Priorities
-router.get('/task-priorities', getTaskPriorities);
-router.post('/task-priorities', createTaskPriority);
-router.put('/task-priorities/:id', updateTaskPriority);
-router.delete('/task-priorities/:id', deleteTaskPriority);
+router.get('/task-priorities', requirePermission('priority_management', 'view'), getTaskPriorities);
+router.post('/task-priorities', requirePermission('priority_management', 'create'), createTaskPriority);
+router.put('/task-priorities/:id', requirePermission('priority_management', 'edit'), updateTaskPriority);
+router.delete('/task-priorities/:id', requirePermission('priority_management', 'delete'), deleteTaskPriority);
 
 // Notice Priorities
-router.get('/notice-priorities', getNoticePriorities);
-router.post('/notice-priorities', createNoticePriority);
-router.put('/notice-priorities/:id', updateNoticePriority);
-router.delete('/notice-priorities/:id', deleteNoticePriority);
-
-export default router;
-
+router.get('/notice-priorities', requirePermission('priority_management', 'view'), getNoticePriorities);
+router.post('/notice-priorities', requirePermission('priority_management', 'create'), createNoticePriority);
+router.put('/notice-priorities/:id', requirePermission('priority_management', 'edit'), updateNoticePriority);
+router.delete('/notice-priorities/:id', requirePermission('priority_management', 'delete'), deleteNoticePriority);
 
 // Link Categories
-router.get('/link-categories', getLinkCategories);
-router.post('/link-categories', createLinkCategory);
-router.put('/link-categories/:id', updateLinkCategory);
-router.delete('/link-categories/:id', deleteLinkCategory);
+router.get('/link-categories', requirePermission('base_registers', 'view'), getLinkCategories);
+router.post('/link-categories', requirePermission('base_registers', 'create'), createLinkCategory);
+router.put('/link-categories/:id', requirePermission('base_registers', 'edit'), updateLinkCategory);
+router.delete('/link-categories/:id', requirePermission('base_registers', 'delete'), deleteLinkCategory);
 
 // File Categories
-router.get('/file-categories', getFileCategories);
-router.post('/file-categories', createFileCategory);
-router.put('/file-categories/:id', updateFileCategory);
-router.delete('/file-categories/:id', deleteFileCategory);
+router.get('/file-categories', requirePermission('base_registers', 'view'), getFileCategories);
+router.post('/file-categories', requirePermission('base_registers', 'create'), createFileCategory);
+router.put('/file-categories/:id', requirePermission('base_registers', 'edit'), updateFileCategory);
+router.delete('/file-categories/:id', requirePermission('base_registers', 'delete'), deleteFileCategory);
 
 // Tool Categories
-router.get('/tool-categories', getToolCategories);
-router.post('/tool-categories', createToolCategory);
-router.put('/tool-categories/:id', updateToolCategory);
-router.delete('/tool-categories/:id', deleteToolCategory);
+router.get('/tool-categories', requirePermission('base_registers', 'view'), getToolCategories);
+router.post('/tool-categories', requirePermission('base_registers', 'create'), createToolCategory);
+router.put('/tool-categories/:id', requirePermission('base_registers', 'edit'), updateToolCategory);
+router.delete('/tool-categories/:id', requirePermission('base_registers', 'delete'), deleteToolCategory);
 
 // Knowledge Categories
-router.get('/knowledge-categories', getKnowledgeCategories);
-router.post('/knowledge-categories', createKnowledgeCategory);
-router.put('/knowledge-categories/:id', updateKnowledgeCategory);
-router.delete('/knowledge-categories/:id', deleteKnowledgeCategory);
+router.get('/knowledge-categories', requirePermission('base_registers', 'view'), getKnowledgeCategories);
+router.post('/knowledge-categories', requirePermission('base_registers', 'create'), createKnowledgeCategory);
+router.put('/knowledge-categories/:id', requirePermission('base_registers', 'edit'), updateKnowledgeCategory);
+router.delete('/knowledge-categories/:id', requirePermission('base_registers', 'delete'), deleteKnowledgeCategory);
+
+export default router;

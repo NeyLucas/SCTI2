@@ -10,7 +10,7 @@ export class DashboardController {
         return res.status(401).json({ error: 'Não autorizado' });
       }
 
-      const [tasksCount, remindersCount] = await Promise.all([
+      const [tasksCount, remindersCount, articlesCount, inventoryCount] = await Promise.all([
         prisma.task.count({
           where: {
             assigneeId: userId,
@@ -24,11 +24,10 @@ export class DashboardController {
             userId: userId,
             done: false
           }
-        })
+        }),
+        prisma.knowledgeArticle.count(),
+        prisma.inventoryItem.count()
       ]);
-
-      const articlesCount = 42;
-      const inventoryCount = 46;
 
       return res.json({
         tasksCount,

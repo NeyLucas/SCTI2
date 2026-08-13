@@ -12,12 +12,15 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Checkbox } from "@/components/ui/checkbox";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { toast } from "sonner";
+import { api } from "@/lib/api";
+import { usePermissions } from "@/hooks/usePermissions";
 
 export function Notebooks() {
   const [notebooks, setNotebooks] = useState<any[]>([]);
   const [branches, setBranches] = useState<any[]>([]);
   const [inventoryItems, setInventoryItems] = useState<any[]>([]);
   const [notebookCategory, setNotebookCategory] = useState<string>("");
+  const { canCreate, canEdit, canDelete } = usePermissions("notebooks");
 
   // Filtros Avançados
   const [search, setSearch] = useState("");
@@ -49,8 +52,8 @@ export function Notebooks() {
 
   const fetchNotebooks = async () => {
     try {
-      const res = await fetch('http://localhost:3000/api/notebooks');
-      if (res.ok) setNotebooks(await res.json());
+      const res = await api.get('/notebooks');
+      setNotebooks(res.data);
     } catch (e) {
       console.error(e);
     }
@@ -58,10 +61,8 @@ export function Notebooks() {
 
   const fetchBranches = async () => {
     try {
-      const res = await fetch('http://localhost:3000/api/admin/branches', {
-        headers: { Authorization: `Bearer ${localStorage.getItem('token')}` }
-      });
-      if (res.ok) setBranches(await res.json());
+      const res = await api.get('/admin/branches');
+      setBranches(res.data);
     } catch (e) {
       console.error(e);
     }
@@ -69,8 +70,8 @@ export function Notebooks() {
 
   const fetchInventory = async () => {
     try {
-      const res = await fetch('http://localhost:3000/api/inventory/items');
-      if (res.ok) setInventoryItems(await res.json());
+      const res = await api.get('/inventory/items');
+      setInventoryItems(res.data);
     } catch (e) {
       console.error(e);
     }
@@ -78,13 +79,10 @@ export function Notebooks() {
 
   const fetchSettings = async () => {
     try {
-      const res = await fetch('http://localhost:3000/api/settings?keys=INVENTORY_CATEGORY_NOTEBOOK');
-      if (res.ok) {
-        const data = await res.json();
-        data.forEach((s: any) => {
-          if (s.key === 'INVENTORY_CATEGORY_NOTEBOOK') setNotebookCategory(s.value);
-        });
-      }
+      const res = await api.get('/settings?keys=INVENTORY_CATEGORY_NOTEBOOK');
+      res.data.forEach((s: any) => {
+        if (s.key === 'INVENTORY_CATEGORY_NOTEBOOK') setNotebookCategory(s.value);
+      });
     } catch (e) {
       console.error(e);
     }
@@ -98,23 +96,16 @@ export function Notebooks() {
       return;
     }
     
-    const method = formData.id ? "PUT" : "POST";
-    const url = formData.id ? `http://localhost:3000/api/notebooks/${formData.id}` : `http://localhost:3000/api/notebooks`;
-
-    try {
-      const res = await fetch(url, {
-        method,
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(formData)
-      });
-      if (res.ok) {
-        toast.success(formData.id ? "Notebook atualizado!" : "Notebook adicionado!");
-        setIsModalOpen(false);
-        fetchNotebooks();
-        fetchInventory();
+        try {
+      if (formData.id) {
+        await api.put(`/notebooks/${formData.id}`, formData);
       } else {
-        toast.error("Erro ao salvar notebook.");
+        await api.post('/notebooks', formData);
       }
+      toast.success(formData.id ? "Notebook atualizado!" : "Notebook adicionado!");
+      setIsModalOpen(false);
+      fetchNotebooks();
+      fetchInventory();
     } catch (e) {
       toast.error("Erro na comunicação com o servidor.");
     }
@@ -123,16 +114,12 @@ export function Notebooks() {
   const handleDelete = async () => {
     if (!itemToDelete) return;
     try {
-      const res = await fetch(`http://localhost:3000/api/notebooks/${itemToDelete}?returnWithDefect=${returnWithDefect}`, { method: 'DELETE' });
-      if (res.ok) {
-        toast.success("Excluído com sucesso!");
-        fetchNotebooks();
-        fetchInventory();
-      } else {
-        toast.error("Erro ao excluir notebook.");
-      }
+      await api.delete(`/notebooks/${itemToDelete}?returnWithDefect=${returnWithDefect}`);
+      toast.success("Excluído com sucesso!");
+      fetchNotebooks();
+      fetchInventory();
     } catch (e) {
-      toast.error("Erro na comunicação com o servidor.");
+      toast.error("Erro ao excluir notebook ou problema na comunicação.");
     } finally {
       setItemToDelete(null);
       setReturnWithDefect(false);
@@ -194,10 +181,12 @@ export function Notebooks() {
             Gerenciamento de notebooks corporativos alocados com colaboradores.
           </p>
         </div>
-        <Button onClick={() => openModal()}>
-          <Plus className="w-4 h-4 mr-2" />
-          Novo Notebook
-        </Button>
+        {canCreate && (
+          <Button onClick={() => openModal()}>
+            <Plus className="w-4 h-4 mr-2" />
+            Novo Notebook
+          </Button>
+        )}
       </div>
 
       {/* Barra de Filtros Avançados */}
@@ -267,7 +256,7 @@ export function Notebooks() {
                 <TableHead>Usuário</TableHead>
                 <TableHead>Observações</TableHead>
                 <TableHead className="text-center">Avaria?</TableHead>
-                <TableHead className="text-right">Ações</TableHead>
+                {(canEdit || canDelete) && <TableHead className="text-right">Ações</TableHead>}
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -304,29 +293,35 @@ export function Notebooks() {
                         <span className="text-green-600 font-medium text-sm">NÃO</span>
                       )}
                     </TableCell>
-                    <TableCell className="text-right">
-                      <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                          <Button variant="ghost" size="icon">
-                            <MoreHorizontal className="w-4 h-4" />
-                          </Button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end">
-                          <DropdownMenuItem onClick={() => openModal(nb)} className="cursor-pointer">
-                            <Edit className="w-4 h-4 mr-2" /> Editar
-                          </DropdownMenuItem>
-                          <DropdownMenuItem 
-                            onClick={() => {
-                              setItemToDelete(nb.id);
-                              setReturnWithDefect(nb.isDefective || false);
-                            }} 
-                            className="cursor-pointer text-destructive focus:bg-destructive/10"
-                          >
-                            <Trash className="w-4 h-4 mr-2" /> Excluir
-                          </DropdownMenuItem>
-                        </DropdownMenuContent>
-                      </DropdownMenu>
-                    </TableCell>
+                    {(canEdit || canDelete) && (
+                      <TableCell className="text-right">
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <Button variant="ghost" size="icon">
+                              <MoreHorizontal className="w-4 h-4" />
+                            </Button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="end">
+                            {canEdit && (
+                              <DropdownMenuItem onClick={() => openModal(nb)} className="cursor-pointer">
+                                <Edit className="w-4 h-4 mr-2" /> Editar
+                              </DropdownMenuItem>
+                            )}
+                            {canDelete && (
+                              <DropdownMenuItem 
+                                onClick={() => {
+                                  setItemToDelete(nb.id);
+                                  setReturnWithDefect(nb.isDefective || false);
+                                }} 
+                                className="cursor-pointer text-destructive focus:bg-destructive/10"
+                              >
+                                <Trash className="w-4 h-4 mr-2" /> Excluir
+                              </DropdownMenuItem>
+                            )}
+                          </DropdownMenuContent>
+                        </DropdownMenu>
+                      </TableCell>
+                    )}
                   </TableRow>
                 ))
               )}

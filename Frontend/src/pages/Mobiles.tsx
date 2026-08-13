@@ -12,6 +12,8 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { toast } from "sonner";
 import { api } from "@/lib/api";
+import { usePermissions } from "@/hooks/usePermissions";
+
 export function Mobiles() {
   const [mobiles, setMobiles] = useState<any[]>([]);
   const [branches, setBranches] = useState<any[]>([]);
@@ -20,6 +22,7 @@ export function Mobiles() {
     mobileCat: '',
     tabletCat: ''
   });
+  const { canCreate, canEdit, canDelete } = usePermissions("devices");
 
   // Filtros Avançados
   const [search, setSearch] = useState("");
@@ -59,8 +62,8 @@ export function Mobiles() {
 
   const fetchMobiles = async () => {
     try {
-      const res = await fetch('http://localhost:3000/api/mobiles');
-      if (res.ok) setMobiles(await res.json());
+      const res = await api.get('/mobiles');
+      setMobiles(res.data);
     } catch (e) {
       console.error(e);
     }
@@ -77,8 +80,8 @@ export function Mobiles() {
 
   const fetchInventory = async () => {
     try {
-      const res = await fetch('http://localhost:3000/api/inventory/items');
-      if (res.ok) setInventoryItems(await res.json());
+      const res = await api.get('/inventory/items');
+      setInventoryItems(res.data);
     } catch (e) {
       console.error(e);
     }
@@ -86,17 +89,14 @@ export function Mobiles() {
 
   const fetchSettings = async () => {
     try {
-      const res = await fetch('http://localhost:3000/api/settings?keys=INVENTORY_CATEGORY_MOBILE,INVENTORY_CATEGORY_TABLET');
-      if (res.ok) {
-        const data = await res.json();
-        let mobileCat = '';
-        let tabletCat = '';
-        data.forEach((s: any) => {
-          if (s.key === 'INVENTORY_CATEGORY_MOBILE') mobileCat = s.value;
-          if (s.key === 'INVENTORY_CATEGORY_TABLET') tabletCat = s.value;
-        });
-        setInventorySettings({ mobileCat, tabletCat });
-      }
+      const res = await api.get('/settings?keys=INVENTORY_CATEGORY_MOBILE,INVENTORY_CATEGORY_TABLET');
+      let mobileCat = '';
+      let tabletCat = '';
+      res.data.forEach((s: any) => {
+        if (s.key === 'INVENTORY_CATEGORY_MOBILE') mobileCat = s.value;
+        if (s.key === 'INVENTORY_CATEGORY_TABLET') tabletCat = s.value;
+      });
+      setInventorySettings({ mobileCat, tabletCat });
     } catch (e) {
       console.error(e);
     }
@@ -118,23 +118,16 @@ export function Mobiles() {
 
     const payload = { ...formData, branchId: finalBranchId };
 
-    const method = formData.id ? "PUT" : "POST";
-    const url = formData.id ? `http://localhost:3000/api/mobiles/${formData.id}` : `http://localhost:3000/api/mobiles`;
-
     try {
-      const res = await fetch(url, {
-        method,
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload)
-      });
-      if (res.ok) {
-        toast.success(formData.id ? "Aparelho atualizado!" : "Aparelho adicionado!");
-        setIsModalOpen(false);
-        fetchMobiles();
-        fetchInventory(); // Atualiza estoque
+      if (formData.id) {
+        await api.put(`/mobiles/${formData.id}`, payload);
       } else {
-        toast.error("Erro ao salvar aparelho.");
+        await api.post('/mobiles', payload);
       }
+      toast.success(formData.id ? "Aparelho atualizado!" : "Aparelho adicionado!");
+      setIsModalOpen(false);
+      fetchMobiles();
+      fetchInventory(); // Atualiza estoque
     } catch (e) {
       toast.error("Erro na comunicação com o servidor.");
     }
@@ -143,16 +136,12 @@ export function Mobiles() {
   const handleDelete = async () => {
     if (!itemToDelete) return;
     try {
-      const res = await fetch(`http://localhost:3000/api/mobiles/${itemToDelete}?returnWithDefect=${returnWithDefect}`, { method: 'DELETE' });
-      if (res.ok) {
-        toast.success("Excluído com sucesso!");
-        fetchMobiles();
-        fetchInventory();
-      } else {
-        toast.error("Erro ao excluir aparelho.");
-      }
+      await api.delete(`/mobiles/${itemToDelete}?returnWithDefect=${returnWithDefect}`);
+      toast.success("Excluído com sucesso!");
+      fetchMobiles();
+      fetchInventory();
     } catch (e) {
-      toast.error("Erro na comunicação com o servidor.");
+      toast.error("Erro ao excluir aparelho ou falha na comunicação.");
     } finally {
       setItemToDelete(null);
       setReturnWithDefect(false);
@@ -229,10 +218,12 @@ export function Mobiles() {
             Gerenciamento de Celulares e Tablets corporativos em uso.
           </p>
         </div>
-        <Button onClick={() => openModal()}>
-          <Plus className="w-4 h-4 mr-2" />
-          Novo Aparelho
-        </Button>
+        {canCreate && (
+          <Button onClick={() => openModal()}>
+            <Plus className="w-4 h-4 mr-2" />
+            Novo Aparelho
+          </Button>
+        )}
       </div>
 
       {/* Barra de Filtros Avançados */}
@@ -318,7 +309,7 @@ export function Mobiles() {
                 <TableHead>Número</TableHead>
                 <TableHead>Email</TableHead>
                 <TableHead className="text-center">Avaria?</TableHead>
-                <TableHead className="text-right">Ações</TableHead>
+                {(canEdit || canDelete) && <TableHead className="text-right">Ações</TableHead>}
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -367,29 +358,35 @@ export function Mobiles() {
                         <span className="text-green-600 font-medium text-sm">NÃO</span>
                       )}
                     </TableCell>
-                    <TableCell className="text-right">
-                      <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                          <Button variant="ghost" size="icon">
-                            <MoreHorizontal className="w-4 h-4" />
-                          </Button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end">
-                          <DropdownMenuItem onClick={() => openModal(mobile)} className="cursor-pointer">
-                            <Edit className="w-4 h-4 mr-2" /> Editar
-                          </DropdownMenuItem>
-                          <DropdownMenuItem 
-                            onClick={() => {
-                              setItemToDelete(mobile.id);
-                              setReturnWithDefect(mobile.isDefective || false);
-                            }} 
-                            className="cursor-pointer text-destructive focus:bg-destructive/10"
-                          >
-                            <Trash className="w-4 h-4 mr-2" /> Excluir
-                          </DropdownMenuItem>
-                        </DropdownMenuContent>
-                      </DropdownMenu>
-                    </TableCell>
+                    {(canEdit || canDelete) && (
+                      <TableCell className="text-right">
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <Button variant="ghost" size="icon">
+                              <MoreHorizontal className="w-4 h-4" />
+                            </Button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="end">
+                            {canEdit && (
+                              <DropdownMenuItem onClick={() => openModal(mobile)} className="cursor-pointer">
+                                <Edit className="w-4 h-4 mr-2" /> Editar
+                              </DropdownMenuItem>
+                            )}
+                            {canDelete && (
+                              <DropdownMenuItem 
+                                onClick={() => {
+                                  setItemToDelete(mobile.id);
+                                  setReturnWithDefect(mobile.isDefective || false);
+                                }} 
+                                className="cursor-pointer text-destructive focus:bg-destructive/10"
+                              >
+                                <Trash className="w-4 h-4 mr-2" /> Excluir
+                              </DropdownMenuItem>
+                            )}
+                          </DropdownMenuContent>
+                        </DropdownMenu>
+                      </TableCell>
+                    )}
                   </TableRow>
                 ))
               )}

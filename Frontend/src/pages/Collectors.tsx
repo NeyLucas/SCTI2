@@ -11,12 +11,15 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Checkbox } from "@/components/ui/checkbox";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { toast } from "sonner";
+import { api } from "@/lib/api";
+import { usePermissions } from "@/hooks/usePermissions";
 
 export function Collectors() {
   const [collectors, setCollectors] = useState<any[]>([]);
   const [branches, setBranches] = useState<any[]>([]);
   const [inventoryItems, setInventoryItems] = useState<any[]>([]);
   const [collectorCategory, setCollectorCategory] = useState<string>("");
+  const { canCreate, canEdit, canDelete } = usePermissions("collectors");
 
   // Filtros Avançados
   const [search, setSearch] = useState("");
@@ -50,8 +53,8 @@ export function Collectors() {
 
   const fetchCollectors = async () => {
     try {
-      const res = await fetch('http://localhost:3000/api/collectors');
-      if (res.ok) setCollectors(await res.json());
+      const res = await api.get('/collectors');
+      setCollectors(res.data);
     } catch (e) {
       console.error(e);
     }
@@ -59,10 +62,8 @@ export function Collectors() {
 
   const fetchBranches = async () => {
     try {
-      const res = await fetch('http://localhost:3000/api/admin/branches', {
-        headers: { Authorization: `Bearer ${localStorage.getItem('token')}` }
-      });
-      if (res.ok) setBranches(await res.json());
+      const res = await api.get('/admin/branches');
+      setBranches(res.data);
     } catch (e) {
       console.error(e);
     }
@@ -70,8 +71,8 @@ export function Collectors() {
 
   const fetchInventory = async () => {
     try {
-      const res = await fetch('http://localhost:3000/api/inventory/items');
-      if (res.ok) setInventoryItems(await res.json());
+      const res = await api.get('/inventory/items');
+      setInventoryItems(res.data);
     } catch (e) {
       console.error(e);
     }
@@ -79,13 +80,10 @@ export function Collectors() {
 
   const fetchSettings = async () => {
     try {
-      const res = await fetch('http://localhost:3000/api/settings?keys=INVENTORY_CATEGORY_COLLECTOR');
-      if (res.ok) {
-        const data = await res.json();
-        data.forEach((s: any) => {
-          if (s.key === 'INVENTORY_CATEGORY_COLLECTOR') setCollectorCategory(s.value);
-        });
-      }
+      const res = await api.get('/settings?keys=INVENTORY_CATEGORY_COLLECTOR');
+      res.data.forEach((s: any) => {
+        if (s.key === 'INVENTORY_CATEGORY_COLLECTOR') setCollectorCategory(s.value);
+      });
     } catch (e) {
       console.error(e);
     }
@@ -99,23 +97,16 @@ export function Collectors() {
       return;
     }
     
-    const method = formData.id ? "PUT" : "POST";
-    const url = formData.id ? `http://localhost:3000/api/collectors/${formData.id}` : `http://localhost:3000/api/collectors`;
-
-    try {
-      const res = await fetch(url, {
-        method,
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(formData)
-      });
-      if (res.ok) {
-        toast.success(formData.id ? "Coletor atualizado!" : "Coletor adicionado!");
-        setIsModalOpen(false);
-        fetchCollectors();
-        fetchInventory();
+        try {
+      if (formData.id) {
+        await api.put(`/collectors/${formData.id}`, formData);
       } else {
-        toast.error("Erro ao salvar coletor.");
+        await api.post('/collectors', formData);
       }
+      toast.success(formData.id ? "Coletor atualizado!" : "Coletor adicionado!");
+      setIsModalOpen(false);
+      fetchCollectors();
+      fetchInventory();
     } catch (e) {
       toast.error("Erro na comunicação com o servidor.");
     }
@@ -124,16 +115,12 @@ export function Collectors() {
   const handleDelete = async () => {
     if (!itemToDelete) return;
     try {
-      const res = await fetch(`http://localhost:3000/api/collectors/${itemToDelete}?returnWithDefect=${returnWithDefect}`, { method: 'DELETE' });
-      if (res.ok) {
-        toast.success("Excluído com sucesso!");
-        fetchCollectors();
-        fetchInventory();
-      } else {
-        toast.error("Erro ao excluir coletor.");
-      }
+      await api.delete(`/collectors/${itemToDelete}?returnWithDefect=${returnWithDefect}`);
+      toast.success("Excluído com sucesso!");
+      fetchCollectors();
+      fetchInventory();
     } catch (e) {
-      toast.error("Erro na comunicação com o servidor.");
+      toast.error("Erro ao excluir coletor ou problema na comunicação.");
     } finally {
       setItemToDelete(null);
       setReturnWithDefect(false);
@@ -201,10 +188,12 @@ export function Collectors() {
             Gerenciamento de coletores de dados alocados na operação.
           </p>
         </div>
-        <Button onClick={() => openModal()}>
-          <Plus className="w-4 h-4 mr-2" />
-          Novo Coletor
-        </Button>
+        {canCreate && (
+          <Button onClick={() => openModal()}>
+            <Plus className="w-4 h-4 mr-2" />
+            Novo Coletor
+          </Button>
+        )}
       </div>
 
       {/* Barra de Filtros Avançados */}
@@ -274,7 +263,7 @@ export function Collectors() {
                 <TableHead>Usuário Remoto</TableHead>
                 <TableHead>Email</TableHead>
                 <TableHead className="text-center">Avaria?</TableHead>
-                <TableHead className="text-right">Ações</TableHead>
+                {(canEdit || canDelete) && <TableHead className="text-right">Ações</TableHead>}
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -317,29 +306,35 @@ export function Collectors() {
                         <span className="text-green-600 font-medium text-sm">NÃO</span>
                       )}
                     </TableCell>
-                    <TableCell className="text-right">
-                      <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                          <Button variant="ghost" size="icon">
-                            <MoreHorizontal className="w-4 h-4" />
-                          </Button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end">
-                          <DropdownMenuItem onClick={() => openModal(collector)} className="cursor-pointer">
-                            <Edit className="w-4 h-4 mr-2" /> Editar
-                          </DropdownMenuItem>
-                          <DropdownMenuItem 
-                            onClick={() => {
-                              setItemToDelete(collector.id);
-                              setReturnWithDefect(collector.isDefective || false);
-                            }} 
-                            className="cursor-pointer text-destructive focus:bg-destructive/10"
-                          >
-                            <Trash className="w-4 h-4 mr-2" /> Excluir
-                          </DropdownMenuItem>
-                        </DropdownMenuContent>
-                      </DropdownMenu>
-                    </TableCell>
+                    {(canEdit || canDelete) && (
+                      <TableCell className="text-right">
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <Button variant="ghost" size="icon">
+                              <MoreHorizontal className="w-4 h-4" />
+                            </Button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="end">
+                            {canEdit && (
+                              <DropdownMenuItem onClick={() => openModal(collector)} className="cursor-pointer">
+                                <Edit className="w-4 h-4 mr-2" /> Editar
+                              </DropdownMenuItem>
+                            )}
+                            {canDelete && (
+                              <DropdownMenuItem 
+                                onClick={() => {
+                                  setItemToDelete(collector.id);
+                                  setReturnWithDefect(collector.isDefective || false);
+                                }} 
+                                className="cursor-pointer text-destructive focus:bg-destructive/10"
+                              >
+                                <Trash className="w-4 h-4 mr-2" /> Excluir
+                              </DropdownMenuItem>
+                            )}
+                          </DropdownMenuContent>
+                        </DropdownMenu>
+                      </TableCell>
+                    )}
                   </TableRow>
                 ))
               )}
