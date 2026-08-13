@@ -26,9 +26,9 @@ export function QuickMessage() {
   return (
     <Card className="lg:row-span-2 relative overflow-hidden flex flex-col h-[350px] md:h-[400px] lg:h-auto lg:min-h-0">
       <div className="absolute top-0 right-0 w-32 h-32 bg-primary/5 blur-3xl -mr-10 -mt-10"></div>
-      <CardHeader className="pb-3 relative z-10 border-b border-border shrink-0">
+      <CardHeader className="pb-3 relative z-10 border-b border-border bg-primary text-primary-foreground shrink-0">
         <CardTitle className="text-base">Recado Rápido</CardTitle>
-        <CardDescription className="text-xs">Selecione um contato.</CardDescription>
+        <CardDescription className="text-primary-foreground/80 text-xs">Selecione um contato.</CardDescription>
       </CardHeader>
       <CardContent className="relative z-10 pt-4 space-y-2 overflow-y-auto flex-1">
         {isLoading ? (
@@ -40,7 +40,7 @@ export function QuickMessage() {
             <button
               key={user.id}
               onClick={() => navigate('/recados', { state: { userId: user.id, userName: user.name } })}
-              className="w-full flex items-center gap-3 p-2 rounded-lg text-left transition-colors hover:bg-muted border border-transparent hover:border-border"
+              className="w-full flex items-center gap-3 p-2 rounded-lg text-left transition-colors hover:bg-muted border border-transparent hover:border-primary group"
             >
               <div className="w-8 h-8 rounded-full overflow-hidden bg-muted flex-shrink-0">
                 <img src={`https://api.dicebear.com/7.x/avataaars/svg?seed=${user.name}`} alt={user.name} className="w-full h-full object-cover" />
@@ -49,7 +49,7 @@ export function QuickMessage() {
                 <h4 className="font-medium text-sm text-foreground truncate">{user.name}</h4>
                 <p className="text-[10px] text-muted-foreground truncate">{user.role}</p>
               </div>
-              <Send className="w-4 h-4 text-muted-foreground opacity-50 shrink-0" />
+              <Send className="w-4 h-4 text-primary shrink-0 opacity-70 group-hover:opacity-100 group-hover:scale-110 transition-all" />
             </button>
           ))
         )}

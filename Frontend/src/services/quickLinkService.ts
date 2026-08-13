@@ -4,7 +4,8 @@ export interface QuickLink {
   id: string;
   title: string;
   url: string;
-  category: string;
+  categoryId: string;
+  category?: { id: string; name: string };
   description?: string | null;
   isFavorite: boolean;
   createdAt: string;
@@ -12,13 +13,13 @@ export interface QuickLink {
 }
 
 export interface LinkCategory {
+  id: string;
   name: string;
-  count: number;
 }
 
 export interface LinkFilterParams {
   search?: string;
-  category?: string;
+  categoryId?: string;
   favoriteOnly?: boolean;
 }
 

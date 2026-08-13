@@ -45,10 +45,20 @@ Este documento serve como nosso mapa principal do projeto. Trabalhamos iterativa
 
 ### Fase 7: Painel Administrativo, Gestão de Acessos e Parametrizações Globais (Fase Atual)
 - [ ] **Gestão Completa de Usuários e Equipe (`Users.tsx`):** CRUD real integrado à API, modais de cadastro/edição. Inclusão da flag `isAdmin` isolada do cargo. Política de Senha Provisória e tela de "Primeiro Acesso".
-- [ ] **Controle de Acesso Granular e RBAC Dinâmico:** Matriz visual de permissões por papel, middleware de autorização no Backend e hooks de permissão no Frontend.
-- [ ] **Central de Cadastros Híbrida / Tabelas Auxiliares:** Gestão administrativa completa de Filiais (`Branch`), Categorias de Inventário, Categorias de Senhas, Tipos de IP, etc., mantendo a capacidade de criação inline nos modais originais.
-- [ ] **Parametrizações Globais do Sistema (`Settings.tsx`):** Painel modular para Dados da Empresa (Nome, Logo, Favicon dinâmicos), Políticas de Sessão (Lembrar Acesso, Senha Padrão), Regras de Comunicação, Alertas de Estoque e Limites de Upload.
-- [ ] **Estratégia Global de Cache:** Implementação de `@tanstack/react-query` no Frontend e `node-cache` no Backend para otimizar chamadas e zerar o congestionamento do banco PostgreSQL.
+- [x] **Controle de Acesso Granular e RBAC Dinâmico:** Matriz visual de permissões por papel, middleware de autorização no Backend e hooks de permissão no Frontend.
+- [x] **Central de Cadastros Híbrida / Tabelas Auxiliares:** Gestão administrativa completa de Filiais (`Branch`), Categorias de Inventário, Categorias de Senhas, Tipos de IP, etc., mantendo a capacidade de criação inline nos modais originais.
+
+- [x] **Subfase D: Parametrizações Globais do Sistema (`Settings.tsx`):**
+  - **Identidade da Empresa:** Nome da Empresa, E-mail padrão de Suporte, Ramal/Telefone de TI, Logo/Favicon.
+  - **Segurança e Sessão:** Timeout de Sessão / Expiração de JWT, Tamanho mínimo de senha, Bloqueio temporário.
+  - **Políticas de Comunicação:** Expiração padrão de Avisos, Tempo de retenção do histórico, Expiração de Recados Efêmeros.
+  - **Automação de Dispositivos:** Vínculo das categorias de móveis ao inventário, Alerta de Estoque Mínimo.
+  - **Políticas de Uploads:** Limite máximo (MB) e extensões bloqueadas/permitidas.
+  - **Diagnóstico:** Painel de saúde do banco de dados e uso de disco.
+
+- [ ] **Subfase E: Estratégia Global de Cache:**
+  - **Cache no Backend (`node-cache`):** Manter configurações e tabelas base em memória RAM para zerar tráfego no PostgreSQL.
+  - **Cache no Frontend (`@tanstack/react-query`):** Evitar loading screens frequentes e fazer *stale-while-revalidate*.
 
 ### Fase 8: Polimento, Segurança e Validação Final
 - [ ] Revisão de segurança de rotas, headers e CORS.

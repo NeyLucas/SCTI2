@@ -16,10 +16,12 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { toolService, InternalTool } from "@/services/toolService";
+import { useSettings } from "@/contexts/SettingsContext";
 
 export function Tools() {
   const queryClient = useQueryClient();
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const { uploadLimitMb } = useSettings();
 
   // Filters
   const [search, setSearch] = useState('');
@@ -33,9 +35,10 @@ export function Tools() {
 
   // Form State
   const [formName, setFormName] = useState('');
-  const [formCategory, setFormCategory] = useState('Utilitários');
+  const [formCategoryId, setFormCategoryId] = useState('');
   const [isCustomCategory, setIsCustomCategory] = useState(false);
   const [customCategoryInput, setCustomCategoryInput] = useState('');
+  
   const [formVersion, setFormVersion] = useState('');
   const [formDescription, setFormDescription] = useState('');
   const [formExternalUrl, setFormExternalUrl] = useState('');
@@ -48,7 +51,7 @@ export function Tools() {
     queryKey: ['internal-tools', search, selectedCategory, favoriteOnly],
     queryFn: () => toolService.getTools({
       search: search || undefined,
-      category: selectedCategory !== 'ALL' ? selectedCategory : undefined,
+      categoryId: selectedCategory !== 'ALL' ? selectedCategory : undefined,
       favoriteOnly: favoriteOnly || undefined,
     }),
   });
@@ -105,7 +108,7 @@ export function Tools() {
     if (tool) {
       setToolToEdit(tool);
       setFormName(tool.name);
-      setFormCategory(tool.category || 'Utilitários');
+      setFormCategoryId(tool.categoryId || '');
       setIsCustomCategory(false);
       setCustomCategoryInput('');
       setFormVersion(tool.version || '');
@@ -117,7 +120,7 @@ export function Tools() {
     } else {
       setToolToEdit(null);
       setFormName('');
-      setFormCategory('Utilitários');
+      setFormCategoryId('');
       setIsCustomCategory(false);
       setCustomCategoryInput('');
       setFormVersion('');
@@ -144,13 +147,12 @@ export function Tools() {
       return;
     }
 
-    const finalCategory = isCustomCategory 
-      ? (customCategoryInput.trim() || 'Utilitários')
-      : formCategory;
+    
 
     const formData = new FormData();
     formData.append('name', formName.trim());
-    formData.append('category', finalCategory);
+    if (!isCustomCategory && formCategoryId) formData.append('categoryId', formCategoryId);
+    if (isCustomCategory && customCategoryInput.trim()) formData.append('categoryName', customCategoryInput.trim());
     if (formVersion.trim()) formData.append('version', formVersion.trim());
     if (formDescription.trim()) formData.append('description', formDescription.trim());
     if (formExternalUrl.trim()) formData.append('externalUrl', formExternalUrl.trim());
@@ -257,15 +259,15 @@ export function Tools() {
             <Button
               key={c.name}
               size="sm"
-              variant={selectedCategory === c.name ? "default" : "outline"}
+              variant={selectedCategory === c.id ? "default" : "outline"}
               onClick={() => {
-                setSelectedCategory(c.name);
+                setSelectedCategory(c.id);
               }}
               className="rounded-xl text-xs h-9 shrink-0 gap-1.5"
             >
               <span>{c.name}</span>
               <span className="text-[10px] opacity-70 bg-muted/50 px-1.5 py-0.2 rounded-full font-mono">
-                {c.count}
+
               </span>
             </Button>
           ))}
@@ -318,7 +320,7 @@ export function Tools() {
                 {/* 1. Header: Tag (Left) & Actions (Right) */}
                 <div className="flex items-center justify-between gap-2">
                   <Badge variant="outline" className="text-[11px] font-medium px-2 py-0.5 rounded-md border-border/70 text-muted-foreground bg-muted/30 truncate max-w-[130px]">
-                    {tool.category || 'Utilitários'}
+                    {tool.category?.name || 'Utilitários'}
                   </Badge>
                   
                   <div className="flex items-center gap-1">
@@ -467,22 +469,14 @@ export function Tools() {
                   autoFocus
                 />
               ) : (
-                <Select value={formCategory} onValueChange={setFormCategory}>
+                <Select value={formCategoryId} onValueChange={setFormCategoryId} required>
                   <SelectTrigger className="mt-1.5 rounded-xl">
                     <SelectValue placeholder="Selecione uma categoria" />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="Utilitários">Utilitários</SelectItem>
-                    <SelectItem value="Acesso Remoto">Acesso Remoto</SelectItem>
-                    <SelectItem value="Diagnóstico de Rede">Diagnóstico de Rede</SelectItem>
-                    <SelectItem value="Segurança & Backup">Segurança & Backup</SelectItem>
-                    <SelectItem value="Instaladores & Drivers">Instaladores & Drivers</SelectItem>
-                    <SelectItem value="Scripts Operacionais">Scripts Operacionais</SelectItem>
-                    {categories
-                      .filter(c => !["Utilitários", "Acesso Remoto", "Diagnóstico de Rede", "Segurança & Backup", "Instaladores & Drivers", "Scripts Operacionais"].includes(c.name))
-                      .map((c) => (
-                        <SelectItem key={c.name} value={c.name}>{c.name}</SelectItem>
-                      ))}
+                    {categories.map((c: any) => (
+                      <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
+                    ))}
                   </SelectContent>
                 </Select>
               )}
@@ -544,7 +538,16 @@ export function Tools() {
                   <input
                     type="file"
                     ref={fileInputRef}
-                    onChange={(e) => setSelectedFile(e.target.files?.[0] || null)}
+                    onChange={(e) => {
+                      const file = e.target.files?.[0] || null;
+                      if (file && file.size > uploadLimitMb * 1024 * 1024) {
+                        toast.error(`O arquivo excedeu o limite máximo de ${uploadLimitMb}MB.`);
+                        e.target.value = '';
+                        setSelectedFile(null);
+                        return;
+                      }
+                      setSelectedFile(file);
+                    }}
                     className="hidden"
                     id="tool-file-input"
                   />
@@ -554,7 +557,7 @@ export function Tools() {
                   >
                     <UploadCloud className="w-6 h-6 text-muted-foreground mb-1" />
                     <span className="text-xs font-medium text-foreground">
-                      {selectedFile ? selectedFile.name : "Clique para selecionar o instalador (.exe, .msi, .zip, .ps1)"}
+                      {selectedFile ? selectedFile.name : `Clique para selecionar o instalador (Máx ${uploadLimitMb}MB)`}
                     </span>
                     {selectedFile && (
                       <span className="text-[10px] text-muted-foreground mt-0.5 font-mono">

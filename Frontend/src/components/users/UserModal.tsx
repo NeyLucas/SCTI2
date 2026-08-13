@@ -115,7 +115,6 @@ export function UserModal({ isOpen, onClose, onSuccess, user }: UserModalProps) 
                   <SelectValue placeholder="Selecione..." />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="ADMIN">Administrador</SelectItem>
                   <SelectItem value="SUPERVISOR">Supervisor</SelectItem>
                   <SelectItem value="ASSISTENTE">Assistente</SelectItem>
                   <SelectItem value="AUXILIAR">Auxiliar</SelectItem>

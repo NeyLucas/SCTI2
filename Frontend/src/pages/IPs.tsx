@@ -19,6 +19,7 @@ export function IPs() {
   const [searchTerm, setSearchTerm] = useState('');
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingIp, setEditingIp] = useState<any>(null);
+  const [customTypeMode, setCustomTypeMode] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [ipToDelete, setIpToDelete] = useState<string | null>(null);
 
@@ -27,7 +28,8 @@ export function IPs() {
     device: '',
     macAddress: '',
     branchId: '',
-    typeId: ''
+    typeId: '',
+    typeName: ''
   });
 
   const { data: branches = [] } = useQuery({
@@ -102,14 +104,15 @@ export function IPs() {
       device: ipEntry.device,
       macAddress: ipEntry.macAddress || '',
       branchId: ipEntry.branchId,
-      typeId: ipEntry.typeId
+      typeId: ipEntry.typeId,
+      typeName: ''
     });
     setIsModalOpen(true);
   };
 
   const openNewModal = () => {
     setEditingIp(null);
-    setFormData({ ip: '', device: '', macAddress: '', branchId: '', typeId: '' });
+    setFormData({ ip: '', device: '', macAddress: '', branchId: '', typeId: '', typeName: '' });
     setIsModalOpen(true);
   };
 
@@ -278,17 +281,42 @@ export function IPs() {
                 />
               </div>
               <div className="grid gap-2">
-                <Label htmlFor="type">Tipo de Dispositivo</Label>
-                <Select value={formData.typeId} onValueChange={(val) => setFormData({...formData, typeId: val})} required>
-                  <SelectTrigger>
-                    <SelectValue placeholder="Selecione o tipo" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {ipTypes.map((t: any) => (
-                      <SelectItem key={t.id} value={t.id}>{t.name}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                <div className="flex items-center justify-between">
+                  <Label htmlFor="type">Tipo de Dispositivo</Label>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCustomTypeMode(!customTypeMode);
+                      if (customTypeMode) {
+                        setFormData({ ...formData, typeName: '' });
+                      } else {
+                        setFormData({ ...formData, typeId: '' });
+                      }
+                    }}
+                    className="text-xs text-primary hover:underline"
+                  >
+                    {customTypeMode ? "Selecionar Existente" : "Criar Novo"}
+                  </button>
+                </div>
+                {customTypeMode ? (
+                  <Input
+                    placeholder="Nome do novo tipo"
+                    value={formData.typeName}
+                    onChange={(e) => setFormData({...formData, typeName: e.target.value})}
+                    required
+                  />
+                ) : (
+                  <Select value={formData.typeId} onValueChange={(val) => setFormData({...formData, typeId: val})} required>
+                    <SelectTrigger>
+                      <SelectValue placeholder="Selecione o tipo" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {ipTypes.map((t: any) => (
+                        <SelectItem key={t.id} value={t.id}>{t.name}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                )}
               </div>
               <div className="grid gap-2">
                 <Label htmlFor="branch">Matriz / Filial</Label>

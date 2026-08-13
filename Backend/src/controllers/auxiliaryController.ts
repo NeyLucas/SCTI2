@@ -324,3 +324,124 @@ export const deleteNoticePriority = async (req: Request, res: Response) => {
     return res.status(500).json({ error: 'Erro ao excluir' });
   }
 };
+
+
+// ==========================================
+// Link Categories
+// ==========================================
+export const getLinkCategories = async (req: Request, res: Response) => {
+  try {
+    const data = await prisma.linkCategory.findMany({ orderBy: { name: 'asc' } });
+    return res.json(data);
+  } catch (error) { console.error('Erro get:', error); return res.status(500).json({ error: 'Erro ao buscar categorias' }); }
+};
+export const createLinkCategory = async (req: Request, res: Response) => {
+  try {
+    const { name } = req.body;
+    const data = await prisma.linkCategory.create({ data: { name } });
+    return res.status(201).json(data);
+  } catch (error) { return res.status(500).json({ error: 'Erro ao criar categoria' }); }
+};
+export const updateLinkCategory = async (req: Request, res: Response) => {
+  try {
+    const { name } = req.body;
+    const data = await prisma.linkCategory.update({ where: { id: String(req.params.id) }, data: { name } });
+    return res.json(data);
+  } catch (error) { return res.status(500).json({ error: 'Erro ao atualizar categoria' }); }
+};
+export const deleteLinkCategory = async (req: Request, res: Response) => {
+  try {
+    await prisma.linkCategory.delete({ where: { id: String(req.params.id) } });
+    return res.json({ message: 'Excluído com sucesso' });
+  } catch (error) { return res.status(500).json({ error: 'Erro ao excluir categoria' }); }
+};
+
+// ==========================================
+// File Categories
+// ==========================================
+export const getFileCategories = async (req: Request, res: Response) => {
+  try {
+    const data = await prisma.fileCategory.findMany({ orderBy: { name: 'asc' } });
+    return res.json(data);
+  } catch (error) { console.error('Erro get:', error); return res.status(500).json({ error: 'Erro ao buscar categorias' }); }
+};
+export const createFileCategory = async (req: Request, res: Response) => {
+  try {
+    const { name } = req.body;
+    const data = await prisma.fileCategory.create({ data: { name } });
+    return res.status(201).json(data);
+  } catch (error) { return res.status(500).json({ error: 'Erro ao criar categoria' }); }
+};
+export const updateFileCategory = async (req: Request, res: Response) => {
+  try {
+    const { name } = req.body;
+    const data = await prisma.fileCategory.update({ where: { id: String(req.params.id) }, data: { name } });
+    return res.json(data);
+  } catch (error) { return res.status(500).json({ error: 'Erro ao atualizar categoria' }); }
+};
+export const deleteFileCategory = async (req: Request, res: Response) => {
+  try {
+    await prisma.fileCategory.delete({ where: { id: String(req.params.id) } });
+    return res.json({ message: 'Excluído com sucesso' });
+  } catch (error) { return res.status(500).json({ error: 'Erro ao excluir categoria' }); }
+};
+
+// ==========================================
+// Tool Categories
+// ==========================================
+export const getToolCategories = async (req: Request, res: Response) => {
+  try {
+    const data = await prisma.toolCategory.findMany({ orderBy: { name: 'asc' } });
+    return res.json(data);
+  } catch (error) { console.error('Erro get:', error); return res.status(500).json({ error: 'Erro ao buscar categorias' }); }
+};
+export const createToolCategory = async (req: Request, res: Response) => {
+  try {
+    const { name } = req.body;
+    const data = await prisma.toolCategory.create({ data: { name } });
+    return res.status(201).json(data);
+  } catch (error) { return res.status(500).json({ error: 'Erro ao criar categoria' }); }
+};
+export const updateToolCategory = async (req: Request, res: Response) => {
+  try {
+    const { name } = req.body;
+    const data = await prisma.toolCategory.update({ where: { id: String(req.params.id) }, data: { name } });
+    return res.json(data);
+  } catch (error) { return res.status(500).json({ error: 'Erro ao atualizar categoria' }); }
+};
+export const deleteToolCategory = async (req: Request, res: Response) => {
+  try {
+    await prisma.toolCategory.delete({ where: { id: String(req.params.id) } });
+    return res.json({ message: 'Excluído com sucesso' });
+  } catch (error) { return res.status(500).json({ error: 'Erro ao excluir categoria' }); }
+};
+
+// ==========================================
+// Knowledge Categories (CRUD admin)
+// ==========================================
+export const getKnowledgeCategories = async (req: Request, res: Response) => {
+  try {
+    const data = await prisma.knowledgeCategory.findMany({ orderBy: { name: 'asc' } });
+    return res.json(data);
+  } catch (error) { console.error('Erro get:', error); return res.status(500).json({ error: 'Erro ao buscar categorias' }); }
+};
+export const createKnowledgeCategory = async (req: Request, res: Response) => {
+  try {
+    const { name } = req.body;
+    const data = await prisma.knowledgeCategory.create({ data: { name } });
+    return res.status(201).json(data);
+  } catch (error) { return res.status(500).json({ error: 'Erro ao criar categoria' }); }
+};
+export const updateKnowledgeCategory = async (req: Request, res: Response) => {
+  try {
+    const { name } = req.body;
+    const data = await prisma.knowledgeCategory.update({ where: { id: String(req.params.id) }, data: { name } });
+    return res.json(data);
+  } catch (error) { return res.status(500).json({ error: 'Erro ao atualizar categoria' }); }
+};
+export const deleteKnowledgeCategory = async (req: Request, res: Response) => {
+  try {
+    await prisma.knowledgeCategory.delete({ where: { id: String(req.params.id) } });
+    return res.json({ message: 'Excluído com sucesso' });
+  } catch (error) { return res.status(500).json({ error: 'Erro ao excluir categoria' }); }
+};

@@ -11,7 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Checkbox } from "@/components/ui/checkbox";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { toast } from "sonner";
-
+import { api } from "@/lib/api";
 export function Mobiles() {
   const [mobiles, setMobiles] = useState<any[]>([]);
   const [branches, setBranches] = useState<any[]>([]);
@@ -32,8 +32,7 @@ export function Mobiles() {
   const [itemToDelete, setItemToDelete] = useState<string | null>(null);
   const [returnWithDefect, setReturnWithDefect] = useState(false);
 
-  const [customBranchMode, setCustomBranchMode] = useState(false);
-  const [newBranchName, setNewBranchName] = useState("");
+    const [newBranchName, setNewBranchName] = useState("");
 
   const [formData, setFormData] = useState({
     id: "",
@@ -108,23 +107,14 @@ export function Mobiles() {
   const availableInventoryModels = inventoryItems.filter(item => activeCategoryId && item.categoryId === activeCategoryId);
 
   const handleSave = async () => {
-    if (!formData.type || (!customBranchMode && !formData.branchId) || (customBranchMode && !newBranchName.trim()) || !formData.userName || !formData.email || !formData.emailPassword) {
+    if (!formData.type || !formData.branchId || !formData.userName || !formData.email || !formData.emailPassword) {
       toast.error("Preencha todos os campos obrigatórios!");
       return;
     }
     
     let finalBranchId = formData.branchId;
 
-    if (customBranchMode && newBranchName.trim()) {
-      try {
-        const res = await api.post('/branches', { name: newBranchName.trim() });
-        finalBranchId = res.data.id;
-        setBranches([...branches, res.data]); // Update local list immediately
-      } catch (err) {
-        toast.error("Erro ao criar a nova filial.");
-        return;
-      }
-    }
+
 
     const payload = { ...formData, branchId: finalBranchId };
 
@@ -203,8 +193,7 @@ export function Mobiles() {
         branchId: ""
       });
     }
-    setCustomBranchMode(false);
-    setNewBranchName("");
+    
     setIsModalOpen(true);
   };
 
@@ -439,41 +428,22 @@ export function Mobiles() {
               <div className="grid gap-2">
                 <div className="flex justify-between items-center">
                   <Label>Filial</Label>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setCustomBranchMode(!customBranchMode);
-                      if (!customBranchMode) {
-                        setFormData({...formData, branchId: ''});
-                      } else {
-                        setNewBranchName('');
-                      }
-                    }}
-                    className="text-xs text-primary hover:underline"
-                  >
-                    {customBranchMode ? "Selecionar Existente" : "Criar Nova"}
-                  </button>
+                  
                 </div>
                 
-                {customBranchMode ? (
-                  <Input 
-                    placeholder="Nome da nova filial..." 
-                    value={newBranchName}
-                    onChange={(e) => setNewBranchName(e.target.value)}
-                    required
-                  />
-                ) : (
-                  <Select value={formData.branchId} onValueChange={v => setFormData({...formData, branchId: v})}>
-                    <SelectTrigger>
-                      <SelectValue placeholder="Selecione..." />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {branches.map(b => (
-                        <SelectItem key={b.id} value={b.id}>{b.name}</SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                )}
+                <Select
+                value={formData.branchId}
+                onValueChange={(val) => setFormData({ ...formData, branchId: val })}
+              >
+                <SelectTrigger className="bg-background">
+                  <SelectValue placeholder="Selecione a filial" />
+                </SelectTrigger>
+                <SelectContent>
+                  {branches.map((b: any) => (
+                    <SelectItem key={b.id} value={b.id}>{b.name}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
               </div>
             </div>
 

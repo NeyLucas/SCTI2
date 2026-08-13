@@ -19,6 +19,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { fileService, SharedFile } from "@/services/fileService";
+import { useSettings } from "@/contexts/SettingsContext";
 
 function getFileIcon(fileType: string) {
   switch (fileType) {
@@ -40,6 +41,7 @@ function getFileIcon(fileType: string) {
 export function Files() {
   const queryClient = useQueryClient();
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const { uploadLimitMb } = useSettings();
 
   // Filters
   const [search, setSearch] = useState('');
@@ -54,9 +56,10 @@ export function Files() {
 
   // Form state
   const [formName, setFormName] = useState('');
-  const [formCategory, setFormCategory] = useState('Documentos');
+  const [formCategoryId, setFormCategoryId] = useState('');
   const [isCustomCategory, setIsCustomCategory] = useState(false);
   const [customCategoryInput, setCustomCategoryInput] = useState('');
+  
   const [formDescription, setFormDescription] = useState('');
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [formIsFavorite, setFormIsFavorite] = useState(false);
@@ -66,7 +69,7 @@ export function Files() {
     queryKey: ['shared-files', search, selectedCategory, selectedType, favoriteOnly],
     queryFn: () => fileService.getFiles({
       search: search || undefined,
-      category: selectedCategory !== 'ALL' ? selectedCategory : undefined,
+      categoryId: selectedCategory !== 'ALL' ? selectedCategory : undefined,
       type: selectedType !== 'ALL' ? selectedType : undefined,
       favoriteOnly: favoriteOnly || undefined,
     }),
@@ -87,7 +90,7 @@ export function Files() {
       toast.success('Arquivo enviado com sucesso!');
       handleCloseUpload();
     },
-    onError: () => toast.error('Erro ao enviar arquivo.'),
+    onError: (err: any) => toast.error(err.response?.data?.error || 'Erro ao enviar arquivo.'),
   });
 
   const updateMutation = useMutation({
@@ -122,7 +125,7 @@ export function Files() {
 
   const handleOpenUpload = () => {
     setFormName('');
-    setFormCategory('Documentos');
+    setFormCategoryId('');
     setIsCustomCategory(false);
     setCustomCategoryInput('');
     setFormDescription('');
@@ -140,7 +143,7 @@ export function Files() {
   const handleOpenEdit = (file: SharedFile) => {
     setFileToEdit(file);
     setFormName(file.name);
-    setFormCategory(file.category || 'Documentos');
+    setFormCategoryId(file.categoryId || '');
     setIsCustomCategory(false);
     setCustomCategoryInput('');
     setFormDescription(file.description || '');
@@ -154,14 +157,13 @@ export function Files() {
       return;
     }
 
-    const finalCategory = isCustomCategory 
-      ? (customCategoryInput.trim() || 'Documentos')
-      : formCategory;
+    
 
     const formData = new FormData();
     formData.append('file', selectedFile);
     if (formName.trim()) formData.append('name', formName.trim());
-    formData.append('category', finalCategory);
+    if (!isCustomCategory && formCategoryId) formData.append('categoryId', formCategoryId);
+    if (isCustomCategory && customCategoryInput.trim()) formData.append('categoryName', customCategoryInput.trim());
     if (formDescription.trim()) formData.append('description', formDescription.trim());
     formData.append('isFavorite', String(formIsFavorite));
 
@@ -172,15 +174,14 @@ export function Files() {
     e.preventDefault();
     if (!fileToEdit) return;
 
-    const finalCategory = isCustomCategory 
-      ? (customCategoryInput.trim() || 'Documentos')
-      : formCategory;
+    
 
     updateMutation.mutate({
       id: fileToEdit.id,
       data: {
         name: formName.trim() || fileToEdit.name,
-        category: finalCategory,
+        categoryId: !isCustomCategory ? formCategoryId : undefined,
+        categoryName: isCustomCategory ? customCategoryInput.trim() : undefined,
         description: formDescription.trim() || undefined,
         isFavorite: formIsFavorite,
       }
@@ -266,15 +267,15 @@ export function Files() {
             <Button
               key={c.name}
               size="sm"
-              variant={selectedCategory === c.name ? "default" : "outline"}
+              variant={selectedCategory === c.id ? "default" : "outline"}
               onClick={() => {
-                setSelectedCategory(c.name);
+                setSelectedCategory(c.id);
               }}
               className="rounded-xl text-xs h-9 shrink-0 gap-1.5"
             >
               <span>{c.name}</span>
               <span className="text-[10px] opacity-70 bg-muted/50 px-1.5 py-0.2 rounded-full font-mono">
-                {c.count}
+
               </span>
             </Button>
           ))}
@@ -326,7 +327,7 @@ export function Files() {
                 {/* 1. Header: Tag (Left) & Actions (Right) */}
                 <div className="flex items-center justify-between gap-2">
                   <Badge variant="outline" className="text-[11px] font-medium px-2 py-0.5 rounded-md border-border/70 text-muted-foreground bg-muted/30 truncate max-w-[130px]">
-                    {file.category || 'Documentos'}
+                    {file.category?.name || 'Documentos'}
                   </Badge>
                   
                   <div className="flex items-center gap-1">
@@ -413,6 +414,12 @@ export function Files() {
                 onChange={(e) => {
                   const file = e.target.files?.[0];
                   if (file) {
+                    if (file.size > uploadLimitMb * 1024 * 1024) {
+                      toast.error(`O arquivo excedeu o limite máximo de ${uploadLimitMb}MB.`);
+                      e.target.value = '';
+                      setSelectedFile(null);
+                      return;
+                    }
                     setSelectedFile(file);
                     if (!formName) setFormName(file.name);
                   }
@@ -428,10 +435,10 @@ export function Files() {
                 <span className="text-sm font-semibold text-foreground">
                   {selectedFile ? selectedFile.name : "Clique para selecionar o arquivo"}
                 </span>
-                <span className="text-xs text-muted-foreground mt-1">
+                <span className="text-xs text-muted-foreground mt-1 text-center">
                   {selectedFile 
                     ? `${(selectedFile.size / (1024 * 1024)).toFixed(2)} MB` 
-                    : "Suporta PDF, Scripts, Imagens, ZIPs, ISOs, Diagramas..."}
+                    : `Suporta PDF, Scripts, Imagens, ZIPs, ISOs, Diagramas... (Máx ${uploadLimitMb}MB)`}
                 </span>
               </label>
             </div>
@@ -470,22 +477,14 @@ export function Files() {
                   autoFocus
                 />
               ) : (
-                <Select value={formCategory} onValueChange={setFormCategory}>
+                <Select value={formCategoryId} onValueChange={setFormCategoryId} required>
                   <SelectTrigger className="mt-1.5 rounded-xl">
                     <SelectValue placeholder="Selecione uma categoria" />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="Documentos">Documentos</SelectItem>
-                    <SelectItem value="Diagramas de Rede">Diagramas de Rede</SelectItem>
-                    <SelectItem value="Scripts & Automação">Scripts & Automação</SelectItem>
-                    <SelectItem value="Instaladores & Drivers">Instaladores & Drivers</SelectItem>
-                    <SelectItem value="Imagens & ISOs">Imagens & ISOs</SelectItem>
-                    <SelectItem value="Políticas de TI">Políticas de TI</SelectItem>
-                    {categories
-                      .filter(c => !["Documentos", "Diagramas de Rede", "Scripts & Automação", "Instaladores & Drivers", "Imagens & ISOs", "Políticas de TI"].includes(c.name))
-                      .map((c) => (
-                        <SelectItem key={c.name} value={c.name}>{c.name}</SelectItem>
-                      ))}
+                    {categories.map((c: any) => (
+                      <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
+                    ))}
                   </SelectContent>
                 </Select>
               )}
@@ -559,45 +558,17 @@ export function Files() {
             </div>
 
             <div>
-              <div className="flex items-center justify-between">
-                <Label className="text-xs font-semibold">Categoria</Label>
-                <button
-                  type="button"
-                  onClick={() => setIsCustomCategory(!isCustomCategory)}
-                  className="text-xs text-primary hover:underline font-medium"
-                >
-                  {isCustomCategory ? "Selecionar existente" : "+ Criar nova categoria"}
-                </button>
-              </div>
-
-              {isCustomCategory ? (
-                <Input
-                  value={customCategoryInput}
-                  onChange={(e) => setCustomCategoryInput(e.target.value)}
-                  placeholder="Nome da nova categoria"
-                  className="mt-1.5 rounded-xl"
-                  autoFocus
-                />
-              ) : (
-                <Select value={formCategory} onValueChange={setFormCategory}>
-                  <SelectTrigger className="mt-1.5 rounded-xl">
-                    <SelectValue placeholder="Selecione uma categoria" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="Documentos">Documentos</SelectItem>
-                    <SelectItem value="Diagramas de Rede">Diagramas de Rede</SelectItem>
-                    <SelectItem value="Scripts & Automação">Scripts & Automação</SelectItem>
-                    <SelectItem value="Instaladores & Drivers">Instaladores & Drivers</SelectItem>
-                    <SelectItem value="Imagens & ISOs">Imagens & ISOs</SelectItem>
-                    <SelectItem value="Políticas de TI">Políticas de TI</SelectItem>
-                    {categories
-                      .filter(c => !["Documentos", "Diagramas de Rede", "Scripts & Automação", "Instaladores & Drivers", "Imagens & ISOs", "Políticas de TI"].includes(c.name))
-                      .map((c) => (
-                        <SelectItem key={c.name} value={c.name}>{c.name}</SelectItem>
-                      ))}
-                  </SelectContent>
-                </Select>
-              )}
+              <Label className="text-xs font-semibold">Categoria</Label>
+              <Select value={formCategoryId} onValueChange={setFormCategoryId} required>
+                <SelectTrigger className="mt-1.5 rounded-xl">
+                  <SelectValue placeholder="Selecione uma categoria" />
+                </SelectTrigger>
+                <SelectContent>
+                  {categories.map((c: any) => (
+                    <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
 
             <div>

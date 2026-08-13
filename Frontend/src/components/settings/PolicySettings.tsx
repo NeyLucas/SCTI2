@@ -1,0 +1,118 @@
+import React, { useState, useEffect } from 'react';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
+import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Save, Shield, MessageSquare, HardDrive } from "lucide-react";
+import { toast } from "sonner";
+
+export function PolicySettings() {
+  const [minPasswordLength, setMinPasswordLength] = useState('8');
+  const [defaultPassword, setDefaultPassword] = useState('');
+  const [uploadLimitMb, setUploadLimitMb] = useState('5');
+  const [isLoading, setIsLoading] = useState(false);
+
+  useEffect(() => {
+    fetchSettings();
+  }, []);
+
+  const fetchSettings = async () => {
+    try {
+      const res = await fetch('http://localhost:3000/api/settings?keys=MIN_PASSWORD_LENGTH,DEFAULT_PASSWORD,UPLOAD_LIMIT_MB', {
+        headers: { 'Authorization': `Bearer ${localStorage.getItem('token')}` }
+      });
+      if (res.ok) {
+        const data = await res.json();
+        data.forEach((s: any) => {
+          if (s.key === 'MIN_PASSWORD_LENGTH') setMinPasswordLength(s.value);
+          if (s.key === 'DEFAULT_PASSWORD') setDefaultPassword(s.value);
+          if (s.key === 'UPLOAD_LIMIT_MB') setUploadLimitMb(s.value);
+        });
+      }
+    } catch (e) {
+      console.error(e);
+    }
+  };
+
+  const handleSave = async () => {
+    setIsLoading(true);
+    try {
+      const settingsToSave = [
+        { key: 'MIN_PASSWORD_LENGTH', value: minPasswordLength },
+        { key: 'DEFAULT_PASSWORD', value: defaultPassword },
+        { key: 'UPLOAD_LIMIT_MB', value: uploadLimitMb },
+      ];
+      const res = await fetch('http://localhost:3000/api/settings', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${localStorage.getItem('token')}`
+        },
+        body: JSON.stringify({ settings: settingsToSave })
+      });
+
+      if (res.ok) {
+        toast.success("Políticas atualizadas com sucesso!");
+      } else {
+        toast.error("Erro ao salvar políticas.");
+      }
+    } catch (e) {
+      toast.error("Erro de comunicação com servidor.");
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  return (
+    <div className="grid gap-6">
+      <div className="flex justify-end">
+        <Button onClick={handleSave} disabled={isLoading}>
+          <Save className="w-4 h-4 mr-2" />
+          {isLoading ? "Salvando..." : "Salvar Todas as Políticas"}
+        </Button>
+      </div>
+
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <Card>
+          <CardHeader>
+            <div className="flex items-center gap-2">
+              <Shield className="w-5 h-5 text-primary" />
+              <CardTitle>Segurança e Sessão</CardTitle>
+            </div>
+            <CardDescription>Parâmetros de autenticação.</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="grid gap-4 md:grid-cols-2">
+              <div className="grid gap-2">
+                <Label htmlFor="minPasswordLength">Tamanho mínimo de Senha</Label>
+                <Input id="minPasswordLength" type="number" value={minPasswordLength} onChange={e => setMinPasswordLength(e.target.value)} />
+              </div>
+              <div className="grid gap-2">
+                <Label htmlFor="defaultPassword">Senha Padrão</Label>
+                <Input id="defaultPassword" type="text" value={defaultPassword} onChange={e => setDefaultPassword(e.target.value)} />
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <div className="flex items-center gap-2">
+              <HardDrive className="w-5 h-5 text-primary" />
+              <CardTitle>Armazenamento e Uploads</CardTitle>
+            </div>
+            <CardDescription>Limites aplicados ao módulo de base de conhecimento e arquivos.</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="grid gap-2">
+              <Label htmlFor="uploadLimitMb">Limite máximo por arquivo (MB)</Label>
+              <Input id="uploadLimitMb" type="number" value={uploadLimitMb} onChange={e => setUploadLimitMb(e.target.value)} />
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+    </div>
+  );
+}

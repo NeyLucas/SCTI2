@@ -33,7 +33,7 @@ export const CustomCodeBlockComponent = (props: any) => {
 
       {/* Code content */}
       <pre>
-        <NodeViewContent as="code" />
+        <NodeViewContent />
       </pre>
     </NodeViewWrapper>
   );

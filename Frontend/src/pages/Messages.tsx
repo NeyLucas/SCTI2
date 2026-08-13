@@ -5,6 +5,7 @@ import { useAuth } from '@/store/useAuth';
 import { api } from '@/lib/api';
 import { messageService, Message } from '@/services/messageService';
 import { getSocket } from '@/lib/socket';
+import { useSettings } from '@/contexts/SettingsContext';
 import { Card, CardHeader, CardTitle, CardContent, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -25,6 +26,7 @@ interface User {
 
 export function Messages() {
   const { user: currentUser } = useAuth();
+  const { uploadLimitMb } = useSettings();
   const location = useLocation();
   const queryClient = useQueryClient();
   
@@ -206,12 +208,19 @@ export function Messages() {
   };
 
   const handleFiles = (files: File[]) => {
-    const file = files[0];
-    if (file) {
+    const validFiles = files.filter(f => f.size <= uploadLimitMb * 1024 * 1024);
+    if (validFiles.length < files.length) {
+      import('sonner').then(({ toast }) => {
+        toast.error(`Alguns arquivos excederam o limite máximo de ${uploadLimitMb}MB e foram ignorados.`);
+      });
+    }
+
+    if (validFiles.length > 0) {
+      const file = validFiles[0];
       if (file.type.startsWith('image/') || file.type.startsWith('video/') || file.type.startsWith('audio/')) {
         setPreviewMedia({ url: URL.createObjectURL(file), type: file.type.split('/')[0], file });
       }
-      setAttachments(files);
+      setAttachments(validFiles);
     }
   };
 
@@ -257,10 +266,10 @@ export function Messages() {
       <div className="flex-1 min-h-0 grid grid-cols-1 md:grid-cols-12 gap-6">
         {/* Contatos */}
         <Card className="md:col-span-4 lg:col-span-3 flex flex-col h-[400px] md:h-full min-h-0">
-          <CardHeader className="shrink-0 pb-3 border-b border-border">
+          <CardHeader className="shrink-0 pb-3 border-b border-border bg-primary text-primary-foreground">
             <CardTitle className="text-lg">Contatos</CardTitle>
             <div className="relative mt-2">
-              <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+              <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-primary-foreground/50" />
               <Input
                 placeholder="Buscar usuário..."
                 className="pl-8"
@@ -294,25 +303,25 @@ export function Messages() {
         <Card className="md:col-span-8 lg:col-span-9 flex flex-col h-[500px] md:h-full min-h-0">
           {selectedUser ? (
             <>
-              <CardHeader className="shrink-0 border-b border-border bg-card flex flex-col py-3 px-4">
+              <CardHeader className="shrink-0 border-b border-border bg-primary text-primary-foreground flex flex-col py-3 px-4">
                 <div className="flex flex-row items-center gap-4">
                   <div className="w-10 h-10 rounded-full overflow-hidden bg-muted shrink-0">
                     <img src={`https://api.dicebear.com/7.x/avataaars/svg?seed=${selectedUser.name}`} alt={selectedUser.name} />
                   </div>
                   <div className="flex-1">
                     <CardTitle className="text-lg">{selectedUser.name}</CardTitle>
-                    <CardDescription>{selectedUser.role}</CardDescription>
+                    <CardDescription className="text-primary-foreground/80">{selectedUser.role}</CardDescription>
                   </div>
-                  <div className="w-[300px] flex p-1 bg-muted rounded-lg shadow-sm border border-border">
+                  <div className="w-[300px] flex p-1 bg-primary-foreground/10 rounded-lg shadow-sm border border-primary-foreground/20">
                     <button 
                       onClick={() => setActiveTab('all')} 
-                      className={`flex-1 py-1.5 text-sm font-medium rounded-md transition-colors ${activeTab === 'all' ? 'bg-primary/10 text-primary shadow-sm' : 'text-muted-foreground hover:text-foreground'}`}
+                      className={`flex-1 py-1.5 text-sm font-medium rounded-md transition-colors ${activeTab === 'all' ? 'bg-background text-foreground shadow-sm' : 'text-primary-foreground hover:bg-primary-foreground/20'}`}
                     >
                       Todos
                     </button>
                     <button 
                       onClick={() => setActiveTab('pinned')} 
-                      className={`flex-1 py-1.5 text-sm font-medium rounded-md transition-colors ${activeTab === 'pinned' ? 'bg-primary/10 text-primary shadow-sm' : 'text-muted-foreground hover:text-foreground'}`}
+                      className={`flex-1 py-1.5 text-sm font-medium rounded-md transition-colors ${activeTab === 'pinned' ? 'bg-background text-foreground shadow-sm' : 'text-primary-foreground hover:bg-primary-foreground/20'}`}
                     >
                       Fixados
                     </button>

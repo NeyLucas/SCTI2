@@ -42,8 +42,8 @@ export function Dashboard() {
           <StatsCards 
             tasksCount={stats?.tasksCount || 0}
             remindersCount={stats?.remindersCount || 0}
-            articlesCount={stats?.articlesCount || 42}
-            inventoryCount={stats?.inventoryCount || 46}
+            articlesCount={stats?.articlesCount || 0}
+            inventoryCount={stats?.inventoryCount || 0}
           />
         )}
       </div>

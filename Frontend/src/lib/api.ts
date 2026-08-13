@@ -10,6 +10,9 @@ export const api = axios.create({
 
 api.interceptors.request.use((config) => {
   const token = useAuth.getState().token;
+  if (config.data instanceof FormData) {
+    delete config.headers['Content-Type'];
+  }
   if (token) {
     config.headers.Authorization = `Bearer ${token}`;
   }

@@ -17,6 +17,7 @@ import { taskService } from '@/services/taskService';
 import { api } from '@/lib/api';
 import { X, UploadCloud, Loader2, Paperclip } from 'lucide-react';
 import { toast } from 'sonner';
+import { useSettings } from '@/contexts/SettingsContext';
 
 interface EditTaskModalProps {
   request: TaskRequest | null;
@@ -26,6 +27,7 @@ interface EditTaskModalProps {
 }
 
 export default function EditTaskModal({ request, open, onOpenChange, onSuccess }: EditTaskModalProps) {
+  const { uploadLimitMb } = useSettings();
   const [users, setUsers] = useState<User[]>([]);
   const [loading, setLoading] = useState(false);
   
@@ -116,14 +118,24 @@ export default function EditTaskModal({ request, open, onOpenChange, onSuccess }
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files) {
       const addedFiles = Array.from(e.target.files);
+      const limitBytes = uploadLimitMb * 1024 * 1024;
+      const oversized = addedFiles.filter(f => f.size > limitBytes);
+      
+      if (oversized.length > 0) {
+        toast.error(`Alguns arquivos excederam o limite máximo de ${uploadLimitMb}MB e foram ignorados.`);
+      }
+      
+      const validFiles = addedFiles.filter(f => f.size <= limitBytes);
+
       setNewFiles(prev => {
-        const combined = [...prev, ...addedFiles];
+        const combined = [...prev, ...validFiles];
         if (combined.length + retainedAttachments.length > 5) {
           toast.warning('Você pode ter no máximo 5 arquivos anexados por demanda.');
           return prev;
         }
         return combined;
       });
+      e.target.value = '';
     }
   };
 
@@ -226,6 +238,7 @@ export default function EditTaskModal({ request, open, onOpenChange, onSuccess }
               />
               <UploadCloud className="w-8 h-8 mb-2" />
               <span className="text-sm font-medium">Clique ou arraste novos arquivos aqui</span>
+              <span className="text-xs">Tamanho máximo: {uploadLimitMb}MB por arquivo</span>
             </div>
 
             {newFiles.length > 0 && (

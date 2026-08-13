@@ -7,7 +7,8 @@ export interface SharedFile {
   fileUrl: string;
   fileSize: string;
   fileType: string;
-  category: string;
+  categoryId: string;
+  category?: { id: string; name: string };
   description?: string | null;
   isFavorite: boolean;
   uploadedById: string;
@@ -21,13 +22,13 @@ export interface SharedFile {
 }
 
 export interface FileCategory {
+  id: string;
   name: string;
-  count: number;
 }
 
 export interface FileFilterParams {
   search?: string;
-  category?: string;
+  categoryId?: string;
   type?: string;
   favoriteOnly?: boolean;
 }

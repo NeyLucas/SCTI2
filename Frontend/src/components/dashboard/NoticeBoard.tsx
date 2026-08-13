@@ -97,8 +97,8 @@ export function NoticeBoard() {
                         {notice.attachments.length}
                      </Badge>
                    )}
-                   <span className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider shrink-0 border ${getPriorityColor(notice.priority)}`}>
-                     {getPriorityLabel(notice.priority)}
+                   <span className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider shrink-0 border ${getPriorityColor(String(notice.priority))}`}>
+                     {getPriorityLabel(String(notice.priority))}
                    </span>
                 </div>
               </div>

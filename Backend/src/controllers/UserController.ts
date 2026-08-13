@@ -23,7 +23,15 @@ export const listUsers = async (req: Request, res: Response) => {
     select: { id: true, name: true, email: true, role: true, status: true, isAdmin: true, mustChangePassword: true, createdAt: true },
     orderBy: { createdAt: 'desc' },
   });
-  return res.json({ users });
+  
+  const firstAdmin = await prisma.user.findFirst({ orderBy: { createdAt: 'asc' } });
+  
+  const mappedUsers = users.map(u => ({
+    ...u,
+    isGlobalAdmin: firstAdmin && u.id === firstAdmin.id
+  }));
+
+  return res.json({ users: mappedUsers });
 };
 
 const getDefaultPassword = async () => {
@@ -65,6 +73,11 @@ export const updateUser = async (req: Request, res: Response) => {
   const existing = await prisma.user.findUnique({ where: { id } });
   if (!existing) return res.status(404).json({ error: 'Usuário não encontrado' });
 
+  const firstAdmin = await prisma.user.findFirst({ orderBy: { createdAt: 'asc' } });
+  if (firstAdmin && existing.id === firstAdmin.id) {
+    return res.status(403).json({ error: 'O Administrador Global não pode ser editado.' });
+  }
+
   // Se estiver removendo privilégio de admin ou inativando, verificar se não é o último admin
   if (data.status === 'INACTIVE' || data.isAdmin === false || (data.role && data.role !== 'ADMIN' && existing.role === 'ADMIN')) {
     const adminCount = await prisma.user.count({
@@ -96,6 +109,11 @@ export const updateUser = async (req: Request, res: Response) => {
 export const resetPassword = async (req: Request, res: Response) => {
   const id = req.params.id as string;
   
+  const firstAdmin = await prisma.user.findFirst({ orderBy: { createdAt: 'asc' } });
+  if (firstAdmin && id === firstAdmin.id) {
+    return res.status(403).json({ error: 'A senha do Administrador Global não pode ser redefinida por aqui.' });
+  }
+  
   const defaultPassword = await getDefaultPassword();
   const hashedPassword = await bcrypt.hash(defaultPassword, 10);
 
@@ -112,6 +130,11 @@ export const resetPassword = async (req: Request, res: Response) => {
 
 export const deleteUser = async (req: Request, res: Response) => {
   const id = req.params.id as string;
+  
+  const firstAdmin = await prisma.user.findFirst({ orderBy: { createdAt: 'asc' } });
+  if (firstAdmin && id === firstAdmin.id) {
+    return res.status(403).json({ error: 'O Administrador Global não pode ser excluído.' });
+  }
   // @ts-ignore req.user comes from authMiddleware
   const currentUserId = req.user?.userId;
 

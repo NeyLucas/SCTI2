@@ -33,9 +33,10 @@ export function Links() {
   // Form State
   const [formTitle, setFormTitle] = useState('');
   const [formUrl, setFormUrl] = useState('');
-  const [formCategory, setFormCategory] = useState('Geral');
+  const [formCategoryId, setFormCategoryId] = useState('');
   const [isCustomCategory, setIsCustomCategory] = useState(false);
   const [customCategoryInput, setCustomCategoryInput] = useState('');
+  
   const [formDescription, setFormDescription] = useState('');
   const [formIsFavorite, setFormIsFavorite] = useState(false);
 
@@ -47,7 +48,7 @@ export function Links() {
     queryKey: ['quick-links', search, selectedCategory, favoriteOnly],
     queryFn: () => quickLinkService.getLinks({
       search: search || undefined,
-      category: selectedCategory !== 'ALL' ? selectedCategory : undefined,
+      categoryId: selectedCategory !== 'ALL' ? selectedCategory : undefined,
       favoriteOnly: favoriteOnly || undefined,
     }),
   });
@@ -105,7 +106,7 @@ export function Links() {
       setLinkToEdit(link);
       setFormTitle(link.title);
       setFormUrl(link.url);
-      setFormCategory(link.category || 'Geral');
+      setFormCategoryId(link.categoryId || '');
       setIsCustomCategory(false);
       setCustomCategoryInput('');
       setFormDescription(link.description || '');
@@ -114,7 +115,7 @@ export function Links() {
       setLinkToEdit(null);
       setFormTitle('');
       setFormUrl('');
-      setFormCategory('Geral');
+      setFormCategoryId('');
       setIsCustomCategory(false);
       setCustomCategoryInput('');
       setFormDescription('');
@@ -135,19 +136,18 @@ export function Links() {
       return;
     }
 
-    const finalCategory = isCustomCategory 
-      ? (customCategoryInput.trim() || 'Geral')
-      : formCategory;
+    
 
     let formattedUrl = formUrl.trim();
     if (!formattedUrl.startsWith('http://') && !formattedUrl.startsWith('https://')) {
       formattedUrl = `https://${formattedUrl}`;
     }
 
-    const payload: Partial<QuickLink> = {
+    const payload: any = {
       title: formTitle.trim(),
       url: formattedUrl,
-      category: finalCategory,
+      categoryId: !isCustomCategory ? formCategoryId : undefined,
+      categoryName: isCustomCategory ? customCategoryInput.trim() : undefined,
       description: formDescription.trim() || undefined,
       isFavorite: formIsFavorite,
     };
@@ -239,15 +239,15 @@ export function Links() {
             <Button
               key={c.name}
               size="sm"
-              variant={selectedCategory === c.name ? "default" : "outline"}
+              variant={selectedCategory === c.id ? "default" : "outline"}
               onClick={() => {
-                setSelectedCategory(c.name);
+                setSelectedCategory(c.id);
               }}
               className="rounded-xl text-xs h-9 shrink-0 gap-1.5"
             >
               <span>{c.name}</span>
               <span className="text-[10px] opacity-70 bg-muted/50 px-1.5 py-0.2 rounded-full font-mono">
-                {c.count}
+
               </span>
             </Button>
           ))}
@@ -293,7 +293,7 @@ export function Links() {
               {/* 1. Header: Tag (Left) & Actions (Right) */}
               <div className="flex items-center justify-between gap-2">
                 <Badge variant="outline" className="text-[11px] font-medium px-2 py-0.5 rounded-md border-border/70 text-muted-foreground bg-muted/30 truncate max-w-[130px]">
-                  {link.category || 'Geral'}
+                  {link.category?.name || 'Geral'}
                 </Badge>
                 
                 <div className="flex items-center gap-1">
@@ -435,21 +435,14 @@ export function Links() {
                   autoFocus
                 />
               ) : (
-                <Select value={formCategory} onValueChange={setFormCategory}>
+                <Select value={formCategoryId} onValueChange={setFormCategoryId} required>
                   <SelectTrigger className="mt-1.5 rounded-xl">
                     <SelectValue placeholder="Selecione uma categoria" />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="Geral">Geral</SelectItem>
-                    <SelectItem value="Infraestrutura">Infraestrutura</SelectItem>
-                    <SelectItem value="Sistemas Web">Sistemas Web</SelectItem>
-                    <SelectItem value="Roteadores & Switches">Roteadores & Switches</SelectItem>
-                    <SelectItem value="Portais & Intranet">Portais & Intranet</SelectItem>
-                    {categories
-                      .filter(c => !["Geral", "Infraestrutura", "Sistemas Web", "Roteadores & Switches", "Portais & Intranet"].includes(c.name))
-                      .map((c) => (
-                        <SelectItem key={c.name} value={c.name}>{c.name}</SelectItem>
-                      ))}
+                    {categories.map((c: any) => (
+                      <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
+                    ))}
                   </SelectContent>
                 </Select>
               )}

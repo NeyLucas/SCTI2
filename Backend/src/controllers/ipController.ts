@@ -19,7 +19,12 @@ export const getIps = async (req: Request, res: Response) => {
 
 export const createIp = async (req: Request, res: Response) => {
   try {
-    const { ip, device, macAddress, branchId, typeId } = req.body;
+    const { ip, device, macAddress, branchId, typeId, typeName } = req.body;
+    let finalTypeId = typeId;
+    if (!finalTypeId && typeName) {
+      const type = await prisma.ipType.create({ data: { name: typeName } });
+      finalTypeId = type.id;
+    }
     
     if (!ip || !device || !branchId || !typeId) {
       return res.status(400).json({ error: 'Missing required fields' });
@@ -31,7 +36,7 @@ export const createIp = async (req: Request, res: Response) => {
         device,
         macAddress,
         branchId,
-        typeId
+        typeId: finalTypeId
       },
       include: { branch: true, type: true }
     });

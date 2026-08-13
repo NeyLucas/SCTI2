@@ -18,7 +18,7 @@ function getFileTypeFromExt(filename: string): string {
 export class FileController {
   static async getFiles(req: Request, res: Response) {
     try {
-      const { search, category, type, favoriteOnly } = req.query;
+      const { search, categoryId, type, favoriteOnly } = req.query;
 
       const where: any = {};
 
@@ -27,12 +27,12 @@ export class FileController {
           { name: { contains: String(search), mode: 'insensitive' } },
           { originalName: { contains: String(search), mode: 'insensitive' } },
           { description: { contains: String(search), mode: 'insensitive' } },
-          { category: { contains: String(search), mode: 'insensitive' } },
+          { category: { name: { contains: String(search), mode: 'insensitive' } } },
         ];
       }
 
-      if (category && category !== 'ALL') {
-        where.category = String(category);
+      if (categoryId && categoryId !== 'ALL') {
+        where.categoryId = String(categoryId);
       }
 
       if (type && type !== 'ALL') {
@@ -46,8 +46,9 @@ export class FileController {
       const files = await prisma.sharedFile.findMany({
         where,
         include: {
+          category: true,
           uploadedBy: {
-            select: { id: true, name: true, role: true },
+            select: { id: true, name: true, role: true, avatar: true },
           },
         },
         orderBy: [
@@ -65,22 +66,8 @@ export class FileController {
 
   static async getCategories(req: Request, res: Response) {
     try {
-      const files = await prisma.sharedFile.findMany({
-        select: { category: true },
-      });
-
-      const categoryCounts: Record<string, number> = {};
-      files.forEach((f: { category: string }) => {
-        const cat = f.category || 'Documentos';
-        categoryCounts[cat] = (categoryCounts[cat] || 0) + 1;
-      });
-
-      const categories = Object.keys(categoryCounts).map((name) => ({
-        name,
-        count: categoryCounts[name],
-      }));
-
-      return res.json(categories);
+      const categories = await prisma.fileCategory.findMany({ orderBy: { name: 'asc' } });
+      return res.json(categories.map((c) => ({ id: c.id, name: c.name })));
     } catch (error) {
       console.error('Erro ao buscar categorias de arquivos:', error);
       return res.status(500).json({ error: 'Erro ao buscar categorias de arquivos' });
@@ -93,17 +80,25 @@ export class FileController {
         return res.status(400).json({ error: 'Nenhum arquivo enviado' });
       }
 
-      const userId = (req as any).user?.id;
+      const userId = (req as any).user?.userId;
       if (!userId) {
         return res.status(401).json({ error: 'Não autorizado' });
       }
 
-      const { name, category, description, isFavorite } = req.body;
+      const { name, categoryId, categoryName, description, isFavorite } = req.body;
       const originalName = req.file.originalname;
       const fileUrl = `/uploads/${req.file.filename}`;
       const sizeInMb = (req.file.size / (1024 * 1024)).toFixed(2);
       const fileSize = req.file.size > 1024 * 1024 ? `${sizeInMb} MB` : `${(req.file.size / 1024).toFixed(1)} KB`;
       const fileType = getFileTypeFromExt(originalName);
+
+      let finalCategoryId = categoryId;
+      if (!finalCategoryId && categoryName) {
+        let cat = await prisma.fileCategory.findUnique({ where: { name: String(categoryName).trim() } });
+        if (!cat) cat = await prisma.fileCategory.create({ data: { name: String(categoryName).trim() } });
+        finalCategoryId = cat.id;
+      }
+      if (!finalCategoryId) return res.status(400).json({ error: 'Categoria é obrigatória' });
 
       const file = await prisma.sharedFile.create({
         data: {
@@ -112,7 +107,7 @@ export class FileController {
           fileUrl,
           fileSize,
           fileType,
-          category: category ? String(category).trim() : 'Documentos',
+          categoryId: finalCategoryId,
           description: description ? String(description).trim() : null,
           isFavorite: isFavorite === 'true' || isFavorite === true,
           uploadedById: userId,
@@ -121,6 +116,7 @@ export class FileController {
           uploadedBy: {
             select: { id: true, name: true, role: true },
           },
+          category: true,
         },
       });
 
@@ -134,18 +130,24 @@ export class FileController {
   static async updateFile(req: Request, res: Response) {
     try {
       const id = String(req.params.id);
-      const { name, category, description, isFavorite } = req.body;
+      const { name, categoryId, categoryName, description, isFavorite } = req.body;
 
       const existing = await prisma.sharedFile.findUnique({ where: { id } });
       if (!existing) {
         return res.status(404).json({ error: 'Arquivo não encontrado' });
       }
 
+      let finalCategoryId = categoryId;
+      if (!finalCategoryId && categoryName) {
+        let cat = await prisma.fileCategory.findUnique({ where: { name: String(categoryName).trim() } });
+        if (!cat) cat = await prisma.fileCategory.create({ data: { name: String(categoryName).trim() } });
+        finalCategoryId = cat.id;
+      }
       const updated = await prisma.sharedFile.update({
         where: { id },
         data: {
           name: name !== undefined ? String(name).trim() : existing.name,
-          category: category !== undefined ? String(category).trim() : existing.category,
+          categoryId: finalCategoryId || undefined,
           description: description !== undefined ? String(description).trim() : existing.description,
           isFavorite: isFavorite !== undefined ? (isFavorite === 'true' || isFavorite === true) : existing.isFavorite,
         },
@@ -153,6 +155,7 @@ export class FileController {
           uploadedBy: {
             select: { id: true, name: true, role: true },
           },
+          category: true,
         },
       });
 

@@ -85,8 +85,8 @@ export default function TaskDetailsModal({ task, open, onOpenChange }: TaskDetai
         <div className="bg-muted/30 px-6 py-4 border-b">
           <div className="flex items-center justify-between mb-2">
             <div className="flex items-center gap-3">
-              <Badge variant="outline" className={`font-semibold px-2.5 py-0.5 border ${getPriorityBadgeClass(request.priority)}`}>
-                {getPriorityLabel(request.priority)}
+              <Badge variant="outline" className={`font-semibold px-2.5 py-0.5 border ${getPriorityBadgeClass(String(request.priority))}`}>
+                {getPriorityLabel(String(request.priority))}
               </Badge>
               <Badge variant="outline" className={`font-medium px-2.5 py-0.5 border ${getStatusBadgeClass(task.status)}`}>
                 {getStatusLabel(task.status)}

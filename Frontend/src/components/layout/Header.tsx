@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { useTheme } from "@/components/theme-provider";
 import { getAvatarColor } from "@/lib/utils";
 import { useNavigate } from "react-router-dom";
+import { useSettings } from "@/contexts/SettingsContext";
 
 interface HeaderProps {
   onMenuClick?: () => void;
@@ -15,6 +16,7 @@ export function Header({ onMenuClick }: HeaderProps) {
   const { user, logout } = useAuth();
   const { theme, setTheme } = useTheme();
   const navigate = useNavigate();
+  const { companyName } = useSettings();
 
   const handleLogout = () => {
     logout();
@@ -38,6 +40,9 @@ export function Header({ onMenuClick }: HeaderProps) {
       </div>
       
       <div className="flex items-center gap-2 sm:gap-4">
+        <div className="hidden md:flex items-center text-lg font-semibold text-foreground/80 tracking-tight mr-2">
+          {companyName}
+        </div>
         <Button 
           variant="ghost" 
           size="icon" 
@@ -58,7 +63,7 @@ export function Header({ onMenuClick }: HeaderProps) {
             <p className="text-xs text-muted-foreground mt-1">{user?.role}</p>
           </div>
           <Avatar className="h-8 w-8 sm:h-10 sm:w-10">
-            <AvatarImage src={user?.avatar} />
+            <AvatarImage src={user?.avatar ? `http://localhost:3000${user.avatar}` : undefined} />
             <AvatarFallback className={`${getAvatarColor(user?.name || '')} text-white font-bold`}>
               {user?.name?.charAt(0).toUpperCase()}
             </AvatarFallback>

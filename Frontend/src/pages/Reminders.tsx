@@ -64,9 +64,9 @@ export function Reminders() {
       </div>
 
       <Card className="bg-card">
-        <CardHeader className="border-b border-border bg-muted/20">
+        <CardHeader className="border-b border-border bg-primary text-primary-foreground">
           <CardTitle>Adicionar Lembrete</CardTitle>
-          <CardDescription>Estes lembretes são visíveis apenas para você.</CardDescription>
+          <CardDescription className="text-primary-foreground/80">Estes lembretes são visíveis apenas para você.</CardDescription>
         </CardHeader>
         <CardContent className="p-6">
           <div className="flex gap-3">

@@ -11,43 +11,8 @@ const adapter = new PrismaPg(pool);
 const prisma = new PrismaClient({ adapter });
 
 async function main() {
-  const hashedPassword = await bcrypt.hash('password123', 10);
-  
-  const admin = await prisma.user.upsert({
-    where: { email: 'admin@serrana.com.br' },
-    update: { isAdmin: true },
-    create: {
-      name: 'Administrador SCTI',
-      email: 'admin@serrana.com.br',
-      password: hashedPassword,
-      role: 'ADMIN',
-      isAdmin: true,
-    },
-  });
+  const hashedPassword = await bcrypt.hash("password123", 10);
 
-  const tech1 = await prisma.user.upsert({
-    where: { email: 'joao.tecnico@serrana.com.br' },
-    update: {},
-    create: {
-      name: 'João (Técnico)',
-      email: 'joao.tecnico@serrana.com.br',
-      password: hashedPassword,
-      role: 'ASSISTENTE',
-    },
-  });
-
-  const tech2 = await prisma.user.upsert({
-    where: { email: 'maria.tecnica@serrana.com.br' },
-    update: {},
-    create: {
-      name: 'Maria (Técnica)',
-      email: 'maria.tecnica@serrana.com.br',
-      password: hashedPassword,
-      role: 'AUXILIAR',
-    },
-  });
-
-  console.log({ admin, tech1, tech2 });
 
   // --- SEED PARA PAINEL ADMIN (Tabelas Auxiliares) ---
   const branch1 = await prisma.branch.upsert({
@@ -159,42 +124,7 @@ async function main() {
     create: { name: 'Hardware & Equipamentos' },
   });
 
-  // Criar artigos de exemplo se não houver
-  const articleCount = await prisma.knowledgeArticle.count();
-  if (articleCount === 0) {
-    await prisma.knowledgeArticle.create({
-      data: {
-        title: 'Procedimento para Integração de Novo Funcionário (Onboarding TI)',
-        content: `# 1. Objetivo\nPadronizar a criação de contas, permissões de rede e entrega de equipamentos para novos colaboradores.\n\n## 2. Passo a Passo\n1. Criar usuário no Active Directory com o padrão nome.sobrenome.\n2. Adicionar aos grupos de segurança do setor correspondente.\n3. Criar caixa de e-mail corporativo no Google Workspace / Exchange.\n4. Configurar notebook ou desktop conforme inventário disponível.\n5. Preencher termo de entrega de equipamento.\n\n## 3. Checklist de Entrega\n- Usuário e senha temporária definidos\n- Acesso às pastas de rede configurado\n- Antivírus corporativo ativo e atualizado`,
-        tags: ['Onboarding', 'AD', 'Procedimento', 'Novo Funcionário'],
-        categoryId: knowCat1.id,
-        authorId: admin.id,
-        views: 14,
-      }
-    });
-
-    await prisma.knowledgeArticle.create({
-      data: {
-        title: 'Resolução: Erro 403 e Bloqueio de Sessão no Portal ERP',
-        content: `# 1. Sintoma\nUsuário recebe mensagem "403 Forbidden" ou "Sessão Expirada/Bloqueada" ao tentar autenticar no módulo de faturamento.\n\n## 2. Causa Raiz\nConexões órfãs no pool de sessões do servidor de aplicação ou cache corrompido no navegador.\n\n## 3. Procedimento de Correção\n1. Acessar o servidor de aplicação do ERP.\n2. Abrir o console de administração de sessões.\n3. Localizar o login do usuário e forçar o encerramento da sessão ativa.\n4. No computador do usuário, limpar cookies e cache do navegador (Ctrl + F5).\n5. Solicitar novo login.\n\n\`\`\`powershell\n# Comando para resetar cache DNS local se necessário:\nipconfig /flushdns\n\`\`\``,
-        tags: ['ERP', 'Erro 403', 'Troubleshooting', 'Sistemas'],
-        categoryId: knowCat2.id,
-        authorId: tech1.id,
-        views: 28,
-      }
-    });
-
-    await prisma.knowledgeArticle.create({
-      data: {
-        title: 'Configuração de VPN Corporativa (FortiClient) no Windows 11',
-        content: `# 1. Pré-requisitos\n- Instalador do FortiClient VPN atualizado\n- Credenciais de acesso remoto fornecidas pela gestão de TI\n- Autenticação em duas etapas (2FA) configurada no smartphone\n\n## 2. Instalação e Parâmetros\n1. Executar o instalador como Administrador.\n2. Na tela de conexões, clicar em "Configurar VPN".\n3. Tipo de Conexão: SSL-VPN.\n4. Nome da Conexão: VPN Matriz Serrana.\n5. Gateway Remoto: vpn.serrana.com.br, Porta: 10443.\n6. Salvar e conectar informando usuário e token MFA.`,
-        tags: ['VPN', 'Fortinet', 'Acesso Remoto', 'Segurança'],
-        categoryId: knowCat3.id,
-        authorId: tech2.id,
-        views: 42,
-      }
-    });
-  }
+  // Artigos de exemplo removidos para produção.
 
   // --- SEED LINKS ÚTEIS ---
   const linkCount = await prisma.quickLink.count();
@@ -284,54 +214,7 @@ async function main() {
     });
   }
 
-  // --- SEED REPOSITÓRIO DE ARQUIVOS ---
-  const fileCount = await prisma.sharedFile.count();
-  if (fileCount === 0) {
-    await prisma.sharedFile.createMany({
-      data: [
-        {
-          name: 'Manual_Telefonia_IP_Central_Grandstream.pdf',
-          originalName: 'Manual_Telefonia_IP_Central_Grandstream.pdf',
-          fileUrl: '/uploads/sample_manual_telefonia.pdf',
-          fileSize: '2.4 MB',
-          fileType: 'pdf',
-          category: 'Manuais',
-          description: 'Guia completo de configuração de ramais, rotas de saída e discagem rápida.',
-          uploadedById: admin.id,
-        },
-        {
-          name: 'script_rotina_backup_postgresql.ps1',
-          originalName: 'script_rotina_backup_postgresql.ps1',
-          fileUrl: '/uploads/sample_script_backup.ps1',
-          fileSize: '18.5 KB',
-          fileType: 'script',
-          category: 'Scripts & Automação',
-          description: 'Script do PowerShell para dump agendado com compactação 7z e rotação de 30 dias.',
-          uploadedById: tech1.id,
-        },
-        {
-          name: 'Topologia_Rede_Matriz_e_Filiais_2026.vsdx',
-          originalName: 'Topologia_Rede_Matriz_e_Filiais_2026.vsdx',
-          fileUrl: '/uploads/sample_topologia_rede.vsdx',
-          fileSize: '5.1 MB',
-          fileType: 'diagram',
-          category: 'Documentação',
-          description: 'Diagrama detalhado dos switches Core/Edge, VLANs (VLAN 10, 20, 30) e links MPLS.',
-          uploadedById: admin.id,
-        },
-        {
-          name: 'Identidade_Visual_Logotipos_Vetor.svg',
-          originalName: 'Identidade_Visual_Logotipos_Vetor.svg',
-          fileUrl: '/uploads/sample_logo.svg',
-          fileSize: '1.2 MB',
-          fileType: 'image',
-          category: 'Assets & Mídia',
-          description: 'Logos oficiais da Serrana para uso em assinaturas de e-mail e portais internos.',
-          uploadedById: tech2.id,
-        },
-      ],
-    });
-  }
+  // --- SEED REPOSITÓRIO DE ARQUIVOS (Removido) ---
 
   // --- SEED CONFIGURAÇÕES & RBAC ---
   const defaultRbacMatrix = JSON.stringify({

@@ -17,6 +17,7 @@ import { api } from '@/lib/api';
 import { taskService } from '@/services/taskService';
 import { X, UploadCloud, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
+import { useSettings } from '@/contexts/SettingsContext';
 
 interface CreateTaskModalProps {
   open: boolean;
@@ -25,6 +26,7 @@ interface CreateTaskModalProps {
 }
 
 export default function CreateTaskModal({ open, onOpenChange, onSuccess }: CreateTaskModalProps) {
+  const { uploadLimitMb } = useSettings();
   const [users, setUsers] = useState<User[]>([]);
   const [loading, setLoading] = useState(false);
   
@@ -52,6 +54,7 @@ export default function CreateTaskModal({ open, onOpenChange, onSuccess }: Creat
   }, [open]);
 
   const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
     if (!title) return toast.error('O título é obrigatório.');
     if (assigneeIds.length === 0) return toast.error('Selecione pelo menos um responsável.');
 
@@ -97,15 +100,25 @@ export default function CreateTaskModal({ open, onOpenChange, onSuccess }: Creat
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files) {
-      const newFiles = Array.from(e.target.files);
+      const addedFiles = Array.from(e.target.files);
+      const limitBytes = uploadLimitMb * 1024 * 1024;
+      const oversized = addedFiles.filter(f => f.size > limitBytes);
+      
+      if (oversized.length > 0) {
+        toast.error(`Alguns arquivos excederam o limite máximo de ${uploadLimitMb}MB e foram ignorados.`);
+      }
+      
+      const validFiles = addedFiles.filter(f => f.size <= limitBytes);
+      
       setFiles(prev => {
-        const combined = [...prev, ...newFiles];
+        const combined = [...prev, ...validFiles];
         if (combined.length > 5) {
           toast.warning('Você pode anexar no máximo 5 arquivos por vez.');
           return combined.slice(0, 5);
         }
         return combined;
       });
+      e.target.value = '';
     }
   };
 
@@ -186,7 +199,7 @@ export default function CreateTaskModal({ open, onOpenChange, onSuccess }: Creat
               />
               <UploadCloud className="w-8 h-8 mb-2" />
               <span className="text-sm font-medium">Clique ou arraste arquivos aqui</span>
-              <span className="text-xs">Tamanho máximo: 5MB por arquivo</span>
+              <span className="text-xs">Tamanho máximo: {uploadLimitMb}MB por arquivo</span>
             </div>
             {files.length > 0 && (
               <div className="flex flex-wrap gap-2 mt-2">

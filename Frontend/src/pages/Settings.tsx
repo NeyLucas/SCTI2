@@ -1,6 +1,5 @@
 import React, { useState, useEffect } from "react";
-import { Save, Settings as SettingsIcon, Shield, Package, LayoutGrid, ShieldAlert, KeyRound } from "lucide-react";
-import { Switch } from "@/components/ui/switch";
+import { Save, Settings as SettingsIcon, Shield, Package, LayoutGrid, ShieldAlert, KeyRound, Activity } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -10,8 +9,11 @@ import { toast } from "sonner";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { PermissionMatrix } from "@/components/settings/PermissionMatrix";
 import { BaseRegisters } from "@/components/settings/BaseRegisters";
+import { IdentitySettings } from "@/components/settings/IdentitySettings";
+import { PolicySettings } from "@/components/settings/PolicySettings";
+import { DiagnosticSettings } from "@/components/settings/DiagnosticSettings";
 import { usePermissions } from "@/hooks/usePermissions";
-import { motion, AnimatePresence } from "framer-motion";
+import { useAuth } from "@/store/useAuth";
 
 export function Settings() {
   const [categories, setCategories] = useState<any[]>([]);
@@ -20,11 +22,14 @@ export function Settings() {
   const [collectorCategory, setCollectorCategory] = useState("");
   const [notebookCategory, setNotebookCategory] = useState("");
   const [isLoading, setIsLoading] = useState(false);
-  const [enableTimeout, setEnableTimeout] = useState(true);
 
   const { canView: canViewRBAC } = usePermissions("settings");
   const { canView: canViewBaseRegisters } = usePermissions("base_registers");
   const { canView: canViewInventoryIntegration } = usePermissions("inventory_integration");
+  const { user } = useAuth();
+  // We'll rely on the backend strictly for the Diagnostics tab, but we can show the tab if they might be global admin
+  // Actually, we'll just show it to everyone, and the component handles 'Acesso Negado' 
+  // or we can check localStorage here if needed. We'll show the tab unconditionally.
 
   useEffect(() => {
     fetchCategories();
@@ -33,7 +38,9 @@ export function Settings() {
 
   const fetchCategories = async () => {
     try {
-      const res = await fetch('http://localhost:3000/api/inventory/categories');
+      const res = await fetch('http://localhost:3000/api/inventory/categories', {
+        headers: { 'Authorization': `Bearer ${localStorage.getItem('token')}` }
+      });
       if (res.ok) {
         const data = await res.json();
         setCategories(data);
@@ -45,7 +52,9 @@ export function Settings() {
 
   const fetchSettings = async () => {
     try {
-      const res = await fetch('http://localhost:3000/api/settings?keys=INVENTORY_CATEGORY_MOBILE,INVENTORY_CATEGORY_TABLET,INVENTORY_CATEGORY_COLLECTOR,INVENTORY_CATEGORY_NOTEBOOK');
+      const res = await fetch('http://localhost:3000/api/settings?keys=INVENTORY_CATEGORY_MOBILE,INVENTORY_CATEGORY_TABLET,INVENTORY_CATEGORY_COLLECTOR,INVENTORY_CATEGORY_NOTEBOOK', {
+        headers: { 'Authorization': `Bearer ${localStorage.getItem('token')}` }
+      });
       if (res.ok) {
         const data = await res.json();
         data.forEach((s: any) => {
@@ -71,7 +80,10 @@ export function Settings() {
       ];
       const res = await fetch('http://localhost:3000/api/settings', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${localStorage.getItem('token')}` 
+        },
         body: JSON.stringify({ settings: settingsToSave })
       });
       if (res.ok) {
@@ -100,8 +112,17 @@ export function Settings() {
             className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:shadow-none px-2 py-3"
           >
             <SettingsIcon className="w-4 h-4 mr-2" />
-            Parâmetros Gerais
+            Identidade
           </TabsTrigger>
+          
+          <TabsTrigger 
+            value="politicas" 
+            className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:shadow-none px-2 py-3"
+          >
+            <Shield className="w-4 h-4 mr-2" />
+            Políticas
+          </TabsTrigger>
+
           {canViewInventoryIntegration && (
             <TabsTrigger 
               value="inventario"
@@ -111,6 +132,7 @@ export function Settings() {
               Inventário
             </TabsTrigger>
           )}
+
           {canViewRBAC && (
             <TabsTrigger 
               value="permissions"
@@ -120,6 +142,7 @@ export function Settings() {
               Controle de Acessos
             </TabsTrigger>
           )}
+
           {canViewBaseRegisters && (
             <TabsTrigger 
               value="base_registers"
@@ -129,69 +152,22 @@ export function Settings() {
               Cadastros Base
             </TabsTrigger>
           )}
+
+          <TabsTrigger 
+            value="diagnostic" 
+            className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:shadow-none px-2 py-3"
+          >
+            <Activity className="w-4 h-4 mr-2" />
+            Diagnóstico
+          </TabsTrigger>
         </TabsList>
 
         <TabsContent value="geral" className="animate-in fade-in duration-300">
-          <div className="grid gap-6">
-        <Card>
-          <CardHeader>
-            <div className="flex items-center gap-2">
-              <SettingsIcon className="w-5 h-5 text-primary" />
-              <CardTitle>Identidade da Empresa</CardTitle>
-            </div>
-            <CardDescription>Defina os dados da empresa exibidos nos relatórios.</CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="grid gap-2">
-              <Label htmlFor="companyName">Nome da Empresa</Label>
-              <Input id="companyName" defaultValue="Serrana Distribuidora" />
-            </div>
-            <div className="grid gap-2">
-              <Label htmlFor="supportEmail">E-mail Padrão de Suporte</Label>
-              <Input id="supportEmail" type="email" defaultValue="ti@serrana.com.br" />
-            </div>
-            <Button className="mt-2"><Save className="w-4 h-4 mr-2" /> Salvar Alterações</Button>
-          </CardContent>
-        </Card>
+          <IdentitySettings />
+        </TabsContent>
 
-        <Card>
-          <CardHeader>
-            <div className="flex items-center gap-2">
-              <Shield className="w-5 h-5 text-primary" />
-              <CardTitle>Segurança Padrão</CardTitle>
-            </div>
-            <CardDescription>Regras e configurações globais de segurança.</CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-             <div className="flex items-center justify-between">
-                <div className="space-y-0.5">
-                  <Label>Timeout da Sessão</Label>
-                  <p className="text-sm text-muted-foreground">Desconectar usuários inativos automaticamente.</p>
-                </div>
-                <Switch id="enableTimeout" checked={enableTimeout} onCheckedChange={setEnableTimeout} />
-             </div>
-             <AnimatePresence>
-               {enableTimeout && (
-                 <motion.div
-                   initial={{ opacity: 0, height: 0 }}
-                   animate={{ opacity: 1, height: "auto" }}
-                   exit={{ opacity: 0, height: 0 }}
-                   transition={{ duration: 0.3, ease: "easeInOut" }}
-                   className="overflow-hidden"
-                 >
-                   <div className="pt-4 space-y-4">
-                     <div className="grid gap-2">
-                      <Label htmlFor="sessionTimeout" className="text-muted-foreground">Tempo limite (Minutos)</Label>
-                      <Input id="sessionTimeout" type="number" defaultValue="60" />
-                     </div>
-                     <Button variant="outline">Atualizar Políticas</Button>
-                   </div>
-                 </motion.div>
-               )}
-             </AnimatePresence>
-          </CardContent>
-        </Card>
-        </div>
+        <TabsContent value="politicas" className="animate-in fade-in duration-300">
+          <PolicySettings />
         </TabsContent>
 
         {canViewInventoryIntegration && (
@@ -274,18 +250,22 @@ export function Settings() {
           </TabsContent>
         )}
 
-          {canViewRBAC && (
-            <TabsContent value="permissions" className="m-0 mt-6">
-              <PermissionMatrix />
-            </TabsContent>
-          )}
+        {canViewRBAC && (
+          <TabsContent value="permissions" className="m-0 mt-6">
+            <PermissionMatrix />
+          </TabsContent>
+        )}
 
-          {canViewBaseRegisters && (
-            <TabsContent value="base_registers" className="m-0 mt-6">
-              <BaseRegisters />
-            </TabsContent>
-          )}
-        </Tabs>
+        {canViewBaseRegisters && (
+          <TabsContent value="base_registers" className="m-0 mt-6">
+            <BaseRegisters />
+          </TabsContent>
+        )}
+
+        <TabsContent value="diagnostic" className="animate-in fade-in duration-300">
+          <DiagnosticSettings />
+        </TabsContent>
+      </Tabs>
     </div>
   );
 }

@@ -3,59 +3,109 @@ import { prisma } from '../server';
 import fs from 'fs';
 import path from 'path';
 
-export const initCronJobs = () => {
-  // Run every hour at minute 0
-  cron.schedule('0 * * * *', async () => {
-    try {
-      console.log('🔄 Running cleanup jobs...');
+export async function runCleanupJobs() {
+  try {
+    console.log('🔄 Running cleanup jobs for attachments...');
       
-      // -- 1. MESSAGE CLEANUP --
-      const setting = await prisma.appSetting.findUnique({
-        where: { key: 'MESSAGE_RETENTION_HOURS' }
-      });
-      const retentionHours = setting ? parseInt(setting.value, 10) : 24;
+      // -- 1. MESSAGE ATTACHMENTS CLEANUP (7 Days) --
       const messageExpirationDate = new Date();
-      messageExpirationDate.setHours(messageExpirationDate.getHours() - retentionHours);
+      messageExpirationDate.setDate(messageExpirationDate.getDate() - 7);
 
-      // First find messages to delete to clean up files
-      const messagesToDelete = await prisma.message.findMany({
+      const oldMessages = await prisma.message.findMany({
         where: {
-          createdAt: { lt: messageExpirationDate },
-          pinnedBySender: false,
-          pinnedByReceiver: false
+          createdAt: { lt: messageExpirationDate }
         },
         include: { attachments: true }
       });
 
-      let deletedFiles = 0;
-      for (const msg of messagesToDelete) {
+      let deletedMessageFiles = 0;
+      let messageAttachmentsToDeleteIds: string[] = [];
+      for (const msg of oldMessages) {
         if (msg.attachments && msg.attachments.length > 0) {
           for (const att of msg.attachments) {
             const filePath = path.join(__dirname, '../../', att.fileUrl);
             if (fs.existsSync(filePath)) {
               fs.unlinkSync(filePath);
-              deletedFiles++;
             }
+            deletedMessageFiles++;
+            messageAttachmentsToDeleteIds.push(att.id);
           }
         }
       }
 
-      const deletedMessages = await prisma.message.deleteMany({
-        where: { id: { in: messagesToDelete.map(m => m.id) } }
-      });
-      console.log(`✅ Message cleanup: Deleted ${deletedMessages.count} messages and ${deletedFiles} files older than ${retentionHours} hours.`);
+      if (messageAttachmentsToDeleteIds.length > 0) {
+        await prisma.messageAttachment.deleteMany({
+          where: { id: { in: messageAttachmentsToDeleteIds } }
+        });
+      }
+      console.log(`✅ Message cleanup: Deleted ${deletedMessageFiles} physical files and DB attachment records for messages older than 7 days.`);
 
-      // -- 2. NOTICE CLEANUP --
-      const deletedNotices = await prisma.notice.deleteMany({
+      // -- 2. NOTICE ATTACHMENTS CLEANUP (Expired) --
+      const expiredNotices = await prisma.notice.findMany({
         where: {
-          historyExpiresAt: { lt: new Date() },
-          pinned: false
-        }
+          expiresAt: { lt: new Date() }
+        },
+        include: { attachments: true }
       });
-      console.log(`✅ Notice cleanup: Deleted ${deletedNotices.count} fully expired notices.`);
 
-    } catch (error) {
-      console.error('❌ Error running cleanup jobs:', error);
-    }
-  });
+      let deletedNoticeFiles = 0;
+      let noticeAttachmentsToDeleteIds: string[] = [];
+      for (const notice of expiredNotices) {
+        if (notice.attachments && notice.attachments.length > 0) {
+          for (const att of notice.attachments) {
+            const filePath = path.join(__dirname, '../../', att.fileUrl);
+            if (fs.existsSync(filePath)) {
+              fs.unlinkSync(filePath);
+            }
+            deletedNoticeFiles++;
+            noticeAttachmentsToDeleteIds.push(att.id);
+          }
+        }
+      }
+
+      if (noticeAttachmentsToDeleteIds.length > 0) {
+        await prisma.noticeAttachment.deleteMany({
+          where: { id: { in: noticeAttachmentsToDeleteIds } }
+        });
+      }
+      console.log(`✅ Notice cleanup: Deleted ${deletedNoticeFiles} physical files and DB attachment records for expired notices.`);
+
+      // -- 3. TASK ATTACHMENTS CLEANUP (Globally Completed) --
+      const completedTasks = await prisma.taskRequest.findMany({
+        where: {
+          groupCompletedAt: { not: null }
+        },
+        include: { attachments: true }
+      });
+
+      let deletedTaskFiles = 0;
+      let taskAttachmentsToDeleteIds: string[] = [];
+      for (const task of completedTasks) {
+        if (task.attachments && task.attachments.length > 0) {
+          for (const att of task.attachments) {
+            const filePath = path.join(__dirname, '../../', att.fileUrl);
+            if (fs.existsSync(filePath)) {
+              fs.unlinkSync(filePath);
+            }
+            deletedTaskFiles++;
+            taskAttachmentsToDeleteIds.push(att.id);
+          }
+        }
+      }
+
+      if (taskAttachmentsToDeleteIds.length > 0) {
+        await prisma.taskAttachment.deleteMany({
+          where: { id: { in: taskAttachmentsToDeleteIds } }
+        });
+      }
+      console.log(`✅ Task cleanup: Deleted ${deletedTaskFiles} physical files and DB attachment records for globally completed tasks.`);
+
+  } catch (error) {
+    console.error('❌ Error running cleanup jobs:', error);
+  }
 };
+
+export function initCronJobs() {
+  // Run every hour at minute 0
+  cron.schedule('0 * * * *', runCleanupJobs);
+}

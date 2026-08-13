@@ -4,6 +4,7 @@ import { cn } from "@/lib/utils";
 import { LayoutDashboard, MessageSquare, CheckSquare, Server, Library, Users, Settings, UserCircle, BellRing, PackageSearch, ChevronLeft, ChevronRight, Mountain, X, Smartphone, ScanLine, Package } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useAllPermissions } from "@/hooks/usePermissions";
+import { useSettings } from "@/contexts/SettingsContext";
 
 const NAV_ITEMS = [
   { name: 'Dashboard', path: '/', icon: LayoutDashboard },
@@ -53,6 +54,7 @@ export function Sidebar({ isMobileOpen = false, onMobileClose }: SidebarProps) {
   const [expandedMenus, setExpandedMenus] = useState<string[]>(NAV_ITEMS.map(i => i.name));
   const location = useLocation();
   const { checkPermission, isLoading } = useAllPermissions();
+  const { companyName, brandLogo } = useSettings();
 
   // Close mobile menu on route change
   useEffect(() => {
@@ -94,19 +96,13 @@ export function Sidebar({ isMobileOpen = false, onMobileClose }: SidebarProps) {
         </button>
       )}
 
-      <div className={cn("p-6 flex items-center", isCollapsed ? "justify-center px-0" : "gap-3")}>
-        <div className="w-10 h-10 rounded-xl bg-white/20 flex items-center justify-center shadow-lg shadow-black/10 shrink-0">
-          <Mountain className="w-5 h-5 text-white" />
-        </div>
-        {!isCollapsed && (
-          <motion.span 
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="font-bold text-lg text-white tracking-tight whitespace-nowrap overflow-hidden"
-          >
-            SCTI - Serrana
-          </motion.span>
+      <div className={cn("p-4 flex flex-col items-center justify-center gap-2", isCollapsed ? "px-0" : "")}>
+        {brandLogo ? (
+          <img src={`http://localhost:3000${brandLogo}`} alt="Logo" className={cn("shrink-0 object-contain drop-shadow-md transition-all duration-300", isCollapsed ? "w-10 h-10" : "w-full max-w-[10rem] h-16")} />
+        ) : (
+          <div className={cn("rounded-xl bg-white/20 flex items-center justify-center shadow-lg shadow-black/10 shrink-0 transition-all duration-300", isCollapsed ? "w-10 h-10" : "w-16 h-16")}>
+            <Mountain className={cn("text-white transition-all duration-300", isCollapsed ? "w-5 h-5" : "w-8 h-8")} />
+          </div>
         )}
       </div>
       
@@ -122,7 +118,7 @@ export function Sidebar({ isMobileOpen = false, onMobileClose }: SidebarProps) {
 
           if (item.subItems) {
             allowedSubItems = item.subItems.filter(sub => {
-              if (sub.resource && !checkPermission(sub.resource, 'view')) return false;
+              if ((sub as any).resource && !checkPermission((sub as any).resource, 'view')) return false;
               return true;
             });
             // Se o item pai for um agrupador e todos os filhos sumirem, esconde o pai também

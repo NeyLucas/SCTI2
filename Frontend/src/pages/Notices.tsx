@@ -5,6 +5,7 @@ import { NoticePriority } from '@/types';
 import { api } from '@/lib/api';
 import { useAuth } from '@/store/useAuth';
 import { getSocket } from '@/lib/socket';
+import { useSettings } from '@/contexts/SettingsContext';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -15,18 +16,23 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Plus, Bell, Calendar, User as UserIcon, Pin, Paperclip, Trash2, Edit3, Download, History, X, UploadCloud } from 'lucide-react';
-import { format, addDays } from 'date-fns';
+import { format, addDays, addMinutes } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 import { toast } from 'sonner';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 
 export function Notices() {
   const { user } = useAuth();
+  const { uploadLimitMb } = useSettings();
   const queryClient = useQueryClient();
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [editNoticeId, setEditNoticeId] = useState<string | null>(null);
   const [selectedNotice, setSelectedNotice] = useState<Notice | null>(null);
   const [noticeToDelete, setNoticeToDelete] = useState<string | null>(null);
+
+  // Filters State
+  const [searchQuery, setSearchQuery] = useState('');
+  const [filterPriority, setFilterPriority] = useState('ALL');
   
   // Form State
   const [title, setTitle] = useState('');
@@ -165,8 +171,9 @@ export function Notices() {
     if (expirationPreset === 'custom' && customDate) {
       finalExpirationDate = new Date(customDate);
     } else {
-      const days = parseInt(expirationPreset);
-      finalExpirationDate = addDays(new Date(), isNaN(days) ? 1 : days);
+      const amount = parseInt(expirationPreset);
+      const val = isNaN(amount) ? 1 : amount;
+      finalExpirationDate = addDays(new Date(), val);
     }
 
     const formData = new FormData();
@@ -276,6 +283,18 @@ export function Notices() {
     </Card>
   );
 
+  const filteredNotices = notices.filter(n => {
+    const matchesSearch = n.title.toLowerCase().includes(searchQuery.toLowerCase()) || n.content.toLowerCase().includes(searchQuery.toLowerCase());
+    const matchesPriority = filterPriority === 'ALL' || n.priorityId === filterPriority;
+    return matchesSearch && matchesPriority;
+  });
+
+  const filteredHistory = history.filter(n => {
+    const matchesSearch = n.title.toLowerCase().includes(searchQuery.toLowerCase()) || n.content.toLowerCase().includes(searchQuery.toLowerCase());
+    const matchesPriority = filterPriority === 'ALL' || n.priorityId === filterPriority;
+    return matchesSearch && matchesPriority;
+  });
+
   return (
     <div className="space-y-6 animate-in fade-in duration-500">
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
@@ -361,7 +380,7 @@ export function Notices() {
                 )}
 
                 <div className="space-y-2 pt-2 border-t border-border">
-                  <Label>Anexos (Máx 5MB por arquivo)</Label>
+                  <Label>Anexos</Label>
                   
                   {existingAttachments.length > 0 && (
                     <div className="mb-4 space-y-2">
@@ -380,16 +399,32 @@ export function Notices() {
                     </div>
                   )}
 
-                  <div className="border-2 border-dashed rounded-md p-4 flex flex-col items-center justify-center text-muted-foreground bg-muted/10 relative">
-                    <input 
-                      type="file" 
-                      multiple 
-                      onChange={handleFileChange} 
-                      className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
-                    />
+                  <input
+                    type="file"
+                    className="hidden"
+                    id="notice-files"
+                    multiple
+                    onChange={(e) => {
+                      if (e.target.files) {
+                        const newFiles = Array.from(e.target.files);
+                        const limitBytes = uploadLimitMb * 1024 * 1024;
+                        const oversized = newFiles.filter(f => f.size > limitBytes);
+                        
+                        if (oversized.length > 0) {
+                          toast.error(`Arquivo excedeu o limite máximo de ${uploadLimitMb}MB.`);
+                          e.target.value = '';
+                          return;
+                        }
+                        
+                        setFiles(prev => [...prev, ...newFiles]);
+                      }
+                    }}
+                  />
+                  <label htmlFor="notice-files" className="border-2 border-dashed rounded-md p-4 flex flex-col items-center justify-center text-muted-foreground bg-muted/10 cursor-pointer hover:bg-muted/20 transition-colors">
                     <UploadCloud className="w-8 h-8 mb-2" />
-                    <span className="text-sm font-medium">Clique ou arraste novos arquivos aqui</span>
-                  </div>
+                    <span className="text-sm font-medium">Clique para adicionar anexos</span>
+                    <span className="text-[10px] text-muted-foreground/60">Máx {uploadLimitMb}MB por arquivo</span>
+                  </label>
 
                   {files.length > 0 && (
                     <div className="mt-2 space-y-2">
@@ -420,6 +455,31 @@ export function Notices() {
         )}
       </div>
 
+      <div className="flex flex-col sm:flex-row gap-4 bg-card p-4 border rounded-lg shadow-sm">
+        <div className="flex-1">
+          <Input 
+            placeholder="Buscar avisos por título ou conteúdo..." 
+            value={searchQuery}
+            onChange={e => setSearchQuery(e.target.value)}
+          />
+        </div>
+        <div className="w-full sm:w-64">
+          <Select value={filterPriority} onValueChange={setFilterPriority}>
+            <SelectTrigger>
+              <SelectValue placeholder="Todas as Prioridades" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="ALL">Todas as Prioridades</SelectItem>
+              {noticePriorities.map(p => (
+                <SelectItem key={p.id} value={p.id}>
+                  {p.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+      </div>
+
       <Tabs defaultValue="active" className="w-full">
         <TabsList className="grid w-full sm:w-[400px] grid-cols-2 bg-card shadow-sm border p-1 rounded-lg h-auto mb-4">
           <TabsTrigger value="active" className="gap-2 py-2.5 data-[state=active]:bg-primary/10 data-[state=active]:text-primary data-[state=active]:shadow-none rounded-md">
@@ -436,14 +496,14 @@ export function Notices() {
               <div className="col-span-full flex items-center justify-center p-12">
                 <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
               </div>
-            ) : notices.length === 0 ? (
+            ) : filteredNotices.length === 0 ? (
               <div className="col-span-full flex flex-col items-center justify-center text-muted-foreground p-12 text-center bg-card rounded-lg border border-border">
                 <Bell className="w-12 h-12 mb-4 opacity-20" />
                 <h3 className="font-medium text-lg text-foreground mb-1">Nenhum aviso ativo</h3>
                 <p className="text-sm">O mural está vazio no momento.</p>
               </div>
             ) : (
-              notices.map(notice => renderNoticeCard(notice, false))
+              filteredNotices.map(notice => renderNoticeCard(notice, false))
             )}
           </div>
         </TabsContent>
@@ -454,14 +514,14 @@ export function Notices() {
               <div className="col-span-full flex items-center justify-center p-12">
                 <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
               </div>
-            ) : history.length === 0 ? (
+            ) : filteredHistory.length === 0 ? (
               <div className="col-span-full flex flex-col items-center justify-center text-muted-foreground p-12 text-center bg-card rounded-lg border border-border">
                 <History className="w-12 h-12 mb-4 opacity-20" />
                 <h3 className="font-medium text-lg text-foreground mb-1">Seu histórico está vazio</h3>
                 <p className="text-sm">Avisos criados por você que expiraram aparecerão aqui.</p>
               </div>
             ) : (
-              history.map(notice => renderNoticeCard(notice, true))
+              filteredHistory.map(notice => renderNoticeCard(notice, true))
             )}
           </div>
         </TabsContent>

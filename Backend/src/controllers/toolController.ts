@@ -6,7 +6,7 @@ import path from 'path';
 export class ToolController {
   static async getTools(req: Request, res: Response) {
     try {
-      const { search, category, favoriteOnly } = req.query;
+      const { search, categoryId, favoriteOnly } = req.query;
 
       const where: any = {};
 
@@ -14,12 +14,12 @@ export class ToolController {
         where.OR = [
           { name: { contains: String(search), mode: 'insensitive' } },
           { description: { contains: String(search), mode: 'insensitive' } },
-          { category: { contains: String(search), mode: 'insensitive' } },
+          { category: { name: { contains: String(search), mode: 'insensitive' } } },
         ];
       }
 
-      if (category && category !== 'ALL') {
-        where.category = String(category);
+      if (categoryId && categoryId !== 'ALL') {
+        where.categoryId = String(categoryId);
       }
 
       if (favoriteOnly === 'true') {
@@ -27,10 +27,11 @@ export class ToolController {
       }
 
       const tools = await prisma.internalTool.findMany({
+        include: { category: true },
         where,
         orderBy: [
           { isFavorite: 'desc' },
-          { category: 'asc' },
+          { category: { name: 'asc' } },
           { name: 'asc' },
         ],
       });
@@ -44,22 +45,8 @@ export class ToolController {
 
   static async getCategories(req: Request, res: Response) {
     try {
-      const tools = await prisma.internalTool.findMany({
-        select: { category: true },
-      });
-
-      const categoryCounts: Record<string, number> = {};
-      tools.forEach((t: { category: string }) => {
-        const cat = t.category || 'Utilitários';
-        categoryCounts[cat] = (categoryCounts[cat] || 0) + 1;
-      });
-
-      const categories = Object.keys(categoryCounts).map((name) => ({
-        name,
-        count: categoryCounts[name],
-      }));
-
-      return res.json(categories);
+      const categories = await prisma.toolCategory.findMany({ orderBy: { name: 'asc' } });
+      return res.json(categories.map(c => ({ id: c.id, name: c.name })));
     } catch (error) {
       console.error('Erro ao buscar categorias de ferramentas:', error);
       return res.status(500).json({ error: 'Erro ao buscar categorias de ferramentas' });
@@ -68,7 +55,7 @@ export class ToolController {
 
   static async createTool(req: Request, res: Response) {
     try {
-      const { name, description, category, version, externalUrl, isFavorite } = req.body;
+      const { name, description, categoryId, categoryName, version, externalUrl, isFavorite } = req.body;
 
       if (!name) {
         return res.status(400).json({ error: 'Nome da ferramenta é obrigatório' });
@@ -85,11 +72,18 @@ export class ToolController {
         fileSize = req.file.size > 1024 * 1024 ? `${sizeInMb} MB` : `${(req.file.size / 1024).toFixed(1)} KB`;
       }
 
+      let finalCategoryId = categoryId;
+      if (!finalCategoryId && categoryName) {
+        let cat = await prisma.toolCategory.findUnique({ where: { name: String(categoryName).trim() } });
+        if (!cat) cat = await prisma.toolCategory.create({ data: { name: String(categoryName).trim() } });
+        finalCategoryId = cat.id;
+      }
+      if (!finalCategoryId) return res.status(400).json({ error: 'Categoria é obrigatória' });
       const tool = await prisma.internalTool.create({
         data: {
           name,
           description: description || null,
-          category: category || 'Utilitários',
+          categoryId: finalCategoryId,
           version: version || null,
           fileUrl,
           fileName,
@@ -109,7 +103,7 @@ export class ToolController {
   static async updateTool(req: Request, res: Response) {
     try {
       const id = String(req.params.id);
-      const { name, description, category, version, externalUrl, removeFile, isFavorite } = req.body;
+      const { name, description, categoryId, categoryName, version, externalUrl, removeFile, isFavorite } = req.body;
 
       const existing = await prisma.internalTool.findUnique({ where: { id } });
       if (!existing) {
@@ -144,12 +138,18 @@ export class ToolController {
         fileSize = req.file.size > 1024 * 1024 ? `${sizeInMb} MB` : `${(req.file.size / 1024).toFixed(1)} KB`;
       }
 
+      let finalCategoryId = categoryId;
+      if (!finalCategoryId && categoryName) {
+        let cat = await prisma.toolCategory.findUnique({ where: { name: String(categoryName).trim() } });
+        if (!cat) cat = await prisma.toolCategory.create({ data: { name: String(categoryName).trim() } });
+        finalCategoryId = cat.id;
+      }
       const updated = await prisma.internalTool.update({
         where: { id },
         data: {
           name: name ?? existing.name,
           description: description !== undefined ? description : existing.description,
-          category: category ?? existing.category,
+          categoryId: finalCategoryId || undefined,
           version: version !== undefined ? version : existing.version,
           externalUrl: externalUrl !== undefined ? externalUrl : existing.externalUrl,
           isFavorite: isFavorite !== undefined ? (isFavorite === 'true' || isFavorite === true) : existing.isFavorite,

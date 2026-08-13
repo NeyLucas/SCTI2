@@ -9,20 +9,20 @@ export function QuickResources() {
 
   return (
     <Card className="lg:row-span-3 flex flex-col overflow-hidden h-[380px] lg:h-auto lg:min-h-0">
-      <CardHeader className="pb-0 border-b border-border shrink-0">
+      <CardHeader className="pb-0 border-b border-border bg-primary text-primary-foreground shrink-0">
         <div className="flex items-center justify-between mb-4">
           <CardTitle className="text-base">Recursos Úteis</CardTitle>
         </div>
         <div className="flex gap-4">
           <button 
             onClick={() => setActiveTab('infra')}
-            className={`pb-3 text-sm font-medium border-b-2 transition-colors ${activeTab === 'infra' ? 'border-primary text-primary' : 'border-transparent text-muted-foreground hover:text-foreground'}`}
+            className={`pb-3 text-sm font-medium border-b-2 transition-colors ${activeTab === 'infra' ? 'border-primary-foreground text-primary-foreground' : 'border-transparent text-primary-foreground/70 hover:text-primary-foreground'}`}
           >
             Infraestrutura
           </button>
           <button 
             onClick={() => setActiveTab('biblioteca')}
-            className={`pb-3 text-sm font-medium border-b-2 transition-colors ${activeTab === 'biblioteca' ? 'border-primary text-primary' : 'border-transparent text-muted-foreground hover:text-foreground'}`}
+            className={`pb-3 text-sm font-medium border-b-2 transition-colors ${activeTab === 'biblioteca' ? 'border-primary-foreground text-primary-foreground' : 'border-transparent text-primary-foreground/70 hover:text-primary-foreground'}`}
           >
             Biblioteca
           </button>

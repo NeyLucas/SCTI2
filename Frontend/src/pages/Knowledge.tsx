@@ -20,6 +20,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { useAuth } from "@/store/useAuth";
+import { useSettings } from "@/contexts/SettingsContext";
 import { 
   knowledgeService, 
   KnowledgeArticle, 
@@ -151,6 +152,7 @@ const ArticleReaderContent = React.memo(({ content }: ArticleReaderContentProps)
 
 export function Knowledge() {
   const { user } = useAuth();
+  const { uploadLimitMb } = useSettings();
   const queryClient = useQueryClient();
 
   // Filter and Search States
@@ -171,6 +173,7 @@ export function Knowledge() {
   const [formCategoryId, setFormCategoryId] = useState('');
   const [isCreatingNewCategory, setIsCreatingNewCategory] = useState(false);
   const [newCategoryName, setNewCategoryName] = useState('');
+  
   const [formTags, setFormTags] = useState<string[]>([]);
   const [currentTagInput, setCurrentTagInput] = useState('');
   const [newFiles, setNewFiles] = useState<File[]>([]);
@@ -248,8 +251,7 @@ export function Knowledge() {
     setFormTitle('');
     setFormContent('');
     setFormCategoryId(categories[0]?.id || '');
-    setIsCreatingNewCategory(false);
-    setNewCategoryName('');
+    
     setFormTags([]);
     setCurrentTagInput('');
     setNewFiles([]);
@@ -265,6 +267,8 @@ export function Knowledge() {
     setFormTitle(article.title);
     setFormContent(article.content);
     setFormCategoryId(article.categoryId);
+    setIsCreatingNewCategory(false);
+    setNewCategoryName('');
     setIsCreatingNewCategory(false);
     setNewCategoryName('');
     setFormTags(article.tags || []);
@@ -312,7 +316,12 @@ export function Knowledge() {
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files) {
       const selected = Array.from(e.target.files);
-      setNewFiles(prev => [...prev, ...selected]);
+      const limitBytes = uploadLimitMb * 1024 * 1024;
+      const validFiles = selected.filter(f => f.size <= limitBytes);
+      if (validFiles.length < selected.length) {
+        toast.error(`Alguns arquivos excederam o limite máximo de ${uploadLimitMb}MB e foram ignorados.`);
+      }
+      setNewFiles(prev => [...prev, ...validFiles]);
     }
   };
 
@@ -904,7 +913,7 @@ export function Knowledge() {
                     className="w-full border-dashed h-12 flex items-center justify-center gap-2 rounded-xl text-xs"
                   >
                     <UploadCloud className="w-4 h-4 text-primary" />
-                    <span>Clique para anexar arquivos complementares (PDF, scripts, manuais, executáveis)</span>
+                    <span>Clique para anexar arquivos complementares (Máx {uploadLimitMb}MB)</span>
                   </Button>
 
                   <div className="grid gap-2 sm:grid-cols-2 md:grid-cols-3">

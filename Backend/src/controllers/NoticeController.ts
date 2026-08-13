@@ -73,8 +73,14 @@ export class NoticeController {
       const parsedHistoryExpiresAt = new Date(parsedExpiresAt);
       
       const historyRetentionSetting = await prisma.appSetting.findUnique({ where: { key: 'NOTICE_HISTORY_RETENTION_DAYS' } });
+      const unitSetting = await prisma.appSetting.findUnique({ where: { key: 'NOTICE_EXPIRATION_UNIT' } });
       const retentionDays = historyRetentionSetting ? parseInt(historyRetentionSetting.value, 10) : 7;
-      parsedHistoryExpiresAt.setDate(parsedHistoryExpiresAt.getDate() + retentionDays);
+      
+      if (unitSetting?.value === 'Minutos') {
+        parsedHistoryExpiresAt.setMinutes(parsedHistoryExpiresAt.getMinutes() + retentionDays);
+      } else {
+        parsedHistoryExpiresAt.setDate(parsedHistoryExpiresAt.getDate() + retentionDays);
+      }
 
       const notice = await prisma.notice.create({
         data: {
@@ -126,8 +132,14 @@ export class NoticeController {
         parsedExpiresAt = new Date(expiresAt);
         parsedHistoryExpiresAt = new Date(parsedExpiresAt);
         const historyRetentionSetting = await prisma.appSetting.findUnique({ where: { key: 'NOTICE_HISTORY_RETENTION_DAYS' } });
+        const unitSetting = await prisma.appSetting.findUnique({ where: { key: 'NOTICE_EXPIRATION_UNIT' } });
         const retentionDays = historyRetentionSetting ? parseInt(historyRetentionSetting.value, 10) : 7;
-        parsedHistoryExpiresAt.setDate(parsedHistoryExpiresAt.getDate() + retentionDays);
+        
+        if (unitSetting?.value === 'Minutos') {
+          parsedHistoryExpiresAt.setMinutes(parsedHistoryExpiresAt.getMinutes() + retentionDays);
+        } else {
+          parsedHistoryExpiresAt.setDate(parsedHistoryExpiresAt.getDate() + retentionDays);
+        }
       }
 
       // Handling retained attachments

@@ -5,7 +5,7 @@ import { toast } from "sonner";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { Plus, Trash, Edit, Network, Building2, Package, KeyRound, Flag } from "lucide-react";
+import { Plus, Trash, Edit, Network, Building2, Package, KeyRound, Flag, Link, Folder, Wrench, BookOpen } from "lucide-react";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { usePermissions } from "@/hooks/usePermissions";
 
@@ -55,6 +55,35 @@ export function BaseRegisters() {
               >
                 <Network className="w-4 h-4 mr-2 shrink-0" /> Tipos de IP
               </Button>
+
+              <Button 
+                variant={activeTab === "link-categories" ? "secondary" : "ghost"} 
+                className="justify-start whitespace-normal h-auto py-2 text-left"
+                onClick={() => setActiveTab("link-categories")}
+              >
+                <Link className="w-4 h-4 mr-2 shrink-0" /> Categorias de Links
+              </Button>
+              <Button 
+                variant={activeTab === "file-categories" ? "secondary" : "ghost"} 
+                className="justify-start whitespace-normal h-auto py-2 text-left"
+                onClick={() => setActiveTab("file-categories")}
+              >
+                <Folder className="w-4 h-4 mr-2 shrink-0" /> Categorias de Arquivos
+              </Button>
+              <Button 
+                variant={activeTab === "tool-categories" ? "secondary" : "ghost"} 
+                className="justify-start whitespace-normal h-auto py-2 text-left"
+                onClick={() => setActiveTab("tool-categories")}
+              >
+                <Wrench className="w-4 h-4 mr-2 shrink-0" /> Categorias de Utilitários
+              </Button>
+              <Button 
+                variant={activeTab === "knowledge-categories" ? "secondary" : "ghost"} 
+                className="justify-start whitespace-normal h-auto py-2 text-left"
+                onClick={() => setActiveTab("knowledge-categories")}
+              >
+                <BookOpen className="w-4 h-4 mr-2 shrink-0" /> Categorias de Base de Conhecimento
+              </Button>
               <Button 
                 variant={activeTab === "inventory" ? "secondary" : "ghost"} 
                 className="justify-start whitespace-normal h-auto py-2 text-left"
@@ -90,6 +119,12 @@ export function BaseRegisters() {
         {activeTab === "passwords" && <RegisterTable title="Categorias de Senhas" endpoint="/password-categories" queryKey="password-categories" />}
         {activeTab === "ips" && <RegisterTable title="Tipos de IP" endpoint="/ip-types" queryKey="ip-types" />}
         {activeTab === "inventory" && <RegisterTable title="Categorias de Inventário" endpoint="/inventory-categories" queryKey="inventory-categories" />}
+
+        {activeTab === "link-categories" && <RegisterTable title="Categorias de Links" endpoint="/link-categories" queryKey="link-categories" />}
+        {activeTab === "file-categories" && <RegisterTable title="Categorias de Arquivos" endpoint="/file-categories" queryKey="file-categories" />}
+        {activeTab === "tool-categories" && <RegisterTable title="Categorias de Utilitários" endpoint="/tool-categories" queryKey="tool-categories" />}
+        {activeTab === "knowledge-categories" && <RegisterTable title="Categorias da Base de Conhecimento" endpoint="/knowledge-categories" queryKey="knowledge-categories" />}
+
         {activeTab === "task-priorities" && canViewPriority && <PriorityTable title="Prioridades (Tarefas)" endpoint="/task-priorities" queryKey="taskPriorities" />}
         {activeTab === "notice-priorities" && canViewPriority && <PriorityTable title="Prioridades (Avisos)" endpoint="/notice-priorities" queryKey="noticePriorities" />}
       </div>
@@ -265,8 +300,8 @@ function PriorityTable({ title, endpoint, queryKey }: { title: string, endpoint:
         </div>
 
         <ConfirmDialog 
-          isOpen={!!itemToDelete}
-          onClose={() => setItemToDelete(null)}
+          open={!!itemToDelete}
+          onOpenChange={(open) => !open && setItemToDelete(null)}
           onConfirm={() => itemToDelete && deleteMutation.mutate(itemToDelete.id)}
           title="Excluir Registro"
           description={`Tem certeza que deseja excluir "${itemToDelete?.name}"? Esta ação não pode ser desfeita.`}
@@ -426,8 +461,8 @@ function RegisterTable({ title, endpoint, queryKey }: { title: string, endpoint:
         </div>
 
         <ConfirmDialog 
-          isOpen={!!itemToDelete}
-          onClose={() => setItemToDelete(null)}
+          open={!!itemToDelete}
+          onOpenChange={(open) => !open && setItemToDelete(null)}
           onConfirm={() => itemToDelete && deleteMutation.mutate(itemToDelete.id)}
           title="Excluir Registro"
           description={`Tem certeza que deseja excluir "${itemToDelete?.name}"? Esta ação não pode ser desfeita.`}

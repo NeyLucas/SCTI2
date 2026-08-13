@@ -25,7 +25,7 @@ export function useAllPermissions() {
   });
 
   const checkPermission = (resource: string, action: ResourceAction): boolean => {
-    if (user?.isAdmin) return true;
+    if (user?.role === 'ADMIN') return true;
     if (isLoading || !rbacMatrix || !user?.role) return false;
 
     const rolePermissions = rbacMatrix[user.role] || {};

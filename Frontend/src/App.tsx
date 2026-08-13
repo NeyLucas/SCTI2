@@ -26,6 +26,8 @@ import { Settings } from './pages/Settings';
 import { Profile } from './pages/Profile';
 import { Reminders } from './pages/Reminders';
 
+import { SettingsProvider } from './contexts/SettingsContext';
+
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
@@ -39,8 +41,9 @@ export default function App() {
   return (
     <ThemeProvider defaultTheme="light" storageKey="serrana-theme">
       <QueryClientProvider client={queryClient}>
-        <BrowserRouter>
-          <Routes>
+        <SettingsProvider>
+          <BrowserRouter>
+            <Routes>
           <Route path="/login" element={<Login />} />
           
           <Route element={<AppLayout />}>
@@ -80,6 +83,7 @@ export default function App() {
           </Route>
         </Routes>
         </BrowserRouter>
+        </SettingsProvider>
         <Toaster position="top-right" richColors />
       </QueryClientProvider>
     </ThemeProvider>

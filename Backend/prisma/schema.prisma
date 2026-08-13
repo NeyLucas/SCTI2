@@ -20,6 +20,7 @@ model User {
   status             UserStatus @default(ACTIVE)
   isAdmin            Boolean    @default(false)
   mustChangePassword Boolean    @default(true)
+  avatar             String?
   createdAt          DateTime   @default(now())
   updatedAt          DateTime   @updatedAt
 
@@ -350,6 +351,30 @@ model Notebook {
 // FASE 6: BASE DE CONHECIMENTO & LINKS
 // =========================================================================
 
+model LinkCategory {
+  id        String   @id @default(uuid())
+  name      String   @unique
+  createdAt DateTime @default(now())
+
+  links  QuickLink[]
+}
+
+model ToolCategory {
+  id        String   @id @default(uuid())
+  name      String   @unique
+  createdAt DateTime @default(now())
+
+  tools  InternalTool[]
+}
+
+model FileCategory {
+  id        String   @id @default(uuid())
+  name      String   @unique
+  createdAt DateTime @default(now())
+
+  files  SharedFile[]
+}
+
 model KnowledgeCategory {
   id        String   @id @default(uuid())
   name      String   @unique
@@ -388,7 +413,8 @@ model QuickLink {
   id          String   @id @default(uuid())
   title       String
   url         String
-  category    String   @default("Geral")
+  categoryId  String
+  category    LinkCategory @relation(fields: [categoryId], references: [id])
   description String?
   isFavorite  Boolean  @default(false)
   createdAt   DateTime @default(now())
@@ -399,7 +425,8 @@ model InternalTool {
   id          String   @id @default(uuid())
   name        String
   description String?
-  category    String   @default("Utilitários")
+  categoryId  String
+  category    ToolCategory @relation(fields: [categoryId], references: [id])
   version     String?
   fileUrl     String?
   fileName    String?
@@ -417,7 +444,8 @@ model SharedFile {
   fileUrl      String
   fileSize     String
   fileType     String   @default("other")
-  category     String   @default("Documentos")
+  categoryId  String
+  category    FileCategory @relation(fields: [categoryId], references: [id])
   description  String?
   isFavorite   Boolean  @default(false)
   uploadedById String

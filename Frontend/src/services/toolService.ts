@@ -4,7 +4,8 @@ export interface InternalTool {
   id: string;
   name: string;
   description?: string | null;
-  category: string;
+  categoryId: string;
+  category?: { id: string; name: string };
   version?: string | null;
   fileUrl?: string | null;
   fileName?: string | null;
@@ -16,13 +17,13 @@ export interface InternalTool {
 }
 
 export interface ToolCategory {
+  id: string;
   name: string;
-  count: number;
 }
 
 export interface ToolFilterParams {
   search?: string;
-  category?: string;
+  categoryId?: string;
   favoriteOnly?: boolean;
 }
 

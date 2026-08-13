@@ -132,7 +132,6 @@ export function Users() {
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="ALL">Todos os Papéis</SelectItem>
-                    <SelectItem value="ADMIN">Administrador</SelectItem>
                     <SelectItem value="SUPERVISOR">Supervisor</SelectItem>
                     <SelectItem value="ASSISTENTE">Assistente</SelectItem>
                     <SelectItem value="AUXILIAR">Auxiliar</SelectItem>
@@ -200,7 +199,12 @@ export function Users() {
                           <AvatarFallback>{user.name.charAt(0)}</AvatarFallback>
                         </Avatar>
                         <div>
-                          <div className="font-semibold">{user.name} {currentUser?.id === user.id && "(Você)"}</div>
+                          <div className="font-semibold flex items-center gap-2">
+                            {user.name} {currentUser?.id === user.id && "(Você)"}
+                            {user.isGlobalAdmin && (
+                              <Badge variant="default" className="text-[10px] px-1.5 py-0 h-4 uppercase">Global</Badge>
+                            )}
+                          </div>
                           <div className="text-xs text-muted-foreground">{user.email}</div>
                         </div>
                       </div>
@@ -237,7 +241,7 @@ export function Users() {
                             </Button>
                           </DropdownMenuTrigger>
                           <DropdownMenuContent align="end">
-                            {canEdit && (
+                            {canEdit && !(user as any).isGlobalAdmin && (
                               <>
                                 <DropdownMenuItem className="cursor-pointer" onClick={() => handleEdit(user)}>
                                   <Edit className="w-4 h-4 mr-2" /> Editar
@@ -248,7 +252,7 @@ export function Users() {
                               </>
                             )}
                             
-                            {canDelete && (
+                            {canDelete && !(user as any).isGlobalAdmin && (
                               <>
                                 {canEdit && <DropdownMenuSeparator />}
                                 <DropdownMenuItem 
