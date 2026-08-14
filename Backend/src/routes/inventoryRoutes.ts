@@ -15,10 +15,10 @@ import { requirePermission } from '../middlewares/rbacMiddleware';
 const router = Router();
 
 // Categorias
-router.get('/categories', requireAuth, requirePermission('inventory_integration', 'view'), getInventoryCategories);
-router.post('/categories', requireAuth, requirePermission('inventory_integration', 'create'), createInventoryCategory);
-router.put('/categories/:id', requireAuth, requirePermission('inventory_integration', 'edit'), updateInventoryCategory);
-router.delete('/categories/:id', requireAuth, requirePermission('inventory_integration', 'delete'), deleteInventoryCategory);
+router.get('/categories', requireAuth, getInventoryCategories);
+router.post('/categories', requireAuth, requirePermission('base_categories', 'create'), createInventoryCategory);
+router.put('/categories/:id', requireAuth, requirePermission('base_categories', 'edit'), updateInventoryCategory);
+router.delete('/categories/:id', requireAuth, requirePermission('base_categories', 'delete'), deleteInventoryCategory);
 
 // Itens
 router.get('/items', requireAuth, requirePermission('inventory', 'view'), getInventoryItems);

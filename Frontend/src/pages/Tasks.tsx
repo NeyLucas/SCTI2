@@ -3,6 +3,7 @@ import { Plus, LayoutDashboard, Send, Archive } from "lucide-react";
 import { useAuth } from "@/store/useAuth";
 import { taskService } from "@/services/taskService";
 import { Task, TaskRequest, TaskStatus } from "@/types";
+import { useAllPermissions } from "@/hooks/usePermissions";
 
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -20,6 +21,10 @@ export function Tasks() {
   const [boardTasks, setBoardTasks] = useState<Task[]>([]);
   const [requestedTasks, setRequestedTasks] = useState<TaskRequest[]>([]);
   const [historyTasks, setHistoryTasks] = useState<Task[]>([]);
+  const { checkPermission } = useAllPermissions();
+  const canCreate = checkPermission('tasks', 'create');
+  const canEdit = checkPermission('tasks', 'edit');
+  const canDelete = checkPermission('tasks', 'delete');
   
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
@@ -108,10 +113,12 @@ export function Tasks() {
           <h1 className="text-3xl font-bold tracking-tight text-foreground">Gestão de Demandas</h1>
           <p className="text-muted-foreground mt-1">Quadro Kanban e solicitações da equipe SCTI.</p>
         </div>
-        <Button className="shrink-0 gap-2" onClick={() => setIsCreateModalOpen(true)}>
-          <Plus className="w-4 h-4" />
-          Nova Demanda
-        </Button>
+        {canCreate && (
+          <Button className="shrink-0 gap-2" onClick={() => setIsCreateModalOpen(true)}>
+            <Plus className="w-4 h-4" />
+            Nova Demanda
+          </Button>
+        )}
       </div>
 
       <Tabs value={activeTab} onValueChange={setActiveTab} className="flex-1 flex flex-col">
@@ -143,8 +150,8 @@ export function Tasks() {
                 requests={requestedTasks} 
                 onConfirmTask={handleConfirmTask} 
                 onConfirmRequestAll={handleConfirmRequestAll}
-                onEdit={handleEditRequestClick}
-                onDelete={(requestId) => setRequestToDelete(requestId)}
+                onEdit={canEdit ? handleEditRequestClick : undefined}
+                onDelete={canDelete ? (requestId) => setRequestToDelete(requestId) : undefined}
               />
             </div>
           </TabsContent>

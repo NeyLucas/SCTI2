@@ -75,7 +75,6 @@ app.use('/api/dashboard', dashboardRoutes);
 app.use('/api/notices', noticeRoutes);
 app.use('/api/messages', messageRoutes);
 app.use('/api/admin', adminRoutes);
-app.use('/api', auxiliaryRoutes);
 app.use('/api/wifi', wifiRoutes);
 app.use('/api/passwords', passwordRoutes);
 app.use('/api/ips', ipRoutes);
@@ -89,6 +88,7 @@ app.use('/api/knowledge', knowledgeRoutes);
 app.use('/api/links', linkRoutes);
 app.use('/api/tools', toolRoutes);
 app.use('/api/files', fileRoutes);
+app.use('/api', auxiliaryRoutes);
 
 app.get('/api/health', (req, res) => {
   res.json({ status: 'ok', timestamp: new Date() });

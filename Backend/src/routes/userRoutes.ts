@@ -1,15 +1,16 @@
 import { Router } from 'express';
 import { listUsers, createUser, updateUser, deleteUser, resetPassword } from '../controllers/UserController';
-import { requireAuth, requireAdmin } from '../middlewares/authMiddleware';
+import { requireAuth } from '../middlewares/authMiddleware';
+import { requirePermission } from '../middlewares/rbacMiddleware';
 
 const userRoutes = Router();
 
 userRoutes.use(requireAuth);
 
-userRoutes.get('/', requireAdmin, listUsers);
-userRoutes.post('/', requireAdmin, createUser);
-userRoutes.put('/:id', requireAdmin, updateUser);
-userRoutes.patch('/:id/password-reset', requireAdmin, resetPassword);
-userRoutes.delete('/:id', requireAdmin, deleteUser);
+userRoutes.get('/', listUsers);
+userRoutes.post('/', requirePermission('users', 'create'), createUser);
+userRoutes.put('/:id', requirePermission('users', 'edit'), updateUser);
+userRoutes.patch('/:id/password-reset', requirePermission('users', 'edit'), resetPassword);
+userRoutes.delete('/:id', requirePermission('users', 'delete'), deleteUser);
 
 export default userRoutes;

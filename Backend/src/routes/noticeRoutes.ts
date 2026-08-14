@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { NoticeController } from '../controllers/NoticeController';
 import { requireAuth } from '../middlewares/authMiddleware';
+import { requirePermission } from '../middlewares/rbacMiddleware';
 import { upload } from '../middlewares/uploadMiddleware';
 
 const router = Router();

@@ -24,6 +24,9 @@ export function Settings() {
   const [notebookCategory, setNotebookCategory] = useState("");
   const [isLoading, setIsLoading] = useState(false);
 
+  const { canView: canViewIdentity, canEdit: canEditIdentity } = usePermissions("settings_identity");
+  const { canView: canViewPolicies, canEdit: canEditPolicies } = usePermissions("settings_policies");
+  const { canView: canViewDiagnostic } = usePermissions("settings_diagnostic");
   const { canView: canViewRBAC } = usePermissions("settings");
   const { canView: canViewBaseRegisters } = usePermissions("base_registers");
   const { canView: canViewBranches } = usePermissions("branches");
@@ -89,21 +92,25 @@ export function Settings() {
 
       <Tabs defaultValue="geral" className="w-full">
         <TabsList className="mb-6 bg-transparent h-auto p-0 gap-6 border-b rounded-none w-full justify-start overflow-x-auto">
-          <TabsTrigger 
-            value="geral" 
-            className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:shadow-none px-2 py-3"
-          >
-            <SettingsIcon className="w-4 h-4 mr-2" />
-            Identidade
-          </TabsTrigger>
+          {canViewIdentity && (
+            <TabsTrigger 
+              value="geral" 
+              className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:shadow-none px-2 py-3"
+            >
+              <SettingsIcon className="w-4 h-4 mr-2" />
+              Identidade
+            </TabsTrigger>
+          )}
           
-          <TabsTrigger 
-            value="politicas" 
-            className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:shadow-none px-2 py-3"
-          >
-            <Shield className="w-4 h-4 mr-2" />
-            Políticas
-          </TabsTrigger>
+          {canViewPolicies && (
+            <TabsTrigger 
+              value="politicas" 
+              className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:shadow-none px-2 py-3"
+            >
+              <Shield className="w-4 h-4 mr-2" />
+              Políticas
+            </TabsTrigger>
+          )}
 
           {canViewInventoryIntegration && (
             <TabsTrigger 
@@ -135,22 +142,28 @@ export function Settings() {
             </TabsTrigger>
           )}
 
-          <TabsTrigger 
-            value="diagnostic" 
-            className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:shadow-none px-2 py-3"
-          >
-            <Activity className="w-4 h-4 mr-2" />
-            Diagnóstico
-          </TabsTrigger>
+          {canViewDiagnostic && (
+            <TabsTrigger 
+              value="diagnostic" 
+              className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:shadow-none px-2 py-3"
+            >
+              <Activity className="w-4 h-4 mr-2" />
+              Diagnóstico
+            </TabsTrigger>
+          )}
         </TabsList>
 
-        <TabsContent value="geral" className="animate-in fade-in duration-300">
-          <IdentitySettings />
-        </TabsContent>
+        {canViewIdentity && (
+          <TabsContent value="geral" className="animate-in fade-in duration-300">
+            <IdentitySettings canEdit={canEditIdentity} />
+          </TabsContent>
+        )}
 
-        <TabsContent value="politicas" className="animate-in fade-in duration-300">
-          <PolicySettings />
-        </TabsContent>
+        {canViewPolicies && (
+          <TabsContent value="politicas" className="animate-in fade-in duration-300">
+            <PolicySettings canEdit={canEditPolicies} />
+          </TabsContent>
+        )}
 
         {canViewInventoryIntegration && (
           <TabsContent value="inventario" className="animate-in fade-in duration-300">
@@ -246,9 +259,11 @@ export function Settings() {
           </TabsContent>
         )}
 
-        <TabsContent value="diagnostic" className="animate-in fade-in duration-300">
-          <DiagnosticSettings />
-        </TabsContent>
+        {canViewDiagnostic && (
+          <TabsContent value="diagnostic" className="animate-in fade-in duration-300">
+            <DiagnosticSettings />
+          </TabsContent>
+        )}
       </Tabs>
     </div>
   );

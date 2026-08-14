@@ -328,14 +328,18 @@ export default function RequestedTasksTable({ requests, onConfirmTask, onConfirm
                             </DropdownMenuItem>
                             {!request.groupCompletedAt && (
                               <>
-                                <DropdownMenuItem onClick={() => onEdit && onEdit(request)} className="cursor-pointer">
-                                  <Edit className="w-4 h-4 mr-2" />
-                                  Editar Grupo
-                                </DropdownMenuItem>
-                                <DropdownMenuItem onClick={() => onDelete && onDelete(request.id)} className="cursor-pointer text-red-500 focus:text-red-500">
-                                  <Trash2 className="w-4 h-4 mr-2" />
-                                  Excluir Demanda
-                                </DropdownMenuItem>
+                                {onEdit && (
+                                  <DropdownMenuItem onClick={() => onEdit(request)} className="cursor-pointer">
+                                    <Edit className="w-4 h-4 mr-2" />
+                                    Editar Grupo
+                                  </DropdownMenuItem>
+                                )}
+                                {onDelete && (
+                                  <DropdownMenuItem onClick={() => onDelete(request.id)} className="cursor-pointer text-red-500 focus:text-red-500">
+                                    <Trash2 className="w-4 h-4 mr-2" />
+                                    Excluir Demanda
+                                  </DropdownMenuItem>
+                                )}
                               </>
                             )}
                           </DropdownMenuContent>

@@ -2,12 +2,17 @@ import { io, Socket } from 'socket.io-client';
 
 let socket: Socket | null = null;
 
+const getSocketUrl = () => {
+  if (import.meta.env.VITE_API_URL) return import.meta.env.VITE_API_URL.replace(/\/api$/, '');
+  return `${window.location.protocol}//${window.location.hostname}:3000`;
+};
+
 export const connectSocket = (token: string): Socket => {
   if (socket) {
     socket.disconnect();
   }
 
-  socket = io(import.meta.env.VITE_API_URL || 'http://localhost:3000', {
+  socket = io(getSocketUrl(), {
     auth: {
       token
     }

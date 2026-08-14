@@ -8,7 +8,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Save, Shield, MessageSquare, HardDrive } from "lucide-react";
 import { toast } from "sonner";
 
-export function PolicySettings() {
+export function PolicySettings({ canEdit = true }: { canEdit?: boolean }) {
   const [minPasswordLength, setMinPasswordLength] = useState('8');
   const [defaultPassword, setDefaultPassword] = useState('');
   const [uploadLimitMb, setUploadLimitMb] = useState('5');
@@ -68,10 +68,12 @@ export function PolicySettings() {
   return (
     <div className="grid gap-6">
       <div className="flex justify-end">
-        <Button onClick={handleSave} disabled={isLoading}>
-          <Save className="w-4 h-4 mr-2" />
-          {isLoading ? "Salvando..." : "Salvar Todas as Políticas"}
-        </Button>
+        {canEdit && (
+          <Button onClick={handleSave} disabled={isLoading}>
+            <Save className="w-4 h-4 mr-2" />
+            {isLoading ? "Salvando..." : "Salvar Todas as Políticas"}
+          </Button>
+        )}
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -87,11 +89,11 @@ export function PolicySettings() {
             <div className="grid gap-4 md:grid-cols-2">
               <div className="grid gap-2">
                 <Label htmlFor="minPasswordLength">Tamanho mínimo de Senha</Label>
-                <Input id="minPasswordLength" type="number" value={minPasswordLength} onChange={e => setMinPasswordLength(e.target.value)} />
+                <Input id="minPasswordLength" type="number" value={minPasswordLength} onChange={e => setMinPasswordLength(e.target.value)} disabled={!canEdit} />
               </div>
               <div className="grid gap-2">
                 <Label htmlFor="defaultPassword">Senha Padrão</Label>
-                <Input id="defaultPassword" type="text" value={defaultPassword} onChange={e => setDefaultPassword(e.target.value)} />
+                <Input id="defaultPassword" type="text" value={defaultPassword} onChange={e => setDefaultPassword(e.target.value)} disabled={!canEdit} />
               </div>
             </div>
           </CardContent>
@@ -108,7 +110,7 @@ export function PolicySettings() {
           <CardContent className="space-y-4">
             <div className="grid gap-2">
               <Label htmlFor="uploadLimitMb">Limite máximo por arquivo (MB)</Label>
-              <Input id="uploadLimitMb" type="number" value={uploadLimitMb} onChange={e => setUploadLimitMb(e.target.value)} />
+              <Input id="uploadLimitMb" type="number" value={uploadLimitMb} onChange={e => setUploadLimitMb(e.target.value)} disabled={!canEdit} />
             </div>
           </CardContent>
         </Card>

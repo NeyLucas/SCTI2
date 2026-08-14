@@ -1,7 +1,7 @@
 import { Request, Response } from 'express';
 import { prisma } from '../server';
 import bcrypt from 'bcrypt';
-import { invalidateRbacCache } from '../middlewares/rbacMiddleware';
+import { invalidateRbacCache, checkPermission } from '../middlewares/rbacMiddleware';
 
 // Lista configurações pelo array de chaves
 export const getSettings = async (req: Request, res: Response) => {
@@ -22,6 +22,19 @@ export const getSettings = async (req: Request, res: Response) => {
   }
 };
 
+export const getPublicSettings = async (req: Request, res: Response) => {
+  try {
+    const publicKeys = ['COMPANY_NAME', 'BRAND_LOGO', 'BRAND_FAVICON', 'MIN_PASSWORD_LENGTH', 'UPLOAD_LIMIT_MB'];
+    const settings = await prisma.appSetting.findMany({ 
+      where: { key: { in: publicKeys } } 
+    });
+    res.json(settings);
+  } catch (error) {
+    console.error('Error fetching public settings:', error);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+};
+
 // Salva/Atualiza múltiplas configurações de uma vez
 export const saveSettings = async (req: Request, res: Response) => {
   try {
@@ -29,6 +42,36 @@ export const saveSettings = async (req: Request, res: Response) => {
     
     if (!Array.isArray(settings)) {
       return res.status(400).json({ error: 'Expected an array of settings' });
+    }
+
+    const decoded = (req as any).user;
+    if (!decoded) return res.status(401).json({ error: 'Não autorizado.' });
+    const userRole = decoded.role;
+
+    // Check permissions dynamically based on keys being saved
+    let needsIdentity = false;
+    let needsPolicies = false;
+    let needsInventory = false;
+    let needsSettings = false;
+
+    for (const s of settings) {
+      if (['COMPANY_NAME', 'SUPPORT_EMAIL', 'SUPPORT_PHONE'].includes(s.key)) needsIdentity = true;
+      if (['MIN_PASSWORD_LENGTH', 'DEFAULT_PASSWORD', 'UPLOAD_LIMIT_MB'].includes(s.key)) needsPolicies = true;
+      if (['INVENTORY_CATEGORY_MOBILE', 'INVENTORY_CATEGORY_TABLET', 'INVENTORY_CATEGORY_COLLECTOR', 'INVENTORY_CATEGORY_NOTEBOOK'].includes(s.key)) needsInventory = true;
+      if (s.key === 'RBAC_MATRIX') needsSettings = true;
+    }
+
+    if (needsIdentity && !(await checkPermission(userRole, 'settings_identity', 'edit'))) {
+      return res.status(403).json({ error: 'Acesso negado. Privilégios insuficientes para editar Identidade.' });
+    }
+    if (needsPolicies && !(await checkPermission(userRole, 'settings_policies', 'edit'))) {
+      return res.status(403).json({ error: 'Acesso negado. Privilégios insuficientes para editar Políticas.' });
+    }
+    if (needsInventory && !(await checkPermission(userRole, 'inventory_integration', 'edit'))) {
+      return res.status(403).json({ error: 'Acesso negado. Privilégios insuficientes para editar Integração de Inventário.' });
+    }
+    if (needsSettings && !(await checkPermission(userRole, 'settings', 'edit'))) {
+      return res.status(403).json({ error: 'Acesso negado. Privilégios insuficientes para editar Controle de Acessos.' });
     }
 
     // Faz um upsert para cada configuração
@@ -64,6 +107,16 @@ export const uploadBrandImage = async (req: Request, res: Response) => {
       return res.status(400).json({ error: 'Chave não informada (ex: BRAND_LOGO)' });
     }
 
+    const decoded = (req as any).user;
+    if (!decoded) return res.status(401).json({ error: 'Não autorizado.' });
+    const userRole = decoded.role;
+
+    if (['BRAND_LOGO', 'BRAND_FAVICON'].includes(key)) {
+      if (!(await checkPermission(userRole, 'settings_identity', 'edit'))) {
+        return res.status(403).json({ error: 'Acesso negado. Privilégios insuficientes para editar Identidade.' });
+      }
+    }
+
     const fileUrl = `/uploads/brand/${req.file.filename}`;
 
     await prisma.appSetting.upsert({
@@ -82,14 +135,11 @@ export const uploadBrandImage = async (req: Request, res: Response) => {
 export const getDiagnostics = async (req: Request, res: Response) => {
   try {
     const decoded = (req as any).user;
-    if (!decoded || !decoded.userId) {
-      return res.status(401).json({ error: 'Não autorizado.' });
-    }
+    if (!decoded) return res.status(401).json({ error: 'Não autorizado.' });
+    const userRole = decoded.role;
 
-    const dbUser = await prisma.user.findUnique({ where: { id: decoded.userId } });
-
-    if (!dbUser || !dbUser.isAdmin) {
-      return res.status(403).json({ error: 'Acesso negado. Apenas Administradores Globais.' });
+    if (!(await checkPermission(userRole, 'settings_diagnostic', 'view'))) {
+      return res.status(403).json({ error: 'Acesso negado. Privilégios insuficientes.' });
     }
 
     const totalUsers = await prisma.user.count();

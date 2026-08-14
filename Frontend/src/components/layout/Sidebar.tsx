@@ -8,15 +8,17 @@ import { useSettings } from "@/contexts/SettingsContext";
 
 const NAV_ITEMS = [
   { name: 'Dashboard', path: '/', icon: LayoutDashboard },
-  { name: 'Comunicação', path: '/comunicacao', icon: MessageSquare,
+  {
+    name: 'Comunicação', path: '/comunicacao', icon: MessageSquare,
     subItems: [
       { name: 'Avisos', path: '/avisos' },
       { name: 'Recados', path: '/recados' },
     ]
   },
-  { name: 'Tarefas', path: '/tarefas', icon: CheckSquare, resource: 'tasks' },
+  { name: 'Tarefas', path: '/tarefas', icon: CheckSquare },
   { name: 'Lembretes', path: '/lembretes', icon: BellRing },
-  { name: 'Recursos', path: '/recursos', icon: Server,
+  {
+    name: 'Recursos', path: '/recursos', icon: Server,
     subItems: [
       { name: 'Wi-Fis', path: '/wifi', resource: 'wifis' },
       { name: 'Senhas', path: '/senhas', resource: 'passwords' },
@@ -24,7 +26,8 @@ const NAV_ITEMS = [
       { name: 'Rede', path: '/rede', resource: 'network' },
     ]
   },
-  { name: 'Controle', path: '/controle', icon: PackageSearch,
+  {
+    name: 'Controle', path: '/controle', icon: PackageSearch,
     subItems: [
       { name: 'Inventário', path: '/inventario', resource: 'inventory' },
       { name: 'Celulares & Tablets', path: '/controle/celulares', resource: 'devices' },
@@ -32,7 +35,8 @@ const NAV_ITEMS = [
       { name: 'Notebooks', path: '/controle/notebooks', resource: 'notebooks' },
     ]
   },
-  { name: 'Biblioteca', path: '/biblioteca', icon: Library,
+  {
+    name: 'Biblioteca', path: '/biblioteca', icon: Library,
     subItems: [
       { name: 'Links', path: '/links', resource: 'links' },
       { name: 'Arquivos', path: '/arquivos', resource: 'files' },
@@ -41,7 +45,7 @@ const NAV_ITEMS = [
     ]
   },
   { name: 'Usuários', path: '/usuarios', icon: Users, resource: 'users' },
-  { name: 'Configurações', path: '/configuracoes', icon: Settings, resource: 'settings' },
+  { name: 'Configurações', path: '/configuracoes', icon: Settings, resources: ['settings', 'settings_identity', 'settings_policies', 'inventory_integration', 'base_registers', 'settings_diagnostic'] },
 ];
 
 interface SidebarProps {
@@ -80,15 +84,15 @@ export function Sidebar({ isMobileOpen = false, onMobileClose }: SidebarProps) {
 
   const sidebarContent = (
     <>
-      <button 
+      <button
         onClick={() => setIsCollapsed(!isCollapsed)}
         className="absolute -right-3 top-8 w-6 h-6 rounded-full bg-white text-primary hidden md:flex items-center justify-center shadow-md z-30 border border-border cursor-pointer hover:bg-muted transition-colors"
       >
         {isCollapsed ? <ChevronRight className="w-4 h-4" /> : <ChevronLeft className="w-4 h-4" />}
       </button>
-      
+
       {isMobileOpen && onMobileClose && (
-        <button 
+        <button
           onClick={onMobileClose}
           className="absolute right-4 top-6 md:hidden w-8 h-8 flex items-center justify-center text-white/70 hover:text-white"
         >
@@ -105,7 +109,7 @@ export function Sidebar({ isMobileOpen = false, onMobileClose }: SidebarProps) {
           </div>
         )}
       </div>
-      
+
       <div className="flex-1 overflow-y-auto overflow-x-hidden py-4 px-3 space-y-1">
         {NAV_ITEMS.map((item) => {
           // Filtrar items e sub-items baseados na permissão
@@ -114,6 +118,13 @@ export function Sidebar({ isMobileOpen = false, onMobileClose }: SidebarProps) {
 
           if (item.resource && !checkPermission(item.resource, 'view')) {
             canViewItem = false;
+          }
+
+          if ((item as any).resources) {
+            const hasAnyPermission = (item as any).resources.some((res: string) => checkPermission(res, 'view'));
+            if (!hasAnyPermission) {
+              canViewItem = false;
+            }
           }
 
           if (item.subItems) {
@@ -131,7 +142,7 @@ export function Sidebar({ isMobileOpen = false, onMobileClose }: SidebarProps) {
 
           const isExpanded = expandedMenus.includes(item.name);
           const hasSubItems = allowedSubItems && allowedSubItems.length > 0;
-          
+
           return (
             <div key={item.name}>
               {hasSubItems ? (
@@ -169,7 +180,7 @@ export function Sidebar({ isMobileOpen = false, onMobileClose }: SidebarProps) {
                   {!isCollapsed && <span className="whitespace-nowrap">{item.name}</span>}
                 </NavLink>
               )}
-              
+
               <AnimatePresence>
                 {!isCollapsed && hasSubItems && isExpanded && (
                   <motion.div
@@ -200,7 +211,7 @@ export function Sidebar({ isMobileOpen = false, onMobileClose }: SidebarProps) {
           );
         })}
       </div>
-      
+
       <div className="p-4 border-t border-white/10 bg-black/10 mt-auto shrink-0">
         <NavLink
           to="/perfil"
@@ -237,9 +248,9 @@ export function Sidebar({ isMobileOpen = false, onMobileClose }: SidebarProps) {
       </AnimatePresence>
 
       {/* Sidebar */}
-      <motion.aside 
+      <motion.aside
         initial={false}
-        animate={{ 
+        animate={{
           width: isCollapsed ? 80 : 256,
           x: isMobileOpen ? 0 : (window.innerWidth < 768 ? -256 : 0) // Hide off-screen on mobile when closed
         }}

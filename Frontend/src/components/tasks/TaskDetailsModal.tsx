@@ -6,7 +6,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import { Task } from '@/types';
+import { Task, TaskPrioritySla } from '@/types';
 import { Badge } from '@/components/ui/badge';
 import { format, parseISO, formatDistanceToNow } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
@@ -21,23 +21,17 @@ interface TaskDetailsModalProps {
 
 export default function TaskDetailsModal({ task, open, onOpenChange }: TaskDetailsModalProps) {
   const [copied, setCopied] = useState(false);
-  
+
   if (!task || !task.request) return null;
 
   const request = task.request;
 
-  const getPriorityLabel = (priority: string) => {
-    switch(priority) {
-      case 'URGENT': return 'Urgente (SLA 2h)';
-      case 'HIGH': return 'Alta (SLA 4h)';
-      case 'MEDIUM': return 'Média (SLA 12h)';
-      case 'LOW': return 'Baixa (SLA 24h)';
-      default: return priority;
-    }
+  const getPriorityLabel = (priority?: TaskPrioritySla) => {
+    return priority?.name || 'Geral';
   };
 
   const getStatusLabel = (status: string) => {
-    switch(status) {
+    switch (status) {
       case 'TODO': return 'A Fazer';
       case 'IN_PROGRESS': return 'Em Progresso';
       case 'AWAITING_CONFIRMATION': return 'Aguardando Aprovação';
@@ -57,18 +51,12 @@ export default function TaskDetailsModal({ task, open, onOpenChange }: TaskDetai
   // A pasta /uploads fica na raiz (http://localhost:3000/uploads)
   const apiBaseUrl = (import.meta.env.VITE_API_URL || 'http://localhost:3000/api').replace(/\/api\/?$/, '');
 
-  const getPriorityBadgeClass = (priority: string) => {
-    switch(priority) {
-      case 'URGENT': return 'border-red-500/50 bg-red-500/10 text-red-500';
-      case 'HIGH': return 'border-purple-500/50 bg-purple-500/10 text-purple-600';
-      case 'MEDIUM': return 'border-yellow-500/50 bg-yellow-500/10 text-yellow-500';
-      case 'LOW': return 'border-blue-500/50 bg-blue-500/10 text-blue-500';
-      default: return 'border-border bg-background';
-    }
+  const getPriorityColor = (priority?: TaskPrioritySla) => {
+    return priority?.color || '#64748b';
   };
 
   const getStatusBadgeClass = (status: string) => {
-    switch(status) {
+    switch (status) {
       case 'TODO': return 'bg-secondary text-secondary-foreground border-border';
       case 'IN_PROGRESS': return 'bg-yellow-500/10 text-yellow-500 border-yellow-500/20';
       case 'AWAITING_CONFIRMATION': return 'bg-blue-500/10 text-blue-500 border-blue-500/20';
@@ -81,18 +69,18 @@ export default function TaskDetailsModal({ task, open, onOpenChange }: TaskDetai
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-2xl bg-card border-border text-card-foreground shadow-2xl p-0 overflow-hidden">
-        
+
         <div className="bg-muted/30 px-6 py-4 border-b">
           <div className="flex items-center justify-between mb-2">
             <div className="flex items-center gap-3">
-              <Badge variant="outline" className={`font-semibold px-2.5 py-0.5 border ${getPriorityBadgeClass(String(request.priority))}`}>
-                {getPriorityLabel(String(request.priority))}
+              <Badge variant="outline" className={`font-semibold px-2.5 py-0.5 border`} style={{ color: getPriorityColor(request.priority), borderColor: getPriorityColor(request.priority) }}>
+                {getPriorityLabel(request.priority)}
               </Badge>
               <Badge variant="outline" className={`font-medium px-2.5 py-0.5 border ${getStatusBadgeClass(task.status)}`}>
                 {getStatusLabel(task.status)}
               </Badge>
             </div>
-            
+
             <div className="flex items-center gap-2 pr-12">
               <span className="text-xs text-muted-foreground font-mono bg-muted/50 px-2 py-1 rounded">
                 ID: {request.id.split('-')[0]}

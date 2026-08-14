@@ -313,23 +313,25 @@ export function Login() {
 
       <div className="w-full max-w-md relative z-10 animate-in fade-in-50 slide-in-from-bottom-4 duration-500">
         <div className="bg-card rounded-3xl shadow-2xl overflow-hidden border border-border/80">
-          <div className="p-8 text-center bg-primary text-primary-foreground border-b border-border/50">
+          <div className="pt-5 px-8 pb-5 text-center bg-primary text-primary-foreground border-b border-border/50">
             {brandLogo ? (
-              <div className="flex justify-center mb-4">
-                <img src={`http://localhost:3000${brandLogo}`} alt="Logo" className="w-20 h-20 object-contain drop-shadow-md brightness-0 invert" />
+              <div className="flex justify-center mb-1">
+                <img src={`${api.defaults.baseURL?.replace('/api', '') || 'http://localhost:3000'}${brandLogo}`} alt="Logo" className="w-64 h-32 object-contain drop-shadow-md" />
               </div>
             ) : (
-              <div className="w-16 h-16 bg-primary-foreground/20 rounded-xl flex items-center justify-center mx-auto mb-4 shadow-lg shadow-primary/20">
-                <Server className="w-8 h-8 text-primary-foreground" />
+              <div className="w-28 h-28 bg-primary-foreground/20 rounded-xl flex items-center justify-center mx-auto mb-2 shadow-lg shadow-primary/20">
+                <Server className="w-14 h-14 text-primary-foreground" />
               </div>
             )}
-            <h1 className="text-2xl font-bold tracking-tight text-primary-foreground">{companyName}</h1>
-            <p className="text-primary-foreground/80 mt-2 text-sm">
-              {requiresSetup ? "Instalação e Setup do Sistema" : pendingAuth ? "Atualização obrigatória de senha" : "Faça login para gerenciar os recursos"}
-            </p>
           </div>
 
-          <div className="p-8">
+          <div className="p-8 pt-6">
+            <div className="text-center mb-6">
+              <h1 className="text-xl font-bold tracking-tight text-foreground">{companyName}</h1>
+              <p className="text-muted-foreground mt-1 text-sm">
+                {requiresSetup ? "Instalação e Setup do Sistema" : pendingAuth ? "Atualização obrigatória de senha" : "Faça login para gerenciar os recursos"}
+              </p>
+            </div>
             {requiresSetup ? (
               <form onSubmit={handleSubmitSetup(onSetupSubmit)} className="space-y-4" autoComplete="off">
                 <div className="bg-primary/10 border border-primary/20 rounded-lg p-4 mb-4 text-sm">

@@ -1,15 +1,16 @@
 import { ReactNode } from "react";
-import { usePermissions, ResourceAction } from "@/hooks/usePermissions";
+import { useAllPermissions, ResourceAction } from "@/hooks/usePermissions";
 import { Loader2, ShieldAlert } from "lucide-react";
 
 interface ProtectedRouteProps {
   children: ReactNode;
-  resource: string;
+  resource?: string;
+  resources?: string[];
   action?: ResourceAction;
 }
 
-export function ProtectedRoute({ children, resource, action = "view" }: ProtectedRouteProps) {
-  const { canView, canCreate, canEdit, canDelete, isLoading } = usePermissions(resource);
+export function ProtectedRoute({ children, resource, resources, action = "view" }: ProtectedRouteProps) {
+  const { checkPermission, isLoading } = useAllPermissions();
 
   if (isLoading) {
     return (
@@ -20,19 +21,12 @@ export function ProtectedRoute({ children, resource, action = "view" }: Protecte
   }
 
   let hasAccess = false;
-  switch (action) {
-    case "view":
-      hasAccess = canView;
-      break;
-    case "create":
-      hasAccess = canCreate;
-      break;
-    case "edit":
-      hasAccess = canEdit;
-      break;
-    case "delete":
-      hasAccess = canDelete;
-      break;
+  if (resources && resources.length > 0) {
+    hasAccess = resources.some(res => checkPermission(res, action));
+  } else if (resource) {
+    hasAccess = checkPermission(resource, action);
+  } else {
+    hasAccess = true;
   }
 
   if (!hasAccess) {

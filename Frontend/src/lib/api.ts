@@ -1,8 +1,13 @@
 import axios from 'axios';
 import { useAuth } from '@/store/useAuth';
 
+const getApiUrl = () => {
+  if (import.meta.env.VITE_API_URL) return import.meta.env.VITE_API_URL;
+  return `${window.location.protocol}//${window.location.hostname}:3000/api`;
+};
+
 export const api = axios.create({
-  baseURL: import.meta.env.VITE_API_URL || 'http://localhost:3000/api',
+  baseURL: getApiUrl(),
   headers: {
     'Content-Type': 'application/json',
   },
@@ -23,8 +28,8 @@ api.interceptors.response.use(
   (response) => response,
   (error) => {
     if (error.response?.status === 401) {
-      // Não redirecionar/recarregar se o erro 401 vier de uma tentativa de login
-      if (error.config?.url?.includes('/auth/login')) {
+      // Não redirecionar/recarregar se o erro 401 vier de uma tentativa de login ou rota pública
+      if (error.config?.url?.includes('/auth/login') || error.config?.url?.includes('/settings/public') || error.config?.url?.includes('/auth/setup-status')) {
         return Promise.reject(error);
       }
       // Token expirado ou inválido

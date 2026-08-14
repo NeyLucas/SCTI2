@@ -57,7 +57,7 @@ export function DiagnosticSettings() {
       <div className="flex justify-between items-center">
         <div>
           <h2 className="text-lg font-medium">Saúde do Sistema</h2>
-          <p className="text-sm text-muted-foreground">Exclusivo para Administrador Geral.</p>
+          <p className="text-sm text-muted-foreground">Estatísticas gerais do servidor e banco de dados.</p>
         </div>
         <Button variant="outline" size="sm" onClick={fetchDiagnostics} disabled={loading}>
           <RefreshCw className={`w-4 h-4 mr-2 ${loading ? 'animate-spin' : ''}`} />

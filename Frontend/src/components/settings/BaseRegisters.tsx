@@ -11,16 +11,16 @@ import { usePermissions } from "@/hooks/usePermissions";
 
 export function BaseRegisters() {
   const [activeTab, setActiveTab] = useState("branches");
-  const { canView: canViewBaseRegisters, canCreate: canCreateBase, canEdit: canEditBase, canDelete: canDeleteBase } = usePermissions("base_registers");
+  const { canView: canViewCategories, canCreate: canCreateCategories, canEdit: canEditCategories, canDelete: canDeleteCategories } = usePermissions("base_categories");
   const { canView: canViewBranches, canCreate: canCreateBranches, canEdit: canEditBranches, canDelete: canDeleteBranches } = usePermissions("branches");
   const { canView: canViewPriority, canCreate: canCreatePriority, canEdit: canEditPriority, canDelete: canDeletePriority } = usePermissions("priority_management");
 
   useEffect(() => {
     if (activeTab === "branches" && !canViewBranches) {
-      if (canViewBaseRegisters) setActiveTab("passwords");
+      if (canViewCategories) setActiveTab("passwords");
       else if (canViewPriority) setActiveTab("task-priorities");
     }
-  }, [canViewBranches, canViewBaseRegisters, canViewPriority, activeTab]);
+  }, [canViewBranches, canViewCategories, canViewPriority, activeTab]);
 
   return (
     <div className="grid grid-cols-1 md:grid-cols-3 gap-6 items-start animate-in fade-in slide-in-from-bottom-4 duration-500">
@@ -43,7 +43,7 @@ export function BaseRegisters() {
                   <Building2 className="w-4 h-4 mr-2 shrink-0" /> Filiais
                 </Button>
               )}
-              {canViewBaseRegisters && (
+              {canViewCategories && (
                 <>
                   <Button 
                     variant={activeTab === "passwords" ? "secondary" : "ghost"} 
@@ -122,14 +122,14 @@ export function BaseRegisters() {
 
       <div className="md:col-span-2">
         {activeTab === "branches" && canViewBranches && <RegisterTable title="Filiais" endpoint="/branches" queryKey="branches" canCreate={canCreateBranches} canEdit={canEditBranches} canDelete={canDeleteBranches} />}
-        {activeTab === "passwords" && canViewBaseRegisters && <RegisterTable title="Categorias de Senhas" endpoint="/password-categories" queryKey="password-categories" canCreate={canCreateBase} canEdit={canEditBase} canDelete={canDeleteBase} />}
-        {activeTab === "ips" && canViewBaseRegisters && <RegisterTable title="Tipos de IP" endpoint="/ip-types" queryKey="ip-types" canCreate={canCreateBase} canEdit={canEditBase} canDelete={canDeleteBase} />}
-        {activeTab === "inventory" && canViewBaseRegisters && <RegisterTable title="Categorias de Inventário" endpoint="/inventory-categories" queryKey="inventory-categories" canCreate={canCreateBase} canEdit={canEditBase} canDelete={canDeleteBase} />}
+        {activeTab === "passwords" && canViewCategories && <RegisterTable title="Categorias de Senhas" endpoint="/password-categories" queryKey="password-categories" canCreate={canCreateCategories} canEdit={canEditCategories} canDelete={canDeleteCategories} />}
+        {activeTab === "ips" && canViewCategories && <RegisterTable title="Tipos de IP" endpoint="/ip-types" queryKey="ip-types" canCreate={canCreateCategories} canEdit={canEditCategories} canDelete={canDeleteCategories} />}
+        {activeTab === "inventory" && canViewCategories && <RegisterTable title="Categorias de Inventário" endpoint="/inventory-categories" queryKey="inventory-categories" canCreate={canCreateCategories} canEdit={canEditCategories} canDelete={canDeleteCategories} />}
 
-        {activeTab === "link-categories" && canViewBaseRegisters && <RegisterTable title="Categorias de Links" endpoint="/link-categories" queryKey="link-categories" canCreate={canCreateBase} canEdit={canEditBase} canDelete={canDeleteBase} />}
-        {activeTab === "file-categories" && canViewBaseRegisters && <RegisterTable title="Categorias de Arquivos" endpoint="/file-categories" queryKey="file-categories" canCreate={canCreateBase} canEdit={canEditBase} canDelete={canDeleteBase} />}
-        {activeTab === "tool-categories" && canViewBaseRegisters && <RegisterTable title="Categorias de Utilitários" endpoint="/tool-categories" queryKey="tool-categories" canCreate={canCreateBase} canEdit={canEditBase} canDelete={canDeleteBase} />}
-        {activeTab === "knowledge-categories" && canViewBaseRegisters && <RegisterTable title="Categorias da Base de Conhecimento" endpoint="/knowledge-categories" queryKey="knowledge-categories" canCreate={canCreateBase} canEdit={canEditBase} canDelete={canDeleteBase} />}
+        {activeTab === "link-categories" && canViewCategories && <RegisterTable title="Categorias de Links" endpoint="/link-categories" queryKey="link-categories" canCreate={canCreateCategories} canEdit={canEditCategories} canDelete={canDeleteCategories} />}
+        {activeTab === "file-categories" && canViewCategories && <RegisterTable title="Categorias de Arquivos" endpoint="/file-categories" queryKey="file-categories" canCreate={canCreateCategories} canEdit={canEditCategories} canDelete={canDeleteCategories} />}
+        {activeTab === "tool-categories" && canViewCategories && <RegisterTable title="Categorias de Utilitários" endpoint="/tool-categories" queryKey="tool-categories" canCreate={canCreateCategories} canEdit={canEditCategories} canDelete={canDeleteCategories} />}
+        {activeTab === "knowledge-categories" && canViewCategories && <RegisterTable title="Categorias da Base de Conhecimento" endpoint="/knowledge-categories" queryKey="knowledge-categories" canCreate={canCreateCategories} canEdit={canEditCategories} canDelete={canDeleteCategories} />}
 
         {activeTab === "task-priorities" && canViewPriority && <PriorityTable title="Prioridades (Tarefas)" endpoint="/task-priorities" queryKey="taskPriorities" canCreate={canCreatePriority} canEdit={canEditPriority} canDelete={canDeletePriority} />}
         {activeTab === "notice-priorities" && canViewPriority && <PriorityTable title="Prioridades (Avisos)" endpoint="/notice-priorities" queryKey="noticePriorities" canCreate={canCreatePriority} canEdit={canEditPriority} canDelete={canDeletePriority} />}

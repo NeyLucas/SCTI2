@@ -4,8 +4,10 @@ import { QuickResources } from '@/components/dashboard/QuickResources';
 import { QuickMessage } from '@/components/dashboard/QuickMessage';
 import { DashboardService, DashboardStats } from '@/services/dashboardService';
 import { useQuery } from '@tanstack/react-query';
+import { useAllPermissions } from '@/hooks/usePermissions';
 
 export function Dashboard() {
+  const { checkPermission, isLoading: permissionsLoading } = useAllPermissions();
   const { data: stats, isLoading } = useQuery<DashboardStats>({
     queryKey: ['dashboardStats'],
     queryFn: DashboardService.getStats

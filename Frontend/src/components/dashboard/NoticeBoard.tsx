@@ -42,24 +42,12 @@ export function NoticeBoard() {
     };
   }, [queryClient]);
 
-  const getPriorityColor = (priority: string) => {
-    switch(priority) {
-      case 'URGENT': return 'bg-destructive/10 text-destructive border-destructive/20';
-      case 'HIGH': return 'bg-purple-500/10 text-purple-600 border-purple-500/20';
-      case 'MEDIUM': return 'bg-warning/10 text-warning border-warning/20';
-      case 'LOW': return 'bg-success/10 text-success border-success/20';
-      default: return 'bg-muted text-muted-foreground border-border';
-    }
+  const getPriorityColor = (priority?: any) => {
+    return priority?.color || '#64748b';
   };
 
-  const getPriorityLabel = (priority: string) => {
-    switch(priority) {
-      case 'URGENT': return 'Urgente';
-      case 'HIGH': return 'Alta';
-      case 'MEDIUM': return 'Médio';
-      case 'LOW': return 'Baixo';
-      default: return 'Geral';
-    }
+  const getPriorityLabel = (priority?: any) => {
+    return priority?.name || 'Geral';
   };
 
   return (
@@ -97,8 +85,8 @@ export function NoticeBoard() {
                         {notice.attachments.length}
                      </Badge>
                    )}
-                   <span className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider shrink-0 border ${getPriorityColor(String(notice.priority))}`}>
-                     {getPriorityLabel(String(notice.priority))}
+                   <span className="px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider shrink-0 border" style={{ color: getPriorityColor(notice.priority), borderColor: getPriorityColor(notice.priority) }}>
+                     {getPriorityLabel(notice.priority)}
                    </span>
                 </div>
               </div>

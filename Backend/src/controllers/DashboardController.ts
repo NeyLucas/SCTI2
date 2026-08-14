@@ -26,14 +26,20 @@ export class DashboardController {
           }
         }),
         prisma.knowledgeArticle.count(),
-        prisma.inventoryItem.count()
+        prisma.inventoryItem.aggregate({
+          _sum: {
+            qtyTotal: true
+          }
+        })
       ]);
+
+      const totalInventory = inventoryCount._sum.qtyTotal || 0;
 
       return res.json({
         tasksCount,
         remindersCount,
         articlesCount,
-        inventoryCount
+        inventoryCount: totalInventory
       });
     } catch (error) {
       console.error('Error fetching dashboard stats:', error);

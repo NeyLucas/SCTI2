@@ -6,7 +6,7 @@ import { Label } from "@/components/ui/label";
 import { Save, Image as ImageIcon } from "lucide-react";
 import { toast } from "sonner";
 
-export function IdentitySettings() {
+export function IdentitySettings({ canEdit = true }: { canEdit?: boolean }) {
   const [companyName, setCompanyName] = useState('Serrana Distribuidora');
   const [supportEmail, setSupportEmail] = useState('ti@serrana.com.br');
   const [phone, setPhone] = useState('');
@@ -108,22 +108,24 @@ export function IdentitySettings() {
         <CardContent className="space-y-4">
           <div className="grid gap-2">
             <Label htmlFor="companyName">Nome do Sistema / Empresa</Label>
-            <Input id="companyName" value={companyName} onChange={e => setCompanyName(e.target.value)} />
+            <Input id="companyName" value={companyName} onChange={e => setCompanyName(e.target.value)} disabled={!canEdit} />
           </div>
           <div className="grid grid-cols-2 gap-4">
             <div className="grid gap-2">
               <Label htmlFor="supportEmail">E-mail de Suporte TI</Label>
-              <Input id="supportEmail" type="email" value={supportEmail} onChange={e => setSupportEmail(e.target.value)} />
+              <Input id="supportEmail" type="email" value={supportEmail} onChange={e => setSupportEmail(e.target.value)} disabled={!canEdit} />
             </div>
             <div className="grid gap-2">
               <Label htmlFor="phone">Ramal / Telefone</Label>
-              <Input id="phone" value={phone} onChange={e => setPhone(e.target.value)} />
+              <Input id="phone" value={phone} onChange={e => setPhone(e.target.value)} disabled={!canEdit} />
             </div>
           </div>
-          <Button onClick={handleSave} disabled={isLoading} className="mt-2">
-            <Save className="w-4 h-4 mr-2" /> 
-            {isLoading ? "Salvando..." : "Salvar Alterações"}
-          </Button>
+          {canEdit && (
+            <Button onClick={handleSave} disabled={isLoading} className="mt-2">
+              <Save className="w-4 h-4 mr-2" /> 
+              {isLoading ? "Salvando..." : "Salvar Alterações"}
+            </Button>
+          )}
         </CardContent>
       </Card>
 
@@ -137,7 +139,7 @@ export function IdentitySettings() {
             <div className="flex-1 space-y-2">
               <Label>Logo Principal</Label>
               <p className="text-sm text-muted-foreground">Usada no menu lateral. (Recomendado: PNG fundo transparente, máx 2MB).</p>
-              <Input type="file" accept="image/*" onChange={(e) => handleFileUpload(e, 'BRAND_LOGO')} />
+              {canEdit && <Input type="file" accept="image/*" onChange={(e) => handleFileUpload(e, 'BRAND_LOGO')} />}
             </div>
             {logoUrl ? (
               <div className="w-32 h-16 rounded-md bg-muted flex items-center justify-center p-2 border">
@@ -154,7 +156,7 @@ export function IdentitySettings() {
             <div className="flex-1 space-y-2">
               <Label>Favicon</Label>
               <p className="text-sm text-muted-foreground">Ícone pequeno exibido na aba do navegador. (Recomendado: ICO ou PNG 32x32).</p>
-              <Input type="file" accept="image/*" onChange={(e) => handleFileUpload(e, 'BRAND_FAVICON')} />
+              {canEdit && <Input type="file" accept="image/*" onChange={(e) => handleFileUpload(e, 'BRAND_FAVICON')} />}
             </div>
             {faviconUrl ? (
               <div className="w-12 h-12 rounded-md bg-muted flex items-center justify-center p-2 border">
