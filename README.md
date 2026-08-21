@@ -85,35 +85,40 @@ Se você estiver em um Windows Server sem suporte a Docker ou preferir instalar 
 
 ## 🚀 3. Rodando a Aplicação (Passo a Passo)
 
-Agora que o banco de dados está rodando, vamos iniciar o Backend e o Frontend. O processo é o mesmo para Windows e Linux, variando apenas o terminal utilizado (Powershell/CMD no Windows vs Bash/Zsh no Linux).
+Agora que o banco de dados está rodando, vamos iniciar a aplicação. O processo é o mesmo para Windows e Linux, variando apenas o terminal utilizado (Powershell/CMD no Windows vs Bash/Zsh no Linux).
 
 ### 3.1. Instalando Dependências e Preparando o Banco
 
-Abra o terminal na **raiz do projeto** e instale as dependências root (se houver), ou vá direto para o Backend.
+Abra o terminal na **raiz do projeto** e instale todas as dependências de uma vez:
 
-**Preparando o Backend:**
+```bash
+npm run install:all
+```
+
+**Preparando o Banco de Dados (Backend):**
+Ainda no terminal, entre na pasta Backend e rode os comandos do Prisma para criar as tabelas e inserir os dados iniciais:
 ```bash
 cd Backend
-npm install
 
-# Rodar as migrações do Prisma para criar as tabelas no banco de dados recém-criado
+# Gerar o cliente do Prisma
+npx prisma generate
+
+# Rodar as migrações para criar as tabelas no banco de dados
 npx prisma migrate dev
 
-# Iniciar o servidor Backend de desenvolvimento
-npm run dev
+# Popular o banco com os dados e configurações iniciais (Seed)
+npx prisma db seed
 ```
-> O servidor deverá exibir: `🚀 Servidor rodando na porta 3000`
 
-**Preparando o Frontend:**
-Abra **outra aba do terminal** (mantenha o backend rodando) e execute:
+### 3.2. Iniciando os Servidores
+
+Você pode iniciar o Backend e o Frontend juntos a partir da raiz do projeto.
+Abra o terminal na **raiz do projeto (SCTI2)** e rode:
+
 ```bash
-cd Frontend
-npm install
-
-# Iniciar o servidor Frontend de desenvolvimento
 npm run dev
 ```
-> O Frontend estará disponível na URL: `http://localhost:5173`
+> O comando acima subirá tanto o Backend (na porta 3000) quanto o Frontend (disponível em `http://localhost:5173`).
 
 ---
 

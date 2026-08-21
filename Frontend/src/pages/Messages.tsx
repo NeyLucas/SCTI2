@@ -269,10 +269,10 @@ export function Messages() {
           <CardHeader className="shrink-0 pb-3 border-b border-border bg-primary text-primary-foreground">
             <CardTitle className="text-lg">Contatos</CardTitle>
             <div className="relative mt-2">
-              <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-primary-foreground/50" />
+              <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
               <Input
                 placeholder="Buscar usuário..."
-                className="pl-8"
+                className="pl-8 text-foreground"
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
               />

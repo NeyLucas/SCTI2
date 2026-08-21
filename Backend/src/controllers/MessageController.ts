@@ -1,7 +1,10 @@
 import { Response } from 'express';
 import { prisma } from '../server';
 import { AuthRequest } from '../middlewares/authMiddleware';
+import fs from 'fs';
+import path from 'path';
 import { getIO } from '../lib/socket';
+import { NotificationController } from './NotificationController';
 
 export class MessageController {
   async getMessages(req: AuthRequest, res: Response) {
@@ -81,6 +84,16 @@ export class MessageController {
       const io = getIO();
       io.to(receiverId).emit('newMessage', message);
       io.to(senderId).emit('newMessage', message); // send back to sender's other devices
+
+      const sender = await prisma.user.findUnique({ where: { id: senderId } });
+      // Generate a notification for the recipient
+      await NotificationController.createNotification({
+        userId: receiverId,
+        title: 'Novo Recado Recebido',
+        content: `Você recebeu um recado de ${sender?.name || 'um usuário'}.`,
+        type: 'MESSAGE',
+        link: '/recados'
+      });
 
       return res.status(201).json(message);
     } catch (error) {

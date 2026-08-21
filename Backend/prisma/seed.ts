@@ -127,6 +127,12 @@ async function main() {
   // Artigos de exemplo removidos para produção.
 
   // --- SEED LINKS ÚTEIS ---
+  const linkCatMon = await prisma.linkCategory.upsert({ where: { name: 'Monitoramento' }, update: {}, create: { name: 'Monitoramento' } });
+  const linkCatInfra = await prisma.linkCategory.upsert({ where: { name: 'Infraestrutura' }, update: {}, create: { name: 'Infraestrutura' } });
+  const linkCatAten = await prisma.linkCategory.upsert({ where: { name: 'Atendimento' }, update: {}, create: { name: 'Atendimento' } });
+  const linkCatRedes = await prisma.linkCategory.upsert({ where: { name: 'Redes' }, update: {}, create: { name: 'Redes' } });
+  const linkCatSis = await prisma.linkCategory.upsert({ where: { name: 'Sistemas' }, update: {}, create: { name: 'Sistemas' } });
+
   const linkCount = await prisma.quickLink.count();
   if (linkCount === 0) {
     await prisma.quickLink.createMany({
@@ -134,35 +140,35 @@ async function main() {
         {
           title: 'Zabbix - Monitoramento de Ativos & Servidores',
           url: 'http://zabbix.interno.serrana',
-          category: 'Monitoramento',
+          categoryId: linkCatMon.id,
           description: 'Painel de alarmes, consumo de CPU/Memória e status de links de internet.',
           isFavorite: true,
         },
         {
           title: 'Proxmox Virtual Environment (Cluster)',
           url: 'https://192.168.0.5:8006',
-          category: 'Infraestrutura',
+          categoryId: linkCatInfra.id,
           description: 'Gerenciador de máquinas virtuais e containers LXC do datacenter.',
           isFavorite: true,
         },
         {
           title: 'GLPI - Gestão de Chamados e Tickets',
           url: 'http://suporte.serrana.com.br',
-          category: 'Atendimento',
+          categoryId: linkCatAten.id,
           description: 'Central de chamados e solicitações dos colaboradores da empresa.',
           isFavorite: false,
         },
         {
           title: 'Portal do Roteador Borda (MikroTik / Fortinet)',
           url: 'https://192.168.0.1:8443',
-          category: 'Redes',
+          categoryId: linkCatRedes.id,
           description: 'Configuração de firewall, regras de NAT, rotas BGP e VPNs.',
           isFavorite: true,
         },
         {
           title: 'Documentação Oficial do Fornecedor ERP',
           url: 'https://wiki.erp-provider.com',
-          category: 'Sistemas',
+          categoryId: linkCatSis.id,
           description: 'Manuais técnicos de APIs, dicionário de dados e módulos fiscais.',
           isFavorite: false,
         },
@@ -171,6 +177,10 @@ async function main() {
   }
 
   // --- SEED FERRAMENTAS INTERNAS ---
+  const toolCatAcesso = await prisma.toolCategory.upsert({ where: { name: 'Acesso Remoto' }, update: {}, create: { name: 'Acesso Remoto' } });
+  const toolCatRedes = await prisma.toolCategory.upsert({ where: { name: 'Redes' }, update: {}, create: { name: 'Redes' } });
+  const toolCatUtils = await prisma.toolCategory.upsert({ where: { name: 'Utilitários' }, update: {}, create: { name: 'Utilitários' } });
+
   const toolCount = await prisma.internalTool.count();
   if (toolCount === 0) {
     await prisma.internalTool.createMany({
@@ -178,35 +188,35 @@ async function main() {
         {
           name: 'AnyDesk Corporativo',
           description: 'Cliente de suporte remoto seguro para atendimento rápido a estações de trabalho.',
-          category: 'Acesso Remoto',
+          categoryId: toolCatAcesso.id,
           version: '8.0.1',
           externalUrl: 'https://anydesk.com/pt/downloads/windows',
         },
         {
           name: 'PuTTY & KiTTY (SSH/Telnet)',
           description: 'Terminal leve e portátil para gerenciamento de switches, roteadores e servidores Linux.',
-          category: 'Redes',
+          categoryId: toolCatRedes.id,
           version: '0.81',
           externalUrl: 'https://www.putty.org/',
         },
         {
           name: 'Advanced IP Scanner',
           description: 'Scanner de rede local para varredura rápida de portas, hostnames e endereços MAC.',
-          category: 'Redes',
+          categoryId: toolCatRedes.id,
           version: '2.5.4',
           externalUrl: 'https://www.advanced-ip-scanner.com/br/',
         },
         {
           name: 'Wireshark Network Analyzer',
           description: 'Analisador de protocolos de rede e captura de pacotes para diagnóstico avançado.',
-          category: 'Redes',
+          categoryId: toolCatRedes.id,
           version: '4.2.4',
           externalUrl: 'https://www.wireshark.org/download.html',
         },
         {
           name: '7-Zip Portable',
           description: 'Compactador e descompactador de arquivos de alto desempenho.',
-          category: 'Utilitários',
+          categoryId: toolCatUtils.id,
           version: '24.05',
           externalUrl: 'https://www.7-zip.org/download.html',
         },
@@ -245,7 +255,25 @@ async function main() {
   const noticePrio3 = await prisma.noticePriority.upsert({ where: { name: 'Alta' }, update: {}, create: { name: 'Alta', color: '#f59e0b' } });
   const noticePrio4 = await prisma.noticePriority.upsert({ where: { name: 'Urgente' }, update: {}, create: { name: 'Urgente', color: '#ef4444' } });
 
-  console.log('Seed das tabelas auxiliares, Base de Conhecimento, Links, Ferramentas, Arquivos, RBAC e Prioridades concluído.');
+  await prisma.appSetting.upsert({
+    where: { key: 'COMPANY_NAME' },
+    update: {},
+    create: { key: 'COMPANY_NAME', value: 'SCTI - Serrana', description: 'Nome do Sistema / Empresa' }
+  });
+
+  await prisma.appSetting.upsert({
+    where: { key: 'MIN_PASSWORD_LENGTH' },
+    update: {},
+    create: { key: 'MIN_PASSWORD_LENGTH', value: '6', description: 'Tamanho mínimo de Senha' }
+  });
+
+  await prisma.appSetting.upsert({
+    where: { key: 'UPLOAD_LIMIT_MB' },
+    update: {},
+    create: { key: 'UPLOAD_LIMIT_MB', value: '5', description: 'Limite máximo por arquivo (MB)' }
+  });
+
+  console.log('Seed das tabelas auxiliares, Base de Conhecimento, Links, Ferramentas, Arquivos, RBAC, Configurações Base e Prioridades concluído.');
 }
 
 main()

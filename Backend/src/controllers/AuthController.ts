@@ -48,7 +48,7 @@ export const login = async (req: Request, res: Response) => {
     return res.status(401).json({ error: 'Senha incorreta' });
   }
 
-  const token = signToken(user.id, user.role);
+  const token = signToken(user.id, user.role, user.isAdmin);
 
   return res.json({
     token,
@@ -141,7 +141,7 @@ export const register = async (req: Request, res: Response) => {
     },
   });
 
-  const token = signToken(user.id, user.role);
+  const token = signToken(user.id, user.role, user.isAdmin);
 
   return res.status(201).json({
     token,
@@ -192,7 +192,7 @@ export const setupSystem = async (req: Request, res: Response) => {
     },
   });
 
-  const token = signToken(user.id, user.role);
+  const token = signToken(user.id, user.role, user.isAdmin);
 
   // Initialize DEFAULT_PASSWORD securely so it never falls back
   const defaultPasswordStr = 'padrao';

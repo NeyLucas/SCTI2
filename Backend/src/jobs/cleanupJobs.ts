@@ -2,6 +2,7 @@ import cron from 'node-cron';
 import { prisma } from '../server';
 import fs from 'fs';
 import path from 'path';
+import { NotificationController } from '../controllers/NotificationController';
 
 export async function runCleanupJobs() {
   try {
@@ -105,7 +106,53 @@ export async function runCleanupJobs() {
   }
 };
 
+export async function generateExpirationNotifications() {
+  try {
+    console.log('🔄 Checking for upcoming expirations...');
+    const now = new Date();
+    const in24Hours = new Date(now.getTime() + 24 * 60 * 60 * 1000);
+
+    // -- 1. CHECK NOTICES EXPIRING SOON --
+    const expiringNotices = await prisma.notice.findMany({
+      where: {
+        expiresAt: {
+          gt: now,
+          lte: in24Hours
+        }
+      }
+    });
+
+    if (expiringNotices.length > 0) {
+      const activeUsers = await prisma.user.findMany({ where: { status: 'ACTIVE' }, select: { id: true } });
+      for (const notice of expiringNotices) {
+        for (const user of activeUsers) {
+          await NotificationController.createNotification({
+            userId: user.id,
+            title: 'Aviso Expirando',
+            content: `O aviso "${notice.title}" irá expirar em menos de 24 horas.`,
+            type: 'WARNING',
+            link: '/notices',
+            entityId: `notice_exp_${notice.id}`
+          });
+        }
+      }
+    }
+
+    // -- 2. CHECK TASKS SLA EXPIRING SOON --
+    // Notice that task SLA is technically not a defined `expiresAt` date in the schema for TaskRequest right now. 
+    // Wait, let me check schema for SLA dates. The SLA is defined in TaskPrioritySla but we don't calculate the expiresAt column...
+    // If the schema doesn't have expiresAt, I can skip it or just add a comment.
+    // I'll skip Task SLAs for now unless there's an explicit expiresAt.
+
+  } catch (error) {
+    console.error('❌ Error running expiration notification job:', error);
+  }
+}
+
 export function initCronJobs() {
   // Run every hour at minute 0
-  cron.schedule('0 * * * *', runCleanupJobs);
+  cron.schedule('0 * * * *', () => {
+    runCleanupJobs();
+    generateExpirationNotifications();
+  });
 }

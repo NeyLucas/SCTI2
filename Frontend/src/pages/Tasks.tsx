@@ -15,6 +15,7 @@ import RequestedTasksTable from "@/components/tasks/RequestedTasksTable";
 import HistoryTasksTable from "@/components/tasks/HistoryTasksTable";
 import CreateTaskModal from "@/components/tasks/CreateTaskModal";
 import EditTaskModal from "@/components/tasks/EditTaskModal";
+import { useSearchParams } from "react-router-dom";
 
 export function Tasks() {
   const { user } = useAuth();
@@ -32,6 +33,7 @@ export function Tasks() {
   const [requestToDelete, setRequestToDelete] = useState<string | null>(null);
   
   const [activeTab, setActiveTab] = useState("board");
+  const [searchParams, setSearchParams] = useSearchParams();
 
   const loadTasks = async () => {
     try {
@@ -53,6 +55,23 @@ export function Tasks() {
   useEffect(() => {
     loadTasks();
   }, [activeTab]);
+
+  useEffect(() => {
+    const viewId = searchParams.get('view');
+    if (viewId) {
+      if (activeTab !== "requests") {
+        setActiveTab("requests");
+      } else if (requestedTasks.length > 0) {
+        const request = requestedTasks.find(r => r.id === viewId);
+        if (request) {
+          setRequestToEdit(request);
+          setIsEditModalOpen(true);
+          searchParams.delete('view');
+          setSearchParams(searchParams, { replace: true });
+        }
+      }
+    }
+  }, [searchParams, requestedTasks, activeTab, setSearchParams]);
 
   const handleTaskMove = async (taskId: string, newStatus: TaskStatus) => {
     // Atualização otimista

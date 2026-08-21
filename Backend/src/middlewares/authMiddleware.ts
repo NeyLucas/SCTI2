@@ -6,6 +6,7 @@ export interface AuthRequest extends Request {
   user?: {
     userId: string;
     role: string;
+    isAdmin?: boolean;
   };
 }
 
@@ -34,7 +35,7 @@ export const requireAdmin = (req: AuthRequest, res: Response, next: NextFunction
     return;
   }
 
-  if (req.user.role !== 'ADMIN') {
+  if (req.user.role !== 'ADMIN' && !req.user.isAdmin) {
     res.status(403).json({ error: 'Acesso negado. Privilégios insuficientes.' });
     return;
   }

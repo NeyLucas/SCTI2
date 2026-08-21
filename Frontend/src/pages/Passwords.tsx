@@ -1,4 +1,5 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
+import { useSearchParams } from "react-router-dom";
 import { Plus, Search, Eye, Copy, MoreHorizontal, Lock as LockIcon, Edit, Trash, EyeOff, Check, FileText } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -128,6 +129,31 @@ export function Passwords() {
     setNewCategoryName("");
     setIsModalOpen(true);
   };
+
+  const [searchParams, setSearchParams] = useSearchParams();
+
+
+
+  useEffect(() => {
+    const viewId = searchParams.get('view');
+    if (viewId && passwords.length > 0) {
+      const pwd = passwords.find((p: any) => p.id === viewId);
+      if (pwd) {
+        setEditingPwd(pwd);
+        setFormData({
+          title: pwd.title,
+          username: pwd.username || "",
+          password: pwd.password,
+          url: pwd.url || "",
+          notes: pwd.notes || "",
+          categoryId: pwd.categoryId
+        });
+        setIsModalOpen(true);
+        searchParams.delete('view');
+        setSearchParams(searchParams, { replace: true });
+      }
+    }
+  }, [searchParams, passwords, setSearchParams]);
 
   const togglePasswordVisibility = (id: string) => {
     setShowPasswords(prev => ({ ...prev, [id]: !prev[id] }));

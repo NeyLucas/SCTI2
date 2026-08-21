@@ -7,7 +7,7 @@ import { Save, Image as ImageIcon } from "lucide-react";
 import { toast } from "sonner";
 
 export function IdentitySettings({ canEdit = true }: { canEdit?: boolean }) {
-  const [companyName, setCompanyName] = useState('Serrana Distribuidora');
+  const [companyName, setCompanyName] = useState('SCTI - Serrana');
   const [supportEmail, setSupportEmail] = useState('ti@serrana.com.br');
   const [phone, setPhone] = useState('');
   const [logoUrl, setLogoUrl] = useState('');

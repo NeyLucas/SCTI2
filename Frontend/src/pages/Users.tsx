@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
+import { useSearchParams } from "react-router-dom";
 import { Plus, Edit, Trash, Search, MoreHorizontal, UserCheck, UserX, KeyRound, ShieldAlert, Filter } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -29,14 +30,29 @@ export function Users() {
 
   const [userToDelete, setUserToDelete] = useState<any>(null);
   const [userToReset, setUserToReset] = useState<any>(null);
+  const [userToToggleStatus, setUserToToggleStatus] = useState<any>(null);
+  const [searchParams, setSearchParams] = useSearchParams();
 
-  const { data: usersData, isLoading: usersLoading } = useQuery({
+  const { data: usersData = [], isLoading: usersLoading } = useQuery({
     queryKey: ['users'],
     queryFn: async () => {
       const response = await api.get('/users');
       return response.data.users;
     }
   });
+
+  useEffect(() => {
+    const viewId = searchParams.get('view');
+    if (viewId && usersData.length > 0) {
+      const user = usersData.find((u: any) => u.id === viewId);
+      if (user) {
+        setSelectedUser(user);
+        setIsModalOpen(true);
+        searchParams.delete('view');
+        setSearchParams(searchParams, { replace: true });
+      }
+    }
+  }, [searchParams, usersData, setSearchParams]);
 
   const { canCreate, canEdit, canDelete } = usePermissions("users");
 
@@ -67,6 +83,21 @@ export function Users() {
     onError: (error: any) => {
       toast.error(error.response?.data?.error || "Erro ao redefinir senha");
       setUserToReset(null);
+    }
+  });
+
+  const toggleStatusMutation = useMutation({
+    mutationFn: async ({ id, status }: { id: string, status: string }) => {
+      await api.put(`/users/${id}`, { status });
+    },
+    onSuccess: (_, variables) => {
+      queryClient.invalidateQueries({ queryKey: ['users'] });
+      toast.success(variables.status === 'ACTIVE' ? "Usuário ativado com sucesso" : "Usuário desativado com sucesso");
+      setUserToToggleStatus(null);
+    },
+    onError: (error: any) => {
+      toast.error(error.response?.data?.error || "Erro ao alterar status do usuário");
+      setUserToToggleStatus(null);
     }
   });
 
@@ -146,7 +177,7 @@ export function Users() {
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="ALL">Qualquer Privilégio</SelectItem>
-                    <SelectItem value="ADMIN">Admin Global</SelectItem>
+                    <SelectItem value="ADMIN">Admin</SelectItem>
                     <SelectItem value="DEFAULT">Padrão</SelectItem>
                   </SelectContent>
                 </Select>
@@ -215,7 +246,7 @@ export function Users() {
                     <TableCell>
                       {user.isAdmin ? (
                         <Badge variant="destructive" className="bg-destructive/10 text-destructive border-transparent text-[10px] gap-1 hover:bg-destructive/20">
-                          <ShieldAlert className="w-3 h-3" /> Admin Global
+                          <ShieldAlert className="w-3 h-3" /> Admin
                         </Badge>
                       ) : (
                         <span className="text-muted-foreground text-xs italic">Padrão</span>
@@ -248,6 +279,16 @@ export function Users() {
                                 </DropdownMenuItem>
                                 <DropdownMenuItem className="cursor-pointer text-amber-500 focus:bg-amber-500/10 focus:text-amber-500" onClick={() => setUserToReset(user)}>
                                   <KeyRound className="w-4 h-4 mr-2" /> Redefinir Senha
+                                </DropdownMenuItem>
+                                <DropdownMenuItem 
+                                  className={`cursor-pointer ${user.status === 'ACTIVE' ? 'text-orange-500 focus:bg-orange-500/10 focus:text-orange-500' : 'text-success focus:bg-success/10 focus:text-success'}`}
+                                  onClick={() => setUserToToggleStatus(user)}
+                                >
+                                  {user.status === 'ACTIVE' ? (
+                                    <><UserX className="w-4 h-4 mr-2" /> Desativar Usuário</>
+                                  ) : (
+                                    <><UserCheck className="w-4 h-4 mr-2" /> Ativar Usuário</>
+                                  )}
                                 </DropdownMenuItem>
                               </>
                             )}
@@ -303,6 +344,24 @@ export function Users() {
         variant="destructive"
         isLoading={resetPasswordMutation.isPending}
         onConfirm={() => userToReset && resetPasswordMutation.mutate(userToReset.id)}
+      />
+
+      <ConfirmDialog
+        open={!!userToToggleStatus}
+        onOpenChange={(open) => !open && setUserToToggleStatus(null)}
+        title={userToToggleStatus?.status === 'ACTIVE' ? "Desativar Usuário" : "Ativar Usuário"}
+        description={
+          userToToggleStatus?.status === 'ACTIVE'
+            ? `Tem certeza que deseja desativar o acesso de ${userToToggleStatus?.name}? Ele não poderá mais fazer login no sistema.`
+            : `Tem certeza que deseja reativar o acesso de ${userToToggleStatus?.name}? Ele voltará a ter acesso ao sistema.`
+        }
+        confirmText={userToToggleStatus?.status === 'ACTIVE' ? "Desativar" : "Ativar"}
+        variant={userToToggleStatus?.status === 'ACTIVE' ? "destructive" : "default"}
+        isLoading={toggleStatusMutation.isPending}
+        onConfirm={() => userToToggleStatus && toggleStatusMutation.mutate({ 
+          id: userToToggleStatus.id, 
+          status: userToToggleStatus.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE' 
+        })}
       />
     </div>
   );

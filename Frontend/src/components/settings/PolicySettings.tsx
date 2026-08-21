@@ -9,7 +9,7 @@ import { Save, Shield, MessageSquare, HardDrive } from "lucide-react";
 import { toast } from "sonner";
 
 export function PolicySettings({ canEdit = true }: { canEdit?: boolean }) {
-  const [minPasswordLength, setMinPasswordLength] = useState('8');
+  const [minPasswordLength, setMinPasswordLength] = useState('6');
   const [defaultPassword, setDefaultPassword] = useState('');
   const [uploadLimitMb, setUploadLimitMb] = useState('5');
   const [isLoading, setIsLoading] = useState(false);

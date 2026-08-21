@@ -33,6 +33,8 @@ import linkRoutes from './routes/linkRoutes';
 import toolRoutes from './routes/toolRoutes';
 import fileRoutes from './routes/fileRoutes';
 import auxiliaryRoutes from './routes/auxiliaryRoutes';
+import notificationRoutes from './routes/notificationRoutes';
+import searchRoutes from './routes/searchRoutes';
 
 dotenv.config();
 
@@ -48,7 +50,8 @@ initCronJobs();
 
 app.use(cors());
 app.use(helmet({
-  crossOriginResourcePolicy: { policy: "cross-origin" }
+  crossOriginResourcePolicy: { policy: "cross-origin" },
+  contentSecurityPolicy: false, // Necessário para não bloquear os scripts do React (Vite)
 }));
 app.use(morgan('dev'));
 app.use(express.json());
@@ -88,10 +91,22 @@ app.use('/api/knowledge', knowledgeRoutes);
 app.use('/api/links', linkRoutes);
 app.use('/api/tools', toolRoutes);
 app.use('/api/files', fileRoutes);
+app.use('/api/notifications', notificationRoutes);
+app.use('/api/search', searchRoutes);
 app.use('/api', auxiliaryRoutes);
 
 app.get('/api/health', (req, res) => {
   res.json({ status: 'ok', timestamp: new Date() });
+});
+
+// Serve frontend estático em produção
+const frontendDistPath = path.join(__dirname, '../../Frontend/dist');
+app.use(express.static(frontendDistPath));
+
+app.get('*', (req, res, next) => {
+  // Ignorar chamadas para /api que caírem aqui por engano
+  if (req.path.startsWith('/api/')) return next();
+  res.sendFile(path.join(frontendDistPath, 'index.html'));
 });
 
 // Global Error Handler

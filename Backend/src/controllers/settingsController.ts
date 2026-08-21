@@ -2,12 +2,20 @@ import { Request, Response } from 'express';
 import { prisma } from '../server';
 import bcrypt from 'bcrypt';
 import { invalidateRbacCache, checkPermission } from '../middlewares/rbacMiddleware';
+import { globalCache } from '../lib/cache';
 
 // Lista configurações pelo array de chaves
 export const getSettings = async (req: Request, res: Response) => {
   try {
     const { keys } = req.query; // ex: ?keys=KEY1,KEY2
     
+    // Simple caching mechanism based on query
+    const cacheKey = `settings_${keys || 'all'}`;
+    const cachedSettings = globalCache.get(cacheKey);
+    if (cachedSettings) {
+      return res.json(cachedSettings);
+    }
+
     let where = {};
     if (keys && typeof keys === 'string') {
       const keysArray = keys.split(',').map(k => k.trim());
@@ -15,6 +23,8 @@ export const getSettings = async (req: Request, res: Response) => {
     }
 
     const settings = await prisma.appSetting.findMany({ where });
+    globalCache.set(cacheKey, settings);
+    
     res.json(settings);
   } catch (error) {
     console.error('Error fetching settings:', error);
@@ -24,10 +34,18 @@ export const getSettings = async (req: Request, res: Response) => {
 
 export const getPublicSettings = async (req: Request, res: Response) => {
   try {
+    const cacheKey = 'public_settings';
+    const cached = globalCache.get(cacheKey);
+    if (cached) {
+      return res.json(cached);
+    }
+
     const publicKeys = ['COMPANY_NAME', 'BRAND_LOGO', 'BRAND_FAVICON', 'MIN_PASSWORD_LENGTH', 'UPLOAD_LIMIT_MB'];
     const settings = await prisma.appSetting.findMany({ 
       where: { key: { in: publicKeys } } 
     });
+    
+    globalCache.set(cacheKey, settings);
     res.json(settings);
   } catch (error) {
     console.error('Error fetching public settings:', error);
@@ -47,6 +65,7 @@ export const saveSettings = async (req: Request, res: Response) => {
     const decoded = (req as any).user;
     if (!decoded) return res.status(401).json({ error: 'Não autorizado.' });
     const userRole = decoded.role;
+    const userIsAdmin = decoded.isAdmin;
 
     // Check permissions dynamically based on keys being saved
     let needsIdentity = false;
@@ -61,16 +80,16 @@ export const saveSettings = async (req: Request, res: Response) => {
       if (s.key === 'RBAC_MATRIX') needsSettings = true;
     }
 
-    if (needsIdentity && !(await checkPermission(userRole, 'settings_identity', 'edit'))) {
+    if (needsIdentity && !(await checkPermission(userRole, userIsAdmin, 'settings_identity', 'edit'))) {
       return res.status(403).json({ error: 'Acesso negado. Privilégios insuficientes para editar Identidade.' });
     }
-    if (needsPolicies && !(await checkPermission(userRole, 'settings_policies', 'edit'))) {
+    if (needsPolicies && !(await checkPermission(userRole, userIsAdmin, 'settings_policies', 'edit'))) {
       return res.status(403).json({ error: 'Acesso negado. Privilégios insuficientes para editar Políticas.' });
     }
-    if (needsInventory && !(await checkPermission(userRole, 'inventory_integration', 'edit'))) {
+    if (needsInventory && !(await checkPermission(userRole, userIsAdmin, 'inventory_integration', 'edit'))) {
       return res.status(403).json({ error: 'Acesso negado. Privilégios insuficientes para editar Integração de Inventário.' });
     }
-    if (needsSettings && !(await checkPermission(userRole, 'settings', 'edit'))) {
+    if (needsSettings && !(await checkPermission(userRole, userIsAdmin, 'settings', 'edit'))) {
       return res.status(403).json({ error: 'Acesso negado. Privilégios insuficientes para editar Controle de Acessos.' });
     }
 
@@ -88,6 +107,14 @@ export const saveSettings = async (req: Request, res: Response) => {
     if (settings.some(s => s.key === 'RBAC_MATRIX')) {
       invalidateRbacCache();
     }
+    
+    // Invalidate all settings caches
+    const keys = globalCache.keys();
+    keys.forEach(k => {
+      if (k.startsWith('settings_') || k === 'public_settings') {
+        globalCache.del(k);
+      }
+    });
 
     res.json({ success: true });
   } catch (error) {
@@ -110,9 +137,10 @@ export const uploadBrandImage = async (req: Request, res: Response) => {
     const decoded = (req as any).user;
     if (!decoded) return res.status(401).json({ error: 'Não autorizado.' });
     const userRole = decoded.role;
+    const userIsAdmin = decoded.isAdmin;
 
     if (['BRAND_LOGO', 'BRAND_FAVICON'].includes(key)) {
-      if (!(await checkPermission(userRole, 'settings_identity', 'edit'))) {
+      if (!(await checkPermission(userRole, userIsAdmin, 'settings_identity', 'edit'))) {
         return res.status(403).json({ error: 'Acesso negado. Privilégios insuficientes para editar Identidade.' });
       }
     }
@@ -123,6 +151,14 @@ export const uploadBrandImage = async (req: Request, res: Response) => {
       where: { key: String(key) },
       update: { value: fileUrl },
       create: { key: String(key), value: fileUrl }
+    });
+
+    // Invalidate caches
+    const cacheKeys = globalCache.keys();
+    cacheKeys.forEach(k => {
+      if (k.startsWith('settings_') || k === 'public_settings') {
+        globalCache.del(k);
+      }
     });
 
     res.json({ success: true, url: fileUrl });
@@ -137,8 +173,9 @@ export const getDiagnostics = async (req: Request, res: Response) => {
     const decoded = (req as any).user;
     if (!decoded) return res.status(401).json({ error: 'Não autorizado.' });
     const userRole = decoded.role;
+    const userIsAdmin = decoded.isAdmin;
 
-    if (!(await checkPermission(userRole, 'settings_diagnostic', 'view'))) {
+    if (!(await checkPermission(userRole, userIsAdmin, 'settings_diagnostic', 'view'))) {
       return res.status(403).json({ error: 'Acesso negado. Privilégios insuficientes.' });
     }
 

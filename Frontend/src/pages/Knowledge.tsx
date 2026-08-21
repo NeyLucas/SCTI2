@@ -28,6 +28,7 @@ import {
   KnowledgeAttachment 
 } from "@/services/knowledgeService";
 import { RichTextEditor } from "@/components/knowledge/RichTextEditor";
+import { useSearchParams } from "react-router-dom";
 
 interface ArticleReaderContentProps {
   content: string;
@@ -159,6 +160,7 @@ export function Knowledge() {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<string>('ALL');
   const [selectedTag, setSelectedTag] = useState<string | null>(null);
+  const [searchParams, setSearchParams] = useSearchParams();
 
   // Dialog States
   const [isFormDialogOpen, setIsFormDialogOpen] = useState(false);
@@ -192,6 +194,21 @@ export function Knowledge() {
       tag: selectedTag || undefined
     })
   });
+
+  // Handle URL param for direct viewing
+  useEffect(() => {
+    const viewId = searchParams.get('view');
+    if (viewId && articles.length > 0) {
+      const article = articles.find(a => a.id === viewId);
+      if (article) {
+        setArticleToRead(article);
+        setIsReaderDialogOpen(true);
+        // Clean URL
+        searchParams.delete('view');
+        setSearchParams(searchParams, { replace: true });
+      }
+    }
+  }, [searchParams, articles, setSearchParams]);
 
   // Fetch Categories
   const { data: categories = [] } = useQuery({

@@ -87,7 +87,7 @@ export function Settings() {
     <div className="space-y-8 animate-in fade-in duration-500 max-w-4xl mx-auto">
       <div>
         <h1 className="text-3xl font-bold tracking-tight text-foreground">Configurações Gerais</h1>
-        <p className="text-muted-foreground mt-2">Parametrização do sistema Central TI.</p>
+        <p className="text-muted-foreground mt-2">Parametrização do sistema SCTI - Serrana.</p>
       </div>
 
       <Tabs defaultValue="geral" className="w-full">

@@ -2,31 +2,28 @@ import { Response, NextFunction } from 'express';
 import { AuthRequest } from './authMiddleware';
 import { prisma } from '../server';
 
-// Cache in-memory simple para evitar bater no banco a cada request
-let rbacCache: { matrix: any, timestamp: number } | null = null;
-const CACHE_TTL = 60 * 1000; // 1 minuto
+import { globalCache } from '../lib/cache';
 
 export const invalidateRbacCache = () => {
-  rbacCache = null;
+  globalCache.del('RBAC_MATRIX');
 };
 
-export const checkPermission = async (role: string, resource: string, action: string): Promise<boolean> => {
-  if (role === 'ADMIN') return true;
+export const checkPermission = async (role: string, isAdmin: boolean | undefined, resource: string, action: string): Promise<boolean> => {
+  if (role === 'ADMIN' || isAdmin) return true;
 
   try {
-    let matrix: any = {};
-    const now = Date.now();
+    let matrix: any = globalCache.get('RBAC_MATRIX');
 
-    if (rbacCache && (now - rbacCache.timestamp < CACHE_TTL)) {
-      matrix = rbacCache.matrix;
-    } else {
+    if (!matrix) {
       const setting = await prisma.appSetting.findUnique({
         where: { key: 'RBAC_MATRIX' }
       });
 
       if (setting && setting.value) {
          matrix = JSON.parse(setting.value);
-         rbacCache = { matrix, timestamp: now };
+         globalCache.set('RBAC_MATRIX', matrix); // Caches for the default TTL (1h)
+      } else {
+         matrix = {};
       }
     }
 
@@ -47,7 +44,12 @@ export const requirePermission = (resource: string, action: string) => {
        return;
     }
 
-    const hasPermission = await checkPermission(req.user.role, resource, action);
+    if (req.user.role === 'ADMIN' || req.user.isAdmin) {
+       next();
+       return;
+    }
+
+    const hasPermission = await checkPermission(req.user.role, req.user.isAdmin, resource, action);
     
     if (!hasPermission) {
        res.status(403).json({ error: 'Acesso negado. Privilégios insuficientes para esta ação.' });

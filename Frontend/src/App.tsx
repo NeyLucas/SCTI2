@@ -27,12 +27,15 @@ import { Profile } from './pages/Profile';
 import { Reminders } from './pages/Reminders';
 
 import { SettingsProvider } from './contexts/SettingsContext';
+import { NotificationProvider } from './contexts/NotificationContext';
 
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
       refetchOnWindowFocus: false,
       retry: 1,
+      staleTime: 5 * 60 * 1000, // 5 minutos de cache real, não faz fetch repetido
+      gcTime: 10 * 60 * 1000, // Mantém dados no lixo da memória por 10 minutos
     },
   },
 });
@@ -43,7 +46,8 @@ export default function App() {
       <QueryClientProvider client={queryClient}>
         <SettingsProvider>
           <BrowserRouter>
-            <Routes>
+            <NotificationProvider>
+              <Routes>
           <Route path="/login" element={<Login />} />
           
           <Route element={<AppLayout />}>
@@ -81,8 +85,9 @@ export default function App() {
             
             <Route path="*" element={<div className="p-8 text-center text-muted-foreground mt-20"><h2>Página em construção</h2></div>} />
           </Route>
-        </Routes>
-        </BrowserRouter>
+              </Routes>
+            </NotificationProvider>
+          </BrowserRouter>
         </SettingsProvider>
         <Toaster position="top-right" richColors />
       </QueryClientProvider>

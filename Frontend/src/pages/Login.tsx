@@ -386,7 +386,7 @@ export function Login() {
                 </Button>
               </form>
             ) : !pendingAuth ? (
-              <form onSubmit={handleSubmit(onSubmit)} className="space-y-6" autoComplete="off">
+              <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
                 <div className="space-y-2">
                   <Label htmlFor="email">E-mail corporativo</Label>
                   <div className="relative">
@@ -394,7 +394,7 @@ export function Login() {
                     <Input
                       id="email"
                       type="email"
-                      autoComplete="off"
+                      autoComplete="email"
                       placeholder="nome@serrana.com.br"
                       className={`pl-10 bg-background ${errors.email ? 'border-destructive focus-visible:ring-destructive' : 'border-border'}`}
                       {...register("email")}

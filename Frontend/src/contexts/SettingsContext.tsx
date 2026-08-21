@@ -15,7 +15,7 @@ interface SettingsContextData {
 const SettingsContext = createContext<SettingsContextData>({} as SettingsContextData);
 
 export function SettingsProvider({ children }: { children: ReactNode }) {
-  const [companyName, setCompanyName] = useState('Central TI');
+  const [companyName, setCompanyName] = useState('SCTI - Serrana');
   const [supportEmail, setSupportEmail] = useState('');
   const [supportPhone, setSupportPhone] = useState('');
   const [brandLogo, setBrandLogo] = useState<string | null>(null);
@@ -30,7 +30,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
       
       data.forEach((s: any) => {
         if (s.key === 'COMPANY_NAME') {
-          setCompanyName(s.value || 'Central TI');
+          setCompanyName(s.value || 'SCTI - Serrana');
           document.title = 'SCTI - Serrana';
         }
         if (s.key === 'SUPPORT_EMAIL') setSupportEmail(s.value);

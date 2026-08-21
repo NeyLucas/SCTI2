@@ -1,6 +1,7 @@
 import { Response } from 'express';
 import { prisma } from '../server';
 import { AuthRequest } from '../middlewares/authMiddleware';
+import { NotificationController } from './NotificationController';
 import { getIO } from '../lib/socket';
 
 export class NoticeController {
@@ -103,6 +104,21 @@ export class NoticeController {
           priority: true
         }
       });
+
+      const author = await prisma.user.findUnique({ where: { id: authorId } });
+      const users = await prisma.user.findMany({ where: { status: 'ACTIVE' }, select: { id: true } });
+      for (const u of users) {
+        if (u.id !== authorId) {
+          await NotificationController.createNotification({
+            userId: u.id,
+            title: 'Novo Aviso no Mural',
+            content: `Um novo aviso "${title}" foi publicado por ${author?.name || 'um usuário'}.`,
+            type: 'INFO',
+            link: '/avisos',
+            entityId: notice.id
+          });
+        }
+      }
 
       getIO().emit('newNotice', notice);
       return res.status(201).json(notice);

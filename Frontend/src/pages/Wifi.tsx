@@ -1,4 +1,5 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
+import { useSearchParams } from "react-router-dom";
 import { Plus, Search, Eye, Copy, MoreHorizontal, Wifi as WifiIcon, Edit, Trash, EyeOff, Check, FileText } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -24,6 +25,7 @@ export function Wifi() {
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [showModalPassword, setShowModalPassword] = useState(false);
   const [notesWifi, setNotesWifi] = useState<any>(null);
+  const [searchParams, setSearchParams] = useSearchParams();
   const [wifiToDelete, setWifiToDelete] = useState<string | null>(null);
 
   const [formData, setFormData] = useState({
@@ -51,6 +53,28 @@ export function Wifi() {
       return res.data;
     }
   });
+
+
+
+  useEffect(() => {
+    const viewId = searchParams.get('view');
+    if (viewId && wifis.length > 0) {
+      const w = wifis.find((w: any) => w.id === viewId);
+      if (w) {
+        setEditingWifi(w);
+        setFormData({
+          ssid: w.ssid,
+          password: '',
+          sector: w.sector,
+          notes: w.notes || "",
+          branchId: w.branchId
+        });
+        setIsModalOpen(true);
+        searchParams.delete('view');
+        setSearchParams(searchParams, { replace: true });
+      }
+    }
+  }, [searchParams, wifis, setSearchParams]);
 
   // Mutations
   const createMutation = useMutation({

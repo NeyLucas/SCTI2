@@ -3,6 +3,8 @@ import { prisma } from '../server';
 import { AuthRequest } from '../middlewares/authMiddleware';
 import fs from 'fs';
 import path from 'path';
+import { getIO } from '../lib/socket';
+import { NotificationController } from './NotificationController';
 
 // Helper to delete physical files when a request is fully completed
 const deletePhysicalAttachments = async (requestId: string) => {
@@ -110,7 +112,28 @@ export const createTask = async (req: AuthRequest, res: Response) => {
       include: { tasks: true, attachments: true }
     });
 
-    res.status(201).json(taskRequest);
+    try {
+      const io = getIO();
+      io.emit('taskCreated', taskRequest);
+    } catch (socketError) {
+      console.error('Socket emission failed:', socketError);
+    }
+
+    // Notify the assigned users
+    for (const t of taskRequest.tasks) {
+      if (t.assigneeId !== requesterId) {
+        await NotificationController.createNotification({
+          userId: t.assigneeId,
+          title: 'Nova Tarefa Atribuída',
+          content: `Você foi designado para a tarefa: ${title}.`,
+          type: 'WARNING',
+          link: '/tarefas',
+          entityId: t.id
+        });
+      }
+    }
+
+    return res.status(201).json(taskRequest);
   } catch (error) {
     console.error(error);
     res.status(500).json({ error: 'Erro ao criar demanda.' });
@@ -133,8 +156,22 @@ export const updateTaskStatus = async (req: AuthRequest, res: Response) => {
 
     const updatedTask = await prisma.task.update({
       where: { id: id as string },
-      data: { status, statusUpdatedAt: new Date() }
+      data: { status, statusUpdatedAt: new Date() },
+      include: {
+        request: { select: { title: true, requesterId: true } }
+      }
     });
+
+    if (status === 'AWAITING_CONFIRMATION') {
+      await NotificationController.createNotification({
+        userId: updatedTask.request.requesterId,
+        title: 'Tarefa Aguardando Confirmação',
+        content: `A tarefa "${updatedTask.request.title}" foi marcada para validação.`,
+        type: 'INFO',
+        link: '/tarefas',
+        entityId: updatedTask.id + '_awaiting'
+      });
+    }
 
     res.json(updatedTask);
   } catch (error) {
@@ -166,6 +203,15 @@ export const confirmTask = async (req: AuthRequest, res: Response) => {
         statusUpdatedAt: new Date(),
         completedAt: new Date()
       }
+    });
+
+    await NotificationController.createNotification({
+      userId: task.assigneeId,
+      title: 'Tarefa Concluída',
+      content: `A tarefa "${task.request.title}" foi validada pelo solicitante e finalizada.`,
+      type: 'SUCCESS',
+      link: '/tarefas',
+      entityId: task.id + '_done'
     });
 
     // Check se todas as filhas estão completas para marcar o pai
