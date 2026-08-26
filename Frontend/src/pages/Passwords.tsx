@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { useSearchParams } from "react-router-dom";
-import { Plus, Search, Eye, Copy, MoreHorizontal, Lock as LockIcon, Edit, Trash, EyeOff, Check, FileText } from "lucide-react";
+import { Plus, Search, Eye, Copy, MoreVertical, Lock as LockIcon, Edit, Trash, EyeOff, Check, FileText, Filter } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -15,16 +15,20 @@ import { api } from "@/lib/api";
 import { toast } from "sonner";
 import { Textarea } from "@/components/ui/textarea";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { DetailsModal } from "@/components/ui/details-modal";
 
 export function Passwords() {
   const queryClient = useQueryClient();
   const [searchTerm, setSearchTerm] = useState('');
+  const [categoryFilter, setCategoryFilter] = useState("ALL");
+  const [showAdvancedFilters, setShowAdvancedFilters] = useState(false);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingPwd, setEditingPwd] = useState<any>(null);
   const [showPasswords, setShowPasswords] = useState<Record<string, boolean>>({});
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [showModalPassword, setShowModalPassword] = useState(false);
-  const [notesPwd, setNotesPwd] = useState<any>(null);
+  const [detailsModalOpen, setDetailsModalOpen] = useState(false);
+  const [selectedPassword, setSelectedPassword] = useState<any>(null);
   const [pwdToDelete, setPwdToDelete] = useState<string | null>(null);
 
   const [customCategoryMode, setCustomCategoryMode] = useState(false);
@@ -39,7 +43,6 @@ export function Passwords() {
     categoryId: ''
   });
 
-  // Fetch Categories
   const { data: categories = [] } = useQuery({
     queryKey: ['password-categories'],
     queryFn: async () => {
@@ -48,7 +51,6 @@ export function Passwords() {
     }
   });
 
-  // Fetch Passwords
   const { data: passwords = [], isLoading } = useQuery({
     queryKey: ['passwords'],
     queryFn: async () => {
@@ -57,7 +59,6 @@ export function Passwords() {
     }
   });
 
-  // Mutations
   const createMutation = useMutation({
     mutationFn: async (data: any) => await api.post('/passwords', data),
     onSuccess: () => {
@@ -132,8 +133,6 @@ export function Passwords() {
 
   const [searchParams, setSearchParams] = useSearchParams();
 
-
-
   useEffect(() => {
     const viewId = searchParams.get('view');
     if (viewId && passwords.length > 0) {
@@ -168,12 +167,15 @@ export function Passwords() {
     }, 2000);
   };
 
-  const filteredPasswords = passwords.filter((p: any) => 
-    p.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    (p.url && p.url.toLowerCase().includes(searchTerm.toLowerCase())) ||
-    (p.username && p.username.toLowerCase().includes(searchTerm.toLowerCase())) ||
-    p.category.name.toLowerCase().includes(searchTerm.toLowerCase())
-  );
+  const filteredPasswords = passwords.filter((p: any) => {
+    const matchesSearch = 
+      p.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      (p.url && p.url.toLowerCase().includes(searchTerm.toLowerCase())) ||
+      (p.username && p.username.toLowerCase().includes(searchTerm.toLowerCase())) ||
+      p.category.name.toLowerCase().includes(searchTerm.toLowerCase());
+    const matchesCategory = categoryFilter === "ALL" || p.categoryId === categoryFilter;
+    return matchesSearch && matchesCategory;
+  });
 
   return (
     <div className="space-y-8 animate-in fade-in duration-500 max-w-6xl mx-auto">
@@ -188,30 +190,69 @@ export function Passwords() {
         </Button>
       </div>
 
-      <Card>
-        <CardHeader className="pb-4">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <CardTitle>Listagem de Senhas</CardTitle>
-            <div className="relative w-full sm:w-64">
-              <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-              <Input 
-                placeholder="Buscar por título ou url..." 
-                className="pl-9 w-full"
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-              />
-            </div>
+      {/* Barra de Filtros Avançados */}
+      <div className="flex flex-col gap-3 bg-card shadow-sm p-3 rounded-lg border">
+        <div className="flex items-center gap-3">
+          <div className="relative flex-1">
+            <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+            <Input
+              placeholder="Buscar por título ou url..."
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              className="pl-9 w-full h-9 text-xs"
+            />
           </div>
-        </CardHeader>
-        <CardContent>
+          <Button 
+            variant="outline" 
+            size="sm" 
+            className="h-9 text-xs flex items-center gap-2 shrink-0"
+            onClick={() => setShowAdvancedFilters(!showAdvancedFilters)}
+          >
+            <Filter className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">Filtros Avançados</span>
+          </Button>
+        </div>
+
+        {showAdvancedFilters && (
+          <div className="flex flex-wrap items-center gap-3 animate-in slide-in-from-top-2 pt-1">
+            <Select value={categoryFilter} onValueChange={setCategoryFilter}>
+              <SelectTrigger className="flex-1 min-w-[150px] h-9 text-xs bg-background">
+                <SelectValue placeholder="Categoria" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="ALL">Todas as Categorias</SelectItem>
+                {categories.map((c: any) => (
+                  <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+
+            {(searchTerm || categoryFilter !== "ALL") && (
+              <Button 
+                variant="ghost" 
+                size="sm" 
+                onClick={() => {
+                  setSearchTerm("");
+                  setCategoryFilter("ALL");
+                }}
+                className="text-muted-foreground hover:text-foreground h-9 text-xs"
+              >
+                Limpar filtros
+              </Button>
+            )}
+          </div>
+        )}
+      </div>
+
+      <Card>
+        <CardContent className="p-0">
           <Table>
             <TableHeader>
               <TableRow>
                 <TableHead>Título</TableHead>
-                <TableHead>Categoria</TableHead>
-                <TableHead>Usuário</TableHead>
+                <TableHead className="hidden sm:table-cell">Categoria</TableHead>
                 <TableHead>Senha</TableHead>
-                <TableHead>Anotações</TableHead>
+                <TableHead className="hidden lg:table-cell">Anotações</TableHead>
                 <TableHead className="text-right">Ações</TableHead>
               </TableRow>
             </TableHeader>
@@ -230,60 +271,46 @@ export function Passwords() {
                 </TableRow>
               ) : (
                 filteredPasswords.map((pwd: any) => (
-                  <TableRow key={pwd.id}>
+                  <TableRow 
+                    key={pwd.id}
+                    className="cursor-pointer hover:bg-muted/50 transition-colors"
+                    onClick={() => { setSelectedPassword(pwd); setDetailsModalOpen(true); }}
+                  >
                     <TableCell className="font-medium">
                       <div className="flex items-center gap-2">
                         <LockIcon className="w-4 h-4 text-primary" />
                         <div>
                           {pwd.title}
-                          {pwd.url && (
-                            <div className="text-[10px] text-muted-foreground font-normal">
-                              <a href={pwd.url} target="_blank" rel="noreferrer" className="hover:underline">{pwd.url}</a>
-                            </div>
-                          )}
                         </div>
                       </div>
                     </TableCell>
-                    <TableCell><Badge variant="outline">{pwd.category?.name}</Badge></TableCell>
-                    <TableCell className="text-muted-foreground">{pwd.username || '-'}</TableCell>
-                    <TableCell>
+                    <TableCell className="hidden sm:table-cell"><Badge variant="outline">{pwd.category?.name}</Badge></TableCell>
+                    <TableCell onClick={e => e.stopPropagation()}>
                       <div className="flex items-center gap-2">
                         <span className="font-mono bg-muted px-2 py-1 rounded text-sm w-32 truncate">
                           {showPasswords[pwd.id] ? pwd.password : '••••••••••••'}
                         </span>
-                        <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => togglePasswordVisibility(pwd.id)} title={showPasswords[pwd.id] ? "Ocultar senha" : "Ver senha"}>
+                        <Button variant="ghost" size="icon" className="h-6 w-6" onClick={(e) => { e.stopPropagation(); togglePasswordVisibility(pwd.id); }}>
                           {showPasswords[pwd.id] ? <EyeOff className="w-3 h-3 text-muted-foreground" /> : <Eye className="w-3 h-3 text-muted-foreground" />}
-                        </Button>
-                        <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => copyToClipboard(pwd.password, pwd.id)} title="Copiar senha">
-                          {copiedId === pwd.id ? (
-                            <Check className="w-3 h-3 text-green-500" />
-                          ) : (
-                            <Copy className="w-3 h-3 text-muted-foreground" />
-                          )}
                         </Button>
                       </div>
                     </TableCell>
-                    <TableCell>
-                      {pwd.notes ? (
-                        <div 
-                          className="max-w-[150px] truncate cursor-pointer hover:text-primary transition-colors text-sm text-muted-foreground"
-                          onClick={() => setNotesPwd(pwd)}
-                          title="Clique para ler as anotações"
-                        >
-                          {pwd.notes}
-                        </div>
-                      ) : (
-                        <span className="text-muted-foreground text-sm">-</span>
-                      )}
+                    <TableCell className="hidden lg:table-cell">
+                      <div className="max-w-[200px] truncate text-xs text-muted-foreground">
+                        {pwd.notes || '-'}
+                      </div>
                     </TableCell>
-                    <TableCell className="text-right">
+                    <TableCell className="text-right" onClick={e => e.stopPropagation()}>
                       <DropdownMenu>
                         <DropdownMenuTrigger asChild>
                           <Button variant="ghost" size="icon">
-                            <MoreHorizontal className="w-4 h-4" />
+                            <MoreVertical className="w-4 h-4" />
                           </Button>
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="end">
+                          <DropdownMenuItem onClick={() => { setSelectedPassword(pwd); setDetailsModalOpen(true); }} className="cursor-pointer">
+                            <FileText className="w-4 h-4 mr-2" /> Detalhes
+                          </DropdownMenuItem>
                           <DropdownMenuItem onClick={() => handleEdit(pwd)} className="cursor-pointer">
                             <Edit className="w-4 h-4 mr-2" /> Editar
                           </DropdownMenuItem>
@@ -301,7 +328,6 @@ export function Passwords() {
         </CardContent>
       </Card>
 
-      {/* Modal de Criação / Edição */}
       <Dialog open={isModalOpen} onOpenChange={setIsModalOpen}>
         <DialogContent className="sm:max-w-[425px]">
           <form onSubmit={handleSubmit} autoComplete="off">
@@ -416,22 +442,6 @@ export function Passwords() {
         </DialogContent>
       </Dialog>
 
-      {/* Modal de Anotações */}
-      <Dialog open={!!notesPwd} onOpenChange={(open) => !open && setNotesPwd(null)}>
-        <DialogContent className="sm:max-w-[425px]">
-          <DialogHeader>
-            <DialogTitle>Anotações - {notesPwd?.title}</DialogTitle>
-          </DialogHeader>
-          <div className="py-4 text-sm whitespace-pre-wrap max-h-[60vh] overflow-y-auto">
-            {notesPwd?.notes}
-          </div>
-          <DialogFooter>
-            <Button onClick={() => setNotesPwd(null)}>Fechar</Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      {/* Confirmação de Exclusão */}
       <ConfirmDialog
         open={!!pwdToDelete}
         onOpenChange={(open) => !open && setPwdToDelete(null)}
@@ -444,6 +454,41 @@ export function Passwords() {
           }
         }}
       />
+
+      {selectedPassword && (
+        <DetailsModal
+          isOpen={detailsModalOpen}
+          onClose={() => setDetailsModalOpen(false)}
+          title={selectedPassword.title}
+          description={selectedPassword.category?.name}
+          details={[
+            { label: "Usuário/Email", value: selectedPassword.username || "Nenhum" },
+            { 
+              label: "Senha", 
+              value: (
+                <div className="flex items-center gap-2">
+                  <span>{showPasswords[selectedPassword.id] ? selectedPassword.password : '••••••••'}</span>
+                  <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => togglePasswordVisibility(selectedPassword.id)}>
+                    {showPasswords[selectedPassword.id] ? <EyeOff className="w-3 h-3" /> : <Eye className="w-3 h-3" />}
+                  </Button>
+                  <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => copyToClipboard(selectedPassword.password, selectedPassword.id)}>
+                    {copiedId === selectedPassword.id ? <Check className="w-3 h-3 text-green-500" /> : <Copy className="w-3 h-3" />}
+                  </Button>
+                </div>
+              )
+            },
+            { 
+              label: "URL/Sistema", 
+              value: selectedPassword.url ? (
+                <a href={selectedPassword.url} target="_blank" rel="noreferrer" className="text-primary hover:underline">
+                  {selectedPassword.url}
+                </a>
+              ) : "Nenhuma" 
+            },
+            { label: "Anotações", value: selectedPassword.notes || "Sem anotações" },
+          ]}
+        />
+      )}
     </div>
   );
 }

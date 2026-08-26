@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { ScanLine, MoreHorizontal, Plus, Search, Edit, Trash, Copy, Check, Eye, EyeOff } from 'lucide-react';
+import { ScanLine, MoreHorizontal, Plus, Search, Edit, Trash, Copy, Check, Eye, EyeOff, Filter } from 'lucide-react';
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -13,6 +13,7 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { toast } from "sonner";
 import { api } from "@/lib/api";
 import { usePermissions } from "@/hooks/usePermissions";
+import { DetailsModal } from "@/components/ui/details-modal";
 
 export function Collectors() {
   const [collectors, setCollectors] = useState<any[]>([]);
@@ -25,11 +26,14 @@ export function Collectors() {
   const [search, setSearch] = useState("");
   const [branchFilter, setBranchFilter] = useState("ALL");
   const [defectiveFilter, setDefectiveFilter] = useState("ALL");
+  const [showAdvancedFilters, setShowAdvancedFilters] = useState(false);
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [itemToDelete, setItemToDelete] = useState<string | null>(null);
   const [returnWithDefect, setReturnWithDefect] = useState(false);
+  const [detailsModalOpen, setDetailsModalOpen] = useState(false);
+  const [selectedCollector, setSelectedCollector] = useState<any>(null);
 
   const [formData, setFormData] = useState({
     id: "",
@@ -197,59 +201,68 @@ export function Collectors() {
       </div>
 
       {/* Barra de Filtros Avançados */}
-      <div className="flex flex-wrap items-center gap-3 bg-card p-4 rounded-xl border shadow-sm">
-        <div className="flex-1 min-w-[240px]">
-          <div className="relative">
-            <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
+      <div className="flex flex-col gap-3 bg-card shadow-sm p-3 rounded-lg border">
+        <div className="flex items-center gap-3">
+          <div className="relative flex-1">
+            <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
             <Input
               placeholder="Filtrar por coletor, email ou usuário remoto..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="pl-9 bg-background border-border"
+              className="pl-9 w-full h-9 text-xs"
             />
           </div>
-        </div>
-
-        <div className="w-[200px]">
-          <Select value={branchFilter} onValueChange={setBranchFilter}>
-            <SelectTrigger className="bg-background border-border">
-              <SelectValue placeholder="Filial" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="ALL">Todas as Filiais</SelectItem>
-              {branches.map(b => (
-                <SelectItem key={b.id} value={b.id}>{b.name}</SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-
-        <div className="w-[160px]">
-          <Select value={defectiveFilter} onValueChange={setDefectiveFilter}>
-            <SelectTrigger className="bg-background border-border">
-              <SelectValue placeholder="Avaria" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="ALL">Avaria: Todas</SelectItem>
-              <SelectItem value="YES">Com Avaria</SelectItem>
-              <SelectItem value="NO">Sem Avaria</SelectItem>
-            </SelectContent>
-          </Select>
-        </div>
-
-        {(search || branchFilter !== "ALL" || defectiveFilter !== "ALL") && (
           <Button 
-            variant="ghost" 
+            variant="outline" 
             size="sm" 
-            onClick={() => {
-              setSearch("");
-              setBranchFilter("ALL");
-              setDefectiveFilter("ALL");
-            }}
-            className="text-muted-foreground hover:text-foreground"
+            className="h-9 text-xs flex items-center gap-2 shrink-0"
+            onClick={() => setShowAdvancedFilters(!showAdvancedFilters)}
           >
-            Limpar filtros
+            <Filter className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">Filtros Avançados</span>
           </Button>
+        </div>
+
+        {showAdvancedFilters && (
+          <div className="flex flex-wrap items-center gap-3 animate-in slide-in-from-top-2 pt-1">
+            <Select value={branchFilter} onValueChange={setBranchFilter}>
+              <SelectTrigger className="flex-1 min-w-[150px] h-9 text-xs bg-background">
+                <SelectValue placeholder="Filial" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="ALL">Todas as Filiais</SelectItem>
+                {branches.map(b => (
+                  <SelectItem key={b.id} value={b.id}>{b.name}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+
+            <Select value={defectiveFilter} onValueChange={setDefectiveFilter}>
+              <SelectTrigger className="flex-1 min-w-[140px] h-9 text-xs bg-background">
+                <SelectValue placeholder="Avaria" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="ALL">Avaria: Todas</SelectItem>
+                <SelectItem value="YES">Com Avaria</SelectItem>
+                <SelectItem value="NO">Sem Avaria</SelectItem>
+              </SelectContent>
+            </Select>
+
+            {(search || branchFilter !== "ALL" || defectiveFilter !== "ALL") && (
+              <Button 
+                variant="ghost" 
+                size="sm" 
+                onClick={() => {
+                  setSearch("");
+                  setBranchFilter("ALL");
+                  setDefectiveFilter("ALL");
+                }}
+                className="text-muted-foreground hover:text-foreground h-9 text-xs"
+              >
+                Limpar filtros
+              </Button>
+            )}
+          </div>
         )}
       </div>
 
@@ -259,10 +272,10 @@ export function Collectors() {
             <TableHeader>
               <TableRow>
                 <TableHead>Coletor</TableHead>
-                <TableHead>Filial</TableHead>
+                <TableHead className="hidden sm:table-cell">Filial</TableHead>
                 <TableHead>Usuário Remoto</TableHead>
-                <TableHead>Email</TableHead>
-                <TableHead className="text-center">Avaria?</TableHead>
+                <TableHead className="hidden lg:table-cell">Email</TableHead>
+                <TableHead className="text-center hidden sm:table-cell">Avaria?</TableHead>
                 {(canEdit || canDelete) && <TableHead className="text-right">Ações</TableHead>}
               </TableRow>
             </TableHeader>
@@ -275,11 +288,15 @@ export function Collectors() {
                 </TableRow>
               ) : (
                 filtered.map((collector) => (
-                  <TableRow key={collector.id}>
+                  <TableRow 
+                    key={collector.id}
+                    className="cursor-pointer hover:bg-muted/50 transition-colors"
+                    onClick={() => { setSelectedCollector(collector); setDetailsModalOpen(true); }}
+                  >
                     <TableCell className="font-medium">{collector.name}</TableCell>
-                    <TableCell>{collector.branch?.name || "-"}</TableCell>
+                    <TableCell className="hidden sm:table-cell">{collector.branch?.name || "-"}</TableCell>
                     <TableCell>{collector.remoteUser || "-"}</TableCell>
-                    <TableCell>
+                    <TableCell className="hidden lg:table-cell">
                       {collector.email ? (
                         <div className="flex items-center gap-2">
                           <span>{collector.email}</span>
@@ -288,7 +305,7 @@ export function Collectors() {
                               variant="ghost"
                               size="icon"
                               className="h-6 w-6 text-muted-foreground hover:text-foreground"
-                              onClick={() => copyToClipboard(collector.emailPassword, collector.id)}
+                              onClick={(e) => { e.stopPropagation(); copyToClipboard(collector.emailPassword, collector.id); }}
                               title="Copiar Senha do Email"
                             >
                               {copiedId === collector.id ? <Check className="h-3 w-3 text-green-500" /> : <Copy className="h-3 w-3" />}
@@ -299,7 +316,7 @@ export function Collectors() {
                         "-"
                       )}
                     </TableCell>
-                    <TableCell className="text-center">
+                    <TableCell className="text-center hidden sm:table-cell">
                       {collector.isDefective ? (
                         <span className="text-destructive font-bold text-sm">SIM</span>
                       ) : (
@@ -307,7 +324,7 @@ export function Collectors() {
                       )}
                     </TableCell>
                     {(canEdit || canDelete) && (
-                      <TableCell className="text-right">
+                      <TableCell className="text-right" onClick={e => e.stopPropagation()}>
                         <DropdownMenu>
                           <DropdownMenuTrigger asChild>
                             <Button variant="ghost" size="icon">
@@ -480,6 +497,39 @@ export function Collectors() {
           </Label>
         </div>
       </ConfirmDialog>
+
+      {selectedCollector && (
+        <DetailsModal
+          isOpen={detailsModalOpen}
+          onClose={() => setDetailsModalOpen(false)}
+          title={selectedCollector.name}
+          description="Coletor"
+          details={[
+            { label: "Usuário Remoto", value: selectedCollector.remoteUser || "Nenhum" },
+            { label: "Filial", value: selectedCollector.branch?.name || "Nenhuma" },
+            { 
+              label: "Email", 
+              value: selectedCollector.email ? (
+                <div className="flex flex-col gap-1">
+                  <span>{selectedCollector.email}</span>
+                  {selectedCollector.emailPassword && (
+                    <div className="flex items-center gap-2">
+                      <span className="font-mono text-xs text-muted-foreground">Senha: {showPassword ? selectedCollector.emailPassword : '••••••••'}</span>
+                      <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => setShowPassword(!showPassword)}>
+                        {showPassword ? <EyeOff className="w-3 h-3" /> : <Eye className="w-3 h-3" />}
+                      </Button>
+                      <Button variant="ghost" size="icon" className="h-6 w-6 ml-1 flex-shrink-0" onClick={() => copyToClipboard(selectedCollector.emailPassword, selectedCollector.id)} title="Copiar Senha do Email">
+                        {copiedId === selectedCollector.id ? <Check className="w-3 h-3 text-green-500" /> : <Copy className="w-3 h-3 text-muted-foreground" />}
+                      </Button>
+                    </div>
+                  )}
+                </div>
+              ) : "Nenhum"
+            },
+            { label: "Avaria?", value: selectedCollector.isDefective ? <span className="text-destructive font-bold text-sm">SIM</span> : <span className="text-green-600 font-medium text-sm">NÃO</span> }
+          ]}
+        />
+      )}
     </div>
   );
 }

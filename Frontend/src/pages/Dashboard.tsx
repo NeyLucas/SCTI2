@@ -35,7 +35,7 @@ export function Dashboard() {
 
         {/* Painel Direito: Estatísticas (4 rows) */}
         {isLoading ? (
-          <div className="col-span-12 xl:col-span-2 grid grid-cols-2 lg:grid-cols-4 xl:grid-cols-1 xl:grid-rows-4 gap-5 xl:h-full xl:min-h-0">
+          <div className="col-span-12 xl:col-span-2 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-1 xl:grid-rows-4 gap-5 xl:h-full xl:min-h-0">
              {[1, 2, 3, 4].map(i => (
                <div key={i} className="animate-pulse bg-card border rounded-xl h-24 xl:h-auto w-full"></div>
              ))}

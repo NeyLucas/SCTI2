@@ -110,7 +110,7 @@ export function IdentitySettings({ canEdit = true }: { canEdit?: boolean }) {
             <Label htmlFor="companyName">Nome do Sistema / Empresa</Label>
             <Input id="companyName" value={companyName} onChange={e => setCompanyName(e.target.value)} disabled={!canEdit} />
           </div>
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="grid gap-2">
               <Label htmlFor="supportEmail">E-mail de Suporte TI</Label>
               <Input id="supportEmail" type="email" value={supportEmail} onChange={e => setSupportEmail(e.target.value)} disabled={!canEdit} />

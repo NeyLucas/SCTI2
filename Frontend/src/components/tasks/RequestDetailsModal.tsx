@@ -92,7 +92,7 @@ export default function RequestDetailsModal({ request, open, onOpenChange }: Req
             <h4 className="text-sm font-semibold mb-2 flex items-center gap-2">
               <Calendar className="w-4 h-4" /> Detalhes da Solicitação
             </h4>
-            <div className="grid grid-cols-2 gap-4 text-sm">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
               <div>
                 <span className="text-muted-foreground block">Criada em</span>
                 <span>{format(parseISO(request.requestedAt), "dd 'de' MMMM, HH:mm", { locale: ptBR })}</span>

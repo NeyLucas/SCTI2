@@ -15,7 +15,7 @@ export function StatsCards({ tasksCount, remindersCount, articlesCount, inventor
   const { checkPermission } = useAllPermissions();
 
   return (
-    <div className="col-span-12 xl:col-span-2 grid grid-cols-2 lg:grid-cols-4 xl:grid-cols-1 xl:grid-rows-4 gap-5 xl:h-full xl:min-h-0">
+    <div className="col-span-12 xl:col-span-2 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-1 xl:grid-rows-4 gap-5 xl:h-full xl:min-h-0">
       {checkPermission('inventory', 'view') && (
         <Card className="relative overflow-hidden flex flex-col justify-center cursor-pointer hover:border-blue-500 transition-colors" onClick={() => navigate('/inventario')}>
           <div className="absolute top-0 right-0 w-32 h-32 bg-blue-500/10 blur-3xl -mr-10 -mt-10"></div>

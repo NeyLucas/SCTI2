@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Laptop, MoreHorizontal, Plus, Search, Edit, Trash, FileText } from 'lucide-react';
+import { Laptop, MoreHorizontal, Plus, Search, Edit, Trash, FileText, Filter } from 'lucide-react';
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -14,6 +14,7 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { toast } from "sonner";
 import { api } from "@/lib/api";
 import { usePermissions } from "@/hooks/usePermissions";
+import { DetailsModal } from "@/components/ui/details-modal";
 
 export function Notebooks() {
   const [notebooks, setNotebooks] = useState<any[]>([]);
@@ -26,11 +27,14 @@ export function Notebooks() {
   const [search, setSearch] = useState("");
   const [branchFilter, setBranchFilter] = useState("ALL");
   const [defectiveFilter, setDefectiveFilter] = useState("ALL");
+  const [showAdvancedFilters, setShowAdvancedFilters] = useState(false);
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [itemToDelete, setItemToDelete] = useState<string | null>(null);
   const [returnWithDefect, setReturnWithDefect] = useState(false);
   const [viewNotes, setViewNotes] = useState<{ name: string; notes: string } | null>(null);
+  const [detailsModalOpen, setDetailsModalOpen] = useState(false);
+  const [selectedNotebook, setSelectedNotebook] = useState<any>(null);
 
   const [formData, setFormData] = useState({
     id: "",
@@ -190,59 +194,68 @@ export function Notebooks() {
       </div>
 
       {/* Barra de Filtros Avançados */}
-      <div className="flex flex-wrap items-center gap-3 bg-card p-4 rounded-xl border shadow-sm">
-        <div className="flex-1 min-w-[240px]">
-          <div className="relative">
-            <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
+      <div className="flex flex-col gap-3 bg-card shadow-sm p-3 rounded-lg border">
+        <div className="flex items-center gap-3">
+          <div className="relative flex-1">
+            <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
             <Input
               placeholder="Filtrar por usuário, modelo ou observação..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="pl-9 bg-background border-border"
+              className="pl-9 w-full h-9 text-xs"
             />
           </div>
-        </div>
-
-        <div className="w-[200px]">
-          <Select value={branchFilter} onValueChange={setBranchFilter}>
-            <SelectTrigger className="bg-background border-border">
-              <SelectValue placeholder="Filial" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="ALL">Todas as Filiais</SelectItem>
-              {branches.map(b => (
-                <SelectItem key={b.id} value={b.id}>{b.name}</SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-
-        <div className="w-[160px]">
-          <Select value={defectiveFilter} onValueChange={setDefectiveFilter}>
-            <SelectTrigger className="bg-background border-border">
-              <SelectValue placeholder="Avaria" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="ALL">Avaria: Todas</SelectItem>
-              <SelectItem value="YES">Com Avaria</SelectItem>
-              <SelectItem value="NO">Sem Avaria</SelectItem>
-            </SelectContent>
-          </Select>
-        </div>
-
-        {(search || branchFilter !== "ALL" || defectiveFilter !== "ALL") && (
           <Button 
-            variant="ghost" 
+            variant="outline" 
             size="sm" 
-            onClick={() => {
-              setSearch("");
-              setBranchFilter("ALL");
-              setDefectiveFilter("ALL");
-            }}
-            className="text-muted-foreground hover:text-foreground"
+            className="h-9 text-xs flex items-center gap-2 shrink-0"
+            onClick={() => setShowAdvancedFilters(!showAdvancedFilters)}
           >
-            Limpar filtros
+            <Filter className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">Filtros Avançados</span>
           </Button>
+        </div>
+
+        {showAdvancedFilters && (
+          <div className="flex flex-wrap items-center gap-3 animate-in slide-in-from-top-2 pt-1">
+            <Select value={branchFilter} onValueChange={setBranchFilter}>
+              <SelectTrigger className="flex-1 min-w-[150px] h-9 text-xs bg-background">
+                <SelectValue placeholder="Filial" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="ALL">Todas as Filiais</SelectItem>
+                {branches.map(b => (
+                  <SelectItem key={b.id} value={b.id}>{b.name}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+
+            <Select value={defectiveFilter} onValueChange={setDefectiveFilter}>
+              <SelectTrigger className="flex-1 min-w-[140px] h-9 text-xs bg-background">
+                <SelectValue placeholder="Avaria" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="ALL">Avaria: Todas</SelectItem>
+                <SelectItem value="YES">Com Avaria</SelectItem>
+                <SelectItem value="NO">Sem Avaria</SelectItem>
+              </SelectContent>
+            </Select>
+
+            {(search || branchFilter !== "ALL" || defectiveFilter !== "ALL") && (
+              <Button 
+                variant="ghost" 
+                size="sm" 
+                onClick={() => {
+                  setSearch("");
+                  setBranchFilter("ALL");
+                  setDefectiveFilter("ALL");
+                }}
+                className="text-muted-foreground hover:text-foreground h-9 text-xs"
+              >
+                Limpar filtros
+              </Button>
+            )}
+          </div>
         )}
       </div>
 
@@ -252,10 +265,10 @@ export function Notebooks() {
             <TableHeader>
               <TableRow>
                 <TableHead>Modelo</TableHead>
-                <TableHead>Filial</TableHead>
+                <TableHead className="hidden sm:table-cell">Filial</TableHead>
                 <TableHead>Usuário</TableHead>
-                <TableHead>Observações</TableHead>
-                <TableHead className="text-center">Avaria?</TableHead>
+                <TableHead className="hidden lg:table-cell">Observações</TableHead>
+                <TableHead className="text-center hidden md:table-cell">Avaria?</TableHead>
                 {(canEdit || canDelete) && <TableHead className="text-right">Ações</TableHead>}
               </TableRow>
             </TableHeader>
@@ -268,16 +281,20 @@ export function Notebooks() {
                 </TableRow>
               ) : (
                 filtered.map((nb) => (
-                  <TableRow key={nb.id}>
+                  <TableRow 
+                    key={nb.id}
+                    className="cursor-pointer hover:bg-muted/50 transition-colors"
+                    onClick={() => { setSelectedNotebook(nb); setDetailsModalOpen(true); }}
+                  >
                     <TableCell className="font-medium">{nb.name}</TableCell>
-                    <TableCell>{nb.branch?.name || "-"}</TableCell>
+                    <TableCell className="hidden sm:table-cell">{nb.branch?.name || "-"}</TableCell>
                     <TableCell>{nb.userName}</TableCell>
-                    <TableCell>
+                    <TableCell className="hidden lg:table-cell">
                       {nb.notes ? (
                         <div 
                           className="max-w-[220px] truncate text-muted-foreground cursor-pointer hover:text-foreground flex items-center gap-1.5" 
                           title="Clique para ler as observações completas"
-                          onClick={() => setViewNotes({ name: `${nb.name} - ${nb.userName}`, notes: nb.notes })}
+                          onClick={(e) => { e.stopPropagation(); setViewNotes({ name: `${nb.name} - ${nb.userName}`, notes: nb.notes }); }}
                         >
                           <FileText className="w-3.5 h-3.5 shrink-0 text-primary" />
                           <span className="truncate">{nb.notes}</span>
@@ -286,7 +303,7 @@ export function Notebooks() {
                         <span className="text-muted-foreground">-</span>
                       )}
                     </TableCell>
-                    <TableCell className="text-center">
+                    <TableCell className="text-center hidden md:table-cell">
                       {nb.isDefective ? (
                         <span className="text-destructive font-bold text-sm">SIM</span>
                       ) : (
@@ -294,7 +311,7 @@ export function Notebooks() {
                       )}
                     </TableCell>
                     {(canEdit || canDelete) && (
-                      <TableCell className="text-right">
+                      <TableCell className="text-right" onClick={e => e.stopPropagation()}>
                         <DropdownMenu>
                           <DropdownMenuTrigger asChild>
                             <Button variant="ghost" size="icon">
@@ -466,6 +483,21 @@ export function Notebooks() {
           </Label>
         </div>
       </ConfirmDialog>
+
+      {selectedNotebook && (
+        <DetailsModal
+          isOpen={detailsModalOpen}
+          onClose={() => setDetailsModalOpen(false)}
+          title={selectedNotebook.name}
+          description="Notebook"
+          details={[
+            { label: "Usuário", value: selectedNotebook.userName },
+            { label: "Filial", value: selectedNotebook.branch?.name || "Nenhuma" },
+            { label: "Observações", value: selectedNotebook.notes || "Nenhuma" },
+            { label: "Avaria?", value: selectedNotebook.isDefective ? <span className="text-destructive font-bold text-sm">SIM</span> : <span className="text-green-600 font-medium text-sm">NÃO</span> }
+          ]}
+        />
+      )}
     </div>
   );
 }

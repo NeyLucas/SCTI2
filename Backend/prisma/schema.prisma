@@ -26,6 +26,7 @@ model User {
 
   requestedTasks TaskRequest[] @relation("RequestedTasks")
   assignedTasks  Task[]        @relation("AssignedTasks")
+  inventoryTransactions InventoryTransaction[]
   reminders      Reminder[]
   notices        Notice[]
   sentMessages   Message[]     @relation("SentMessages")
@@ -317,6 +318,30 @@ model InventoryItem {
   updatedAt       DateTime @updatedAt
 
   category        InventoryCategory @relation(fields: [categoryId], references: [id])
+  transactions    InventoryTransaction[]
+}
+
+enum TransactionType {
+  IN
+  OUT
+}
+
+model InventoryTransaction {
+  id          String   @id @default(uuid())
+  type        TransactionType
+  quantity    Int
+  reason      String?
+  batchId     String?  // ID to group batch transactions
+  isDefective Boolean  @default(false)
+  isTransfer  Boolean  @default(false)
+  
+  itemId      String
+  item        InventoryItem @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  
+  userId      String
+  user        User @relation(fields: [userId], references: [id])
+  
+  createdAt   DateTime @default(now())
 }
 
 // --- DISPOSITIVOS ALOCÁVEIS ---

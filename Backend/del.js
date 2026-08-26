@@ -1,1 +1,0 @@
-const { PrismaClient } = require('@prisma/client'); const prisma = new PrismaClient(); async function run() { await prisma.notice.deleteMany({}); console.log('Notices deletadas'); } run().catch(console.error);

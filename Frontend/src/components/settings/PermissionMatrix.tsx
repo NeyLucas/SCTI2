@@ -269,7 +269,7 @@ export function PermissionMatrix() {
               )}
             </div>
           </CardHeader>
-          <CardContent className="p-4 grid grid-cols-2 gap-y-4 gap-x-2">
+          <CardContent className="p-4 grid grid-cols-1 sm:grid-cols-2 gap-y-4 gap-x-2">
             {ACTIONS.map((action) => {
               if (!mod.actions.includes(action.id)) {
                 return <div key={action.id} className="hidden" />;

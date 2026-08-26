@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Plus, Search, MoreHorizontal, Edit, Trash, Network as NetworkIcon, Copy, Check } from "lucide-react";
+import { Plus, Search, MoreHorizontal, Edit, Trash, Network as NetworkIcon, Copy, Check, Filter } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -13,15 +13,21 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { DetailsModal } from "@/components/ui/details-modal";
 
 export function IPs() {
   const queryClient = useQueryClient();
   const [searchTerm, setSearchTerm] = useState('');
+  const [branchFilter, setBranchFilter] = useState("ALL");
+  const [typeFilter, setTypeFilter] = useState("ALL");
+  const [showAdvancedFilters, setShowAdvancedFilters] = useState(false);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingIp, setEditingIp] = useState<any>(null);
   const [customTypeMode, setCustomTypeMode] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [ipToDelete, setIpToDelete] = useState<string | null>(null);
+  const [detailsModalOpen, setDetailsModalOpen] = useState(false);
+  const [selectedIp, setSelectedIp] = useState<any>(null);
 
   const [formData, setFormData] = useState({
     ip: '',
@@ -125,12 +131,16 @@ export function IPs() {
     }, 2000);
   };
 
-  const filteredIps = ips.filter((i: any) => 
-    i.ip.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    i.device.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    i.branch.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    i.type.name.toLowerCase().includes(searchTerm.toLowerCase())
-  );
+  const filteredIps = ips.filter((i: any) => {
+    const matchesSearch = 
+      i.ip.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      i.device.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      i.branch.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      i.type.name.toLowerCase().includes(searchTerm.toLowerCase());
+    const matchesBranch = branchFilter === "ALL" || i.branchId === branchFilter;
+    const matchesType = typeFilter === "ALL" || i.typeId === typeFilter;
+    return matchesSearch && matchesBranch && matchesType;
+  });
 
   return (
     <div className="space-y-8 animate-in fade-in duration-500 max-w-6xl mx-auto">
@@ -145,30 +155,83 @@ export function IPs() {
         </Button>
       </div>
 
-      <Card>
-        <CardHeader className="pb-4">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <CardTitle>Listagem de IPs</CardTitle>
-            <div className="relative w-full sm:w-64">
-              <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-              <Input 
-                placeholder="Buscar IP, dispositivo, filial..." 
-                className="pl-9 w-full"
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-              />
-            </div>
+      {/* Barra de Filtros Avançados */}
+      <div className="flex flex-col gap-3 bg-card shadow-sm p-3 rounded-lg border">
+        <div className="flex items-center gap-3">
+          <div className="relative flex-1">
+            <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+            <Input
+              placeholder="Buscar IP, dispositivo, filial..."
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              className="pl-9 w-full h-9 text-xs"
+            />
           </div>
-        </CardHeader>
-        <CardContent>
+          <Button 
+            variant="outline" 
+            size="sm" 
+            className="h-9 text-xs flex items-center gap-2 shrink-0"
+            onClick={() => setShowAdvancedFilters(!showAdvancedFilters)}
+          >
+            <Filter className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">Filtros Avançados</span>
+          </Button>
+        </div>
+
+        {showAdvancedFilters && (
+          <div className="flex flex-wrap items-center gap-3 animate-in slide-in-from-top-2 pt-1">
+            <Select value={typeFilter} onValueChange={setTypeFilter}>
+              <SelectTrigger className="flex-1 min-w-[150px] h-9 text-xs bg-background">
+                <SelectValue placeholder="Tipo" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="ALL">Todos os Tipos</SelectItem>
+                {ipTypes.map((t: any) => (
+                  <SelectItem key={t.id} value={t.id}>{t.name}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+
+            <Select value={branchFilter} onValueChange={setBranchFilter}>
+              <SelectTrigger className="flex-1 min-w-[150px] h-9 text-xs bg-background">
+                <SelectValue placeholder="Filial" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="ALL">Todas as Filiais</SelectItem>
+                {branches.map((b: any) => (
+                  <SelectItem key={b.id} value={b.id}>{b.name}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+
+            {(searchTerm || branchFilter !== "ALL" || typeFilter !== "ALL") && (
+              <Button 
+                variant="ghost" 
+                size="sm" 
+                onClick={() => {
+                  setSearchTerm("");
+                  setBranchFilter("ALL");
+                  setTypeFilter("ALL");
+                }}
+                className="text-muted-foreground hover:text-foreground h-9 text-xs"
+              >
+                Limpar filtros
+              </Button>
+            )}
+          </div>
+        )}
+      </div>
+
+      <Card>
+        <CardContent className="p-0">
           <Table>
             <TableHeader>
               <TableRow>
                 <TableHead>Endereço IP</TableHead>
                 <TableHead>Dispositivo</TableHead>
-                <TableHead>MAC Address</TableHead>
-                <TableHead>Tipo</TableHead>
-                <TableHead>Matriz / Filial</TableHead>
+                <TableHead className="hidden md:table-cell">MAC Address</TableHead>
+                <TableHead className="hidden sm:table-cell">Tipo</TableHead>
+                <TableHead className="hidden lg:table-cell">Matriz / Filial</TableHead>
                 <TableHead className="text-right">Ações</TableHead>
               </TableRow>
             </TableHeader>
@@ -187,7 +250,11 @@ export function IPs() {
                 </TableRow>
               ) : (
                 filteredIps.map((ipEntry: any) => (
-                  <TableRow key={ipEntry.id}>
+                  <TableRow 
+                    key={ipEntry.id}
+                    className="cursor-pointer hover:bg-muted/50 transition-colors"
+                    onClick={() => { setSelectedIp(ipEntry); setDetailsModalOpen(true); }}
+                  >
                     <TableCell className="font-medium">
                       <div className="flex items-center gap-2">
                         <NetworkIcon className="w-4 h-4 text-primary" />
@@ -202,11 +269,11 @@ export function IPs() {
                       </div>
                     </TableCell>
                     <TableCell>{ipEntry.device}</TableCell>
-                    <TableCell className="font-mono text-sm text-muted-foreground">
+                    <TableCell className="font-mono text-sm text-muted-foreground hidden md:table-cell">
                       {ipEntry.macAddress ? (
                         <div className="flex items-center gap-2">
                           {ipEntry.macAddress}
-                          <Button variant="ghost" size="icon" className="h-6 w-6 ml-1 flex-shrink-0" onClick={() => copyToClipboard(ipEntry.macAddress, `mac-${ipEntry.id}`)} title="Copiar MAC">
+                          <Button variant="ghost" size="icon" className="h-6 w-6 ml-1 flex-shrink-0" onClick={(e) => { e.stopPropagation(); copyToClipboard(ipEntry.macAddress, `mac-${ipEntry.id}`); }} title="Copiar MAC">
                             {copiedId === `mac-${ipEntry.id}` ? (
                               <Check className="w-3 h-3 text-green-500" />
                             ) : (
@@ -218,9 +285,9 @@ export function IPs() {
                         '-'
                       )}
                     </TableCell>
-                    <TableCell><Badge variant="outline">{ipEntry.type?.name}</Badge></TableCell>
-                    <TableCell>{ipEntry.branch?.name}</TableCell>
-                    <TableCell className="text-right">
+                    <TableCell className="hidden sm:table-cell"><Badge variant="outline">{ipEntry.type?.name}</Badge></TableCell>
+                    <TableCell className="hidden lg:table-cell">{ipEntry.branch?.name}</TableCell>
+                    <TableCell className="text-right" onClick={e => e.stopPropagation()}>
                       <DropdownMenu>
                         <DropdownMenuTrigger asChild>
                           <Button variant="ghost" size="icon">
@@ -355,6 +422,30 @@ export function IPs() {
           }
         }}
       />
+
+      {selectedIp && (
+        <DetailsModal
+          isOpen={detailsModalOpen}
+          onClose={() => setDetailsModalOpen(false)}
+          title={`IP: ${selectedIp.ip}`}
+          description={selectedIp.device}
+          details={[
+            { label: "Matriz/Filial", value: selectedIp.branch?.name || "Nenhuma" },
+            { label: "Tipo", value: selectedIp.type?.name || "Nenhum" },
+            { 
+              label: "MAC Address", 
+              value: selectedIp.macAddress ? (
+                <div className="flex items-center gap-2">
+                  <span className="font-mono text-sm">{selectedIp.macAddress}</span>
+                  <Button variant="ghost" size="icon" className="h-6 w-6 ml-1 flex-shrink-0" onClick={() => copyToClipboard(selectedIp.macAddress, `mac-${selectedIp.id}`)} title="Copiar MAC">
+                    {copiedId === `mac-${selectedIp.id}` ? <Check className="w-3 h-3 text-green-500" /> : <Copy className="w-3 h-3 text-muted-foreground" />}
+                  </Button>
+                </div>
+              ) : "Nenhum" 
+            },
+          ]}
+        />
+      )}
     </div>
   );
 }

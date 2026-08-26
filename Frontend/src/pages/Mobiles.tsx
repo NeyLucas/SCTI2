@@ -13,6 +13,7 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { toast } from "sonner";
 import { api } from "@/lib/api";
 import { usePermissions } from "@/hooks/usePermissions";
+import { DetailsModal } from "@/components/ui/details-modal";
 
 export function Mobiles() {
   const [mobiles, setMobiles] = useState<any[]>([]);
@@ -29,11 +30,15 @@ export function Mobiles() {
   const [typeFilter, setTypeFilter] = useState("ALL");
   const [branchFilter, setBranchFilter] = useState("ALL");
   const [defectiveFilter, setDefectiveFilter] = useState("ALL");
+  const [showAdvancedFilters, setShowAdvancedFilters] = useState(false);
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [itemToDelete, setItemToDelete] = useState<string | null>(null);
   const [returnWithDefect, setReturnWithDefect] = useState(false);
+  
+  const [detailsModalOpen, setDetailsModalOpen] = useState(false);
+  const [selectedMobile, setSelectedMobile] = useState<any>(null);
 
     const [newBranchName, setNewBranchName] = useState("");
 
@@ -227,73 +232,80 @@ export function Mobiles() {
       </div>
 
       {/* Barra de Filtros Avançados */}
-      <div className="flex flex-wrap items-center gap-3 bg-card p-4 rounded-xl border shadow-sm">
-        <div className="flex-1 min-w-[240px]">
-          <div className="relative">
-            <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
+      <div className="flex flex-col gap-3 bg-card shadow-sm p-3 rounded-lg border">
+        <div className="flex items-center gap-3">
+          <div className="relative flex-1">
+            <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
             <Input
               placeholder="Filtrar por usuário, RCA, aparelho, número, email..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="pl-9 bg-background border-border"
+              className="pl-9 w-full h-9 text-xs"
             />
           </div>
-        </div>
-
-        <div className="w-[140px]">
-          <Select value={typeFilter} onValueChange={setTypeFilter}>
-            <SelectTrigger className="bg-background border-border">
-              <SelectValue placeholder="Tipo" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="ALL">Todos os Tipos</SelectItem>
-              <SelectItem value="CELULAR">Celular</SelectItem>
-              <SelectItem value="TABLET">Tablet</SelectItem>
-            </SelectContent>
-          </Select>
-        </div>
-
-        <div className="w-[180px]">
-          <Select value={branchFilter} onValueChange={setBranchFilter}>
-            <SelectTrigger className="bg-background border-border">
-              <SelectValue placeholder="Filial" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="ALL">Todas as Filiais</SelectItem>
-              {branches.map(b => (
-                <SelectItem key={b.id} value={b.id}>{b.name}</SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-
-        <div className="w-[160px]">
-          <Select value={defectiveFilter} onValueChange={setDefectiveFilter}>
-            <SelectTrigger className="bg-background border-border">
-              <SelectValue placeholder="Avaria" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="ALL">Avaria: Todas</SelectItem>
-              <SelectItem value="YES">Com Avaria</SelectItem>
-              <SelectItem value="NO">Sem Avaria</SelectItem>
-            </SelectContent>
-          </Select>
-        </div>
-
-        {(search || typeFilter !== "ALL" || branchFilter !== "ALL" || defectiveFilter !== "ALL") && (
           <Button 
-            variant="ghost" 
+            variant="outline" 
             size="sm" 
-            onClick={() => {
-              setSearch("");
-              setTypeFilter("ALL");
-              setBranchFilter("ALL");
-              setDefectiveFilter("ALL");
-            }}
-            className="text-muted-foreground hover:text-foreground"
+            className="h-9 text-xs flex items-center gap-2 shrink-0"
+            onClick={() => setShowAdvancedFilters(!showAdvancedFilters)}
           >
-            Limpar filtros
+            <Filter className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">Filtros Avançados</span>
           </Button>
+        </div>
+
+        {showAdvancedFilters && (
+          <div className="flex flex-wrap items-center gap-3 animate-in slide-in-from-top-2 pt-1">
+            <Select value={typeFilter} onValueChange={setTypeFilter}>
+              <SelectTrigger className="flex-1 min-w-[130px] h-9 text-xs bg-background">
+                <SelectValue placeholder="Tipo" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="ALL">Todos os Tipos</SelectItem>
+                <SelectItem value="CELULAR">Celular</SelectItem>
+                <SelectItem value="TABLET">Tablet</SelectItem>
+              </SelectContent>
+            </Select>
+
+            <Select value={branchFilter} onValueChange={setBranchFilter}>
+              <SelectTrigger className="flex-1 min-w-[150px] h-9 text-xs bg-background">
+                <SelectValue placeholder="Filial" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="ALL">Todas as Filiais</SelectItem>
+                {branches.map(b => (
+                  <SelectItem key={b.id} value={b.id}>{b.name}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+
+            <Select value={defectiveFilter} onValueChange={setDefectiveFilter}>
+              <SelectTrigger className="flex-1 min-w-[140px] h-9 text-xs bg-background">
+                <SelectValue placeholder="Avaria" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="ALL">Avaria: Todas</SelectItem>
+                <SelectItem value="YES">Com Avaria</SelectItem>
+                <SelectItem value="NO">Sem Avaria</SelectItem>
+              </SelectContent>
+            </Select>
+
+            {(search || typeFilter !== "ALL" || branchFilter !== "ALL" || defectiveFilter !== "ALL") && (
+              <Button 
+                variant="ghost" 
+                size="sm" 
+                onClick={() => {
+                  setSearch("");
+                  setTypeFilter("ALL");
+                  setBranchFilter("ALL");
+                  setDefectiveFilter("ALL");
+                }}
+                className="text-muted-foreground hover:text-foreground h-9 text-xs"
+              >
+                Limpar filtros
+              </Button>
+            )}
+          </div>
         )}
       </div>
 
@@ -303,12 +315,12 @@ export function Mobiles() {
             <TableHeader>
               <TableRow>
                 <TableHead>Aparelho</TableHead>
-                <TableHead>Tipo</TableHead>
-                <TableHead>Filial</TableHead>
+                <TableHead className="hidden md:table-cell">Tipo</TableHead>
+                <TableHead className="hidden sm:table-cell">Filial</TableHead>
                 <TableHead>Usuário / RCA</TableHead>
-                <TableHead>Número</TableHead>
-                <TableHead>Email</TableHead>
-                <TableHead className="text-center">Avaria?</TableHead>
+                <TableHead className="hidden sm:table-cell">Número</TableHead>
+                <TableHead className="hidden md:table-cell">Email</TableHead>
+                <TableHead className="text-center hidden md:table-cell">Avaria?</TableHead>
                 {(canEdit || canDelete) && <TableHead className="text-right">Ações</TableHead>}
               </TableRow>
             </TableHeader>
@@ -321,17 +333,21 @@ export function Mobiles() {
                 </TableRow>
               ) : (
                 filtered.map((mobile) => (
-                  <TableRow key={mobile.id}>
+                  <TableRow 
+                    key={mobile.id}
+                    className="cursor-pointer hover:bg-muted/50 transition-colors"
+                    onClick={() => { setSelectedMobile(mobile); setDetailsModalOpen(true); }}
+                  >
                     <TableCell className="font-medium">{mobile.name}</TableCell>
-                    <TableCell>
+                    <TableCell className="hidden md:table-cell">
                       <span className="px-2.5 py-0.5 rounded-full text-xs font-medium border bg-transparent">
                         {mobile.type}
                       </span>
                     </TableCell>
-                    <TableCell>{mobile.branch?.name || "-"}</TableCell>
+                    <TableCell className="hidden sm:table-cell">{mobile.branch?.name || "-"}</TableCell>
                     <TableCell>{mobile.userName} {mobile.rca ? `(${mobile.rca})` : ""}</TableCell>
-                    <TableCell>{mobile.number || "-"}</TableCell>
-                    <TableCell>
+                    <TableCell className="hidden sm:table-cell">{mobile.number || "-"}</TableCell>
+                    <TableCell className="hidden md:table-cell">
                       {mobile.email ? (
                         <div className="flex items-center gap-2">
                           <span>{mobile.email}</span>
@@ -340,7 +356,7 @@ export function Mobiles() {
                               variant="ghost"
                               size="icon"
                               className="h-6 w-6 text-muted-foreground hover:text-foreground"
-                              onClick={() => copyToClipboard(mobile.emailPassword, mobile.id)}
+                              onClick={(e) => { e.stopPropagation(); copyToClipboard(mobile.emailPassword, mobile.id); }}
                               title="Copiar Senha do Email"
                             >
                               {copiedId === mobile.id ? <Check className="h-3 w-3 text-green-500" /> : <Copy className="h-3 w-3" />}
@@ -351,7 +367,7 @@ export function Mobiles() {
                         "-"
                       )}
                     </TableCell>
-                    <TableCell className="text-center">
+                    <TableCell className="text-center hidden md:table-cell">
                       {mobile.isDefective ? (
                         <span className="text-destructive font-bold text-sm">SIM</span>
                       ) : (
@@ -359,7 +375,7 @@ export function Mobiles() {
                       )}
                     </TableCell>
                     {(canEdit || canDelete) && (
-                      <TableCell className="text-right">
+                      <TableCell className="text-right" onClick={e => e.stopPropagation()}>
                         <DropdownMenu>
                           <DropdownMenuTrigger asChild>
                             <Button variant="ghost" size="icon">
@@ -403,7 +419,7 @@ export function Mobiles() {
           </DialogHeader>
           <div className="grid gap-4 py-4">
             
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="grid gap-2">
                 <Label>Tipo</Label>
                 <Select 
@@ -570,6 +586,40 @@ export function Mobiles() {
           </Label>
         </div>
       </ConfirmDialog>
+
+      {selectedMobile && (
+        <DetailsModal
+          isOpen={detailsModalOpen}
+          onClose={() => setDetailsModalOpen(false)}
+          title={selectedMobile.name}
+          description={selectedMobile.type}
+          details={[
+            { label: "Usuário", value: `${selectedMobile.userName} ${selectedMobile.rca ? `(${selectedMobile.rca})` : ""}` },
+            { label: "Filial", value: selectedMobile.branch?.name || "Nenhuma" },
+            { label: "Número", value: selectedMobile.number || "Nenhum" },
+            { 
+              label: "Email", 
+              value: selectedMobile.email ? (
+                <div className="flex flex-col gap-1">
+                  <span>{selectedMobile.email}</span>
+                  {selectedMobile.emailPassword && (
+                    <div className="flex items-center gap-2">
+                      <span className="font-mono text-xs text-muted-foreground">Senha: {showPassword ? selectedMobile.emailPassword : '••••••••'}</span>
+                      <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => setShowPassword(!showPassword)}>
+                        {showPassword ? <EyeOff className="w-3 h-3" /> : <Eye className="w-3 h-3" />}
+                      </Button>
+                      <Button variant="ghost" size="icon" className="h-6 w-6 ml-1 flex-shrink-0" onClick={() => copyToClipboard(selectedMobile.emailPassword, selectedMobile.id)} title="Copiar Senha do Email">
+                        {copiedId === selectedMobile.id ? <Check className="w-3 h-3 text-green-500" /> : <Copy className="w-3 h-3 text-muted-foreground" />}
+                      </Button>
+                    </div>
+                  )}
+                </div>
+              ) : "Nenhum"
+            },
+            { label: "Avaria?", value: selectedMobile.isDefective ? <span className="text-destructive font-bold text-sm">SIM</span> : <span className="text-green-600 font-medium text-sm">NÃO</span> }
+          ]}
+        />
+      )}
     </div>
   );
 }

@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Package, ArrowUpDown, ChevronDown, ChevronUp, MoreHorizontal, Plus, Search, Edit, Trash, Tags } from 'lucide-react';
+import { Package, ArrowUpDown, ChevronDown, ChevronUp, MoreHorizontal, Plus, Search, Edit, Trash, Tags, Filter } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
+
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { toast } from "sonner";
@@ -14,6 +15,9 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { cn } from "@/lib/utils";
 import { api } from "@/lib/api";
 import { usePermissions } from "@/hooks/usePermissions";
+import { QuickAddModal } from "@/components/inventory/QuickAddModal";
+import { BatchAddModal } from "@/components/inventory/BatchAddModal";
+import { DetailsModal } from "@/components/ui/details-modal";
 
 export function Inventory() {
   const [items, setItems] = useState<any[]>([]);
@@ -23,12 +27,17 @@ export function Inventory() {
   const [availableFilter, setAvailableFilter] = useState("ALL");
   const [inUseFilter, setInUseFilter] = useState("ALL");
   const [defectiveFilter, setDefectiveFilter] = useState("ALL");
+  const [showAdvancedFilters, setShowAdvancedFilters] = useState(false);
   const [sortConfig, setSortConfig] = useState<{ key: string, direction: 'asc' | 'desc' } | null>(null);
   const { canCreate, canEdit, canDelete } = usePermissions("inventory");
   const { canView: canViewCat, canCreate: canCreateCat, canEdit: canEditCat, canDelete: canDeleteCat } = usePermissions("inventory_integration");
   
   const [isItemModalOpen, setIsItemModalOpen] = useState(false);
   const [isCategoryModalOpen, setIsCategoryModalOpen] = useState(false);
+  const [isQuickAddOpen, setIsQuickAddOpen] = useState(false);
+  const [isBatchAddOpen, setIsBatchAddOpen] = useState(false);
+  const [detailsModalOpen, setDetailsModalOpen] = useState(false);
+  const [selectedItemDetails, setSelectedItemDetails] = useState<any>(null);
   
   const [formData, setFormData] = useState({
     id: "",
@@ -213,12 +222,18 @@ return (
             Gerenciamento do patrimônio e equipamentos da TI.
           </p>
         </div>
-        <div className="flex gap-2">
-          {canViewCat && (
-            <Button variant="outline" onClick={() => setIsCategoryModalOpen(true)}>
-              <Tags className="w-4 h-4 mr-2" />
-              Categorias
-            </Button>
+        <div className="flex flex-wrap gap-2">
+          {canEdit && (
+            <>
+              <Button variant="secondary" onClick={() => setIsBatchAddOpen(true)}>
+                <Package className="w-4 h-4 mr-2" />
+                Lote
+              </Button>
+              <Button variant="default" className="bg-emerald-600 hover:bg-emerald-700 text-white" onClick={() => setIsQuickAddOpen(true)}>
+                <ArrowUpDown className="w-4 h-4 mr-2" />
+                Rápido
+              </Button>
+            </>
           )}
           {canCreate && (
             <Button onClick={() => openItemModal()}>
@@ -230,54 +245,73 @@ return (
       </div>
 
       {/* Filtros */}
-      <div className="flex flex-wrap items-center gap-3 bg-card shadow-sm p-3 rounded-lg border">
-        <Input
-          placeholder="Buscar por nome ou categoria..."
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          className="flex-[2] min-w-[250px] h-9 text-xs"
-        />
-        <Select value={categoryFilter} onValueChange={setCategoryFilter}>
-          <SelectTrigger className="flex-1 min-w-[150px] h-9 text-xs">
-            <SelectValue placeholder="Categoria" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="ALL">Todas as Categorias</SelectItem>
-            {categories.map(c => (
-              <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        <Select value={availableFilter} onValueChange={setAvailableFilter}>
-          <SelectTrigger className="flex-1 min-w-[120px] h-9 text-xs">
-            <SelectValue placeholder="Disponível" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="ALL">Disponível: Todos</SelectItem>
-            <SelectItem value="HAS">Com Estoque</SelectItem>
-            <SelectItem value="NONE">Sem Estoque</SelectItem>
-          </SelectContent>
-        </Select>
-        <Select value={inUseFilter} onValueChange={setInUseFilter}>
-          <SelectTrigger className="flex-1 min-w-[120px] h-9 text-xs">
-            <SelectValue placeholder="Em Uso" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="ALL">Em Uso: Todos</SelectItem>
-            <SelectItem value="HAS">Sendo Usados</SelectItem>
-            <SelectItem value="NONE">Nenhum em Uso</SelectItem>
-          </SelectContent>
-        </Select>
-        <Select value={defectiveFilter} onValueChange={setDefectiveFilter}>
-          <SelectTrigger className="flex-1 min-w-[140px] h-9 text-xs">
-            <SelectValue placeholder="Disp. c/ Avaria" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="ALL">Disp. c/ Avaria: Todos</SelectItem>
-            <SelectItem value="HAS">Com Avaria em Estoque</SelectItem>
-            <SelectItem value="NONE">Sem Avaria em Estoque</SelectItem>
-          </SelectContent>
-        </Select>
+      <div className="flex flex-col gap-3 bg-card shadow-sm p-3 rounded-lg border">
+        <div className="flex items-center gap-3">
+          <div className="relative flex-1">
+            <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+            <Input
+              placeholder="Buscar por nome ou categoria..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="pl-9 w-full h-9 text-xs"
+            />
+          </div>
+          <Button 
+            variant="outline" 
+            size="sm" 
+            className="h-9 text-xs flex items-center gap-2 shrink-0"
+            onClick={() => setShowAdvancedFilters(!showAdvancedFilters)}
+          >
+            <Filter className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">Filtros Avançados</span>
+          </Button>
+        </div>
+
+        {showAdvancedFilters && (
+          <div className="flex flex-wrap items-center gap-3 animate-in slide-in-from-top-2 pt-1">
+            <Select value={categoryFilter} onValueChange={setCategoryFilter}>
+              <SelectTrigger className="flex-1 min-w-[150px] h-9 text-xs">
+                <SelectValue placeholder="Categoria" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="ALL">Todas as Categorias</SelectItem>
+                {categories.map(c => (
+                  <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <Select value={availableFilter} onValueChange={setAvailableFilter}>
+              <SelectTrigger className="flex-1 min-w-[120px] h-9 text-xs">
+                <SelectValue placeholder="Disponível" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="ALL">Disponível: Todos</SelectItem>
+                <SelectItem value="HAS">Com Estoque</SelectItem>
+                <SelectItem value="NONE">Sem Estoque</SelectItem>
+              </SelectContent>
+            </Select>
+            <Select value={inUseFilter} onValueChange={setInUseFilter}>
+              <SelectTrigger className="flex-1 min-w-[120px] h-9 text-xs">
+                <SelectValue placeholder="Em Uso" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="ALL">Em Uso: Todos</SelectItem>
+                <SelectItem value="HAS">Sendo Usados</SelectItem>
+                <SelectItem value="NONE">Nenhum em Uso</SelectItem>
+              </SelectContent>
+            </Select>
+            <Select value={defectiveFilter} onValueChange={setDefectiveFilter}>
+              <SelectTrigger className="flex-1 min-w-[140px] h-9 text-xs">
+                <SelectValue placeholder="Disp. c/ Avaria" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="ALL">Disp. c/ Avaria: Todos</SelectItem>
+                <SelectItem value="HAS">Com Avaria em Estoque</SelectItem>
+                <SelectItem value="NONE">Sem Avaria em Estoque</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+        )}
       </div>
 
       <Card>
@@ -286,20 +320,20 @@ return (
             <TableHeader>
               <TableRow>
                 <TableHead>Item</TableHead>
-                <TableHead>Categoria</TableHead>
+                <TableHead className="hidden sm:table-cell">Categoria</TableHead>
                 <TableHead className="text-center cursor-pointer hover:bg-muted/50 transition-colors select-none" onClick={() => handleSort('qtyTotal')}>
                   Total <SortIcon columnKey="qtyTotal" />
                 </TableHead>
                 <TableHead className="text-center cursor-pointer hover:bg-muted/50 transition-colors select-none" onClick={() => handleSort('qtyAvailable')}>
                   Disponível <SortIcon columnKey="qtyAvailable" />
                 </TableHead>
-                <TableHead className="text-center cursor-pointer hover:bg-muted/50 transition-colors select-none" onClick={() => handleSort('qtyDefective')}>
+                <TableHead className="text-center cursor-pointer hover:bg-muted/50 transition-colors select-none hidden md:table-cell" onClick={() => handleSort('qtyDefective')}>
                   Disp. c/ Avaria <SortIcon columnKey="qtyDefective" />
                 </TableHead>
-                <TableHead className="text-center cursor-pointer hover:bg-muted/50 transition-colors select-none" onClick={() => handleSort('qtyInUse')}>
+                <TableHead className="text-center cursor-pointer hover:bg-muted/50 transition-colors select-none hidden sm:table-cell" onClick={() => handleSort('qtyInUse')}>
                   Em Uso <SortIcon columnKey="qtyInUse" />
                 </TableHead>
-                <TableHead className="w-1/4">Descrição</TableHead>
+                <TableHead className="w-1/4 hidden lg:table-cell">Descrição</TableHead>
                 {(canEdit || canDelete) && <TableHead className="text-right">Ações</TableHead>}
               </TableRow>
             </TableHeader>
@@ -312,32 +346,29 @@ return (
                 </TableRow>
               ) : (
                 sortedItems.map((item) => (
-                  <TableRow key={item.id}>
+                  <TableRow 
+                    key={item.id} 
+                    onClick={() => {
+                      setSelectedItemDetails(item);
+                      setDetailsModalOpen(true);
+                    }}
+                    className="cursor-pointer hover:bg-muted/50 transition-colors"
+                  >
                     <TableCell className="font-medium">{item.name}</TableCell>
-                    <TableCell>
+                    <TableCell className="hidden sm:table-cell">
                       <span className="px-2.5 py-0.5 rounded-full text-xs font-medium border bg-transparent">
                         {item.category?.name || "Sem Categoria"}
                       </span>
                     </TableCell>
                     <TableCell className="text-center font-bold">{item.qtyTotal}</TableCell>
                     <TableCell className="text-center text-green-600 font-semibold">{item.qtyAvailable}</TableCell>
-                    <TableCell className="text-center text-amber-600 font-semibold">{item.qtyDefective}</TableCell>
-                    <TableCell className="text-center text-blue-600 font-semibold">{item.qtyInUse}</TableCell>
-                    <TableCell>
-                      <div 
-                        className="max-w-[200px] truncate text-muted-foreground cursor-pointer hover:text-foreground hover:underline" 
-                        title="Clique para ler a descrição completa" 
-                        onClick={() => {
-                          if (item.description) {
-                            setSelectedDescription({ name: item.name, description: item.description });
-                          }
-                        }}
-                      >
-                        {item.description || "-"}
-                      </div>
+                    <TableCell className="text-center text-amber-600 font-semibold hidden md:table-cell">{item.qtyDefective}</TableCell>
+                    <TableCell className="text-center text-blue-600 font-semibold hidden sm:table-cell">{item.qtyInUse}</TableCell>
+                    <TableCell className="hidden lg:table-cell">
+                      <div className="max-w-[200px] truncate text-muted-foreground">{item.description || "-"}</div>
                     </TableCell>
                     {(canEdit || canDelete) && (
-                      <TableCell className="text-right">
+                      <TableCell className="text-right" onClick={(e) => e.stopPropagation()}>
                         <DropdownMenu>
                           <DropdownMenuTrigger asChild>
                             <Button variant="ghost" size="icon">
@@ -346,12 +377,12 @@ return (
                           </DropdownMenuTrigger>
                           <DropdownMenuContent align="end">
                             {canEdit && (
-                              <DropdownMenuItem onClick={() => openItemModal(item)} className="cursor-pointer">
+                              <DropdownMenuItem onClick={(e) => { e.stopPropagation(); openItemModal(item); }} className="cursor-pointer">
                                 <Edit className="w-4 h-4 mr-2" /> Editar
                               </DropdownMenuItem>
                             )}
                             {canDelete && (
-                              <DropdownMenuItem onClick={() => setItemToDelete(item.id)} className="cursor-pointer text-destructive focus:bg-destructive/10">
+                              <DropdownMenuItem onClick={(e) => { e.stopPropagation(); setItemToDelete(item.id); }} className="cursor-pointer text-destructive focus:bg-destructive/10">
                                 <Trash className="w-4 h-4 mr-2" /> Excluir
                               </DropdownMenuItem>
                             )}
@@ -418,7 +449,7 @@ return (
               )}
             </div>
 
-            <div className="grid grid-cols-3 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <div className="grid gap-2">
                 <Label>Disponível</Label>
                 <Input type="number" value={formData.qtyAvailable} onChange={e => setFormData({...formData, qtyAvailable: parseInt(e.target.value) || 0})} />
@@ -513,21 +544,6 @@ return (
         </DialogContent>
       </Dialog>
 
-      {/* Modal Descrição do Item */}
-      <Dialog open={!!selectedDescription} onOpenChange={(open) => !open && setSelectedDescription(null)}>
-        <DialogContent className="sm:max-w-[425px]">
-          <DialogHeader>
-            <DialogTitle>Descrição - {selectedDescription?.name}</DialogTitle>
-          </DialogHeader>
-          <div className="py-4 text-sm whitespace-pre-wrap max-h-[60vh] overflow-y-auto leading-relaxed">
-            {selectedDescription?.description}
-          </div>
-          <DialogFooter>
-            <Button onClick={() => setSelectedDescription(null)}>Fechar</Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
       {/* Confirmação de Exclusão de Item */}
       <ConfirmDialog
         open={!!itemToDelete}
@@ -542,10 +558,36 @@ return (
         open={!!categoryToDelete}
         onOpenChange={(open) => !open && setCategoryToDelete(null)}
         title="Excluir Categoria"
-        description="Tem certeza que deseja excluir esta categoria do inventário?"
+        description="Tem certeza? Itens pertencentes a esta categoria ficarão sem categoria (null)."
         onConfirm={handleDeleteCategory}
+        variant="destructive"
       />
 
+      <QuickAddModal 
+        isOpen={isQuickAddOpen} 
+        onClose={() => setIsQuickAddOpen(false)} 
+      />
+      
+      <BatchAddModal 
+        isOpen={isBatchAddOpen} 
+        onClose={() => setIsBatchAddOpen(false)} 
+      />
+
+      {selectedItemDetails && (
+        <DetailsModal
+          isOpen={detailsModalOpen}
+          onClose={() => setDetailsModalOpen(false)}
+          title={selectedItemDetails.name}
+          description={selectedItemDetails.category?.name || "Sem Categoria"}
+          details={[
+            { label: "Total Geral", value: selectedItemDetails.qtyTotal },
+            { label: "Quantidade Disponível", value: selectedItemDetails.qtyAvailable },
+            { label: "Disponível com Avaria", value: selectedItemDetails.qtyDefective },
+            { label: "Quantidade em Uso", value: selectedItemDetails.qtyInUse },
+            { label: "Descrição Detalhada", value: selectedItemDetails.description || "Nenhuma descrição informada." }
+          ]}
+        />
+      )}
     </div>
   );
 }

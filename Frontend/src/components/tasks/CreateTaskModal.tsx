@@ -170,7 +170,7 @@ export default function CreateTaskModal({ open, onOpenChange, onSuccess }: Creat
 
           <div className="space-y-2">
             <Label>Atribuir a Responsáveis</Label>
-            <div className="grid grid-cols-2 gap-2 border rounded-md p-3 max-h-40 overflow-y-auto bg-muted/30">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 border rounded-md p-3 max-h-40 overflow-y-auto bg-muted/30">
               {users.map(user => (
                 <label key={user.id} className="flex items-center space-x-2 cursor-pointer">
                   <input 

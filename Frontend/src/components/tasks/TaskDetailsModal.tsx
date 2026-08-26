@@ -102,7 +102,7 @@ export default function TaskDetailsModal({ task, open, onOpenChange }: TaskDetai
             <h4 className="text-sm font-semibold mb-2 flex items-center gap-2">
               <Calendar className="w-4 h-4" /> Detalhes da Solicitação
             </h4>
-            <div className="grid grid-cols-2 gap-4 text-sm">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
               <div>
                 <span className="text-muted-foreground block">Solicitante</span>
                 <span className="font-medium">{request.requester?.name || 'Desconhecido'}</span>

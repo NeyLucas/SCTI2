@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { Filter, Search } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { Task, TaskPrioritySla } from '@/types';
@@ -24,6 +25,7 @@ export default function HistoryTasksTable({ tasks }: HistoryTasksTableProps) {
   const [endDate, setEndDate] = useState('');
   const [selectedTask, setSelectedTask] = useState<Task | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [showAdvancedFilters, setShowAdvancedFilters] = useState(false);
 
   // Pagination State
   const [currentPage, setCurrentPage] = useState(1);
@@ -85,14 +87,31 @@ export default function HistoryTasksTable({ tasks }: HistoryTasksTableProps) {
   return (
     <div className="space-y-4 w-full">
       {/* Filtros */}
-      <div className="flex flex-wrap items-center gap-3 bg-card shadow-sm p-3 rounded-lg border">
-        <Input
-          placeholder="Buscar título ou descrição..."
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          className="flex-[2] min-w-[250px] h-9 text-xs"
-        />
-        <Select value={requesterFilter} onValueChange={setRequesterFilter}>
+      <div className="flex flex-col gap-3 bg-card shadow-sm p-3 rounded-lg border">
+        <div className="flex items-center gap-3">
+          <div className="relative flex-1">
+            <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+            <Input
+              placeholder="Buscar título ou descrição..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="pl-9 w-full h-9 text-xs"
+            />
+          </div>
+          <Button 
+            variant="outline" 
+            size="sm" 
+            className="h-9 text-xs flex items-center gap-2 shrink-0"
+            onClick={() => setShowAdvancedFilters(!showAdvancedFilters)}
+          >
+            <Filter className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">Filtros Avançados</span>
+          </Button>
+        </div>
+
+        {showAdvancedFilters && (
+          <div className="flex flex-wrap items-center gap-3 animate-in slide-in-from-top-2 pt-1">
+            <Select value={requesterFilter} onValueChange={setRequesterFilter}>
           <SelectTrigger className="flex-[1.5] min-w-[180px] h-9 text-xs">
             <SelectValue placeholder="Solicitante" />
           </SelectTrigger>
@@ -131,6 +150,8 @@ export default function HistoryTasksTable({ tasks }: HistoryTasksTableProps) {
           />
         </div>
       </div>
+        )}
+      </div>
 
       <Card>
         <CardContent className="p-0 overflow-x-auto">
@@ -138,11 +159,11 @@ export default function HistoryTasksTable({ tasks }: HistoryTasksTableProps) {
           <TableHeader>
             <TableRow>
               <TableHead className="w-[250px]">Título</TableHead>
-              <TableHead className="w-[200px]">Solicitante</TableHead>
-              <TableHead className="w-[120px]">Prioridade</TableHead>
+              <TableHead className="w-[200px] hidden md:table-cell">Solicitante</TableHead>
+              <TableHead className="w-[120px] hidden sm:table-cell">Prioridade</TableHead>
               <TableHead className="w-[120px]">Status</TableHead>
-              <TableHead className="w-[120px]">Criação</TableHead>
-              <TableHead className="w-[120px]">Conclusão</TableHead>
+              <TableHead className="w-[120px] hidden lg:table-cell">Criação</TableHead>
+              <TableHead className="w-[120px] hidden xl:table-cell">Conclusão</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -166,7 +187,7 @@ export default function HistoryTasksTable({ tasks }: HistoryTasksTableProps) {
                     {task.request?.title}
                     <p className="text-xs text-muted-foreground font-normal line-clamp-1 mt-1">{task.request?.description}</p>
                   </TableCell>
-                  <TableCell>
+                  <TableCell className="hidden md:table-cell">
                     <div className="flex items-center gap-2">
                       <div className="w-6 h-6 rounded-full bg-primary/10 border border-primary/20 flex items-center justify-center text-[10px] font-bold text-primary">
                         {task.request?.requester?.name?.charAt(0).toUpperCase()}
@@ -174,15 +195,15 @@ export default function HistoryTasksTable({ tasks }: HistoryTasksTableProps) {
                       <span className="text-sm truncate max-w-[150px]">{task.request?.requester?.name}</span>
                     </div>
                   </TableCell>
-                  <TableCell>{getPriorityBadge(task.request?.priority)}</TableCell>
+                  <TableCell className="hidden sm:table-cell">{getPriorityBadge(task.request?.priority)}</TableCell>
                   <TableCell>
                     <Badge className="bg-green-500/10 text-green-500 border-green-500/20">Concluído</Badge>
                   </TableCell>
-                  <TableCell className="text-muted-foreground text-xs">
-                    {format(parseISO(task.request?.requestedAt || task.statusUpdatedAt), "dd MMM, HH:mm", { locale: ptBR })}
+                  <TableCell className="text-muted-foreground text-xs hidden lg:table-cell">
+                    {format(parseISO(task.request?.requestedAt || task.statusUpdatedAt), "dd/MM/yyyy HH:mm", { locale: ptBR })}
                   </TableCell>
-                  <TableCell className="text-muted-foreground text-xs">
-                    {task.completedAt ? format(parseISO(task.completedAt), "dd MMM, HH:mm", { locale: ptBR }) : '-'}
+                  <TableCell className="text-muted-foreground text-xs hidden xl:table-cell">
+                    {task.completedAt ? format(parseISO(task.completedAt), "dd/MM/yyyy HH:mm", { locale: ptBR }) : '-'}
                   </TableCell>
                 </TableRow>
               ))

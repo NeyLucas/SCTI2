@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Plus, Search, MoreHorizontal, Edit, Trash, Server, Folder, FileText, Copy, Check } from "lucide-react";
+import { Plus, Search, MoreHorizontal, Edit, Trash, Server, Folder, FileText, Copy, Check, Filter } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -11,14 +11,18 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { DetailsModal } from "@/components/ui/details-modal";
 
 export function Network() {
   const queryClient = useQueryClient();
   const [searchTerm, setSearchTerm] = useState('');
+  const [showAdvancedFilters, setShowAdvancedFilters] = useState(false);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingNetwork, setEditingNetwork] = useState<any>(null);
   const [notesNetwork, setNotesNetwork] = useState<any>(null);
   const [networkToDelete, setNetworkToDelete] = useState<string | null>(null);
+  const [detailsModalOpen, setDetailsModalOpen] = useState(false);
+  const [selectedNetwork, setSelectedNetwork] = useState<any>(null);
 
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
@@ -118,28 +122,55 @@ export function Network() {
         </Button>
       </div>
 
-      <Card>
-        <CardHeader className="pb-4">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <CardTitle>Listagem de Recursos</CardTitle>
-            <div className="relative w-full sm:w-64">
-              <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-              <Input 
-                placeholder="Buscar por nome ou caminho..." 
-                className="pl-9 w-full"
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-              />
-            </div>
+      {/* Barra de Filtros Avançados */}
+      <div className="flex flex-col gap-3 bg-card shadow-sm p-3 rounded-lg border">
+        <div className="flex items-center gap-3">
+          <div className="relative flex-1">
+            <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+            <Input
+              placeholder="Buscar por nome ou caminho..."
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              className="pl-9 w-full h-9 text-xs"
+            />
           </div>
-        </CardHeader>
-        <CardContent>
+          <Button 
+            variant="outline" 
+            size="sm" 
+            className="h-9 text-xs flex items-center gap-2 shrink-0"
+            onClick={() => setShowAdvancedFilters(!showAdvancedFilters)}
+          >
+            <Filter className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">Filtros Avançados</span>
+          </Button>
+        </div>
+
+        {showAdvancedFilters && (
+          <div className="flex flex-wrap items-center gap-3 animate-in slide-in-from-top-2 pt-1">
+            <span className="text-xs text-muted-foreground">Nenhum filtro adicional aplicável.</span>
+            
+            {searchTerm && (
+              <Button 
+                variant="ghost" 
+                size="sm" 
+                onClick={() => setSearchTerm("")}
+                className="text-muted-foreground hover:text-foreground h-9 text-xs ml-auto"
+              >
+                Limpar pesquisa
+              </Button>
+            )}
+          </div>
+        )}
+      </div>
+
+      <Card>
+        <CardContent className="p-0">
           <Table>
             <TableHeader>
               <TableRow>
                 <TableHead>Nome do Recurso</TableHead>
                 <TableHead>Caminho de Rede</TableHead>
-                <TableHead>Descrição</TableHead>
+                <TableHead className="hidden md:table-cell">Descrição</TableHead>
                 <TableHead className="text-right">Ações</TableHead>
               </TableRow>
             </TableHeader>
@@ -158,7 +189,11 @@ export function Network() {
                 </TableRow>
               ) : (
                 filteredNetworks.map((n: any) => (
-                  <TableRow key={n.id}>
+                  <TableRow 
+                    key={n.id}
+                    className="cursor-pointer hover:bg-muted/50 transition-colors"
+                    onClick={() => { setSelectedNetwork(n); setDetailsModalOpen(true); }}
+                  >
                     <TableCell className="font-medium">
                       <div className="flex items-center gap-2">
                         <Server className="w-4 h-4 text-primary" />
@@ -169,7 +204,7 @@ export function Network() {
                       <div className="flex items-center gap-2">
                         <Folder className="w-3 h-3 flex-shrink-0" />
                         {n.path}
-                        <Button variant="ghost" size="icon" className="h-6 w-6 ml-1 flex-shrink-0" onClick={() => copyToClipboard(n.path, n.id)} title="Copiar Caminho">
+                        <Button variant="ghost" size="icon" className="h-6 w-6 ml-1 flex-shrink-0" onClick={(e) => { e.stopPropagation(); copyToClipboard(n.path, n.id); }} title="Copiar Caminho">
                           {copiedId === n.id ? (
                             <Check className="w-3 h-3 text-green-500" />
                           ) : (
@@ -178,7 +213,7 @@ export function Network() {
                         </Button>
                       </div>
                     </TableCell>
-                    <TableCell>
+                    <TableCell className="hidden md:table-cell">
                       {n.description ? (
                         <div 
                           className="max-w-[200px] truncate cursor-pointer hover:text-primary transition-colors text-sm text-muted-foreground"
@@ -191,7 +226,7 @@ export function Network() {
                         <span className="text-muted-foreground text-sm">-</span>
                       )}
                     </TableCell>
-                    <TableCell className="text-right">
+                    <TableCell className="text-right" onClick={e => e.stopPropagation()}>
                       <DropdownMenu>
                         <DropdownMenuTrigger asChild>
                           <Button variant="ghost" size="icon">
@@ -278,7 +313,6 @@ export function Network() {
         </DialogContent>
       </Dialog>
 
-      {/* Confirmação de Exclusão */}
       <ConfirmDialog
         open={!!networkToDelete}
         onOpenChange={(open) => !open && setNetworkToDelete(null)}
@@ -291,6 +325,29 @@ export function Network() {
           }
         }}
       />
+
+      {selectedNetwork && (
+        <DetailsModal
+          isOpen={detailsModalOpen}
+          onClose={() => setDetailsModalOpen(false)}
+          title={selectedNetwork.name}
+          description="Recurso de Rede"
+          details={[
+            { 
+              label: "Caminho de Rede", 
+              value: (
+                <div className="flex items-center gap-2">
+                  <span className="font-mono text-sm break-all">{selectedNetwork.path}</span>
+                  <Button variant="ghost" size="icon" className="h-6 w-6 ml-1 flex-shrink-0" onClick={() => copyToClipboard(selectedNetwork.path, selectedNetwork.id)} title="Copiar Caminho">
+                    {copiedId === selectedNetwork.id ? <Check className="w-3 h-3 text-green-500" /> : <Copy className="w-3 h-3 text-muted-foreground" />}
+                  </Button>
+                </div>
+              )
+            },
+            { label: "Descrição", value: selectedNetwork.description || "Nenhuma" }
+          ]}
+        />
+      )}
     </div>
   );
 }

@@ -7,7 +7,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Badge } from '@/components/ui/badge';
 import { format, parseISO } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
-import { ChevronDown, ChevronRight, CheckCircle, Edit, Trash2, MoreVertical, Copy, Paperclip, Eye, Check } from 'lucide-react';
+import { ChevronDown, ChevronRight, CheckCircle, Edit, Trash2, MoreVertical, Copy, Paperclip, Eye, Check, Filter, Search } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
@@ -36,6 +36,7 @@ export default function RequestedTasksTable({ requests, onConfirmTask, onConfirm
   const [assigneeFilter, setAssigneeFilter] = useState('ALL');
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
+  const [showAdvancedFilters, setShowAdvancedFilters] = useState(false);
 
   // Pagination State
   const [currentPage, setCurrentPage] = useState(1);
@@ -172,14 +173,31 @@ export default function RequestedTasksTable({ requests, onConfirmTask, onConfirm
   return (
     <div className="space-y-4 w-full">
       {/* Filtros */}
-      <div className="flex flex-wrap items-center gap-3 bg-card shadow-sm p-3 rounded-lg border">
-        <Input
-          placeholder="Buscar título ou descrição..."
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          className="flex-[2] min-w-[250px] h-9 text-xs"
-        />
-        <Select value={assigneeFilter} onValueChange={setAssigneeFilter}>
+      <div className="flex flex-col gap-3 bg-card shadow-sm p-3 rounded-lg border">
+        <div className="flex items-center gap-3">
+          <div className="relative flex-1">
+            <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+            <Input
+              placeholder="Buscar título ou descrição..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="pl-9 w-full h-9 text-xs"
+            />
+          </div>
+          <Button 
+            variant="outline" 
+            size="sm" 
+            className="h-9 text-xs flex items-center gap-2 shrink-0"
+            onClick={() => setShowAdvancedFilters(!showAdvancedFilters)}
+          >
+            <Filter className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">Filtros Avançados</span>
+          </Button>
+        </div>
+
+        {showAdvancedFilters && (
+          <div className="flex flex-wrap items-center gap-3 animate-in slide-in-from-top-2 pt-1">
+            <Select value={assigneeFilter} onValueChange={setAssigneeFilter}>
           <SelectTrigger className="flex-[1.5] min-w-[180px] h-9 text-xs">
             <SelectValue placeholder="Responsável" />
           </SelectTrigger>
@@ -227,7 +245,9 @@ export default function RequestedTasksTable({ requests, onConfirmTask, onConfirm
             className="w-[135px] h-9 text-xs"
             title="Data Final"
           />
-        </div>
+          </div>
+          </div>
+        )}
       </div>
 
       <Card>
@@ -237,10 +257,10 @@ export default function RequestedTasksTable({ requests, onConfirmTask, onConfirm
             <TableRow>
               <TableHead className="w-[40px]"></TableHead>
               <TableHead className="w-[300px]">Título</TableHead>
-              <TableHead className="w-[120px]">Prioridade</TableHead>
-              <TableHead className="w-[160px]">Status Global</TableHead>
-              <TableHead className="w-[120px]">Criação</TableHead>
-              <TableHead className="w-[140px]">Conclusão (Total)</TableHead>
+              <TableHead className="w-[120px] hidden md:table-cell">Prioridade</TableHead>
+              <TableHead className="w-[160px] hidden sm:table-cell">Status Global</TableHead>
+              <TableHead className="w-[120px] hidden lg:table-cell">Criação</TableHead>
+              <TableHead className="w-[140px] hidden xl:table-cell">Conclusão (Total)</TableHead>
               <TableHead className="w-[80px] text-right">Ações</TableHead>
             </TableRow>
           </TableHeader>
@@ -296,14 +316,13 @@ export default function RequestedTasksTable({ requests, onConfirmTask, onConfirm
                       </div>
                     </TableCell>
 
-                    <TableCell>{getPriorityBadge(request.priority)}</TableCell>
-                    <TableCell>{getGroupStatus(request)}</TableCell>
-
-                    <TableCell className="text-muted-foreground text-xs">
-                      {format(parseISO(request.requestedAt), "dd MMM, HH:mm", { locale: ptBR })}
+                    <TableCell className="hidden md:table-cell">{getPriorityBadge(request.priority)}</TableCell>
+                    <TableCell className="hidden sm:table-cell">{getGroupStatus(request)}</TableCell>
+                    <TableCell className="text-muted-foreground hidden lg:table-cell text-xs">
+                      {format(parseISO(request.requestedAt), "dd/MM/yyyy HH:mm", { locale: ptBR })}
                     </TableCell>
-                    <TableCell className="text-muted-foreground text-xs">
-                      {request.groupCompletedAt ? format(parseISO(request.groupCompletedAt), "dd MMM, HH:mm", { locale: ptBR }) : '-'}
+                    <TableCell className="text-muted-foreground hidden xl:table-cell text-xs">
+                      {request.groupCompletedAt ? format(parseISO(request.groupCompletedAt), "dd/MM/yyyy HH:mm", { locale: ptBR }) : '-'}
                     </TableCell>
 
                     <TableCell className="text-right">

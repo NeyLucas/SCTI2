@@ -16,6 +16,7 @@ import { UserModal } from "@/components/users/UserModal";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { useAuth } from "@/store/useAuth";
 import { usePermissions } from "@/hooks/usePermissions";
+import { DetailsModal } from "@/components/ui/details-modal";
 
 export function Users() {
   const queryClient = useQueryClient();
@@ -24,6 +25,7 @@ export function Users() {
   const [filterRole, setFilterRole] = useState("ALL");
   const [filterStatus, setFilterStatus] = useState("ALL");
   const [filterAdmin, setFilterAdmin] = useState("ALL");
+  const [showAdvancedFilters, setShowAdvancedFilters] = useState(false);
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [selectedUser, setSelectedUser] = useState<any>(null);
@@ -32,6 +34,8 @@ export function Users() {
   const [userToReset, setUserToReset] = useState<any>(null);
   const [userToToggleStatus, setUserToToggleStatus] = useState<any>(null);
   const [searchParams, setSearchParams] = useSearchParams();
+  const [detailsModalOpen, setDetailsModalOpen] = useState(false);
+  const [selectedUserDetails, setSelectedUserDetails] = useState<any>(null);
 
   const { data: usersData = [], isLoading: usersLoading } = useQuery({
     queryKey: ['users'],
@@ -145,54 +149,66 @@ export function Users() {
               <CardTitle>Equipe ({filteredUsers.length})</CardTitle>
             </div>
             
-            <div className="flex flex-col sm:flex-row gap-3">
-              <div className="relative flex-1">
-                <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-                <Input 
-                  placeholder="Buscar usuário..." 
-                  className="pl-9 w-full bg-background border-border" 
-                  value={searchTerm}
-                  onChange={(e) => setSearchTerm(e.target.value)}
-                />
+            <div className="flex flex-col gap-3">
+              <div className="flex items-center gap-3">
+                <div className="relative flex-1">
+                  <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+                  <Input 
+                    placeholder="Buscar usuário..." 
+                    className="pl-9 w-full bg-background border-border" 
+                    value={searchTerm}
+                    onChange={(e) => setSearchTerm(e.target.value)}
+                  />
+                </div>
+                <Button 
+                  variant="outline" 
+                  className="flex items-center gap-2"
+                  onClick={() => setShowAdvancedFilters(!showAdvancedFilters)}
+                >
+                  <Filter className="w-4 h-4" />
+                  <span className="hidden sm:inline">Filtros Avançados</span>
+                </Button>
               </div>
 
-              <div className="flex flex-wrap sm:flex-nowrap gap-2">
-                <Select value={filterRole} onValueChange={setFilterRole}>
-                  <SelectTrigger className="w-[160px] bg-background">
-                    <SelectValue placeholder="Papel" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="ALL">Todos os Papéis</SelectItem>
-                    <SelectItem value="SUPERVISOR">Supervisor</SelectItem>
-                    <SelectItem value="ASSISTENTE">Assistente</SelectItem>
-                    <SelectItem value="AUXILIAR">Auxiliar</SelectItem>
-                    <SelectItem value="ESTAGIARIO">Estagiário</SelectItem>
-                    <SelectItem value="APRENDIZ">Aprendiz</SelectItem>
-                  </SelectContent>
-                </Select>
+              {showAdvancedFilters && (
+                <div className="flex flex-wrap sm:flex-nowrap gap-2 animate-in slide-in-from-top-2 pt-1">
+                  <Select value={filterRole} onValueChange={setFilterRole}>
+                    <SelectTrigger className="w-[160px] bg-background">
+                      <SelectValue placeholder="Papel" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="ALL">Todos os Papéis</SelectItem>
+                      <SelectItem value="SUPERVISOR">Supervisor</SelectItem>
+                      <SelectItem value="ASSISTENTE">Assistente</SelectItem>
+                      <SelectItem value="AUXILIAR">Auxiliar</SelectItem>
+                      <SelectItem value="ESTAGIARIO">Estagiário</SelectItem>
+                      <SelectItem value="APRENDIZ">Aprendiz</SelectItem>
+                    </SelectContent>
+                  </Select>
 
-                <Select value={filterAdmin} onValueChange={setFilterAdmin}>
-                  <SelectTrigger className="w-[180px] bg-background">
-                    <SelectValue placeholder="Privilégios" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="ALL">Qualquer Privilégio</SelectItem>
-                    <SelectItem value="ADMIN">Admin</SelectItem>
-                    <SelectItem value="DEFAULT">Padrão</SelectItem>
-                  </SelectContent>
-                </Select>
+                  <Select value={filterAdmin} onValueChange={setFilterAdmin}>
+                    <SelectTrigger className="w-[180px] bg-background">
+                      <SelectValue placeholder="Privilégios" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="ALL">Qualquer Privilégio</SelectItem>
+                      <SelectItem value="ADMIN">Admin</SelectItem>
+                      <SelectItem value="DEFAULT">Padrão</SelectItem>
+                    </SelectContent>
+                  </Select>
 
-                <Select value={filterStatus} onValueChange={setFilterStatus}>
-                  <SelectTrigger className="w-[160px] bg-background">
-                    <SelectValue placeholder="Status" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="ALL">Qualquer Status</SelectItem>
-                    <SelectItem value="ACTIVE">Ativos</SelectItem>
-                    <SelectItem value="INACTIVE">Inativos</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
+                  <Select value={filterStatus} onValueChange={setFilterStatus}>
+                    <SelectTrigger className="w-[160px] bg-background">
+                      <SelectValue placeholder="Status" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="ALL">Qualquer Status</SelectItem>
+                      <SelectItem value="ACTIVE">Ativos</SelectItem>
+                      <SelectItem value="INACTIVE">Inativos</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+              )}
             </div>
           </div>
         </CardHeader>
@@ -201,8 +217,8 @@ export function Users() {
             <TableHeader>
               <TableRow>
                 <TableHead>Usuário</TableHead>
-                <TableHead>Papel</TableHead>
-                <TableHead>Privilégios</TableHead>
+                <TableHead className="hidden sm:table-cell">Papel</TableHead>
+                <TableHead className="hidden sm:table-cell">Privilégios</TableHead>
                 <TableHead>Status</TableHead>
                 <TableHead className="text-right">Ações</TableHead>
               </TableRow>
@@ -222,7 +238,11 @@ export function Users() {
                 </TableRow>
               ) : (
                 filteredUsers.map((user: any) => (
-                  <TableRow key={user.id}>
+                  <TableRow 
+                    key={user.id}
+                    className="cursor-pointer hover:bg-muted/50 transition-colors"
+                    onClick={() => { setSelectedUserDetails(user); setDetailsModalOpen(true); }}
+                  >
                     <TableCell className="font-medium">
                       <div className="flex items-center gap-3">
                         <Avatar>
@@ -240,10 +260,10 @@ export function Users() {
                         </div>
                       </div>
                     </TableCell>
-                    <TableCell>
+                    <TableCell className="hidden sm:table-cell">
                       <Badge variant="outline" className="bg-background">{user.role}</Badge>
                     </TableCell>
-                    <TableCell>
+                    <TableCell className="hidden sm:table-cell">
                       {user.isAdmin ? (
                         <Badge variant="destructive" className="bg-destructive/10 text-destructive border-transparent text-[10px] gap-1 hover:bg-destructive/20">
                           <ShieldAlert className="w-3 h-3" /> Admin
@@ -263,7 +283,7 @@ export function Users() {
                         </Badge>
                       )}
                     </TableCell>
-                    <TableCell className="text-right">
+                    <TableCell className="text-right" onClick={e => e.stopPropagation()}>
                       {(canEdit || canDelete) && (
                         <DropdownMenu>
                           <DropdownMenuTrigger asChild>
@@ -363,6 +383,40 @@ export function Users() {
           status: userToToggleStatus.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE' 
         })}
       />
+
+      {selectedUserDetails && (
+        <DetailsModal
+          isOpen={detailsModalOpen}
+          onClose={() => setDetailsModalOpen(false)}
+          title={selectedUserDetails.name}
+          description={selectedUserDetails.email}
+          details={[
+            { label: "Papel", value: <Badge variant="outline" className="bg-background">{selectedUserDetails.role}</Badge> },
+            { 
+              label: "Privilégios", 
+              value: selectedUserDetails.isAdmin ? (
+                <Badge variant="destructive" className="bg-destructive/10 text-destructive border-transparent text-[10px] gap-1 hover:bg-destructive/20">
+                  <ShieldAlert className="w-3 h-3" /> Admin
+                </Badge>
+              ) : (
+                <span className="text-muted-foreground text-xs italic">Padrão</span>
+              ) 
+            },
+            { 
+              label: "Status", 
+              value: selectedUserDetails.status === 'ACTIVE' ? (
+                <Badge variant="success" className="text-[10px] uppercase gap-1 bg-success/20 text-success hover:bg-success/30 border-transparent">
+                  <UserCheck className="w-3 h-3" /> Ativo
+                </Badge>
+              ) : (
+                <Badge variant="secondary" className="text-[10px] uppercase gap-1 text-muted-foreground">
+                  <UserX className="w-3 h-3" /> Inativo
+                </Badge>
+              )
+            }
+          ]}
+        />
+      )}
     </div>
   );
 }

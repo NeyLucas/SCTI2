@@ -107,7 +107,7 @@ export function UserModal({ isOpen, onClose, onSuccess, user }: UserModalProps) 
             {errors.email && <p className="text-xs text-destructive">{errors.email.message}</p>}
           </div>
 
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="space-y-2">
               <Label>Cargo / Papel</Label>
               <Select value={roleValue} onValueChange={(val: any) => setValue("role", val)}>

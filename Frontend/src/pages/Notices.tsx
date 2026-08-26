@@ -481,7 +481,7 @@ export function Notices() {
       </div>
 
       <Tabs defaultValue="active" className="w-full">
-        <TabsList className="grid w-full sm:w-[400px] grid-cols-2 bg-card shadow-sm border p-1 rounded-lg h-auto mb-4">
+        <TabsList className="grid w-full sm:w-[400px] grid-cols-1 sm:grid-cols-2 bg-card shadow-sm border p-1 rounded-lg h-auto mb-4">
           <TabsTrigger value="active" className="gap-2 py-2.5 data-[state=active]:bg-primary/10 data-[state=active]:text-primary data-[state=active]:shadow-none rounded-md">
             <Bell className="w-4 h-4" /> Avisos Ativos
           </TabsTrigger>
@@ -563,7 +563,7 @@ export function Notices() {
                   <h4 className="text-sm font-semibold mb-2 flex items-center gap-2">
                     <Calendar className="w-4 h-4" /> Detalhes do Aviso
                   </h4>
-                  <div className="grid grid-cols-2 gap-4 text-sm">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
                     <div>
                       <span className="text-muted-foreground block">Autor</span>
                       <span className="font-medium">{selectedNotice.author?.name || "Autor Desconhecido"}</span>

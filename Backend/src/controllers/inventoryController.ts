@@ -146,3 +146,222 @@ export const deleteInventoryItem = async (req: Request, res: Response) => {
     res.status(500).json({ error: 'Internal server error' });
   }
 };
+
+// ==============================
+// TRANSACTIONS (LANÇAMENTO RÁPIDO E LOTE)
+// ==============================
+
+export const createInventoryTransaction = async (req: Request, res: Response) => {
+  try {
+    const { itemId, type, quantity, reason, isDefective = false, isTransfer = false } = req.body;
+    const userId = (req as any).user.userId;
+
+    if (!itemId || !type || quantity === undefined) {
+      return res.status(400).json({ error: 'Missing required fields' });
+    }
+
+    if (quantity <= 0) {
+      return res.status(400).json({ error: 'Quantity must be positive' });
+    }
+
+    // Busca o item para validar o saldo
+    const item = await prisma.inventoryItem.findUnique({ where: { id: itemId } });
+    if (!item) return res.status(404).json({ error: 'Item not found' });
+
+    if (type === 'OUT') {
+      if (isDefective && item.qtyDefective < quantity) {
+        return res.status(400).json({ error: 'Quantidade de itens com avaria insuficiente' });
+      }
+      if (!isDefective && item.qtyAvailable < quantity) {
+        return res.status(400).json({ error: 'Quantidade disponível insuficiente' });
+      }
+    } else if (type === 'IN' && isTransfer) {
+      if (item.qtyInUse < quantity) {
+         return res.status(400).json({ error: 'Quantidade em uso insuficiente para devolução' });
+      }
+    }
+
+    // Cria a transação e atualiza o saldo usando uma transaction do Prisma
+    const result = await prisma.$transaction(async (tx) => {
+      const transaction = await tx.inventoryTransaction.create({
+        data: {
+          itemId,
+          userId,
+          type,
+          quantity,
+          reason,
+          isDefective,
+          isTransfer
+        },
+        include: { item: true, user: { select: { id: true, name: true } } }
+      });
+
+      let qtyTotalChange = 0;
+      let qtyAvailableChange = 0;
+      let qtyDefectiveChange = 0;
+      let qtyInUseChange = 0;
+
+      if (type === 'IN') {
+        if (isTransfer) {
+          qtyInUseChange = -quantity;
+          if (isDefective) {
+            qtyDefectiveChange = quantity;
+          } else {
+            qtyAvailableChange = quantity;
+          }
+        } else {
+          qtyTotalChange = quantity;
+          if (isDefective) {
+            qtyDefectiveChange = quantity;
+          } else {
+            qtyAvailableChange = quantity;
+          }
+        }
+      } else { // OUT
+        if (isTransfer) {
+          qtyInUseChange = quantity;
+          if (isDefective) {
+             qtyDefectiveChange = -quantity;
+          } else {
+             qtyAvailableChange = -quantity;
+          }
+        } else {
+          qtyTotalChange = -quantity;
+          if (isDefective) {
+             qtyDefectiveChange = -quantity;
+          } else {
+             qtyAvailableChange = -quantity;
+          }
+        }
+      }
+
+      await tx.inventoryItem.update({
+        where: { id: itemId },
+        data: {
+          qtyTotal: { increment: qtyTotalChange },
+          qtyAvailable: { increment: qtyAvailableChange },
+          qtyDefective: { increment: qtyDefectiveChange },
+          qtyInUse: { increment: qtyInUseChange }
+        }
+      });
+
+      return transaction;
+    });
+
+    res.status(201).json(result);
+  } catch (error) {
+    console.error('Error creating transaction:', error);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+};
+
+export const createBatchTransactions = async (req: Request, res: Response) => {
+  try {
+    const { transactions, reason } = req.body;
+    const userId = (req as any).user.userId;
+
+    if (!Array.isArray(transactions) || transactions.length === 0) {
+      return res.status(400).json({ error: 'Transactions array is required' });
+    }
+
+    // Usa um ID de lote único para agrupar
+    const batchId = crypto.randomUUID();
+
+    const result = await prisma.$transaction(async (tx) => {
+      const createdTransactions = [];
+
+      for (const t of transactions) {
+        const { itemId, type, quantity, isDefective = false, isTransfer = false } = t;
+
+        if (quantity <= 0) throw new Error(`Invalid quantity for item ${itemId}`);
+
+        const item = await tx.inventoryItem.findUnique({ where: { id: itemId } });
+        if (!item) throw new Error(`Item ${itemId} not found`);
+
+        if (type === 'OUT') {
+          if (isDefective && item.qtyDefective < quantity) {
+            throw new Error(`Quantidade de itens com avaria insuficiente para ${item.name}`);
+          }
+          if (!isDefective && item.qtyAvailable < quantity) {
+            throw new Error(`Quantidade disponível insuficiente para ${item.name}`);
+          }
+        } else if (type === 'IN' && isTransfer) {
+          if (item.qtyInUse < quantity) {
+             throw new Error(`Quantidade em uso insuficiente para devolução de ${item.name}`);
+          }
+        }
+
+        const transaction = await tx.inventoryTransaction.create({
+          data: {
+            itemId,
+            userId,
+            type,
+            quantity,
+            reason: reason || t.reason,
+            batchId,
+            isDefective,
+            isTransfer
+          }
+        });
+
+        let qtyTotalChange = 0;
+        let qtyAvailableChange = 0;
+        let qtyDefectiveChange = 0;
+        let qtyInUseChange = 0;
+
+        if (type === 'IN') {
+          if (isTransfer) {
+            qtyInUseChange = -quantity;
+            if (isDefective) {
+              qtyDefectiveChange = quantity;
+            } else {
+              qtyAvailableChange = quantity;
+            }
+          } else {
+            qtyTotalChange = quantity;
+            if (isDefective) {
+              qtyDefectiveChange = quantity;
+            } else {
+              qtyAvailableChange = quantity;
+            }
+          }
+        } else { // OUT
+          if (isTransfer) {
+            qtyInUseChange = quantity;
+            if (isDefective) {
+               qtyDefectiveChange = -quantity;
+            } else {
+               qtyAvailableChange = -quantity;
+            }
+          } else {
+            qtyTotalChange = -quantity;
+            if (isDefective) {
+               qtyDefectiveChange = -quantity;
+            } else {
+               qtyAvailableChange = -quantity;
+            }
+          }
+        }
+
+        await tx.inventoryItem.update({
+          where: { id: itemId },
+          data: {
+            qtyTotal: { increment: qtyTotalChange },
+            qtyAvailable: { increment: qtyAvailableChange },
+            qtyDefective: { increment: qtyDefectiveChange },
+            qtyInUse: { increment: qtyInUseChange }
+          }
+        });
+
+        createdTransactions.push(transaction);
+      }
+
+      return createdTransactions;
+    });
+
+    res.status(201).json({ success: true, batchId, transactions: result });
+  } catch (error: any) {
+    console.error('Error creating batch transactions:', error);
+    res.status(400).json({ error: error.message || 'Error processing batch' });
+  }
+};

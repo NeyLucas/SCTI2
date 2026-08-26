@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { useSearchParams } from "react-router-dom";
-import { Plus, Search, Eye, Copy, MoreHorizontal, Wifi as WifiIcon, Edit, Trash, EyeOff, Check, FileText } from "lucide-react";
+import { Plus, Search, Eye, Copy, MoreHorizontal, Wifi as WifiIcon, Edit, Trash, EyeOff, Check, FileText, Filter } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -15,10 +15,13 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { DetailsModal } from "@/components/ui/details-modal";
 
 export function Wifi() {
   const queryClient = useQueryClient();
   const [searchTerm, setSearchTerm] = useState('');
+  const [branchFilter, setBranchFilter] = useState("ALL");
+  const [showAdvancedFilters, setShowAdvancedFilters] = useState(false);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingWifi, setEditingWifi] = useState<any>(null);
   const [showPasswords, setShowPasswords] = useState<Record<string, boolean>>({});
@@ -27,6 +30,9 @@ export function Wifi() {
   const [notesWifi, setNotesWifi] = useState<any>(null);
   const [searchParams, setSearchParams] = useSearchParams();
   const [wifiToDelete, setWifiToDelete] = useState<string | null>(null);
+  
+  const [detailsModalOpen, setDetailsModalOpen] = useState(false);
+  const [selectedWifi, setSelectedWifi] = useState<any>(null);
 
   const [formData, setFormData] = useState({
     ssid: '',
@@ -143,11 +149,14 @@ export function Wifi() {
     }, 2000);
   };
 
-  const filteredWifis = wifis.filter((w: any) => 
-    w.ssid.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    w.sector.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    w.branch.name.toLowerCase().includes(searchTerm.toLowerCase())
-  );
+  const filteredWifis = wifis.filter((w: any) => {
+    const matchesSearch = 
+      w.ssid.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      w.sector.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      w.branch.name.toLowerCase().includes(searchTerm.toLowerCase());
+    const matchesBranch = branchFilter === "ALL" || w.branchId === branchFilter;
+    return matchesSearch && matchesBranch;
+  });
 
   return (
     <div className="space-y-8 animate-in fade-in duration-500 max-w-6xl mx-auto">
@@ -162,30 +171,70 @@ export function Wifi() {
         </Button>
       </div>
 
-      <Card>
-        <CardHeader className="pb-4">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <CardTitle>Listagem de Redes</CardTitle>
-            <div className="relative w-full sm:w-64">
-              <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-              <Input 
-                placeholder="Pesquisar rede..." 
-                className="pl-9 w-full"
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-              />
-            </div>
+      {/* Barra de Filtros Avançados */}
+      <div className="flex flex-col gap-3 bg-card shadow-sm p-3 rounded-lg border">
+        <div className="flex items-center gap-3">
+          <div className="relative flex-1">
+            <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+            <Input
+              placeholder="Pesquisar rede..."
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              className="pl-9 w-full h-9 text-xs"
+            />
           </div>
-        </CardHeader>
-        <CardContent>
+          <Button 
+            variant="outline" 
+            size="sm" 
+            className="h-9 text-xs flex items-center gap-2 shrink-0"
+            onClick={() => setShowAdvancedFilters(!showAdvancedFilters)}
+          >
+            <Filter className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">Filtros Avançados</span>
+          </Button>
+        </div>
+
+        {showAdvancedFilters && (
+          <div className="flex flex-wrap items-center gap-3 animate-in slide-in-from-top-2 pt-1">
+            <Select value={branchFilter} onValueChange={setBranchFilter}>
+              <SelectTrigger className="flex-1 min-w-[150px] h-9 text-xs bg-background">
+                <SelectValue placeholder="Filial" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="ALL">Todas as Filiais</SelectItem>
+                {branches.map((b: any) => (
+                  <SelectItem key={b.id} value={b.id}>{b.name}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+
+            {(searchTerm || branchFilter !== "ALL") && (
+              <Button 
+                variant="ghost" 
+                size="sm" 
+                onClick={() => {
+                  setSearchTerm("");
+                  setBranchFilter("ALL");
+                }}
+                className="text-muted-foreground hover:text-foreground h-9 text-xs"
+              >
+                Limpar filtros
+              </Button>
+            )}
+          </div>
+        )}
+      </div>
+
+      <Card>
+        <CardContent className="p-0">
           <Table>
             <TableHeader>
               <TableRow>
                 <TableHead>Rede (SSID)</TableHead>
                 <TableHead>Senha</TableHead>
-                <TableHead>Setor / Área</TableHead>
-                <TableHead>Matriz / Filial</TableHead>
-                <TableHead>Observações</TableHead>
+                <TableHead className="hidden sm:table-cell">Setor / Área</TableHead>
+                <TableHead className="hidden md:table-cell">Matriz / Filial</TableHead>
+                <TableHead className="hidden lg:table-cell">Observações</TableHead>
                 <TableHead className="text-right">Ações</TableHead>
               </TableRow>
             </TableHeader>
@@ -204,7 +253,11 @@ export function Wifi() {
                 </TableRow>
               ) : (
                 filteredWifis.map((wifi: any) => (
-                  <TableRow key={wifi.id}>
+                  <TableRow 
+                    key={wifi.id}
+                    className="cursor-pointer hover:bg-muted/50 transition-colors"
+                    onClick={() => { setSelectedWifi(wifi); setDetailsModalOpen(true); }}
+                  >
                     <TableCell className="font-medium">
                       <div className="flex items-center gap-2">
                         <WifiIcon className="w-4 h-4 text-primary" />
@@ -228,13 +281,13 @@ export function Wifi() {
                         </Button>
                       </div>
                     </TableCell>
-                    <TableCell><Badge variant="outline">{wifi.sector}</Badge></TableCell>
-                    <TableCell>{wifi.branch?.name}</TableCell>
-                    <TableCell>
+                    <TableCell className="hidden sm:table-cell"><Badge variant="outline">{wifi.sector}</Badge></TableCell>
+                    <TableCell className="hidden md:table-cell">{wifi.branch?.name}</TableCell>
+                    <TableCell className="hidden lg:table-cell">
                       {wifi.notes ? (
                         <div 
                           className="max-w-[150px] truncate cursor-pointer hover:text-primary transition-colors text-sm text-muted-foreground flex items-center gap-2"
-                          onClick={() => setNotesWifi(wifi)}
+                          onClick={(e) => { e.stopPropagation(); setNotesWifi(wifi); }}
                           title="Clique para ler as observações"
                         >
                           <FileText className="w-3 h-3" />
@@ -244,7 +297,7 @@ export function Wifi() {
                         <span className="text-muted-foreground text-sm">-</span>
                       )}
                     </TableCell>
-                    <TableCell className="text-right">
+                    <TableCell className="text-right" onClick={e => e.stopPropagation()}>
                       <DropdownMenu>
                         <DropdownMenuTrigger asChild>
                           <Button variant="ghost" size="icon">
@@ -353,7 +406,6 @@ export function Wifi() {
         </DialogContent>
       </Dialog>
 
-      {/* Confirmação de Exclusão */}
       <ConfirmDialog
         open={!!wifiToDelete}
         onOpenChange={(open) => !open && setWifiToDelete(null)}
@@ -366,6 +418,33 @@ export function Wifi() {
           }
         }}
       />
+
+      {selectedWifi && (
+        <DetailsModal
+          isOpen={detailsModalOpen}
+          onClose={() => setDetailsModalOpen(false)}
+          title={`Wi-Fi: ${selectedWifi.ssid}`}
+          description={selectedWifi.sector}
+          details={[
+            { label: "Matriz/Filial", value: selectedWifi.branch?.name || "Nenhuma" },
+            { 
+              label: "Senha", 
+              value: (
+                <div className="flex items-center gap-2">
+                  <span className="font-mono text-sm">{showPasswords[selectedWifi.id] ? selectedWifi.password : '••••••••'}</span>
+                  <Button variant="ghost" size="icon" className="h-6 w-6 ml-1 flex-shrink-0" onClick={() => togglePasswordVisibility(selectedWifi.id)} title="Mostrar/Ocultar Senha">
+                    {showPasswords[selectedWifi.id] ? <EyeOff className="w-3 h-3 text-muted-foreground" /> : <Eye className="w-3 h-3 text-muted-foreground" />}
+                  </Button>
+                  <Button variant="ghost" size="icon" className="h-6 w-6 ml-1 flex-shrink-0" onClick={() => copyToClipboard(selectedWifi.password, selectedWifi.id)} title="Copiar Senha">
+                    {copiedId === selectedWifi.id ? <Check className="w-3 h-3 text-green-500" /> : <Copy className="w-3 h-3 text-muted-foreground" />}
+                  </Button>
+                </div>
+              )
+            },
+            { label: "Observações", value: selectedWifi.notes || "Nenhuma" }
+          ]}
+        />
+      )}
     </div>
   );
 }
