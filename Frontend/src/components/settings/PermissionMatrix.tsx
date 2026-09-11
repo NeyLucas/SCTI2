@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import { toast } from "sonner";
@@ -6,85 +6,9 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
-import { Save, ShieldAlert, Loader2, Users, LayoutList, Package, Wifi, KeyRound, Smartphone, BookOpen, Link, Wrench, FolderSync, Settings, Laptop, ScanLine, Building2, Flag, Activity, LayoutGrid, ChevronDown, ChevronRight } from "lucide-react";
+import { Save, ShieldAlert, Loader2, ChevronDown, ChevronRight } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-
-const ROLES = [
-  { id: "SUPERVISOR", label: "Supervisor" },
-  { id: "ASSISTENTE", label: "Assistente" },
-  { id: "AUXILIAR", label: "Auxiliar" },
-  { id: "ESTAGIARIO", label: "Estagiário" },
-  { id: "APRENDIZ", label: "Aprendiz" },
-];
-
-const MODULE_GROUPS = [
-  {
-    id: "geral",
-    label: "Geral",
-    modules: [
-      { id: "users", label: "Usuários & Equipe", icon: Users, actions: ["view", "create", "edit", "delete"] },
-      { id: "tasks", label: "Tarefas & Demandas", icon: LayoutList, actions: ["create", "edit", "delete"] },
-    ]
-  },
-  {
-    id: "inventario",
-    label: "Inventário & Equipamentos",
-    modules: [
-      { id: "inventory", label: "Inventário Geral", icon: Package, actions: ["view", "create", "edit", "delete"] },
-      { id: "devices", label: "Celulares e Tablets", icon: Smartphone, actions: ["view", "create", "edit", "delete"] },
-      { id: "collectors", label: "Coletores", icon: ScanLine, actions: ["view", "create", "edit", "delete"] },
-      { id: "notebooks", label: "Computadores", icon: Laptop, actions: ["view", "create", "edit", "delete"] },
-    ]
-  },
-  {
-    id: "redes_acessos",
-    label: "Redes & Acessos",
-    modules: [
-      { id: "network", label: "Redes & IPs", icon: Wifi, actions: ["view", "create", "edit", "delete"] },
-      { id: "passwords", label: "Senhas", icon: KeyRound, actions: ["view", "create", "edit", "delete"] },
-      { id: "wifis", label: "Wi-Fis", icon: Wifi, actions: ["view", "create", "edit", "delete"] },
-    ]
-  },
-  {
-    id: "biblioteca",
-    label: "Biblioteca & Docs",
-    modules: [
-      { id: "knowledge", label: "Base de Conhecimento", icon: BookOpen, actions: ["view", "create", "edit", "delete"] },
-      { id: "links", label: "Links Úteis", icon: Link, actions: ["view", "create", "edit", "delete"] },
-      { id: "tools", label: "Ferramentas", icon: Wrench, actions: ["view", "create", "edit", "delete"] },
-      { id: "files", label: "Arquivos & Docs", icon: FolderSync, actions: ["view", "create", "edit", "delete"] },
-    ]
-  },
-  {
-    id: "configuracoes",
-    label: "Configurações",
-    modules: [
-      { id: "settings_identity", label: "Identidade", icon: Settings, actions: ["view", "edit"] },
-      { id: "settings_policies", label: "Políticas", icon: ShieldAlert, actions: ["view", "edit"] },
-      { id: "inventory_integration", label: "Integração (Inventário)", icon: FolderSync, actions: ["view", "edit"] },
-      { id: "settings", label: "Controle de Acessos", icon: ShieldAlert, actions: ["view", "edit"] },
-      {
-        id: "base_registers",
-        label: "Cadastros Base",
-        icon: LayoutGrid,
-        actions: ["view"],
-        subModules: [
-          { id: "branches", label: "Filiais", icon: Building2, actions: ["view", "create", "edit", "delete"], colorClass: "text-red-500", bgClass: "bg-red-500/10" },
-          { id: "base_categories", label: "Categorias", icon: Package, actions: ["view", "create", "edit", "delete"], colorClass: "text-green-500", bgClass: "bg-green-500/10" },
-          { id: "priority_management", label: "Gestão de Prioridades", icon: Flag, actions: ["view", "create", "edit", "delete"], colorClass: "text-blue-500", bgClass: "bg-blue-500/10" },
-        ]
-      },
-      { id: "settings_diagnostic", label: "Diagnóstico", icon: Activity, actions: ["view"] },
-    ]
-  }
-];
-
-const ACTIONS = [
-  { id: "view", label: "Visualizar" },
-  { id: "create", label: "Criar" },
-  { id: "edit", label: "Editar" },
-  { id: "delete", label: "Excluir" },
-];
+import { ROLES, MODULE_GROUPS, ACTIONS, normalizeMatrix, fetchRbacMatrix } from "@/lib/rbac";
 
 export function PermissionMatrix() {
   const queryClient = useQueryClient();
@@ -92,38 +16,20 @@ export function PermissionMatrix() {
   const [localMatrix, setLocalMatrix] = useState<any>(null);
   const [expandedParents, setExpandedParents] = useState<Record<string, boolean>>({});
 
-  const { isLoading } = useQuery({
+  const { data: serverMatrix, isLoading } = useQuery({
     queryKey: ['settings', 'RBAC_MATRIX'],
-    queryFn: async () => {
-      const response = await api.get('/settings?keys=RBAC_MATRIX');
-      const setting = response.data.find((s: any) => s.key === 'RBAC_MATRIX');
-      let matrix: any = {};
-      try {
-        matrix = setting && setting.value ? JSON.parse(setting.value) : {};
-      } catch (e) {
-        matrix = {};
-      }
-
-      // Aplica permissões padrão para filhos
-      ROLES.forEach(role => {
-        if (!matrix[role.id]) matrix[role.id] = {};
-        MODULE_GROUPS.forEach(group => {
-          group.modules.forEach(mod => {
-            if ((mod as any).subModules) {
-              (mod as any).subModules.forEach((subMod: any) => {
-                if (!matrix[role.id][subMod.id]) {
-                  matrix[role.id][subMod.id] = ["view"];
-                }
-              });
-            }
-          });
-        });
-      });
-
-      setLocalMatrix(matrix);
-      return matrix;
-    }
+    queryFn: fetchRbacMatrix,
+    staleTime: 5 * 60 * 1000,
   });
+
+  // Mantém localMatrix sincronizado com o servidor
+  useEffect(() => {
+    if (serverMatrix) {
+      setLocalMatrix(serverMatrix);
+    }
+  }, [serverMatrix]);
+
+  const activeMatrix = localMatrix || serverMatrix;
 
   const saveMutation = useMutation({
     mutationFn: async (newMatrix: any) => {
@@ -131,7 +37,8 @@ export function PermissionMatrix() {
         settings: [{ key: 'RBAC_MATRIX', value: JSON.stringify(newMatrix) }]
       });
     },
-    onSuccess: () => {
+    onSuccess: (_, variables) => {
+      queryClient.setQueryData(['settings', 'RBAC_MATRIX'], variables);
       queryClient.invalidateQueries({ queryKey: ['settings', 'RBAC_MATRIX'] });
       toast.success("Permissões salvas com sucesso!");
     },
@@ -140,7 +47,7 @@ export function PermissionMatrix() {
     }
   });
 
-  if (isLoading || !localMatrix) {
+  if (isLoading && !activeMatrix) {
     return (
       <div className="flex justify-center p-8">
         <Loader2 className="w-6 h-6 animate-spin text-muted-foreground" />
@@ -148,9 +55,12 @@ export function PermissionMatrix() {
     );
   }
 
+  const currentMatrix = activeMatrix || normalizeMatrix({});
+
   const handleToggle = (module: string, action: string, checked: boolean) => {
     setLocalMatrix((prev: any) => {
-      const newMatrix = JSON.parse(JSON.stringify(prev));
+      const base = prev || serverMatrix || normalizeMatrix({});
+      const newMatrix = JSON.parse(JSON.stringify(base));
       if (!newMatrix[selectedRole]) newMatrix[selectedRole] = {};
       if (!newMatrix[selectedRole][module]) newMatrix[selectedRole][module] = [];
 
@@ -178,8 +88,8 @@ export function PermissionMatrix() {
           if (targetModuleDef) break;
         }
 
-        if (targetModuleDef && targetModuleDef.subModules) {
-          targetModuleDef.subModules.forEach((subMod: any) => {
+        if (targetModuleDef && (targetModuleDef as any).subModules) {
+          (targetModuleDef as any).subModules.forEach((subMod: any) => {
             const currentSubActions = newMatrix[selectedRole][subMod.id] || [];
             if (currentSubActions.includes("view")) {
               newMatrix[selectedRole][subMod.id] = ["view"];
@@ -197,7 +107,8 @@ export function PermissionMatrix() {
 
   const handleToggleAll = (module: string, allowedActions: string[]) => {
     setLocalMatrix((prev: any) => {
-      const newMatrix = JSON.parse(JSON.stringify(prev));
+      const base = prev || serverMatrix || normalizeMatrix({});
+      const newMatrix = JSON.parse(JSON.stringify(base));
       if (!newMatrix[selectedRole]) newMatrix[selectedRole] = {};
 
       const current = newMatrix[selectedRole][module] || [];
@@ -211,7 +122,8 @@ export function PermissionMatrix() {
   };
 
   const handleSave = () => {
-    saveMutation.mutate(localMatrix);
+    const toSave = localMatrix || serverMatrix || normalizeMatrix({});
+    saveMutation.mutate(toSave);
   };
 
   const toggleExpand = (modId: string) => {
@@ -222,7 +134,7 @@ export function PermissionMatrix() {
   };
 
   const renderModuleCard = (mod: any, isSubModule = false) => {
-    const currentPermissions = localMatrix?.[selectedRole]?.[mod.id] || [];
+    const currentPermissions = currentMatrix?.[selectedRole]?.[mod.id] || [];
     const Icon = mod.icon;
     const hasView = currentPermissions.includes("view");
     const hasSubModules = mod.subModules && mod.subModules.length > 0;

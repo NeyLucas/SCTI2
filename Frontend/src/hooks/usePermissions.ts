@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
-import { api } from "@/lib/api";
 import { useAuth } from "@/store/useAuth";
+import { fetchRbacMatrix } from "@/lib/rbac";
 
 export type ResourceAction = "view" | "create" | "edit" | "delete";
 
@@ -9,19 +9,8 @@ export function useAllPermissions() {
 
   const { data: rbacMatrix, isLoading } = useQuery({
     queryKey: ['settings', 'RBAC_MATRIX'],
-    queryFn: async () => {
-      const response = await api.get('/settings?keys=RBAC_MATRIX');
-      const setting = response.data.find((s: any) => s.key === 'RBAC_MATRIX');
-      if (setting && setting.value) {
-        try {
-          return JSON.parse(setting.value);
-        } catch {
-          return null;
-        }
-      }
-      return null;
-    },
-    staleTime: Infinity,
+    queryFn: fetchRbacMatrix,
+    staleTime: 5 * 60 * 1000,
   });
 
   const checkPermission = (resource: string, action: ResourceAction): boolean => {

@@ -23,6 +23,10 @@ Este arquivo contém todas as decisões-chave do projeto SCTI 2. Eu devo consult
   - Todas as queries do Prisma que projetam usuários (solicitantes, responsáveis, autores de avisos/artigos, remetentes de mensagens) DEVEM incluir `avatar: true` no `select`.
   - Atualizações de perfil emitem o evento Socket.io `user:updated`, que invalida as queries relevantes e atualiza o estado local de autenticação em tempo real para todos os clientes conectados sem necessidade de reload.
   - Componentes visuais utilizam `<Avatar>` com `<AvatarImage>` e `<AvatarFallback className={`${getAvatarColor(name)} text-white`}>`.
+- **Matriz de Permissões RBAC e Cache (TanStack Query):**
+  - As definições e consultas da chave `['settings', 'RBAC_MATRIX']` são centralizadas em `Frontend/src/lib/rbac.ts` através da função `fetchRbacMatrix` e `normalizeMatrix`.
+  - Queries do TanStack Query não devem ter efeitos colaterais (como `setLocalMatrix`) dentro de `queryFn`, pois quando o dado já se encontra fresco no cache o `queryFn` não é executado novamente.
+  - Componentes de formulário/matriz usam `localMatrix || serverMatrix || normalizeMatrix({})` e sincronizam via `useEffect`, garantindo renderização imediata sem spinners infinitos.
 
 > **Aviso ao Agente:** Todo novo framework inserido, regra de linting peculiar ou padrão arquitetural diferente adotado durante o desenvolvimento, deverá ser documentado aqui.
 
