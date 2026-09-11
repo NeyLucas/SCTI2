@@ -12,6 +12,8 @@ import { format, parseISO, formatDistanceToNow } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 import { Paperclip, Calendar, Download, Copy, Check } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { getAvatarUrl, getAvatarColor } from '@/lib/utils';
 
 interface TaskDetailsModalProps {
   task: Task | null;
@@ -104,12 +106,28 @@ export default function TaskDetailsModal({ task, open, onOpenChange }: TaskDetai
             </h4>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
               <div>
-                <span className="text-muted-foreground block">Solicitante</span>
-                <span className="font-medium">{request.requester?.name || 'Desconhecido'}</span>
+                <span className="text-muted-foreground block mb-1">Solicitante</span>
+                <div className="flex items-center gap-2">
+                  <Avatar className="w-5 h-5 shrink-0">
+                    <AvatarImage src={getAvatarUrl(request.requester?.avatar)} className="object-cover" />
+                    <AvatarFallback className={`${getAvatarColor(request.requester?.name || '')} text-white text-[9px]`}>
+                      {request.requester?.name?.charAt(0).toUpperCase() || 'U'}
+                    </AvatarFallback>
+                  </Avatar>
+                  <span className="font-medium">{request.requester?.name || 'Desconhecido'}</span>
+                </div>
               </div>
               <div>
-                <span className="text-muted-foreground block">Responsável (Você)</span>
-                <span className="font-medium">{task.assignee?.name || 'Desconhecido'}</span>
+                <span className="text-muted-foreground block mb-1">Responsável (Você)</span>
+                <div className="flex items-center gap-2">
+                  <Avatar className="w-5 h-5 shrink-0">
+                    <AvatarImage src={getAvatarUrl(task.assignee?.avatar)} className="object-cover" />
+                    <AvatarFallback className={`${getAvatarColor(task.assignee?.name || '')} text-white text-[9px]`}>
+                      {task.assignee?.name?.charAt(0).toUpperCase() || 'U'}
+                    </AvatarFallback>
+                  </Avatar>
+                  <span className="font-medium">{task.assignee?.name || 'Desconhecido'}</span>
+                </div>
               </div>
               <div>
                 <span className="text-muted-foreground block">Criada em</span>

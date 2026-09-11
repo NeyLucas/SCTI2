@@ -184,7 +184,7 @@ export function Links() {
             Acesso rápido aos painéis administrativos, roteadores, sistemas e ferramentas web.
           </p>
         </div>
-        <Button onClick={() => handleOpenDialog()}>
+        <Button className="w-full sm:w-auto shrink-0" onClick={() => handleOpenDialog()}>
           <Plus className="w-4 h-4 mr-2" />
           Novo Link
         </Button>

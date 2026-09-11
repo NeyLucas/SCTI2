@@ -21,6 +21,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { useAuth } from "@/store/useAuth";
 import { useSettings } from "@/contexts/SettingsContext";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { getAvatarUrl, getAvatarColor } from "@/lib/utils";
 import { 
   knowledgeService, 
   KnowledgeArticle, 
@@ -453,7 +455,7 @@ export function Knowledge() {
             Documentação técnica, manuais de sistemas, procedimentos operacionais padrão (SOP) e soluções.
           </p>
         </div>
-        <Button onClick={handleOpenCreate}>
+        <Button className="w-full sm:w-auto shrink-0" onClick={handleOpenCreate}>
           <Plus className="w-4 h-4 mr-2" />
           Novo Artigo
         </Button>
@@ -605,8 +607,16 @@ export function Knowledge() {
                 </p>
 
                 <div className="flex items-center justify-between text-xs text-muted-foreground pt-2 border-t border-border/50">
-                  <span>Por <strong className="text-foreground/80 font-medium">{article.author?.name || 'TI'}</strong></span>
-                  <span className="flex items-center gap-1">
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    <Avatar className="w-4 h-4 shrink-0">
+                      <AvatarImage src={getAvatarUrl(article.author?.avatar)} className="object-cover" />
+                      <AvatarFallback className={`${getAvatarColor(article.author?.name || '')} text-white text-[8px]`}>
+                        {article.author?.name?.charAt(0).toUpperCase() || 'U'}
+                      </AvatarFallback>
+                    </Avatar>
+                    <span className="truncate">Por <strong className="text-foreground/80 font-medium">{article.author?.name || 'TI'}</strong></span>
+                  </div>
+                  <span className="flex items-center gap-1 shrink-0">
                     <Clock className="w-3 h-3" />
                     {format(parseISO(article.createdAt), "dd MMM, yyyy", { locale: ptBR })}
                   </span>
@@ -665,6 +675,12 @@ export function Knowledge() {
                   {articleToRead.title}
                 </h1>
                 <div className="flex items-center gap-2 mt-2 text-xs text-muted-foreground">
+                  <Avatar className="w-5 h-5 shrink-0">
+                    <AvatarImage src={getAvatarUrl(articleToRead.author?.avatar)} className="object-cover" />
+                    <AvatarFallback className={`${getAvatarColor(articleToRead.author?.name || '')} text-white text-[9px]`}>
+                      {articleToRead.author?.name?.charAt(0).toUpperCase() || 'U'}
+                    </AvatarFallback>
+                  </Avatar>
                   <span>Criado por <strong className="text-foreground">{articleToRead.author?.name || 'TI'}</strong></span>
                 </div>
               </div>

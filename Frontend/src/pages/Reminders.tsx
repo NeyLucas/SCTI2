@@ -69,7 +69,7 @@ export function Reminders() {
           <CardDescription className="text-primary-foreground/80">Estes lembretes são visíveis apenas para você.</CardDescription>
         </CardHeader>
         <CardContent className="p-6">
-          <div className="flex gap-3">
+          <div className="flex flex-col sm:flex-row gap-3">
             <Input 
               placeholder="Ex: Trocar senha do servidor backup amanhã..." 
               value={newTask}
@@ -78,7 +78,7 @@ export function Reminders() {
               className="h-12 text-base shadow-sm"
               disabled={createMutation.isPending}
             />
-            <Button onClick={addReminder} disabled={createMutation.isPending} className="h-12 px-6">
+            <Button onClick={addReminder} disabled={createMutation.isPending} className="w-full sm:w-auto shrink-0 h-12 px-6">
               <Plus className="w-5 h-5 mr-2" />
               Adicionar
             </Button>

@@ -8,7 +8,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { useAuth } from "@/store/useAuth";
 import { useNavigate } from "react-router-dom";
 import { api } from "@/lib/api";
-import { getAvatarColor } from "@/lib/utils";
+import { getAvatarColor, getAvatarUrl } from "@/lib/utils";
 import { toast } from "sonner";
 
 export function Profile() {
@@ -75,7 +75,7 @@ export function Profile() {
         <CardHeader className="flex flex-row items-start gap-6 pb-6">
           <div className="flex flex-col items-center gap-3">
             <Avatar className="w-24 h-24 shadow-md border-4 border-background">
-              <AvatarImage src={user?.avatar ? `http://localhost:3000${user.avatar}` : undefined} className="object-cover" />
+              <AvatarImage src={getAvatarUrl(user?.avatar)} className="object-cover" />
               <AvatarFallback className={`${getAvatarColor(user?.name || '')} text-white font-bold text-4xl`}>
                 {user?.name?.charAt(0).toUpperCase()}
               </AvatarFallback>

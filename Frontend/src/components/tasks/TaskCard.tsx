@@ -5,6 +5,8 @@ import { Badge } from '@/components/ui/badge';
 import { Paperclip, Clock, MessageSquare, AlertCircle } from 'lucide-react';
 import { formatDistanceToNow, parseISO } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { getAvatarUrl, getAvatarColor } from '@/lib/utils';
 
 interface TaskCardProps {
   task: Task;
@@ -94,9 +96,12 @@ export default function TaskCard({ task, isOverlay, onClick }: TaskCardProps) {
           </div>
         </div>
 
-        <div className="w-6 h-6 rounded-full bg-primary/10 border border-primary/20 flex items-center justify-center text-[10px] font-bold text-primary" title={request.requester?.name}>
-          {request.requester?.name?.charAt(0).toUpperCase()}
-        </div>
+        <Avatar className="w-6 h-6 border border-border shrink-0" title={`Solicitado por: ${request.requester?.name || 'Desconhecido'}`}>
+          <AvatarImage src={getAvatarUrl(request.requester?.avatar)} className="object-cover" />
+          <AvatarFallback className={`${getAvatarColor(request.requester?.name || '')} text-[10px] text-white font-bold`}>
+            {request.requester?.name?.charAt(0).toUpperCase() || 'U'}
+          </AvatarFallback>
+        </Avatar>
       </div>
     </div>
   );

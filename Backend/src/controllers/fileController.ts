@@ -114,7 +114,7 @@ export class FileController {
         },
         include: {
           uploadedBy: {
-            select: { id: true, name: true, role: true },
+            select: { id: true, name: true, role: true, avatar: true },
           },
           category: true,
         },
@@ -153,7 +153,7 @@ export class FileController {
         },
         include: {
           uploadedBy: {
-            select: { id: true, name: true, role: true },
+            select: { id: true, name: true, role: true, avatar: true },
           },
           category: true,
         },
@@ -182,7 +182,7 @@ export class FileController {
         },
         include: {
           uploadedBy: {
-            select: { id: true, name: true, role: true },
+            select: { id: true, name: true, role: true, avatar: true },
           },
         },
       });

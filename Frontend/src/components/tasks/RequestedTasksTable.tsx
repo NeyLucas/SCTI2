@@ -14,6 +14,8 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import RequestDetailsModal from './RequestDetailsModal';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { getAvatarUrl, getAvatarColor } from '@/lib/utils';
 
 interface RequestedTasksTableProps {
   requests: TaskRequest[];
@@ -390,9 +392,12 @@ export default function RequestedTasksTable({ requests, onConfirmTask, onConfirm
                                   <TableRow key={task.id}>
                                     <TableCell className="py-2">
                                       <div className="flex items-center gap-2">
-                                        <div className="w-5 h-5 rounded-full bg-primary/10 flex items-center justify-center text-[10px] font-bold text-primary">
-                                          {task.assignee?.name?.charAt(0).toUpperCase()}
-                                        </div>
+                                        <Avatar className="w-5 h-5 shrink-0">
+                                          <AvatarImage src={getAvatarUrl(task.assignee?.avatar)} className="object-cover" />
+                                          <AvatarFallback className={`${getAvatarColor(task.assignee?.name || '')} text-white text-[8px]`}>
+                                            {task.assignee?.name?.charAt(0).toUpperCase() || 'U'}
+                                          </AvatarFallback>
+                                        </Avatar>
                                         <span className="text-xs">{task.assignee?.name}</span>
                                       </div>
                                     </TableCell>

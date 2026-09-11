@@ -39,7 +39,7 @@ export class MessageController {
         },
         orderBy: { createdAt: 'asc' },
         include: {
-          sender: { select: { id: true, name: true } },
+          sender: { select: { id: true, name: true, avatar: true } },
           attachments: true
         }
       });
@@ -75,7 +75,7 @@ export class MessageController {
           }
         },
         include: {
-          sender: { select: { id: true, name: true } },
+          sender: { select: { id: true, name: true, avatar: true } },
           attachments: true
         }
       });
@@ -129,7 +129,7 @@ export class MessageController {
         where: { id },
         data: dataToUpdate,
         include: {
-          sender: { select: { id: true, name: true } },
+          sender: { select: { id: true, name: true, avatar: true } },
           attachments: true
         }
       });

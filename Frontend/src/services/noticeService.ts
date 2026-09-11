@@ -25,6 +25,7 @@ export interface Notice {
     id: string;
     name: string;
     role: string;
+    avatar?: string | null;
   };
   attachments?: NoticeAttachment[];
 }

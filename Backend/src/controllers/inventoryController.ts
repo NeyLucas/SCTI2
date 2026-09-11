@@ -193,7 +193,7 @@ export const createInventoryTransaction = async (req: Request, res: Response) =>
           isDefective,
           isTransfer
         },
-        include: { item: true, user: { select: { id: true, name: true } } }
+        include: { item: true, user: { select: { id: true, name: true, avatar: true } } }
       });
 
       let qtyTotalChange = 0;

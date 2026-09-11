@@ -17,6 +17,12 @@ Este arquivo contém todas as decisões-chave do projeto SCTI 2. Eu devo consult
   - Ao vincular um item ao controle, `Em Uso` aumenta em 1 e `Disponível` (ou `Disp. c/ Avaria`, se marcado) diminui em 1.
   - Na devolução/exclusão do controle, um modal de confirmação permite sinalizar se o item retorna em bom estado (`Disponível + 1`) ou com avaria (`Disp. c/ Avaria + 1`), mantendo o total patrimonial intacto.
 - **Modais de Confirmação:** Padronização com o componente `<ConfirmDialog>`, substituindo alerts e diálogos nativos.
+- **Identidade Visual e Avatares de Usuários:**
+  - O campo `avatar` armazena o caminho relativo (`/uploads/...`) da imagem gravada em disco.
+  - O helper `getAvatarUrl` (`src/lib/utils.ts`) deve ser sempre utilizado no Frontend para resolver a URL correta (lidando com proxy do Vite e domínios de produção).
+  - Todas as queries do Prisma que projetam usuários (solicitantes, responsáveis, autores de avisos/artigos, remetentes de mensagens) DEVEM incluir `avatar: true` no `select`.
+  - Atualizações de perfil emitem o evento Socket.io `user:updated`, que invalida as queries relevantes e atualiza o estado local de autenticação em tempo real para todos os clientes conectados sem necessidade de reload.
+  - Componentes visuais utilizam `<Avatar>` com `<AvatarImage>` e `<AvatarFallback className={`${getAvatarColor(name)} text-white`}>`.
 
 > **Aviso ao Agente:** Todo novo framework inserido, regra de linting peculiar ou padrão arquitetural diferente adotado durante o desenvolvimento, deverá ser documentado aqui.
 

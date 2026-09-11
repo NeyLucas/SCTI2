@@ -193,7 +193,7 @@ export function Collectors() {
           </p>
         </div>
         {canCreate && (
-          <Button onClick={() => openModal()}>
+          <Button className="w-full sm:w-auto shrink-0" onClick={() => openModal()}>
             <Plus className="w-4 h-4 mr-2" />
             Novo Coletor
           </Button>

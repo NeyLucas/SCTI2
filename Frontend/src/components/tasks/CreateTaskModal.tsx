@@ -18,6 +18,8 @@ import { taskService } from '@/services/taskService';
 import { X, UploadCloud, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useSettings } from '@/contexts/SettingsContext';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { getAvatarUrl, getAvatarColor } from '@/lib/utils';
 
 interface CreateTaskModalProps {
   open: boolean;
@@ -172,14 +174,20 @@ export default function CreateTaskModal({ open, onOpenChange, onSuccess }: Creat
             <Label>Atribuir a Responsáveis</Label>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 border rounded-md p-3 max-h-40 overflow-y-auto bg-muted/30">
               {users.map(user => (
-                <label key={user.id} className="flex items-center space-x-2 cursor-pointer">
+                <label key={user.id} className="flex items-center space-x-2.5 p-1 rounded-md hover:bg-background/80 cursor-pointer transition-colors">
                   <input 
                     type="checkbox" 
                     checked={assigneeIds.includes(user.id)}
                     onChange={() => toggleAssignee(user.id)}
                     className="rounded border-gray-300 text-primary focus:ring-primary"
                   />
-                  <span className="text-sm">{user.name}</span>
+                  <Avatar className="w-5 h-5 shrink-0">
+                    <AvatarImage src={getAvatarUrl(user.avatar)} className="object-cover" />
+                    <AvatarFallback className={`${getAvatarColor(user.name)} text-white text-[8px]`}>
+                      {user.name.charAt(0).toUpperCase()}
+                    </AvatarFallback>
+                  </Avatar>
+                  <span className="text-sm truncate">{user.name}</span>
                 </label>
               ))}
             </div>

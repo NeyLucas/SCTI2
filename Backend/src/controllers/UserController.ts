@@ -2,6 +2,7 @@ import { Request, Response } from 'express';
 import { prisma } from '../server';
 import bcrypt from 'bcrypt';
 import { z } from 'zod';
+import { getIO } from '../lib/socket';
 
 const createUserSchema = z.object({
   name: z.string().min(2),
@@ -20,7 +21,7 @@ const updateUserSchema = z.object({
 
 export const listUsers = async (req: Request, res: Response) => {
   const users = await prisma.user.findMany({
-    select: { id: true, name: true, email: true, role: true, status: true, isAdmin: true, mustChangePassword: true, createdAt: true },
+    select: { id: true, name: true, email: true, role: true, status: true, isAdmin: true, mustChangePassword: true, avatar: true, createdAt: true },
     orderBy: { createdAt: 'desc' },
   });
   
@@ -60,7 +61,7 @@ export const createUser = async (req: Request, res: Response) => {
       mustChangePassword: true,
       status: 'ACTIVE'
     },
-    select: { id: true, name: true, email: true, role: true, status: true, isAdmin: true, createdAt: true },
+    select: { id: true, name: true, email: true, role: true, status: true, isAdmin: true, avatar: true, createdAt: true },
   });
 
   return res.status(201).json({ user });
@@ -100,8 +101,14 @@ export const updateUser = async (req: Request, res: Response) => {
   const updatedUser = await prisma.user.update({
     where: { id },
     data,
-    select: { id: true, name: true, email: true, role: true, status: true, isAdmin: true, createdAt: true },
+    select: { id: true, name: true, email: true, role: true, status: true, isAdmin: true, avatar: true, createdAt: true },
   });
+
+  try {
+    getIO().emit('user:updated', updatedUser);
+  } catch (err) {
+    console.warn('Socket not available to emit user:updated:', err);
+  }
 
   return res.json({ user: updatedUser });
 };

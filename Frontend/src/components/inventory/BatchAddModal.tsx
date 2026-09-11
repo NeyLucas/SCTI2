@@ -165,7 +165,7 @@ export function BatchAddModal({ isOpen, onClose }: BatchAddModalProps) {
           <DialogTitle>Lançamento em Lote</DialogTitle>
         </DialogHeader>
 
-        <div className="flex-1 overflow-hidden flex flex-col gap-4 p-6 pt-2">
+        <div className="flex-1 overflow-y-auto flex flex-col gap-4 p-6 pt-2">
           
           {/* Adicionador Rápido (Mesmo estilo do QuickAdd) */}
           <div className="bg-muted/30 p-4 rounded-lg border border-border/50 space-y-4">
@@ -193,9 +193,9 @@ export function BatchAddModal({ isOpen, onClose }: BatchAddModalProps) {
               </button>
             </div>
 
-            <div className="flex gap-2 items-end">
-              <div className="flex-1 space-y-1">
-                <Label className="text-xs">Buscar Item</Label>
+            <div className="flex flex-col gap-4 mt-2">
+              <div className="space-y-1.5">
+                <Label className="text-sm font-medium">Buscar item</Label>
                 {!selectedItem ? (
                   <InventorySearchInput onSelect={setSelectedItem} placeholder="Ex: Cabo HDMI..." />
                 ) : (
@@ -209,58 +209,65 @@ export function BatchAddModal({ isOpen, onClose }: BatchAddModalProps) {
               </div>
 
               {selectedItem && (
-                <div className="w-32 space-y-1 animate-in fade-in zoom-in duration-200">
-                  <Label className="text-xs">Qtd</Label>
-                  <div className="flex h-10">
-                    <Button variant="outline" className="h-10 w-10 px-0 rounded-r-none border-r-0" onClick={() => adjustQty(-1)} disabled={quantity <= 1}>
-                      <Minus className="w-4 h-4" />
-                    </Button>
-                    <Input 
-                      className="h-10 rounded-none border-x-0 text-center font-bold px-0 focus-visible:ring-0" 
-                      value={quantity} 
-                      onChange={(e) => setQuantity(Math.max(1, parseInt(e.target.value) || 1))}
-                    />
-                    <Button variant="outline" className="h-10 w-10 px-0 rounded-l-none border-l-0" onClick={() => adjustQty(1)}>
-                      <Plus className="w-4 h-4" />
-                    </Button>
+                <div className="flex flex-col gap-4 animate-in fade-in zoom-in duration-200">
+                  <div className="space-y-2">
+                    <Label className="text-sm font-medium">Quantidade</Label>
+                    <div className="flex flex-col gap-2">
+                      <div className="flex h-10 w-full">
+                        <Button variant="outline" className="h-10 w-12 px-0 rounded-r-none border-r-0 shrink-0" onClick={() => adjustQty(-1)} disabled={quantity <= 1}>
+                          <Minus className="w-4 h-4" />
+                        </Button>
+                        <Input 
+                          className="h-10 flex-1 rounded-none border-x-0 text-center font-bold px-0 focus-visible:ring-0" 
+                          value={quantity} 
+                          onChange={(e) => setQuantity(Math.max(1, parseInt(e.target.value) || 1))}
+                        />
+                        <Button variant="outline" className="h-10 w-12 px-0 rounded-l-none border-l-0 shrink-0" onClick={() => adjustQty(1)}>
+                          <Plus className="w-4 h-4" />
+                        </Button>
+                      </div>
+                      <div className="flex gap-2 w-full">
+                        <Button variant="outline" className="h-10 flex-1" onClick={() => adjustQty(5)}>+5</Button>
+                        <Button variant="outline" className="h-10 flex-1" onClick={() => adjustQty(10)}>+10</Button>
+                        <Button variant="outline" className="h-10 flex-1" onClick={() => adjustQty(50)}>+50</Button>
+                      </div>
+                    </div>
                   </div>
+                  
+                  <div className="flex flex-wrap items-center gap-4">
+                    <div className="flex items-center space-x-2">
+                      <Checkbox 
+                        id="isDefectiveBatch" 
+                        checked={isDefective} 
+                        onCheckedChange={(c) => setIsDefective(c as boolean)} 
+                        className="w-5 h-5 rounded-md"
+                      />
+                      <Label htmlFor="isDefectiveBatch" className="text-sm font-medium cursor-pointer">
+                        Avaria (Defeito)
+                      </Label>
+                    </div>
+                    <div className="flex items-center space-x-2">
+                      <Checkbox 
+                        id="isTransferBatch" 
+                        checked={isTransfer} 
+                        onCheckedChange={(c) => setIsTransfer(c as boolean)} 
+                        className="w-5 h-5 rounded-md"
+                      />
+                      <Label htmlFor="isTransferBatch" className="text-sm font-medium cursor-pointer">
+                        {type === 'IN' ? 'Em Uso (Devolução)' : 'Em Uso (Alocação)'}
+                      </Label>
+                    </div>
+                  </div>
+
+                  <Button 
+                    onClick={handleAddToCart} 
+                    className={cn("w-full h-11 mt-1 font-semibold text-base", type === 'IN' ? "bg-emerald-600 hover:bg-emerald-700 text-white" : "bg-rose-600 hover:bg-rose-700 text-white")}
+                  >
+                    Adicionar
+                  </Button>
                 </div>
               )}
-
-              <Button 
-                onClick={handleAddToCart} 
-                disabled={!selectedItem}
-                className={cn("h-10 px-6", type === 'IN' ? "bg-emerald-600 hover:bg-emerald-700" : "bg-rose-600 hover:bg-rose-700")}
-              >
-                Adicionar
-              </Button>
             </div>
-            
-            {/* Novas Opções no Batch */}
-            {selectedItem && (
-              <div className="flex gap-4 pt-2 animate-in fade-in duration-200">
-                <div className="flex items-center space-x-2">
-                  <Checkbox 
-                    id="isDefectiveBatch" 
-                    checked={isDefective} 
-                    onCheckedChange={(c) => setIsDefective(c as boolean)} 
-                  />
-                  <Label htmlFor="isDefectiveBatch" className="text-xs font-medium cursor-pointer">
-                    Avaria (Defeito)
-                  </Label>
-                </div>
-                <div className="flex items-center space-x-2">
-                  <Checkbox 
-                    id="isTransferBatch" 
-                    checked={isTransfer} 
-                    onCheckedChange={(c) => setIsTransfer(c as boolean)} 
-                  />
-                  <Label htmlFor="isTransferBatch" className="text-xs font-medium cursor-pointer">
-                    {type === 'IN' ? 'Em Uso (Devolução)' : 'Em Uso (Alocação)'}
-                  </Label>
-                </div>
-              </div>
-            )}
           </div>
 
           {/* Carrinho */}

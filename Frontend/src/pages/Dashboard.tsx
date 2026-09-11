@@ -14,7 +14,7 @@ export function Dashboard() {
   });
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-500 h-full flex flex-col min-h-0">
+    <div className="space-y-6 animate-in fade-in duration-500 xl:h-full flex flex-col min-h-0">
       <div className="shrink-0">
         <h1 className="text-3xl font-bold tracking-tight text-foreground">Dashboard</h1>
         <p className="text-muted-foreground mt-2">Visão geral da infraestrutura e atividades.</p>
@@ -23,21 +23,21 @@ export function Dashboard() {
       <div className="grid grid-cols-12 gap-6 flex-1 min-h-0">
         
         {/* Painel Esquerdo: Avisos */}
-        <div className="col-span-12 xl:col-span-7 flex flex-col min-h-0 h-[500px] xl:h-auto">
+        <div className="col-span-12 xl:col-span-7 flex flex-col min-h-0 h-[500px] xl:h-auto order-1">
           <NoticeBoard />
         </div>
 
         {/* Painel Central: Recursos (3 cards) e Recado (2 cards) - Total 5 rows no XL */}
-        <div className="col-span-12 xl:col-span-3 grid grid-rows-1 xl:grid-rows-5 gap-6 xl:h-full min-h-0">
+        <div className="col-span-12 xl:col-span-3 grid grid-cols-1 xl:grid-rows-5 gap-6 xl:h-full min-h-0 order-3 xl:order-2">
           <QuickResources />
           <QuickMessage />
         </div>
 
         {/* Painel Direito: Estatísticas (4 rows) */}
         {isLoading ? (
-          <div className="col-span-12 xl:col-span-2 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-1 xl:grid-rows-4 gap-5 xl:h-full xl:min-h-0">
+          <div className="col-span-12 xl:col-span-2 grid grid-cols-4 xl:grid-cols-1 xl:grid-rows-4 gap-2 xl:gap-5 xl:h-full xl:min-h-0 order-2 xl:order-3">
              {[1, 2, 3, 4].map(i => (
-               <div key={i} className="animate-pulse bg-card border rounded-xl h-24 xl:h-auto w-full"></div>
+               <div key={i} className="animate-pulse bg-card border rounded-xl h-20 xl:h-auto w-full"></div>
              ))}
           </div>
         ) : (

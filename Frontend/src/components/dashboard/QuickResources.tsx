@@ -28,7 +28,7 @@ export function QuickResources() {
   }
 
   return (
-    <Card className="lg:row-span-3 flex flex-col overflow-hidden h-[380px] lg:h-auto lg:min-h-0">
+    <Card className="xl:row-span-3 flex flex-col overflow-hidden h-[380px] xl:h-auto xl:min-h-0">
       <CardHeader className="pb-0 border-b border-border bg-primary text-primary-foreground shrink-0">
         <div className="flex items-center justify-between mb-4">
           <CardTitle className="text-base">Recursos Úteis</CardTitle>
@@ -146,7 +146,7 @@ export function QuickResources() {
                     <Laptop className="w-4 h-4" />
                   </div>
                   <div className="text-left">
-                    <div className="font-semibold text-sm">Notebooks</div>
+                    <div className="font-semibold text-sm">Computadores</div>
                   </div>
                 </div>
               </button>

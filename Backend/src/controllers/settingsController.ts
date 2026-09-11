@@ -76,7 +76,7 @@ export const saveSettings = async (req: Request, res: Response) => {
     for (const s of settings) {
       if (['COMPANY_NAME', 'SUPPORT_EMAIL', 'SUPPORT_PHONE'].includes(s.key)) needsIdentity = true;
       if (['MIN_PASSWORD_LENGTH', 'DEFAULT_PASSWORD', 'UPLOAD_LIMIT_MB'].includes(s.key)) needsPolicies = true;
-      if (['INVENTORY_CATEGORY_MOBILE', 'INVENTORY_CATEGORY_TABLET', 'INVENTORY_CATEGORY_COLLECTOR', 'INVENTORY_CATEGORY_NOTEBOOK'].includes(s.key)) needsInventory = true;
+      if (['INVENTORY_CATEGORY_MOBILE', 'INVENTORY_CATEGORY_TABLET', 'INVENTORY_CATEGORY_COLLECTOR', 'INVENTORY_CATEGORY_NOTEBOOK', 'INVENTORY_CATEGORY_PC'].includes(s.key)) needsInventory = true;
       if (s.key === 'RBAC_MATRIX') needsSettings = true;
     }
 

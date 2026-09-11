@@ -22,6 +22,7 @@ export function Settings() {
   const [tabletCategory, setTabletCategory] = useState("");
   const [collectorCategory, setCollectorCategory] = useState("");
   const [notebookCategory, setNotebookCategory] = useState("");
+  const [pcCategory, setPcCategory] = useState("");
   const [isLoading, setIsLoading] = useState(false);
 
   const { canView: canViewIdentity, canEdit: canEditIdentity } = usePermissions("settings_identity");
@@ -53,12 +54,13 @@ export function Settings() {
 
   const fetchSettings = async () => {
     try {
-      const res = await api.get('/settings?keys=INVENTORY_CATEGORY_MOBILE,INVENTORY_CATEGORY_TABLET,INVENTORY_CATEGORY_COLLECTOR,INVENTORY_CATEGORY_NOTEBOOK');
+      const res = await api.get('/settings?keys=INVENTORY_CATEGORY_MOBILE,INVENTORY_CATEGORY_TABLET,INVENTORY_CATEGORY_COLLECTOR,INVENTORY_CATEGORY_NOTEBOOK,INVENTORY_CATEGORY_PC');
       res.data.forEach((s: any) => {
         if (s.key === 'INVENTORY_CATEGORY_MOBILE') setMobileCategory(s.value);
         if (s.key === 'INVENTORY_CATEGORY_TABLET') setTabletCategory(s.value);
         if (s.key === 'INVENTORY_CATEGORY_COLLECTOR') setCollectorCategory(s.value);
         if (s.key === 'INVENTORY_CATEGORY_NOTEBOOK') setNotebookCategory(s.value);
+        if (s.key === 'INVENTORY_CATEGORY_PC') setPcCategory(s.value);
       });
     } catch (e) {
       console.error(e);
@@ -72,7 +74,8 @@ export function Settings() {
         { key: 'INVENTORY_CATEGORY_MOBILE', value: mobileCategory },
         { key: 'INVENTORY_CATEGORY_TABLET', value: tabletCategory },
         { key: 'INVENTORY_CATEGORY_COLLECTOR', value: collectorCategory },
-        { key: 'INVENTORY_CATEGORY_NOTEBOOK', value: notebookCategory }
+        { key: 'INVENTORY_CATEGORY_NOTEBOOK', value: notebookCategory },
+        { key: 'INVENTORY_CATEGORY_PC', value: pcCategory }
       ];
       await api.post('/settings', { settings: settingsToSave });
       toast.success("Configurações de inventário salvas com sucesso!");
@@ -221,6 +224,19 @@ export function Settings() {
                   <div className="grid gap-2">
                     <Label>Categoria para Notebooks</Label>
                     <Select value={notebookCategory} onValueChange={setNotebookCategory}>
+                      <SelectTrigger>
+                        <SelectValue placeholder="Selecione..." />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {categories.map(c => (
+                          <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="grid gap-2">
+                    <Label>Categoria para Computadores (PCs)</Label>
+                    <Select value={pcCategory} onValueChange={setPcCategory}>
                       <SelectTrigger>
                         <SelectValue placeholder="Selecione..." />
                       </SelectTrigger>

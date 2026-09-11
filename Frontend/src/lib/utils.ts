@@ -18,3 +18,14 @@ export function getAvatarColor(name: string = "") {
   const index = Math.abs(hash) % AVATAR_COLORS.length;
   return AVATAR_COLORS[index];
 }
+
+export function getAvatarUrl(avatarPath?: string | null) {
+  if (!avatarPath) return undefined;
+  if (avatarPath.startsWith('http')) return avatarPath;
+  
+  const baseUrl = import.meta.env.VITE_API_URL 
+    ? import.meta.env.VITE_API_URL.replace(/\/api\/?$/, '') 
+    : (import.meta.env.PROD ? '' : `${window.location.protocol}//${window.location.hostname}:3000`);
+    
+  return `${baseUrl}${avatarPath}`;
+}

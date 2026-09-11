@@ -30,7 +30,7 @@ const STATIC_ROUTES = [
   { id: 'menu-inventario', type: 'page', path: 'Controle', title: 'Inventário Geral', link: '/inventario', resource: 'inventory', keywords: ['inventario', 'equipamentos', 'patrimonio', 'maquinas', 'computadores', 'monitores'] },
   { id: 'menu-celulares', type: 'page', path: 'Controle', title: 'Celulares & Tablets', link: '/controle/celulares', resource: 'devices', keywords: ['celulares', 'tablets', 'smartphones', 'mobile', 'chips', 'telefonia'] },
   { id: 'menu-coletores', type: 'page', path: 'Controle', title: 'Coletores', link: '/controle/coletores', resource: 'collectors', keywords: ['coletores', 'dados', 'leitor', 'codigo de barras'] },
-  { id: 'menu-notebooks', type: 'page', path: 'Controle', title: 'Notebooks', link: '/controle/notebooks', resource: 'notebooks', keywords: ['notebooks', 'laptops', 'computadores portateis'] },
+  { id: 'menu-notebooks', type: 'page', path: 'Controle', title: 'Computadores', link: '/controle/notebooks', resource: 'notebooks', keywords: ['notebooks', 'laptops', 'computadores portateis'] },
   { id: 'menu-links', type: 'page', path: 'Biblioteca', title: 'Links Úteis', link: '/links', resource: 'links', keywords: ['links', 'atalhos', 'sistemas', 'sites'] },
   { id: 'menu-arquivos', type: 'page', path: 'Biblioteca', title: 'Arquivos', link: '/arquivos', resource: 'files', keywords: ['arquivos', 'documentos', 'pdfs', 'planilhas', 'compartilhados', 'pastas'] },
   { id: 'menu-ferramentas', type: 'page', path: 'Biblioteca', title: 'Ferramentas', link: '/ferramentas', resource: 'tools', keywords: ['ferramentas', 'utilitarios', 'scripts', 'programas', 'executaveis'] },

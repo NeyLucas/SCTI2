@@ -38,7 +38,7 @@ export class KnowledgeController {
         include: {
           category: true,
           author: {
-            select: { id: true, name: true, role: true }
+            select: { id: true, name: true, role: true, avatar: true }
           },
           attachments: true
         }
@@ -64,7 +64,7 @@ export class KnowledgeController {
         include: {
           category: true,
           author: {
-            select: { id: true, name: true, role: true }
+            select: { id: true, name: true, role: true, avatar: true }
           },
           attachments: true
         }
@@ -146,7 +146,7 @@ export class KnowledgeController {
         include: {
           category: true,
           author: {
-            select: { id: true, name: true, role: true }
+            select: { id: true, name: true, role: true, avatar: true }
           },
           attachments: true
         }
@@ -248,7 +248,7 @@ export class KnowledgeController {
         include: {
           category: true,
           author: {
-            select: { id: true, name: true, role: true }
+            select: { id: true, name: true, role: true, avatar: true }
           },
           attachments: true
         }

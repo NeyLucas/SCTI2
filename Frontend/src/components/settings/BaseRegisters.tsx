@@ -5,26 +5,24 @@ import { toast } from "sonner";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { Plus, Trash, Edit, Network, Building2, Package, KeyRound, Flag, Link, Folder, Wrench, BookOpen } from "lucide-react";
+import { Plus, Trash, Edit, Network, Building2, Package, KeyRound, Flag, Link, Folder, Wrench, BookOpen, ArrowLeft, LayoutGrid } from "lucide-react";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { usePermissions } from "@/hooks/usePermissions";
+import { cn } from "@/lib/utils";
 
 export function BaseRegisters() {
-  const [activeTab, setActiveTab] = useState("branches");
+  const [activeTab, setActiveTab] = useState<string | null>(null);
   const { canView: canViewCategories, canCreate: canCreateCategories, canEdit: canEditCategories, canDelete: canDeleteCategories } = usePermissions("base_categories");
   const { canView: canViewBranches, canCreate: canCreateBranches, canEdit: canEditBranches, canDelete: canDeleteBranches } = usePermissions("branches");
   const { canView: canViewPriority, canCreate: canCreatePriority, canEdit: canEditPriority, canDelete: canDeletePriority } = usePermissions("priority_management");
 
   useEffect(() => {
-    if (activeTab === "branches" && !canViewBranches) {
-      if (canViewCategories) setActiveTab("passwords");
-      else if (canViewPriority) setActiveTab("task-priorities");
-    }
-  }, [canViewBranches, canViewCategories, canViewPriority, activeTab]);
+    if (activeTab === "branches" && !canViewBranches) setActiveTab(null);
+  }, [canViewBranches, activeTab]);
 
   return (
     <div className="grid grid-cols-1 md:grid-cols-3 gap-6 items-start animate-in fade-in slide-in-from-bottom-4 duration-500">
-      <div className="md:col-span-1">
+      <div className={cn("md:col-span-1", activeTab ? "hidden md:block" : "block")}>
         <Card className="bg-card">
           <CardHeader>
             <CardTitle className="text-lg">Tabelas</CardTitle>
@@ -120,25 +118,34 @@ export function BaseRegisters() {
         </Card>
       </div>
 
-      <div className="md:col-span-2">
-        {activeTab === "branches" && canViewBranches && <RegisterTable title="Filiais" endpoint="/branches" queryKey="branches" canCreate={canCreateBranches} canEdit={canEditBranches} canDelete={canDeleteBranches} />}
-        {activeTab === "passwords" && canViewCategories && <RegisterTable title="Categorias de Senhas" endpoint="/password-categories" queryKey="password-categories" canCreate={canCreateCategories} canEdit={canEditCategories} canDelete={canDeleteCategories} />}
-        {activeTab === "ips" && canViewCategories && <RegisterTable title="Tipos de IP" endpoint="/ip-types" queryKey="ip-types" canCreate={canCreateCategories} canEdit={canEditCategories} canDelete={canDeleteCategories} />}
-        {activeTab === "inventory" && canViewCategories && <RegisterTable title="Categorias de Inventário" endpoint="/inventory-categories" queryKey="inventory-categories" canCreate={canCreateCategories} canEdit={canEditCategories} canDelete={canDeleteCategories} />}
-
-        {activeTab === "link-categories" && canViewCategories && <RegisterTable title="Categorias de Links" endpoint="/link-categories" queryKey="link-categories" canCreate={canCreateCategories} canEdit={canEditCategories} canDelete={canDeleteCategories} />}
-        {activeTab === "file-categories" && canViewCategories && <RegisterTable title="Categorias de Arquivos" endpoint="/file-categories" queryKey="file-categories" canCreate={canCreateCategories} canEdit={canEditCategories} canDelete={canDeleteCategories} />}
-        {activeTab === "tool-categories" && canViewCategories && <RegisterTable title="Categorias de Utilitários" endpoint="/tool-categories" queryKey="tool-categories" canCreate={canCreateCategories} canEdit={canEditCategories} canDelete={canDeleteCategories} />}
-        {activeTab === "knowledge-categories" && canViewCategories && <RegisterTable title="Categorias da Base de Conhecimento" endpoint="/knowledge-categories" queryKey="knowledge-categories" canCreate={canCreateCategories} canEdit={canEditCategories} canDelete={canDeleteCategories} />}
-
-        {activeTab === "task-priorities" && canViewPriority && <PriorityTable title="Prioridades (Tarefas)" endpoint="/task-priorities" queryKey="taskPriorities" canCreate={canCreatePriority} canEdit={canEditPriority} canDelete={canDeletePriority} />}
-        {activeTab === "notice-priorities" && canViewPriority && <PriorityTable title="Prioridades (Avisos)" endpoint="/notice-priorities" queryKey="noticePriorities" canCreate={canCreatePriority} canEdit={canEditPriority} canDelete={canDeletePriority} />}
+      <div className={cn("md:col-span-2", !activeTab ? "hidden md:block" : "block")}>
+        {!activeTab ? (
+          <div className="hidden md:flex flex-col items-center justify-center h-[400px] text-muted-foreground border rounded-xl border-dashed">
+            <LayoutGrid className="w-12 h-12 mb-4 opacity-20" />
+            <p>Selecione um cadastro ao lado para gerenciar.</p>
+          </div>
+        ) : (
+          <>
+            {activeTab === "branches" && canViewBranches && <RegisterTable title="Filiais" endpoint="/branches" queryKey="branches" canCreate={canCreateBranches} canEdit={canEditBranches} canDelete={canDeleteBranches} onBack={() => setActiveTab(null)} />}
+            {activeTab === "passwords" && canViewCategories && <RegisterTable title="Categorias de Senhas" endpoint="/password-categories" queryKey="password-categories" canCreate={canCreateCategories} canEdit={canEditCategories} canDelete={canDeleteCategories} onBack={() => setActiveTab(null)} />}
+            {activeTab === "ips" && canViewCategories && <RegisterTable title="Tipos de IP" endpoint="/ip-types" queryKey="ip-types" canCreate={canCreateCategories} canEdit={canEditCategories} canDelete={canDeleteCategories} onBack={() => setActiveTab(null)} />}
+            {activeTab === "inventory" && canViewCategories && <RegisterTable title="Categorias de Inventário" endpoint="/inventory-categories" queryKey="inventory-categories" canCreate={canCreateCategories} canEdit={canEditCategories} canDelete={canDeleteCategories} onBack={() => setActiveTab(null)} />}
+            
+            {activeTab === "link-categories" && canViewCategories && <RegisterTable title="Categorias de Links" endpoint="/link-categories" queryKey="link-categories" canCreate={canCreateCategories} canEdit={canEditCategories} canDelete={canDeleteCategories} onBack={() => setActiveTab(null)} />}
+            {activeTab === "file-categories" && canViewCategories && <RegisterTable title="Categorias de Arquivos" endpoint="/file-categories" queryKey="file-categories" canCreate={canCreateCategories} canEdit={canEditCategories} canDelete={canDeleteCategories} onBack={() => setActiveTab(null)} />}
+            {activeTab === "tool-categories" && canViewCategories && <RegisterTable title="Categorias de Utilitários" endpoint="/tool-categories" queryKey="tool-categories" canCreate={canCreateCategories} canEdit={canEditCategories} canDelete={canDeleteCategories} onBack={() => setActiveTab(null)} />}
+            {activeTab === "knowledge-categories" && canViewCategories && <RegisterTable title="Categorias da Base de Conhecimento" endpoint="/knowledge-categories" queryKey="knowledge-categories" canCreate={canCreateCategories} canEdit={canEditCategories} canDelete={canDeleteCategories} onBack={() => setActiveTab(null)} />}
+            
+            {activeTab === "task-priorities" && canViewPriority && <PriorityTable title="Prioridades (Tarefas)" endpoint="/task-priorities" queryKey="taskPriorities" canCreate={canCreatePriority} canEdit={canEditPriority} canDelete={canDeletePriority} onBack={() => setActiveTab(null)} />}
+            {activeTab === "notice-priorities" && canViewPriority && <PriorityTable title="Prioridades (Avisos)" endpoint="/notice-priorities" queryKey="noticePriorities" canCreate={canCreatePriority} canEdit={canEditPriority} canDelete={canDeletePriority} onBack={() => setActiveTab(null)} />}
+          </>
+        )}
       </div>
     </div>
   );
 }
 
-function PriorityTable({ title, endpoint, queryKey, canCreate, canEdit, canDelete }: { title: string, endpoint: string, queryKey: string, canCreate: boolean, canEdit: boolean, canDelete: boolean }) {
+function PriorityTable({ title, endpoint, queryKey, canCreate, canEdit, canDelete, onBack }: { title: string, endpoint: string, queryKey: string, canCreate: boolean, canEdit: boolean, canDelete: boolean, onBack?: () => void }) {
   const queryClient = useQueryClient();
   const [newValue, setNewValue] = useState("");
   const [newColor, setNewColor] = useState("#64748b");
@@ -210,10 +217,19 @@ function PriorityTable({ title, endpoint, queryKey, canCreate, canEdit, canDelet
   return (
     <Card className="h-full bg-card">
       <CardHeader>
-        <CardTitle>{title}</CardTitle>
-        <CardDescription>
-          Gerencie os registros de {title.toLowerCase()} que serão usados nos formulários do sistema.
-        </CardDescription>
+        <div className="flex items-center gap-2">
+          {onBack && (
+            <Button variant="ghost" size="icon" onClick={onBack} className="md:hidden w-8 h-8 shrink-0 -ml-2">
+              <ArrowLeft className="w-4 h-4" />
+            </Button>
+          )}
+          <div>
+            <CardTitle>{title}</CardTitle>
+            <CardDescription>
+              Gerencie os registros de {title.toLowerCase()} que serão usados nos formulários do sistema.
+            </CardDescription>
+          </div>
+        </div>
       </CardHeader>
       <CardContent>
         {canCreate && (
@@ -326,7 +342,7 @@ function PriorityTable({ title, endpoint, queryKey, canCreate, canEdit, canDelet
   );
 }
 
-function RegisterTable({ title, endpoint, queryKey, canCreate, canEdit, canDelete }: { title: string, endpoint: string, queryKey: string, canCreate: boolean, canEdit: boolean, canDelete: boolean }) {
+function RegisterTable({ title, endpoint, queryKey, canCreate, canEdit, canDelete, onBack }: { title: string, endpoint: string, queryKey: string, canCreate: boolean, canEdit: boolean, canDelete: boolean, onBack?: () => void }) {
   const queryClient = useQueryClient();
   const [newValue, setNewValue] = useState("");
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -395,10 +411,19 @@ function RegisterTable({ title, endpoint, queryKey, canCreate, canEdit, canDelet
   return (
     <Card className="h-full bg-card">
       <CardHeader>
-        <CardTitle>{title}</CardTitle>
-        <CardDescription>
-          Gerencie os registros de {title.toLowerCase()} que serão usados nos formulários do sistema.
-        </CardDescription>
+        <div className="flex items-center gap-2">
+          {onBack && (
+            <Button variant="ghost" size="icon" onClick={onBack} className="md:hidden w-8 h-8 shrink-0 -ml-2">
+              <ArrowLeft className="w-4 h-4" />
+            </Button>
+          )}
+          <div>
+            <CardTitle>{title}</CardTitle>
+            <CardDescription>
+              Gerencie os registros de {title.toLowerCase()} que serão usados nos formulários do sistema.
+            </CardDescription>
+          </div>
+        </div>
       </CardHeader>
       <CardContent>
         {canCreate && (

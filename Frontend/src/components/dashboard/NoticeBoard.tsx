@@ -9,6 +9,8 @@ import { noticeService, Notice } from "@/services/noticeService";
 import { useEffect } from "react";
 import { getSocket } from "@/lib/socket";
 import { Pin, Paperclip } from "lucide-react";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { getAvatarUrl, getAvatarColor } from "@/lib/utils";
 
 export function NoticeBoard() {
   const navigate = useNavigate();
@@ -53,7 +55,7 @@ export function NoticeBoard() {
   return (
     <Card className="col-span-12 lg:col-span-7 flex flex-col overflow-hidden h-[500px] lg:h-[600px] xl:h-full">
       <CardHeader className="pb-4 border-b border-border bg-primary text-primary-foreground shrink-0">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="flex items-center justify-between gap-4">
           <CardTitle>Mural de Avisos</CardTitle>
           <Badge variant="secondary" className="bg-primary-foreground/20 text-primary-foreground hover:bg-primary-foreground/30 border-none">
             {notices.length} {notices.length === 1 ? 'Aviso' : 'Avisos'}
@@ -91,10 +93,16 @@ export function NoticeBoard() {
                 </div>
               </div>
               <p className="text-xs sm:text-sm text-muted-foreground mb-3 leading-relaxed line-clamp-2">{notice.content}</p>
-              <div className="flex items-center gap-2 text-[10px] text-muted-foreground font-mono">
-                <span>{notice.author.name}</span>
+              <div className="flex items-center gap-2 text-[10px] text-muted-foreground">
+                <Avatar className="w-4 h-4 shrink-0">
+                  <AvatarImage src={getAvatarUrl(notice.author?.avatar)} className="object-cover" />
+                  <AvatarFallback className={`${getAvatarColor(notice.author?.name || '')} text-white text-[8px]`}>
+                    {notice.author?.name?.charAt(0).toUpperCase() || 'U'}
+                  </AvatarFallback>
+                </Avatar>
+                <span className="font-medium text-foreground/80">{notice.author?.name || 'Autor'}</span>
                 <span>•</span>
-                <span>{format(new Date(notice.createdAt), "dd MMM, HH:mm", { locale: ptBR })}</span>
+                <span className="font-mono">{format(new Date(notice.createdAt), "dd MMM, HH:mm", { locale: ptBR })}</span>
               </div>
             </div>
           ))}

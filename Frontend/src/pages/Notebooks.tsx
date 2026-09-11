@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Laptop, MoreHorizontal, Plus, Search, Edit, Trash, FileText, Filter } from 'lucide-react';
+import { Laptop, Monitor, MoreHorizontal, Plus, Search, Edit, Trash, FileText, Filter } from 'lucide-react';
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -9,6 +9,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { Label } from "@/components/ui/label";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Checkbox } from "@/components/ui/checkbox";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { toast } from "sonner";
@@ -21,6 +22,7 @@ export function Notebooks() {
   const [branches, setBranches] = useState<any[]>([]);
   const [inventoryItems, setInventoryItems] = useState<any[]>([]);
   const [notebookCategory, setNotebookCategory] = useState<string>("");
+  const [pcCategory, setPcCategory] = useState<string>("");
   const { canCreate, canEdit, canDelete } = usePermissions("notebooks");
 
   // Filtros Avançados
@@ -39,6 +41,7 @@ export function Notebooks() {
   const [formData, setFormData] = useState({
     id: "",
     name: "",
+    type: "NOTEBOOK" as "NOTEBOOK" | "PC",
     userName: "",
     notes: "",
     isDefective: false,
@@ -83,16 +86,20 @@ export function Notebooks() {
 
   const fetchSettings = async () => {
     try {
-      const res = await api.get('/settings?keys=INVENTORY_CATEGORY_NOTEBOOK');
+      const res = await api.get('/settings?keys=INVENTORY_CATEGORY_NOTEBOOK,INVENTORY_CATEGORY_PC');
       res.data.forEach((s: any) => {
         if (s.key === 'INVENTORY_CATEGORY_NOTEBOOK') setNotebookCategory(s.value);
+        if (s.key === 'INVENTORY_CATEGORY_PC') setPcCategory(s.value);
       });
     } catch (e) {
       console.error(e);
     }
   };
 
-  const availableInventoryModels = inventoryItems.filter(item => notebookCategory && item.categoryId === notebookCategory);
+  const availableInventoryModels = inventoryItems.filter(item => {
+    if (formData.type === 'PC') return pcCategory && item.categoryId === pcCategory;
+    return notebookCategory && item.categoryId === notebookCategory;
+  });
 
   const handleSave = async () => {
     if (!formData.name || !formData.userName || !formData.branchId) {
@@ -138,6 +145,7 @@ export function Notebooks() {
       setFormData({
         id: notebook.id,
         name: notebook.name,
+        type: notebook.type || "NOTEBOOK",
         userName: notebook.userName,
         notes: notebook.notes || "",
         isDefective: notebook.isDefective,
@@ -148,6 +156,7 @@ export function Notebooks() {
       setFormData({
         id: "",
         name: "",
+        type: "NOTEBOOK",
         userName: "",
         notes: "",
         isDefective: false,
@@ -179,16 +188,16 @@ export function Notebooks() {
         <div>
           <h1 className="text-3xl font-bold tracking-tight flex items-center gap-2">
             <Laptop className="w-8 h-8 text-primary" />
-            Controle de Notebooks
+            Controle de Computadores
           </h1>
           <p className="text-muted-foreground mt-1">
-            Gerenciamento de notebooks corporativos alocados com colaboradores.
+            Gerenciamento de notebooks e PCs corporativos alocados com colaboradores.
           </p>
         </div>
         {canCreate && (
-          <Button onClick={() => openModal()}>
+          <Button className="w-full sm:w-auto shrink-0" onClick={() => openModal()}>
             <Plus className="w-4 h-4 mr-2" />
-            Novo Notebook
+            Novo Computador
           </Button>
         )}
       </div>
@@ -264,6 +273,7 @@ export function Notebooks() {
           <Table>
             <TableHeader>
               <TableRow>
+                <TableHead>Tipo</TableHead>
                 <TableHead>Modelo</TableHead>
                 <TableHead className="hidden sm:table-cell">Filial</TableHead>
                 <TableHead>Usuário</TableHead>
@@ -286,6 +296,11 @@ export function Notebooks() {
                     className="cursor-pointer hover:bg-muted/50 transition-colors"
                     onClick={() => { setSelectedNotebook(nb); setDetailsModalOpen(true); }}
                   >
+                    <TableCell>
+                      <div className="flex items-center gap-2 text-muted-foreground" title={nb.type === 'PC' ? 'Computador Desktop' : 'Notebook'}>
+                        {nb.type === 'PC' ? <Monitor className="w-4 h-4" /> : <Laptop className="w-4 h-4" />}
+                      </div>
+                    </TableCell>
                     <TableCell className="font-medium">{nb.name}</TableCell>
                     <TableCell className="hidden sm:table-cell">{nb.branch?.name || "-"}</TableCell>
                     <TableCell>{nb.userName}</TableCell>
@@ -351,9 +366,32 @@ export function Notebooks() {
       <Dialog open={isModalOpen} onOpenChange={setIsModalOpen}>
         <DialogContent className="max-w-md">
           <DialogHeader>
-            <DialogTitle>{formData.id ? "Editar Notebook" : "Novo Notebook"}</DialogTitle>
+            <DialogTitle>{formData.id ? "Editar Computador" : "Novo Computador"}</DialogTitle>
           </DialogHeader>
           <div className="grid gap-4 py-4">
+            
+            {!formData.id && (
+              <div className="grid gap-2">
+                <Label>Tipo de Dispositivo</Label>
+                <RadioGroup 
+                  value={formData.type} 
+                  onValueChange={(v) => {
+                    setFormData({...formData, type: v as any, name: ""});
+                    setCustomModelMode(false);
+                  }}
+                  className="flex space-x-4"
+                >
+                  <div className="flex items-center space-x-2">
+                    <RadioGroupItem value="NOTEBOOK" id="t-notebook" />
+                    <Label htmlFor="t-notebook" className="cursor-pointer">Notebook</Label>
+                  </div>
+                  <div className="flex items-center space-x-2">
+                    <RadioGroupItem value="PC" id="t-pc" />
+                    <Label htmlFor="t-pc" className="cursor-pointer">Computador Desktop (PC)</Label>
+                  </div>
+                </RadioGroup>
+              </div>
+            )}
             
             <div className="grid gap-2">
               <div className="flex justify-between items-center">
@@ -389,7 +427,7 @@ export function Notebooks() {
                 <Input 
                   value={formData.name} 
                   onChange={e => setFormData({...formData, name: e.target.value})} 
-                  placeholder={availableInventoryModels.length === 0 ? "Nenhum notebook no inventário. Digite ex: Dell Latitude 3420" : "Digite o modelo..."} 
+                  placeholder={availableInventoryModels.length === 0 ? "Nenhum equipamento no inventário." : "Digite o modelo..."} 
                 />
               )}
             </div>
@@ -430,7 +468,7 @@ export function Notebooks() {
                 onCheckedChange={(c) => setFormData({...formData, isDefective: c === true})}
               />
               <Label htmlFor="defective" className="text-destructive font-medium cursor-pointer">
-                Este notebook apresenta avaria / está em manutenção
+                Este equipamento apresenta avaria / está em manutenção
               </Label>
             </div>
           </div>

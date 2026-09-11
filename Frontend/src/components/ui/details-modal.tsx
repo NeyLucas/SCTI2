@@ -17,20 +17,24 @@ export interface DetailItem {
 interface DetailsModalProps {
   isOpen: boolean;
   onClose: () => void;
-  title: string;
+  title: React.ReactNode;
   description?: string;
   details: DetailItem[];
+  headerPrefix?: React.ReactNode;
 }
 
-export function DetailsModal({ isOpen, onClose, title, description, details }: DetailsModalProps) {
+export function DetailsModal({ isOpen, onClose, title, description, details, headerPrefix }: DetailsModalProps) {
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
       <DialogContent className="w-[95vw] sm:max-w-xl p-0 gap-0 overflow-hidden rounded-xl border border-border/50 shadow-2xl">
-        <DialogHeader className="p-4 sm:p-6 pb-2 sm:pb-4 border-b border-border/50 bg-muted/20">
-          <DialogTitle className="text-xl">{title}</DialogTitle>
-          {description && (
-            <DialogDescription className="mt-1.5">{description}</DialogDescription>
-          )}
+        <DialogHeader className="p-4 sm:p-6 pb-2 sm:pb-4 border-b border-border/50 bg-muted/20 flex flex-row items-center gap-4">
+          {headerPrefix}
+          <div className="flex-1 min-w-0">
+            <DialogTitle className="text-xl">{title}</DialogTitle>
+            {description && (
+              <DialogDescription className="mt-1.5">{description}</DialogDescription>
+            )}
+          </div>
         </DialogHeader>
         
         <ScrollArea className="max-h-[70vh] sm:max-h-[60vh] w-full">

@@ -4,11 +4,14 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { useQuery } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { useAuth } from '@/store/useAuth';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { getAvatarUrl, getAvatarColor } from '@/lib/utils';
 
 interface User {
   id: string;
   name: string;
   role: string;
+  avatar?: string | null;
 }
 
 export function QuickMessage() {
@@ -24,7 +27,7 @@ export function QuickMessage() {
   });
 
   return (
-    <Card className="lg:row-span-2 relative overflow-hidden flex flex-col h-[350px] md:h-[400px] lg:h-auto lg:min-h-0">
+    <Card className="xl:row-span-2 relative overflow-hidden flex flex-col h-[350px] md:h-[400px] xl:h-auto xl:min-h-0">
       <div className="absolute top-0 right-0 w-32 h-32 bg-primary/5 blur-3xl -mr-10 -mt-10"></div>
       <CardHeader className="pb-3 relative z-10 border-b border-border bg-primary text-primary-foreground shrink-0">
         <CardTitle className="text-base">Recado Rápido</CardTitle>
@@ -42,8 +45,11 @@ export function QuickMessage() {
               onClick={() => navigate('/recados', { state: { userId: user.id, userName: user.name } })}
               className="w-full flex items-center gap-3 p-2 rounded-lg text-left transition-colors hover:bg-muted border border-transparent hover:border-primary group"
             >
-              <div className="w-8 h-8 rounded-full overflow-hidden bg-muted flex-shrink-0">
-                <img src={`https://api.dicebear.com/7.x/avataaars/svg?seed=${user.name}`} alt={user.name} className="w-full h-full object-cover" />
+              <div className="w-8 h-8 shrink-0">
+                <Avatar className="w-8 h-8">
+                  <AvatarImage src={getAvatarUrl(user.avatar)} className="object-cover" />
+                  <AvatarFallback className={`${getAvatarColor(user.name)} text-white text-[10px]`}>{user.name.charAt(0).toUpperCase()}</AvatarFallback>
+                </Avatar>
               </div>
               <div className="flex-1 overflow-hidden min-w-0">
                 <h4 className="font-medium text-sm text-foreground truncate">{user.name}</h4>

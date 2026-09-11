@@ -382,9 +382,15 @@ model DataCollector {
   branch         Branch   @relation(fields: [branchId], references: [id])
 }
 
+enum ComputerType {
+  NOTEBOOK
+  PC
+}
+
 model Notebook {
   id          String   @id @default(uuid())
   name        String
+  type        ComputerType @default(NOTEBOOK)
   userName    String
   isDefective Boolean  @default(false)
   notes       String?

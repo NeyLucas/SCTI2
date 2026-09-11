@@ -32,6 +32,7 @@ export interface KnowledgeArticle {
     id: string;
     name: string;
     role: string;
+    avatar?: string | null;
   };
   attachments?: KnowledgeAttachment[];
 }

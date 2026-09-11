@@ -5,6 +5,9 @@ export interface User {
   name: string;
   email: string;
   role: Role;
+  status?: 'ACTIVE' | 'INACTIVE';
+  isAdmin?: boolean;
+  avatar?: string | null;
   createdAt: string;
 }
 
@@ -39,7 +42,7 @@ export interface Task {
   completedAt: string | null;
 
   request?: TaskRequest;
-  assignee?: Pick<User, 'id' | 'name' | 'role'>;
+  assignee?: Pick<User, 'id' | 'name' | 'role' | 'avatar'>;
 }
 
 export interface TaskRequest {
@@ -54,7 +57,7 @@ export interface TaskRequest {
   editedAt: string | null;
   groupCompletedAt: string | null;
 
-  requester?: Pick<User, 'id' | 'name' | 'role'>;
+  requester?: Pick<User, 'id' | 'name' | 'role' | 'avatar'>;
   tasks?: Task[];
   attachments?: TaskAttachment[];
 }

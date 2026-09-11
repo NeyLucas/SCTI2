@@ -222,21 +222,21 @@ return (
             Gerenciamento do patrimônio e equipamentos da TI.
           </p>
         </div>
-        <div className="flex flex-wrap gap-2">
-          {canEdit && (
+        <div className="flex flex-col sm:flex-row sm:flex-wrap w-full sm:w-auto items-stretch sm:items-center gap-2">
+          {canCreate && (
             <>
-              <Button variant="secondary" onClick={() => setIsBatchAddOpen(true)}>
+              <Button variant="default" className="w-full sm:w-auto bg-blue-600 hover:bg-blue-700 text-white" onClick={() => setIsBatchAddOpen(true)}>
                 <Package className="w-4 h-4 mr-2" />
                 Lote
               </Button>
-              <Button variant="default" className="bg-emerald-600 hover:bg-emerald-700 text-white" onClick={() => setIsQuickAddOpen(true)}>
+              <Button variant="default" className="w-full sm:w-auto bg-emerald-600 hover:bg-emerald-700 text-white" onClick={() => setIsQuickAddOpen(true)}>
                 <ArrowUpDown className="w-4 h-4 mr-2" />
                 Rápido
               </Button>
             </>
           )}
           {canCreate && (
-            <Button onClick={() => openItemModal()}>
+            <Button className="w-full sm:w-auto shrink-0" onClick={() => openItemModal()}>
               <Plus className="w-4 h-4 mr-2" />
               Novo Item
             </Button>

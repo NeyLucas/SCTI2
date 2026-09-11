@@ -1,7 +1,7 @@
 import { prisma } from '../server';
 
 export const handleDeviceInventoryOnCreate = async (
-  categoryKey: 'INVENTORY_CATEGORY_MOBILE' | 'INVENTORY_CATEGORY_TABLET' | 'INVENTORY_CATEGORY_COLLECTOR' | 'INVENTORY_CATEGORY_NOTEBOOK',
+  categoryKey: 'INVENTORY_CATEGORY_MOBILE' | 'INVENTORY_CATEGORY_TABLET' | 'INVENTORY_CATEGORY_COLLECTOR' | 'INVENTORY_CATEGORY_NOTEBOOK' | 'INVENTORY_CATEGORY_PC',
   itemName: string,
   isDefective: boolean
 ) => {
@@ -37,7 +37,7 @@ export const handleDeviceInventoryOnCreate = async (
 };
 
 export const handleDeviceInventoryOnDelete = async (
-  categoryKey: 'INVENTORY_CATEGORY_MOBILE' | 'INVENTORY_CATEGORY_TABLET' | 'INVENTORY_CATEGORY_COLLECTOR' | 'INVENTORY_CATEGORY_NOTEBOOK',
+  categoryKey: 'INVENTORY_CATEGORY_MOBILE' | 'INVENTORY_CATEGORY_TABLET' | 'INVENTORY_CATEGORY_COLLECTOR' | 'INVENTORY_CATEGORY_NOTEBOOK' | 'INVENTORY_CATEGORY_PC',
   itemName: string,
   isDefective: boolean
 ) => {
@@ -73,7 +73,7 @@ export const handleDeviceInventoryOnDelete = async (
 };
 
 export const handleDeviceInventoryOnUpdate = async (
-  categoryKey: 'INVENTORY_CATEGORY_MOBILE' | 'INVENTORY_CATEGORY_TABLET' | 'INVENTORY_CATEGORY_COLLECTOR' | 'INVENTORY_CATEGORY_NOTEBOOK',
+  categoryKey: 'INVENTORY_CATEGORY_MOBILE' | 'INVENTORY_CATEGORY_TABLET' | 'INVENTORY_CATEGORY_COLLECTOR' | 'INVENTORY_CATEGORY_NOTEBOOK' | 'INVENTORY_CATEGORY_PC',
   oldName: string,
   newName: string,
   oldIsDefective: boolean,
@@ -144,9 +144,10 @@ export const recalculateCollectorInventory = async () => {
   }
 };
 
-export const recalculateNotebookInventory = async () => {
+export const recalculateComputerInventory = async (type: 'NOTEBOOK' | 'PC') => {
   try {
-    const setting = await prisma.appSetting.findUnique({ where: { key: 'INVENTORY_CATEGORY_NOTEBOOK' } });
+    const key = type === 'NOTEBOOK' ? 'INVENTORY_CATEGORY_NOTEBOOK' : 'INVENTORY_CATEGORY_PC';
+    const setting = await prisma.appSetting.findUnique({ where: { key } });
     if (!setting || !setting.value || setting.value === 'none') return;
 
     const items = await prisma.inventoryItem.findMany({
@@ -155,7 +156,7 @@ export const recalculateNotebookInventory = async () => {
 
     for (const item of items) {
       const inUseCount = await prisma.notebook.count({
-        where: { name: item.name }
+        where: { name: item.name, type }
       });
       const total = item.qtyAvailable + item.qtyDefective + inUseCount;
       await prisma.inventoryItem.update({
@@ -167,7 +168,7 @@ export const recalculateNotebookInventory = async () => {
       });
     }
   } catch (error) {
-    console.error(`Error recalculating inventory for Notebooks:`, error);
+    console.error(`Error recalculating inventory for ComputerType ${type}:`, error);
   }
 };
 
@@ -175,5 +176,6 @@ export const recalculateAllInventory = async () => {
   await recalculateMobileInventory('CELULAR');
   await recalculateMobileInventory('TABLET');
   await recalculateCollectorInventory();
-  await recalculateNotebookInventory();
+  await recalculateComputerInventory('NOTEBOOK');
+  await recalculateComputerInventory('PC');
 };

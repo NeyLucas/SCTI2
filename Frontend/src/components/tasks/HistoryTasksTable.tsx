@@ -12,6 +12,8 @@ import { format, parseISO } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 import { Button } from '@/components/ui/button';
 import TaskDetailsModal from './TaskDetailsModal';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { getAvatarUrl, getAvatarColor } from '@/lib/utils';
 
 interface HistoryTasksTableProps {
   tasks: Task[];
@@ -189,9 +191,12 @@ export default function HistoryTasksTable({ tasks }: HistoryTasksTableProps) {
                   </TableCell>
                   <TableCell className="hidden md:table-cell">
                     <div className="flex items-center gap-2">
-                      <div className="w-6 h-6 rounded-full bg-primary/10 border border-primary/20 flex items-center justify-center text-[10px] font-bold text-primary">
-                        {task.request?.requester?.name?.charAt(0).toUpperCase()}
-                      </div>
+                      <Avatar className="w-6 h-6 shrink-0 border border-border">
+                        <AvatarImage src={getAvatarUrl(task.request?.requester?.avatar)} className="object-cover" />
+                        <AvatarFallback className={`${getAvatarColor(task.request?.requester?.name || '')} text-white text-[9px]`}>
+                          {task.request?.requester?.name?.charAt(0).toUpperCase() || 'U'}
+                        </AvatarFallback>
+                      </Avatar>
                       <span className="text-sm truncate max-w-[150px]">{task.request?.requester?.name}</span>
                     </div>
                   </TableCell>

@@ -20,7 +20,7 @@ export class NoticeController {
           { createdAt: 'desc' }
         ],
         include: {
-          author: { select: { id: true, name: true, role: true } },
+          author: { select: { id: true, name: true, role: true, avatar: true } },
           attachments: true,
           priority: true
         }
@@ -46,7 +46,7 @@ export class NoticeController {
         },
         orderBy: { createdAt: 'desc' },
         include: { 
-          author: { select: { id: true, name: true, role: true } },
+          author: { select: { id: true, name: true, role: true, avatar: true } },
           attachments: true,
           priority: true
         }
@@ -99,7 +99,7 @@ export class NoticeController {
           }
         },
         include: {
-          author: { select: { id: true, name: true, role: true } },
+          author: { select: { id: true, name: true, role: true, avatar: true } },
           attachments: true,
           priority: true
         }
@@ -190,7 +190,7 @@ export class NoticeController {
           }
         },
         include: {
-          author: { select: { id: true, name: true, role: true } },
+          author: { select: { id: true, name: true, role: true, avatar: true } },
           attachments: true,
           priority: true
         }
@@ -220,7 +220,7 @@ export class NoticeController {
         where: { id },
         data: { pinned },
         include: {
-          author: { select: { id: true, name: true, role: true } },
+          author: { select: { id: true, name: true, role: true, avatar: true } },
           attachments: true,
           priority: true
         }

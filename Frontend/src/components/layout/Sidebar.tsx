@@ -32,7 +32,7 @@ const NAV_ITEMS = [
       { name: 'Inventário', path: '/inventario', resource: 'inventory' },
       { name: 'Celulares & Tablets', path: '/controle/celulares', resource: 'devices' },
       { name: 'Coletores', path: '/controle/coletores', resource: 'collectors' },
-      { name: 'Notebooks', path: '/controle/notebooks', resource: 'notebooks' },
+      { name: 'Computadores', path: '/controle/notebooks', resource: 'notebooks' },
     ]
   },
   {

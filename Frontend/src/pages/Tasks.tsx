@@ -57,6 +57,14 @@ export function Tasks() {
   }, [activeTab]);
 
   useEffect(() => {
+    const handleAvatarUpdate = () => {
+      loadTasks();
+    };
+    window.addEventListener('user:avatar_updated', handleAvatarUpdate);
+    return () => window.removeEventListener('user:avatar_updated', handleAvatarUpdate);
+  }, [activeTab]);
+
+  useEffect(() => {
     const viewId = searchParams.get('view');
     if (viewId) {
       if (activeTab !== "requests") {
@@ -133,7 +141,7 @@ export function Tasks() {
           <p className="text-muted-foreground mt-1">Quadro Kanban e solicitações da equipe SCTI.</p>
         </div>
         {canCreate && (
-          <Button className="shrink-0 gap-2" onClick={() => setIsCreateModalOpen(true)}>
+          <Button className="w-full sm:w-auto shrink-0 gap-2" onClick={() => setIsCreateModalOpen(true)}>
             <Plus className="w-4 h-4" />
             Nova Demanda
           </Button>

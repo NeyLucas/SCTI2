@@ -31,9 +31,9 @@ const MODULE_GROUPS = [
     label: "Inventário & Equipamentos",
     modules: [
       { id: "inventory", label: "Inventário Geral", icon: Package, actions: ["view", "create", "edit", "delete"] },
-      { id: "devices", label: "Dispositivos Móveis", icon: Smartphone, actions: ["view", "create", "edit", "delete"] },
-      { id: "notebooks", label: "Notebooks", icon: Laptop, actions: ["view", "create", "edit", "delete"] },
+      { id: "devices", label: "Celulares e Tablets", icon: Smartphone, actions: ["view", "create", "edit", "delete"] },
       { id: "collectors", label: "Coletores", icon: ScanLine, actions: ["view", "create", "edit", "delete"] },
+      { id: "notebooks", label: "Computadores", icon: Laptop, actions: ["view", "create", "edit", "delete"] },
     ]
   },
   {
@@ -109,8 +109,8 @@ export function PermissionMatrix() {
         if (!matrix[role.id]) matrix[role.id] = {};
         MODULE_GROUPS.forEach(group => {
           group.modules.forEach(mod => {
-            if (mod.subModules) {
-              mod.subModules.forEach(subMod => {
+            if ((mod as any).subModules) {
+              (mod as any).subModules.forEach((subMod: any) => {
                 if (!matrix[role.id][subMod.id]) {
                   matrix[role.id][subMod.id] = ["view"];
                 }
@@ -269,7 +269,7 @@ export function PermissionMatrix() {
               )}
             </div>
           </CardHeader>
-          <CardContent className="p-4 grid grid-cols-1 sm:grid-cols-2 gap-y-4 gap-x-2">
+          <CardContent className="p-4 grid grid-cols-2 gap-y-4 gap-x-2">
             {ACTIONS.map((action) => {
               if (!mod.actions.includes(action.id)) {
                 return <div key={action.id} className="hidden" />;

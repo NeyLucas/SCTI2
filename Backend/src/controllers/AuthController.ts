@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { prisma } from '../server';
 import { signToken } from '../lib/jwt';
 import { AuthRequest } from '../middlewares/authMiddleware';
+import { getIO } from '../lib/socket';
 
 const loginSchema = z.object({
   email: z.string().email(),
@@ -255,6 +256,12 @@ export const updateMe = async (req: AuthRequest, res: Response) => {
     data: dataToUpdate,
     select: { id: true, name: true, email: true, role: true, status: true, isAdmin: true, mustChangePassword: true, avatar: true, createdAt: true },
   });
+
+  try {
+    getIO().emit('user:updated', user);
+  } catch (err) {
+    console.warn('Socket not available to emit user:updated:', err);
+  }
 
   return res.json({ user });
 };

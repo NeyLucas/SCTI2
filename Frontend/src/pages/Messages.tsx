@@ -14,7 +14,9 @@ import { htmlToFormattedText } from '@/lib/pasteHtmlToText';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { AudioPlayer } from '@/components/AudioPlayer';
-import { Pin, Send, Search, Paperclip, X, FileText, Download, Mic, Square, ImageIcon, FileIcon, Maximize2 } from 'lucide-react';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { getAvatarUrl, getAvatarColor } from '@/lib/utils';
+import { Pin, Send, Search, Paperclip, X, FileText, Download, Mic, Square, ImageIcon, FileIcon, Maximize2, ArrowLeft } from 'lucide-react';
 import { format } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 
@@ -22,6 +24,7 @@ interface User {
   id: string;
   name: string;
   role: string;
+  avatar?: string;
 }
 
 export function Messages() {
@@ -265,7 +268,7 @@ export function Messages() {
 
       <div className="flex-1 min-h-0 grid grid-cols-1 md:grid-cols-12 gap-6">
         {/* Contatos */}
-        <Card className="md:col-span-4 lg:col-span-3 flex flex-col h-[400px] md:h-full min-h-0">
+        <Card className={`md:col-span-4 lg:col-span-3 h-full min-h-0 flex-col ${selectedUserId ? 'hidden md:flex' : 'flex'}`}>
           <CardHeader className="shrink-0 pb-3 border-b border-border bg-primary text-primary-foreground">
             <CardTitle className="text-lg">Contatos</CardTitle>
             <div className="relative mt-2">
@@ -286,8 +289,11 @@ export function Messages() {
                   onClick={() => setSelectedUserId(u.id)}
                   className={`w-full flex items-center gap-3 p-4 text-left transition-colors hover:bg-muted ${selectedUserId === u.id ? 'bg-primary/10 border-l-4 border-l-primary' : 'border-l-4 border-l-transparent'}`}
                 >
-                  <div className="w-10 h-10 rounded-full overflow-hidden bg-muted shrink-0">
-                    <img src={`https://api.dicebear.com/7.x/avataaars/svg?seed=${u.name}`} alt={u.name} />
+                  <div className="w-10 h-10 shrink-0">
+                    <Avatar className="w-10 h-10">
+                      <AvatarImage src={getAvatarUrl(u.avatar)} className="object-cover" />
+                      <AvatarFallback className={`${getAvatarColor(u.name)} text-white`}>{u.name.charAt(0).toUpperCase()}</AvatarFallback>
+                    </Avatar>
                   </div>
                   <div className="flex-1 overflow-hidden">
                     <h4 className="font-semibold text-sm text-foreground truncate">{u.name}</h4>
@@ -300,13 +306,22 @@ export function Messages() {
         </Card>
 
         {/* Chat */}
-        <Card className="md:col-span-8 lg:col-span-9 flex flex-col h-[500px] md:h-full min-h-0">
+        <Card className={`md:col-span-8 lg:col-span-9 h-full min-h-0 flex-col ${!selectedUserId ? 'hidden md:flex' : 'flex'}`}>
           {selectedUser ? (
             <>
               <CardHeader className="shrink-0 border-b border-border bg-primary text-primary-foreground flex flex-col py-3 px-4">
                 <div className="flex flex-row items-center gap-4">
-                  <div className="w-10 h-10 rounded-full overflow-hidden bg-muted shrink-0">
-                    <img src={`https://api.dicebear.com/7.x/avataaars/svg?seed=${selectedUser.name}`} alt={selectedUser.name} />
+                  <button 
+                    onClick={() => setSelectedUserId(null)} 
+                    className="md:hidden p-2 -ml-2 rounded-full hover:bg-primary-foreground/20 text-primary-foreground shrink-0"
+                  >
+                    <ArrowLeft className="w-5 h-5" />
+                  </button>
+                  <div className="w-10 h-10 shrink-0">
+                    <Avatar className="w-10 h-10">
+                      <AvatarImage src={getAvatarUrl(selectedUser.avatar)} className="object-cover" />
+                      <AvatarFallback className={`${getAvatarColor(selectedUser.name)} text-white`}>{selectedUser.name.charAt(0).toUpperCase()}</AvatarFallback>
+                    </Avatar>
                   </div>
                   <div className="flex-1">
                     <CardTitle className="text-lg">{selectedUser.name}</CardTitle>

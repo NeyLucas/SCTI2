@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { getAvatarColor, getAvatarUrl } from "@/lib/utils";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
@@ -136,7 +137,7 @@ export function Users() {
           <p className="text-muted-foreground mt-2">Gerencie os acessos, cargos e permissões da equipe.</p>
         </div>
         {canCreate && (
-          <Button className="shrink-0" onClick={handleCreate}>
+          <Button className="w-full sm:w-auto shrink-0" onClick={handleCreate}>
             <Plus className="w-4 h-4 mr-2" /> Novo Usuário
           </Button>
         )}
@@ -246,8 +247,8 @@ export function Users() {
                     <TableCell className="font-medium">
                       <div className="flex items-center gap-3">
                         <Avatar>
-                          <AvatarImage src={`https://api.dicebear.com/7.x/avataaars/svg?seed=${user.name}`} />
-                          <AvatarFallback>{user.name.charAt(0)}</AvatarFallback>
+                          <AvatarImage src={getAvatarUrl(user.avatar)} className="object-cover" />
+                          <AvatarFallback className={`${getAvatarColor(user.name)} text-white`}>{user.name.charAt(0).toUpperCase()}</AvatarFallback>
                         </Avatar>
                         <div>
                           <div className="font-semibold flex items-center gap-2">
@@ -388,6 +389,14 @@ export function Users() {
         <DetailsModal
           isOpen={detailsModalOpen}
           onClose={() => setDetailsModalOpen(false)}
+          headerPrefix={
+            <Avatar className="w-12 h-12 shadow-sm border border-border shrink-0">
+              <AvatarImage src={getAvatarUrl(selectedUserDetails.avatar)} className="object-cover" />
+              <AvatarFallback className={`${getAvatarColor(selectedUserDetails.name)} text-white font-bold text-lg`}>
+                {selectedUserDetails.name.charAt(0).toUpperCase()}
+              </AvatarFallback>
+            </Avatar>
+          }
           title={selectedUserDetails.name}
           description={selectedUserDetails.email}
           details={[

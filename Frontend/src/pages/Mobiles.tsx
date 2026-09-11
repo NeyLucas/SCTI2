@@ -8,6 +8,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { Label } from "@/components/ui/label";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Checkbox } from "@/components/ui/checkbox";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { toast } from "sonner";
@@ -224,7 +225,7 @@ export function Mobiles() {
           </p>
         </div>
         {canCreate && (
-          <Button onClick={() => openModal()}>
+          <Button className="w-full sm:w-auto shrink-0" onClick={() => openModal()}>
             <Plus className="w-4 h-4 mr-2" />
             Novo Aparelho
           </Button>
@@ -419,30 +420,34 @@ export function Mobiles() {
           </DialogHeader>
           <div className="grid gap-4 py-4">
             
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            {!formData.id && (
               <div className="grid gap-2">
                 <Label>Tipo</Label>
-                <Select 
+                <RadioGroup 
                   value={formData.type} 
                   onValueChange={v => {
                     setFormData({ ...formData, type: v, name: "" });
                     setCustomModelMode(false);
                   }}
+                  className="flex space-x-4"
                 >
-                  <SelectTrigger>
-                    <SelectValue placeholder="Selecione..." />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="CELULAR">Celular</SelectItem>
-                    <SelectItem value="TABLET">Tablet</SelectItem>
-                  </SelectContent>
-                </Select>
+                  <div className="flex items-center space-x-2">
+                    <RadioGroupItem value="CELULAR" id="t-celular" />
+                    <Label htmlFor="t-celular" className="cursor-pointer">Celular</Label>
+                  </div>
+                  <div className="flex items-center space-x-2">
+                    <RadioGroupItem value="TABLET" id="t-tablet" />
+                    <Label htmlFor="t-tablet" className="cursor-pointer">Tablet</Label>
+                  </div>
+                </RadioGroup>
               </div>
-              <div className="grid gap-2">
-                <div className="flex justify-between items-center">
-                  <Label>Filial</Label>
-                  
-                </div>
+            )}
+
+            <div className="grid gap-2">
+              <div className="flex justify-between items-center">
+                <Label>Filial</Label>
+                
+              </div>
                 
                 <Select
                 value={formData.branchId}
@@ -457,7 +462,6 @@ export function Mobiles() {
                   ))}
                 </SelectContent>
               </Select>
-              </div>
             </div>
 
             <div className="grid gap-2">

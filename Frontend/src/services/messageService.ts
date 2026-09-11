@@ -12,6 +12,7 @@ export interface Message {
   sender?: {
     id: string;
     name: string;
+    avatar?: string | null;
   };
   attachments?: {
     id: string;

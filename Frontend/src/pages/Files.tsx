@@ -212,7 +212,7 @@ export function Files() {
             Armazenamento compartilhado para drivers, diagramas, scripts, ISOs e documentações operacionais.
           </p>
         </div>
-        <Button onClick={handleOpenUpload}>
+        <Button className="w-full sm:w-auto shrink-0" onClick={handleOpenUpload}>
           <Plus className="w-4 h-4 mr-2" />
           Fazer Upload
         </Button>

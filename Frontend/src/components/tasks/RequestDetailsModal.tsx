@@ -11,6 +11,8 @@ import { format, parseISO } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 import { Paperclip, Calendar, Download, Copy, Check, Users } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { getAvatarUrl, getAvatarColor } from '@/lib/utils';
 
 interface RequestDetailsModalProps {
   request: TaskRequest | null;
@@ -56,7 +58,13 @@ export default function RequestDetailsModal({ request, open, onOpenChange }: Req
 
   const apiBaseUrl = (import.meta.env.VITE_API_URL || 'http://localhost:3000/api').replace(/\/api\/?$/, '');
 
-  const uniqueAssignees = Array.from(new Set(request.tasks?.map(t => t.assignee?.name).filter(Boolean)));
+  const uniqueAssignees = Array.from(
+    new Map(
+      (request.tasks || [])
+        .filter(t => t.assignee && t.assignee.name)
+        .map(t => [t.assignee!.id, t.assignee!])
+    ).values()
+  );
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -112,11 +120,19 @@ export default function RequestDetailsModal({ request, open, onOpenChange }: Req
             </h4>
             <div className="text-sm bg-muted/10 p-3 rounded-md border flex flex-wrap gap-2">
               {uniqueAssignees.length > 0 ? (
-                uniqueAssignees.map((name, i) => (
-                  <Badge key={i} variant="secondary" className="font-normal">{name}</Badge>
+                uniqueAssignees.map((assignee) => (
+                  <div key={assignee.id} className="flex items-center gap-1.5 bg-secondary text-secondary-foreground px-2.5 py-1 rounded-md text-xs font-medium">
+                    <Avatar className="w-4 h-4 shrink-0">
+                      <AvatarImage src={getAvatarUrl(assignee.avatar)} className="object-cover" />
+                      <AvatarFallback className={`${getAvatarColor(assignee.name)} text-white text-[8px]`}>
+                        {assignee.name.charAt(0).toUpperCase()}
+                      </AvatarFallback>
+                    </Avatar>
+                    <span>{assignee.name}</span>
+                  </div>
                 ))
               ) : (
-                <span className="text-muted-foreground">Nenhum responsável.</span>
+                <span className="text-muted-foreground text-xs">Nenhum responsável.</span>
               )}
             </div>
           </div>

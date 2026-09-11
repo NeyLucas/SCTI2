@@ -204,7 +204,7 @@ export function Tools() {
             Softwares de suporte, instaladores, scripts e ferramentas operacionais da equipe de TI.
           </p>
         </div>
-        <Button onClick={() => handleOpenDialog()}>
+        <Button onClick={() => handleOpenDialog()} className="w-full sm:w-auto shrink-0">
           <Plus className="w-4 h-4 mr-2" />
           Nova Ferramenta
         </Button>

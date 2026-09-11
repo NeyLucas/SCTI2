@@ -165,7 +165,7 @@ export function Wifi() {
           <h1 className="text-3xl font-bold tracking-tight text-foreground">Redes Wi-Fi</h1>
           <p className="text-muted-foreground mt-2">Gerencie as senhas e acessos das redes sem fio.</p>
         </div>
-        <Button onClick={openNewModal} className="shrink-0">
+        <Button onClick={openNewModal} className="w-full sm:w-auto shrink-0">
           <Plus className="w-4 h-4 mr-2" />
           Nova Rede
         </Button>

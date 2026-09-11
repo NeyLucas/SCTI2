@@ -184,7 +184,7 @@ export function Passwords() {
           <h1 className="text-3xl font-bold tracking-tight text-foreground">Senhas e Credenciais</h1>
           <p className="text-muted-foreground mt-2">Cofre de senhas seguro da equipe de TI.</p>
         </div>
-        <Button onClick={openNewModal} className="shrink-0">
+        <Button onClick={openNewModal} className="w-full sm:w-auto shrink-0">
           <Plus className="w-4 h-4 mr-2" />
           Nova Credencial
         </Button>

@@ -37,12 +37,12 @@ export const getBoardTasks = async (req: AuthRequest, res: Response) => {
       include: {
         request: {
           include: {
-            requester: { select: { id: true, name: true, role: true } },
+            requester: { select: { id: true, name: true, role: true, avatar: true } },
             attachments: true,
             priority: true
           }
         },
-        assignee: { select: { id: true, name: true } },
+        assignee: { select: { id: true, name: true, role: true, avatar: true } },
       },
       orderBy: { request: { requestedAt: 'desc' } }
     });
@@ -59,11 +59,11 @@ export const getRequestedTasks = async (req: AuthRequest, res: Response) => {
     const requests = await prisma.taskRequest.findMany({
       where: { requesterId: userId },
       include: {
-        requester: { select: { id: true, name: true } },
+        requester: { select: { id: true, name: true, role: true, avatar: true } },
         priority: true,
         tasks: {
           include: {
-            assignee: { select: { id: true, name: true, role: true } }
+            assignee: { select: { id: true, name: true, role: true, avatar: true } }
           }
         },
         attachments: true
@@ -300,12 +300,12 @@ export const getHistoryTasks = async (req: AuthRequest, res: Response) => {
       include: {
         request: {
           include: {
-            requester: { select: { id: true, name: true, role: true } },
+            requester: { select: { id: true, name: true, role: true, avatar: true } },
             attachments: true,
             priority: true
           }
         },
-        assignee: { select: { id: true, name: true } },
+        assignee: { select: { id: true, name: true, role: true, avatar: true } },
       },
       orderBy: { completedAt: 'desc' }
     });

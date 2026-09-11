@@ -4,7 +4,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { useAuth } from "@/store/useAuth";
 import { Button } from "@/components/ui/button";
 import { useTheme } from "@/components/theme-provider";
-import { getAvatarColor } from "@/lib/utils";
+import { getAvatarColor, getAvatarUrl } from "@/lib/utils";
 import { useNavigate } from "react-router-dom";
 import { useSettings } from "@/contexts/SettingsContext";
 import { useNotifications, AppNotification } from "@/contexts/NotificationContext";
@@ -139,7 +139,7 @@ export function Header({ onMenuClick }: HeaderProps) {
             <p className="text-xs text-muted-foreground mt-1">{user?.role}</p>
           </div>
           <Avatar className="h-8 w-8 sm:h-10 sm:w-10">
-            <AvatarImage src={user?.avatar ? `http://localhost:3000${user.avatar}` : undefined} />
+            <AvatarImage src={getAvatarUrl(user?.avatar)} />
             <AvatarFallback className={`${getAvatarColor(user?.name || '')} text-white font-bold`}>
               {user?.name?.charAt(0).toUpperCase()}
             </AvatarFallback>

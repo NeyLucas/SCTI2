@@ -149,7 +149,7 @@ export function IPs() {
           <h1 className="text-3xl font-bold tracking-tight text-foreground">Controle de IPs</h1>
           <p className="text-muted-foreground mt-2">Mapeamento de endereços IP da rede.</p>
         </div>
-        <Button onClick={openNewModal} className="shrink-0">
+        <Button onClick={openNewModal} className="w-full sm:w-auto shrink-0">
           <Plus className="w-4 h-4 mr-2" />
           Novo IP
         </Button>
