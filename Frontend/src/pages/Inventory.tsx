@@ -17,9 +17,13 @@ import { api } from "@/lib/api";
 import { usePermissions } from "@/hooks/usePermissions";
 import { QuickAddModal } from "@/components/inventory/QuickAddModal";
 import { BatchAddModal } from "@/components/inventory/BatchAddModal";
-import { DetailsModal } from "@/components/ui/details-modal";
+import { AllocationsTable } from "@/components/inventory/AllocationsTable";
+import { ItemDetailsModal } from "@/components/inventory/ItemDetailsModal";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { RotateCcw } from 'lucide-react';
 
 export function Inventory() {
+  const [activeTab, setActiveTab] = useState<'inventory' | 'allocations'>('inventory');
   const [items, setItems] = useState<any[]>([]);
   const [categories, setCategories] = useState<any[]>([]);
   const [search, setSearch] = useState("");
@@ -244,8 +248,22 @@ return (
         </div>
       </div>
 
-      {/* Filtros */}
-      <div className="flex flex-col gap-3 bg-card shadow-sm p-3 rounded-lg border">
+      {/* Abas de Navegação: Estoque Geral vs Saídas & Custódia */}
+      <Tabs value={activeTab} onValueChange={(v: any) => setActiveTab(v)} className="w-full space-y-4">
+        <TabsList className="grid w-full grid-cols-2 max-w-xs bg-muted/60 p-1">
+          <TabsTrigger value="inventory" className="flex items-center gap-2 text-xs sm:text-sm">
+            <Package className="w-4 h-4" />
+            Estoque Geral
+          </TabsTrigger>
+          <TabsTrigger value="allocations" className="flex items-center gap-2 text-xs sm:text-sm">
+            <RotateCcw className="w-4 h-4" />
+            Saídas & Em Uso
+          </TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="inventory" className="space-y-4 m-0">
+          {/* Filtros */}
+          <div className="flex flex-col gap-3 bg-card shadow-sm p-3 rounded-lg border">
         <div className="flex items-center gap-3">
           <div className="relative flex-1">
             <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
@@ -397,6 +415,12 @@ return (
           </Table>
         </CardContent>
       </Card>
+      </TabsContent>
+
+      <TabsContent value="allocations" className="space-y-4 m-0">
+        <AllocationsTable onNewAllocation={() => setIsQuickAddOpen(true)} />
+      </TabsContent>
+    </Tabs>
 
       {/* Modal Item */}
       <Dialog open={isItemModalOpen} onOpenChange={setIsItemModalOpen}>
@@ -574,18 +598,13 @@ return (
       />
 
       {selectedItemDetails && (
-        <DetailsModal
+        <ItemDetailsModal
           isOpen={detailsModalOpen}
           onClose={() => setDetailsModalOpen(false)}
-          title={selectedItemDetails.name}
-          description={selectedItemDetails.category?.name || "Sem Categoria"}
-          details={[
-            { label: "Total Geral", value: selectedItemDetails.qtyTotal },
-            { label: "Quantidade Disponível", value: selectedItemDetails.qtyAvailable },
-            { label: "Disponível com Avaria", value: selectedItemDetails.qtyDefective },
-            { label: "Quantidade em Uso", value: selectedItemDetails.qtyInUse },
-            { label: "Descrição Detalhada", value: selectedItemDetails.description || "Nenhuma descrição informada." }
-          ]}
+          item={selectedItemDetails}
+          onAllocateMore={() => {
+            setIsQuickAddOpen(true);
+          }}
         />
       )}
     </div>

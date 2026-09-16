@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import {
   Dialog,
   DialogContent,
@@ -12,25 +12,48 @@ import { Textarea } from "@/components/ui/textarea";
 import { InventorySearchInput } from "./InventorySearchInput";
 import { api } from "@/lib/api";
 import { toast } from "sonner";
-import { useQueryClient } from "@tanstack/react-query";
-import { ArrowDownToLine, ArrowUpFromLine, Minus, Plus, X } from "lucide-react";
+import { useQueryClient, useQuery } from "@tanstack/react-query";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { ArrowDownToLine, ArrowUpFromLine, Minus, Plus, X, User } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Checkbox } from "@/components/ui/checkbox";
 
 interface QuickAddModalProps {
   isOpen: boolean;
   onClose: () => void;
+  defaultType?: 'IN' | 'OUT';
+  defaultIsTransfer?: boolean;
 }
 
-export function QuickAddModal({ isOpen, onClose }: QuickAddModalProps) {
-  const [type, setType] = useState<'IN' | 'OUT'>('IN');
+export function QuickAddModal({ isOpen, onClose, defaultType = 'IN', defaultIsTransfer = false }: QuickAddModalProps) {
+  const [type, setType] = useState<'IN' | 'OUT'>(defaultType);
   const [selectedItem, setSelectedItem] = useState<any | null>(null);
   const [quantity, setQuantity] = useState<number>(1);
   const [reason, setReason] = useState("");
   const [isDefective, setIsDefective] = useState(false);
-  const [isTransfer, setIsTransfer] = useState(false);
+  const [isTransfer, setIsTransfer] = useState(defaultIsTransfer);
+  const [recipient, setRecipient] = useState("");
+  const [branchId, setBranchId] = useState("none");
+  const [checkoutDate, setCheckoutDate] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const queryClient = useQueryClient();
+
+  // Busca filiais para associação na saída
+  const { data: branches = [] } = useQuery({
+    queryKey: ['branches'],
+    queryFn: async () => {
+      const res = await api.get('/branches');
+      return res.data;
+    }
+  });
+
+  useEffect(() => {
+    if (isOpen) {
+      setType(defaultType);
+      setIsTransfer(defaultIsTransfer);
+      setCheckoutDate(new Date().toISOString().split('T')[0]);
+    }
+  }, [isOpen, defaultType, defaultIsTransfer]);
 
   const resetForm = () => {
     setType('IN');
@@ -39,6 +62,9 @@ export function QuickAddModal({ isOpen, onClose }: QuickAddModalProps) {
     setReason("");
     setIsDefective(false);
     setIsTransfer(false);
+    setRecipient("");
+    setBranchId("none");
+    setCheckoutDate("");
   };
 
   const handleClose = () => {
@@ -69,6 +95,10 @@ export function QuickAddModal({ isOpen, onClose }: QuickAddModalProps) {
         toast.error(`Quantidade insuficiente em estoque. Disponível: ${selectedItem.qtyAvailable}`);
         return;
       }
+      if (isTransfer && !recipient.trim()) {
+        toast.error("Informe com quem está o item (destinatário)!");
+        return;
+      }
     } else if (type === 'IN' && isTransfer) {
       if (selectedItem.qtyInUse < quantity) {
         toast.error(`Quantidade em uso insuficiente para devolução. Em uso: ${selectedItem.qtyInUse}`);
@@ -84,11 +114,15 @@ export function QuickAddModal({ isOpen, onClose }: QuickAddModalProps) {
         quantity,
         reason,
         isDefective,
-        isTransfer
+        isTransfer,
+        recipient: type === 'OUT' && isTransfer ? recipient.trim() : undefined,
+        branchId: type === 'OUT' && isTransfer && branchId !== 'none' ? branchId : undefined,
+        checkoutDate: type === 'OUT' && isTransfer && checkoutDate ? checkoutDate : undefined
       });
       
       toast.success(type === 'IN' ? 'Entrada registrada com sucesso!' : 'Saída registrada com sucesso!');
       queryClient.invalidateQueries({ queryKey: ['inventoryItems'] });
+      queryClient.invalidateQueries({ queryKey: ['inventoryAllocations'] });
       handleClose();
     } catch (error: any) {
       console.error(error);
@@ -205,6 +239,52 @@ export function QuickAddModal({ isOpen, onClose }: QuickAddModalProps) {
                     {type === 'IN' ? 'Estava em Uso (Devolução para estoque)' : 'Mover para Em Uso (Alocação)'}
                   </Label>
                 </div>
+
+                {type === 'OUT' && isTransfer && (
+                  <div className="p-3 bg-primary/5 rounded-lg border border-primary/20 space-y-3 mt-1 animate-in fade-in slide-in-from-top-1 duration-200">
+                    <div className="space-y-1">
+                      <Label htmlFor="quickRecipient" className="text-xs font-semibold text-primary flex items-center gap-1">
+                        <User className="w-3.5 h-3.5" />
+                        Com quem está / Destinatário *
+                      </Label>
+                      <Input
+                        id="quickRecipient"
+                        placeholder="Ex: Carlos Silva (Faturamento), João..."
+                        value={recipient}
+                        onChange={(e) => setRecipient(e.target.value)}
+                        className="h-9 text-sm bg-background"
+                        required
+                      />
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-2">
+                      <div className="space-y-1">
+                        <Label className="text-xs">Filial (Opcional)</Label>
+                        <Select value={branchId} onValueChange={setBranchId}>
+                          <SelectTrigger className="h-8 text-xs bg-background">
+                            <SelectValue placeholder="Selecione..." />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="none">Geral / Sem Filial</SelectItem>
+                            {branches.map((b: any) => (
+                              <SelectItem key={b.id} value={b.id}>{b.name}</SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+
+                      <div className="space-y-1">
+                        <Label className="text-xs">Data da Saída</Label>
+                        <Input
+                          type="date"
+                          value={checkoutDate}
+                          onChange={(e) => setCheckoutDate(e.target.value)}
+                          className="h-8 text-xs bg-background"
+                        />
+                      </div>
+                    </div>
+                  </div>
+                )}
               </div>
 
               <div className="space-y-2 pt-2">

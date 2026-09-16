@@ -9,7 +9,9 @@ import {
   updateInventoryItem,
   deleteInventoryItem,
   createInventoryTransaction,
-  createBatchTransactions
+  createBatchTransactions,
+  getInventoryAllocations,
+  returnInventoryAllocation
 } from '../controllers/inventoryController';
 import { requireAuth } from '../middlewares/authMiddleware';
 import { requirePermission } from '../middlewares/rbacMiddleware';
@@ -31,5 +33,9 @@ router.delete('/items/:id', requireAuth, requirePermission('inventory', 'delete'
 // Movimentações (Entrada/Saída)
 router.post('/transaction', requireAuth, requirePermission('inventory', 'edit'), createInventoryTransaction);
 router.post('/batch-transaction', requireAuth, requirePermission('inventory', 'edit'), createBatchTransactions);
+
+// Alocações / Custódia (Quem está com o quê)
+router.get('/allocations', requireAuth, requirePermission('inventory', 'view'), getInventoryAllocations);
+router.post('/allocations/:id/return', requireAuth, requirePermission('inventory', 'edit'), returnInventoryAllocation);
 
 export default router;

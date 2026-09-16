@@ -16,6 +16,11 @@ Este arquivo contém todas as decisões-chave do projeto SCTI 2. Eu devo consult
   - Itens cadastrados no controle (Celulares/Tablets, Coletores, Notebooks) selecionam modelos existentes na categoria vinculada do inventário.
   - Ao vincular um item ao controle, `Em Uso` aumenta em 1 e `Disponível` (ou `Disp. c/ Avaria`, se marcado) diminui em 1.
   - Na devolução/exclusão do controle, um modal de confirmação permite sinalizar se o item retorna em bom estado (`Disponível + 1`) ou com avaria (`Disp. c/ Avaria + 1`), mantendo o total patrimonial intacto.
+- **Controle de Saídas e Custódia do Inventário (Alocações):**
+  - Toda saída de itens do inventário geral marcada para "Em Uso" registra uma custódia na tabela `InventoryAllocation`.
+  - A alocação armazena: `recipient` (destinatário/colaborador/setor), `branchId` (filial), `checkoutDate` (data de entrega), `quantity` e `notes`.
+  - O fluxo de devolução é realizado através do endpoint `POST /inventory/allocations/:id/return` com modal de 1 clique, permitindo devolução total ou parcial e sinalização de retorno "Em bom estado" (`qtyAvailable + 1`) ou "Com avaria" (`qtyDefective + 1`).
+  - Na tela `Inventory.tsx`, a navegação é segmentada entre "Estoque Geral" e a aba dedicada "Saídas & Em Uso", e o `ItemDetailsModal` expõe a lista nominal de quem está com o item sob custódia.
 - **Modais de Confirmação:** Padronização com o componente `<ConfirmDialog>`, substituindo alerts e diálogos nativos.
 - **Identidade Visual e Avatares de Usuários:**
   - O campo `avatar` armazena o caminho relativo (`/uploads/...`) da imagem gravada em disco.

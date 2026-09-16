@@ -34,6 +34,8 @@ model User {
   authoredArticles KnowledgeArticle[] @relation("AuthoredArticles")
   uploadedFiles    SharedFile[]       @relation("UploadedFiles")
   notifications    Notification[]     @relation("UserNotifications")
+  allocatedInventory InventoryAllocation[] @relation("AllocatedByUser")
+  returnedInventory  InventoryAllocation[] @relation("ReturnedToUser")
 }
 
 model AppSetting {
@@ -226,6 +228,7 @@ model Branch {
   mobileDevices   MobileDevice[]
   dataCollectors  DataCollector[]
   notebooks       Notebook[]
+  allocations     InventoryAllocation[]
 }
 
 model PasswordCategory {
@@ -319,6 +322,7 @@ model InventoryItem {
 
   category        InventoryCategory @relation(fields: [categoryId], references: [id])
   transactions    InventoryTransaction[]
+  allocations     InventoryAllocation[]
 }
 
 enum TransactionType {
@@ -342,6 +346,42 @@ model InventoryTransaction {
   user        User @relation(fields: [userId], references: [id])
   
   createdAt   DateTime @default(now())
+}
+
+enum AllocationStatus {
+  IN_USE
+  PARTIALLY_RETURNED
+  RETURNED
+}
+
+model InventoryAllocation {
+  id               String           @id @default(uuid())
+  itemId           String
+  quantity         Int              // Quantidade total entregue
+  returnedQuantity Int              @default(0) // Quantidade já devolvida
+  recipient        String           // Com quem está (Colaborador / Setor / Terceiro)
+  branchId         String?          // Filial vinculada (opcional)
+  checkoutDate     DateTime         @default(now()) // Data da entrega/saída
+  returnDate       DateTime?        // Data em que a devolução foi concluída
+  status           AllocationStatus @default(IN_USE)
+  notes            String?          // Observação / Chamado
+  isDefective      Boolean          @default(false) // Se saiu item com avaria
+
+  userId           String           // Usuário da TI que registrou a saída
+  user             User             @relation("AllocatedByUser", fields: [userId], references: [id])
+
+  returnedByUserId String?          // Usuário da TI que registrou a devolução
+  returnedByUser   User?            @relation("ReturnedToUser", fields: [returnedByUserId], references: [id])
+
+  item             InventoryItem    @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  branch           Branch?          @relation(fields: [branchId], references: [id])
+
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
+
+  @@index([itemId])
+  @@index([status])
+  @@index([recipient])
 }
 
 // --- DISPOSITIVOS ALOCÁVEIS ---

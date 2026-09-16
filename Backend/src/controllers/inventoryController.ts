@@ -153,7 +153,17 @@ export const deleteInventoryItem = async (req: Request, res: Response) => {
 
 export const createInventoryTransaction = async (req: Request, res: Response) => {
   try {
-    const { itemId, type, quantity, reason, isDefective = false, isTransfer = false } = req.body;
+    const { 
+      itemId, 
+      type, 
+      quantity, 
+      reason, 
+      isDefective = false, 
+      isTransfer = false,
+      recipient,
+      branchId,
+      checkoutDate
+    } = req.body;
     const userId = (req as any).user.userId;
 
     if (!itemId || !type || quantity === undefined) {
@@ -195,6 +205,24 @@ export const createInventoryTransaction = async (req: Request, res: Response) =>
         },
         include: { item: true, user: { select: { id: true, name: true, avatar: true } } }
       });
+
+      // Se for saída marcada para "Em Uso" e houver destinatário informado, registra alocação
+      let allocation = null;
+      if (type === 'OUT' && isTransfer && recipient && recipient.trim()) {
+        allocation = await tx.inventoryAllocation.create({
+          data: {
+            itemId,
+            userId,
+            quantity,
+            recipient: recipient.trim(),
+            branchId: branchId || null,
+            checkoutDate: checkoutDate ? new Date(checkoutDate) : new Date(),
+            notes: reason || null,
+            isDefective,
+            status: 'IN_USE'
+          }
+        });
+      }
 
       let qtyTotalChange = 0;
       let qtyAvailableChange = 0;
@@ -245,7 +273,7 @@ export const createInventoryTransaction = async (req: Request, res: Response) =>
         }
       });
 
-      return transaction;
+      return { transaction, allocation };
     });
 
     res.status(201).json(result);
@@ -257,7 +285,7 @@ export const createInventoryTransaction = async (req: Request, res: Response) =>
 
 export const createBatchTransactions = async (req: Request, res: Response) => {
   try {
-    const { transactions, reason } = req.body;
+    const { transactions, reason, recipient, branchId, checkoutDate } = req.body;
     const userId = (req as any).user.userId;
 
     if (!Array.isArray(transactions) || transactions.length === 0) {
@@ -269,9 +297,13 @@ export const createBatchTransactions = async (req: Request, res: Response) => {
 
     const result = await prisma.$transaction(async (tx) => {
       const createdTransactions = [];
+      const createdAllocations = [];
 
       for (const t of transactions) {
         const { itemId, type, quantity, isDefective = false, isTransfer = false } = t;
+        const itemRecipient = (t.recipient || recipient || '').trim();
+        const itemBranchId = t.branchId || branchId || null;
+        const itemCheckoutDate = t.checkoutDate || checkoutDate;
 
         if (quantity <= 0) throw new Error(`Invalid quantity for item ${itemId}`);
 
@@ -303,6 +335,24 @@ export const createBatchTransactions = async (req: Request, res: Response) => {
             isTransfer
           }
         });
+
+        // Se for saída marcada para "Em Uso" e tiver destinatário, cria alocação
+        if (type === 'OUT' && isTransfer && itemRecipient) {
+          const allocation = await tx.inventoryAllocation.create({
+            data: {
+              itemId,
+              userId,
+              quantity,
+              recipient: itemRecipient,
+              branchId: itemBranchId,
+              checkoutDate: itemCheckoutDate ? new Date(itemCheckoutDate) : new Date(),
+              notes: t.reason || reason || null,
+              isDefective,
+              status: 'IN_USE'
+            }
+          });
+          createdAllocations.push(allocation);
+        }
 
         let qtyTotalChange = 0;
         let qtyAvailableChange = 0;
@@ -356,12 +406,161 @@ export const createBatchTransactions = async (req: Request, res: Response) => {
         createdTransactions.push(transaction);
       }
 
-      return createdTransactions;
+      return { transactions: createdTransactions, allocations: createdAllocations };
     });
 
-    res.status(201).json({ success: true, batchId, transactions: result });
+    res.status(201).json({ success: true, batchId, ...result });
   } catch (error: any) {
     console.error('Error creating batch transactions:', error);
     res.status(400).json({ error: error.message || 'Error processing batch' });
   }
 };
+
+// ==============================
+// ALOCAÇÕES / SAÍDAS COM CUSTÓDIA
+// ==============================
+
+export const getInventoryAllocations = async (req: Request, res: Response) => {
+  try {
+    const { status, itemId, branchId, search } = req.query;
+
+    const where: any = {};
+
+    if (status && typeof status === 'string' && status !== 'ALL') {
+      where.status = status; // 'IN_USE' | 'RETURNED' | 'PARTIALLY_RETURNED'
+    }
+
+    if (itemId && typeof itemId === 'string') {
+      where.itemId = itemId;
+    }
+
+    if (branchId && typeof branchId === 'string' && branchId !== 'ALL') {
+      where.branchId = branchId;
+    }
+
+    if (search && typeof search === 'string' && search.trim()) {
+      const term = search.trim();
+      where.OR = [
+        { recipient: { contains: term, mode: 'insensitive' } },
+        { notes: { contains: term, mode: 'insensitive' } },
+        { item: { name: { contains: term, mode: 'insensitive' } } }
+      ];
+    }
+
+    const allocations = await prisma.inventoryAllocation.findMany({
+      where,
+      include: {
+        item: {
+          select: {
+            id: true,
+            name: true,
+            category: { select: { id: true, name: true } }
+          }
+        },
+        branch: {
+          select: { id: true, name: true }
+        },
+        user: {
+          select: { id: true, name: true, avatar: true }
+        },
+        returnedByUser: {
+          select: { id: true, name: true, avatar: true }
+        }
+      },
+      orderBy: [
+        { status: 'asc' }, // IN_USE primeiro
+        { checkoutDate: 'desc' }
+      ]
+    });
+
+    res.json(allocations);
+  } catch (error) {
+    console.error('Error fetching inventory allocations:', error);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+};
+
+export const returnInventoryAllocation = async (req: Request, res: Response) => {
+  try {
+    const id = String(req.params.id);
+    const { quantity, condition = 'GOOD', notes } = req.body;
+    const userId = (req as any).user.userId;
+
+    const qtyToReturn = Number(quantity);
+    if (isNaN(qtyToReturn) || qtyToReturn <= 0) {
+      return res.status(400).json({ error: 'Quantidade inválida para devolução' });
+    }
+
+    const allocation = await prisma.inventoryAllocation.findUnique({
+      where: { id },
+      include: { item: true }
+    });
+
+    if (!allocation) {
+      return res.status(404).json({ error: 'Alocação não encontrada' });
+    }
+
+    const pendingQty = allocation.quantity - allocation.returnedQuantity;
+    if (qtyToReturn > pendingQty) {
+      return res.status(400).json({ 
+        error: `Quantidade maior do que a pendente. Saldo pendente: ${pendingQty}` 
+      });
+    }
+
+    const isDefectiveReturn = condition === 'DEFECTIVE';
+
+    const result = await prisma.$transaction(async (tx) => {
+      const newReturnedQty = allocation.returnedQuantity + qtyToReturn;
+      const isFullyReturned = newReturnedQty >= allocation.quantity;
+
+      // 1. Atualiza o registro de alocação
+      const updatedAllocation = await tx.inventoryAllocation.update({
+        where: { id },
+        data: {
+          returnedQuantity: newReturnedQty,
+          status: isFullyReturned ? 'RETURNED' : 'PARTIALLY_RETURNED',
+          returnDate: isFullyReturned ? new Date() : null,
+          returnedByUserId: userId,
+          notes: notes ? (allocation.notes ? `${allocation.notes} | Devolução: ${notes}` : `Devolução: ${notes}`) : allocation.notes
+        },
+        include: {
+          item: true,
+          branch: true,
+          user: { select: { id: true, name: true, avatar: true } },
+          returnedByUser: { select: { id: true, name: true, avatar: true } }
+        }
+      });
+
+      // 2. Atualiza os saldos do item de inventário
+      await tx.inventoryItem.update({
+        where: { id: allocation.itemId },
+        data: {
+          qtyInUse: { decrement: qtyToReturn },
+          qtyAvailable: isDefectiveReturn ? undefined : { increment: qtyToReturn },
+          qtyDefective: isDefectiveReturn ? { increment: qtyToReturn } : undefined
+        }
+      });
+
+      // 3. Registra na trilha de auditoria contábil
+      await tx.inventoryTransaction.create({
+        data: {
+          itemId: allocation.itemId,
+          userId,
+          type: 'IN',
+          quantity: qtyToReturn,
+          isDefective: isDefectiveReturn,
+          isTransfer: true,
+          reason: `Devolução (${allocation.recipient})${notes ? `: ${notes}` : ''}`
+        }
+      });
+
+      return updatedAllocation;
+    });
+
+    res.json(result);
+  } catch (error) {
+    console.error('Error returning inventory allocation:', error);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+};
+

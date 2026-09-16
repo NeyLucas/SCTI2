@@ -12,8 +12,9 @@ import { Textarea } from "@/components/ui/textarea";
 import { InventorySearchInput } from "./InventorySearchInput";
 import { api } from "@/lib/api";
 import { toast } from "sonner";
-import { useQueryClient } from "@tanstack/react-query";
-import { ArrowDownToLine, ArrowUpFromLine, Minus, Plus, X, Trash2, Package } from "lucide-react";
+import { useQueryClient, useQuery } from "@tanstack/react-query";
+import { ArrowDownToLine, ArrowUpFromLine, Minus, Plus, X, Trash2, Package, User } from "lucide-react";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -42,9 +43,19 @@ export function BatchAddModal({ isOpen, onClose }: BatchAddModalProps) {
   // Carrinho / Lote
   const [cart, setCart] = useState<BatchTransaction[]>([]);
   const [globalReason, setGlobalReason] = useState("");
+  const [recipient, setRecipient] = useState("");
+  const [branchId, setBranchId] = useState("none");
   const [isLoading, setIsLoading] = useState(false);
   
   const queryClient = useQueryClient();
+
+  const { data: branches = [] } = useQuery({
+    queryKey: ['branches'],
+    queryFn: async () => {
+      const res = await api.get('/branches');
+      return res.data;
+    }
+  });
 
   const resetForm = () => {
     setType('IN');
@@ -54,6 +65,8 @@ export function BatchAddModal({ isOpen, onClose }: BatchAddModalProps) {
     setIsTransfer(false);
     setCart([]);
     setGlobalReason("");
+    setRecipient("");
+    setBranchId("none");
   };
 
   const handleClose = () => {
@@ -131,11 +144,19 @@ export function BatchAddModal({ isOpen, onClose }: BatchAddModalProps) {
       return;
     }
 
+    const hasAllocations = cart.some(c => c.type === 'OUT' && c.isTransfer);
+    if (hasAllocations && !recipient.trim()) {
+      toast.error("Informe com quem estão os itens alocados para uso!");
+      return;
+    }
+
     try {
       setIsLoading(true);
       
       const payload = {
         reason: globalReason,
+        recipient: hasAllocations ? recipient.trim() : undefined,
+        branchId: hasAllocations && branchId !== 'none' ? branchId : undefined,
         transactions: cart.map(c => ({
           itemId: c.item.id,
           type: c.type,
@@ -149,6 +170,7 @@ export function BatchAddModal({ isOpen, onClose }: BatchAddModalProps) {
       
       toast.success('Lote de movimentação registrado com sucesso!');
       queryClient.invalidateQueries({ queryKey: ['inventoryItems'] });
+      queryClient.invalidateQueries({ queryKey: ['inventoryAllocations'] });
       handleClose();
     } catch (error: any) {
       console.error(error);
@@ -323,6 +345,40 @@ export function BatchAddModal({ isOpen, onClose }: BatchAddModalProps) {
               </ScrollArea>
             )}
           </div>
+
+          {cart.some(c => c.type === 'OUT' && c.isTransfer) && (
+            <div className="p-3 bg-primary/5 rounded-lg border border-primary/20 space-y-3 animate-in fade-in duration-200">
+              <div className="space-y-1">
+                <Label htmlFor="batchRecipient" className="text-xs font-semibold text-primary flex items-center gap-1">
+                  <User className="w-3.5 h-3.5" />
+                  Com quem estão os itens (Destinatário / Colaborador) *
+                </Label>
+                <Input
+                  id="batchRecipient"
+                  placeholder="Ex: Carlos Silva (Faturamento), Setor Fiscal..."
+                  value={recipient}
+                  onChange={(e) => setRecipient(e.target.value)}
+                  className="h-9 text-sm bg-background"
+                  required
+                />
+              </div>
+
+              <div className="space-y-1">
+                <Label className="text-xs">Filial (Opcional)</Label>
+                <Select value={branchId} onValueChange={setBranchId}>
+                  <SelectTrigger className="h-8 text-xs bg-background">
+                    <SelectValue placeholder="Selecione..." />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="none">Geral / Sem Filial</SelectItem>
+                    {branches.map((b: any) => (
+                      <SelectItem key={b.id} value={b.id}>{b.name}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+          )}
 
           <div className="space-y-2">
             <Label>Motivo Global do Lote (Opcional)</Label>
