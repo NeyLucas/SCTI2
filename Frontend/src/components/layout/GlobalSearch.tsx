@@ -4,7 +4,6 @@ import { Input } from "@/components/ui/input";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import { useNavigate } from "react-router-dom";
-import { ScrollArea } from "@/components/ui/scroll-area";
 import { useAllPermissions } from "@/hooks/usePermissions";
 import { LayoutTemplate } from "lucide-react";
 
@@ -164,40 +163,38 @@ export function GlobalSearch() {
       </div>
 
       {isOpen && debouncedTerm.length > 0 && (
-        <div className="absolute top-full mt-2 w-full bg-background border border-border rounded-md shadow-lg overflow-hidden flex flex-col">
+        <div className="absolute top-full mt-2 w-full bg-background border border-border rounded-md shadow-2xl overflow-hidden flex flex-col z-[100] max-h-[min(460px,75vh)]">
           {results.length === 0 && !isFetching ? (
             <div className="p-4 text-center text-sm text-muted-foreground">
               Nenhum resultado encontrado para "{debouncedTerm}".
             </div>
           ) : (
-            <ScrollArea className="max-h-[400px]">
-              <div className="p-2 flex flex-col gap-1">
-                {results.map((result) => (
-                  <button
-                    key={`${result.type}-${result.id}`}
-                    onClick={() => handleSelect(result.link)}
-                    className="w-full text-left p-2 hover:bg-muted rounded-md transition-colors flex gap-3 group items-start"
-                  >
-                    <div className="shrink-0 mt-1 bg-background p-1.5 rounded-md border border-border group-hover:border-primary/50 transition-colors">
-                      {getIconForType(result.type)}
-                    </div>
-                    <div className="flex flex-col overflow-hidden w-full">
-                      <span className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold truncate">
-                        {result.path}
+            <div className="overflow-y-auto max-h-[min(460px,75vh)] p-2 flex flex-col gap-1">
+              {results.map((result) => (
+                <button
+                  key={`${result.type}-${result.id}`}
+                  onClick={() => handleSelect(result.link)}
+                  className="w-full text-left p-2 hover:bg-muted rounded-md transition-colors flex gap-3 group items-start"
+                >
+                  <div className="shrink-0 mt-1 bg-background p-1.5 rounded-md border border-border group-hover:border-primary/50 transition-colors">
+                    {getIconForType(result.type)}
+                  </div>
+                  <div className="flex flex-col overflow-hidden w-full">
+                    <span className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold truncate">
+                      {result.path}
+                    </span>
+                    <span className="text-sm font-medium text-foreground truncate mt-0.5">
+                      {highlightText(result.title, debouncedTerm)}
+                    </span>
+                    {result.snippet && (
+                      <span className="text-xs text-muted-foreground truncate mt-0.5">
+                        {highlightText(result.snippet, debouncedTerm)}
                       </span>
-                      <span className="text-sm font-medium text-foreground truncate mt-0.5">
-                        {highlightText(result.title, debouncedTerm)}
-                      </span>
-                      {result.snippet && (
-                        <span className="text-xs text-muted-foreground truncate mt-0.5">
-                          {highlightText(result.snippet, debouncedTerm)}
-                        </span>
-                      )}
-                    </div>
-                  </button>
-                ))}
-              </div>
-            </ScrollArea>
+                    )}
+                  </div>
+                </button>
+              ))}
+            </div>
           )}
         </div>
       )}

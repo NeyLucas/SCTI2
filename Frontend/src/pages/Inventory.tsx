@@ -418,7 +418,7 @@ return (
       </TabsContent>
 
       <TabsContent value="allocations" className="space-y-4 m-0">
-        <AllocationsTable onNewAllocation={() => setIsQuickAddOpen(true)} />
+        <AllocationsTable />
       </TabsContent>
     </Tabs>
 

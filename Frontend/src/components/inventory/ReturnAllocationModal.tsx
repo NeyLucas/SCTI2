@@ -214,7 +214,7 @@ export function ReturnAllocationModal({
           </div>
         </div>
 
-        <DialogFooter className="gap-2 sm:gap-0">
+        <DialogFooter className="pt-4 gap-3">
           <Button variant="outline" onClick={onClose} disabled={isLoading}>
             Cancelar
           </Button>

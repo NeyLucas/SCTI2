@@ -134,7 +134,7 @@ export function QuickAddModal({ isOpen, onClose, defaultType = 'IN', defaultIsTr
 
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && handleClose()}>
-      <DialogContent className="sm:max-w-[425px]">
+      <DialogContent className="sm:max-w-[450px] overflow-visible">
         <DialogHeader>
           <DialogTitle>Lançamento Rápido</DialogTitle>
         </DialogHeader>

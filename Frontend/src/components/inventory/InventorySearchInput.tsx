@@ -3,7 +3,6 @@ import { Package, Search, Loader2 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "@/lib/api";
-import { ScrollArea } from "@/components/ui/scroll-area";
 import { cn } from "@/lib/utils";
 
 interface InventoryItem {
@@ -86,41 +85,39 @@ export function InventorySearchInput({ onSelect, placeholder = "Buscar item pelo
       </div>
 
       {isOpen && debouncedTerm.length > 0 && (
-        <div className="absolute top-full mt-1 w-full bg-background border border-border rounded-md shadow-lg overflow-hidden flex flex-col z-[100]">
+        <div className="absolute top-full left-0 right-0 mt-1.5 bg-background border border-border rounded-md shadow-2xl z-[100] overflow-hidden">
           {results.length === 0 && !isFetching ? (
             <div className="p-4 text-center text-sm text-muted-foreground">
               Nenhum item encontrado.
             </div>
           ) : (
-            <ScrollArea className="max-h-[300px]">
-              <div className="p-1 flex flex-col gap-1">
-                {results.map((item) => (
-                  <button
-                    key={item.id}
-                    onClick={() => handleSelect(item)}
-                    className="w-full text-left p-2 hover:bg-muted rounded-md transition-colors flex items-center gap-3 group"
-                  >
-                    <div className="shrink-0 bg-primary/10 text-primary p-2 rounded-md">
-                      <Package className="w-4 h-4" />
-                    </div>
-                    <div className="flex flex-col overflow-hidden w-full">
-                      <span className="text-sm font-medium text-foreground truncate">
-                        {item.name}
+            <div className="overflow-y-auto max-h-[220px] p-1 flex flex-col gap-1">
+              {results.map((item) => (
+                <button
+                  key={item.id}
+                  onClick={() => handleSelect(item)}
+                  className="w-full text-left p-2 hover:bg-muted rounded-md transition-colors flex items-center gap-3 group"
+                >
+                  <div className="shrink-0 bg-primary/10 text-primary p-2 rounded-md">
+                    <Package className="w-4 h-4" />
+                  </div>
+                  <div className="flex flex-col overflow-hidden w-full">
+                    <span className="text-sm font-medium text-foreground truncate">
+                      {item.name}
+                    </span>
+                    <div className="flex items-center gap-2 mt-0.5">
+                      <span className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold truncate">
+                        {item.category?.name}
                       </span>
-                      <div className="flex items-center gap-2 mt-0.5">
-                        <span className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold truncate">
-                          {item.category?.name}
-                        </span>
-                        <span className="text-muted-foreground text-[10px]">•</span>
-                        <span className="text-[10px] text-muted-foreground">
-                          Estoque atual: {item.qtyAvailable}
-                        </span>
-                      </div>
+                      <span className="text-muted-foreground text-[10px]">•</span>
+                      <span className="text-[10px] text-muted-foreground">
+                        Estoque atual: {item.qtyAvailable}
+                      </span>
                     </div>
-                  </button>
-                ))}
-              </div>
-            </ScrollArea>
+                  </div>
+                </button>
+              ))}
+            </div>
           )}
         </div>
       )}

@@ -26,10 +26,9 @@ import { usePermissions } from '@/hooks/usePermissions';
 
 interface AllocationsTableProps {
   initialItemId?: string;
-  onNewAllocation?: () => void;
 }
 
-export function AllocationsTable({ initialItemId, onNewAllocation }: AllocationsTableProps) {
+export function AllocationsTable({ initialItemId }: AllocationsTableProps) {
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("IN_USE");
   const [branchFilter, setBranchFilter] = useState("ALL");
@@ -111,13 +110,6 @@ export function AllocationsTable({ initialItemId, onNewAllocation }: Allocations
             </Select>
           </div>
         </div>
-
-        {onNewAllocation && canEdit && (
-          <Button onClick={onNewAllocation} className="shrink-0 bg-primary">
-            <Package className="w-4 h-4 mr-2" />
-            Registrar Saída
-          </Button>
-        )}
       </div>
 
       {/* Tabela de Alocações */}
