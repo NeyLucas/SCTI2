@@ -74,6 +74,19 @@ Este arquivo contém todas as decisões-chave do projeto SCTI 2. Eu devo consult
 ### 4. Microcopy e Legendas Enxutas (Menos é Mais)
 - **Subtítulos de Modais/Diálogos:** Não incluir textos óbvios ou explicativos redundantes (ex: *"Exporte os dados com filtros e identidade..."*, *"Dar baixa na custódia e retornar unidades..."*, *"Crie uma nova demanda..."*). O título do modal deve ser conciso e autoexplicativo. Se o componente exigir `DialogDescription` por acessibilidade, use `className="sr-only"`.
 - **Botões Seletores e Toggle Cards:** Devem conter apenas ícone e nome do formato/opção (ex: "PDF Executivo", "Excel (.xlsx)"), sem adicionar legendas óbvias em parágrafos abaixo.
-- **Opções e Checkboxes:** Rótulo direto e enxuto em uma única linha (ex: *"Incluir detalhamento de custódia nominal (itens em uso)"*), evitando parágrafos explicativos que poluam a tela.
 - **Formulários:** Evitar adicionar textos auxiliares para conceitos autoexplicativos ou fórmulas óbvias.
+
+### 5. Isolamento de Eventos em Tabelas e Modais de Detalhes
+- **Propagação de Cliques em Linhas (`TableRow`):** Linhas de tabela que abrem o modal de detalhes (`setDetailsModalOpen`) devem obrigatoriamente possuir verificação defensiva contra elementos interativos:
+  ```tsx
+  onClick={(e) => {
+    const target = e.target as HTMLElement;
+    if (target.closest('button, a, input, [role="menuitem"], .no-row-click')) return;
+    setSelectedRecord(item);
+    setDetailsModalOpen(true);
+  }}
+  ```
+- **Ícones de Visualização ("Olhinho"), Cópia e Células Interativas:** Os botões internos das células (como alternar visibilidade de senhas ou copiar valores) devem sempre invocar `e.stopPropagation()` no `onClick` e possuir células com `onClick={e => e.stopPropagation()}`.
+- **DropdownMenu e Prevenção de Fall-Through:** `DropdownMenuTrigger` e `DropdownMenuItem` no componente base `Frontend/src/components/ui/dropdown-menu.tsx` possuem `stopPropagation` em `onClick` e `onPointerDown`, prevenindo que a seleção de itens de menu (como "Editar" ou "Excluir") propague para as linhas ou dispare o modal de detalhes por fall-through do navegador.
+
 

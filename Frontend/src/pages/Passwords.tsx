@@ -288,7 +288,12 @@ export function Passwords() {
                   <TableRow 
                     key={pwd.id}
                     className="cursor-pointer hover:bg-muted/50 transition-colors"
-                    onClick={() => { setSelectedPassword(pwd); setDetailsModalOpen(true); }}
+                    onClick={(e) => {
+                      const target = e.target as HTMLElement;
+                      if (target.closest('button, a, input, [role="menuitem"], .no-row-click')) return;
+                      setSelectedPassword(pwd);
+                      setDetailsModalOpen(true);
+                    }}
                   >
                     <TableCell className="font-medium">
                       <div className="flex items-center gap-2">
@@ -314,7 +319,7 @@ export function Passwords() {
                         {pwd.notes || '-'}
                       </div>
                     </TableCell>
-                    <TableCell className="text-right" onClick={e => e.stopPropagation()}>
+                    <TableCell className="text-right no-row-click" onClick={e => e.stopPropagation()}>
                       <DropdownMenu>
                         <DropdownMenuTrigger asChild>
                           <Button variant="ghost" size="icon">

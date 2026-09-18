@@ -253,13 +253,18 @@ export function IPs() {
                   <TableRow 
                     key={ipEntry.id}
                     className="cursor-pointer hover:bg-muted/50 transition-colors"
-                    onClick={() => { setSelectedIp(ipEntry); setDetailsModalOpen(true); }}
+                    onClick={(e) => {
+                      const target = e.target as HTMLElement;
+                      if (target.closest('button, a, input, [role="menuitem"], .no-row-click')) return;
+                      setSelectedIp(ipEntry);
+                      setDetailsModalOpen(true);
+                    }}
                   >
                     <TableCell className="font-medium">
                       <div className="flex items-center gap-2">
                         <NetworkIcon className="w-4 h-4 text-primary" />
                         <span className="font-mono">{ipEntry.ip}</span>
-                        <Button variant="ghost" size="icon" className="h-6 w-6 ml-1" onClick={() => copyToClipboard(ipEntry.ip, ipEntry.id)} title="Copiar IP">
+                        <Button variant="ghost" size="icon" className="h-6 w-6 ml-1" onClick={(e) => { e.stopPropagation(); copyToClipboard(ipEntry.ip, ipEntry.id); }} title="Copiar IP">
                           {copiedId === ipEntry.id ? (
                             <Check className="w-3 h-3 text-green-500" />
                           ) : (
@@ -287,7 +292,7 @@ export function IPs() {
                     </TableCell>
                     <TableCell className="hidden sm:table-cell"><Badge variant="outline">{ipEntry.type?.name}</Badge></TableCell>
                     <TableCell className="hidden lg:table-cell">{ipEntry.branch?.name}</TableCell>
-                    <TableCell className="text-right" onClick={e => e.stopPropagation()}>
+                    <TableCell className="text-right no-row-click" onClick={e => e.stopPropagation()}>
                       <DropdownMenu>
                         <DropdownMenuTrigger asChild>
                           <Button variant="ghost" size="icon">

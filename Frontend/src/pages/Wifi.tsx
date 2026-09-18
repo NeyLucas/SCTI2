@@ -256,7 +256,12 @@ export function Wifi() {
                   <TableRow 
                     key={wifi.id}
                     className="cursor-pointer hover:bg-muted/50 transition-colors"
-                    onClick={() => { setSelectedWifi(wifi); setDetailsModalOpen(true); }}
+                    onClick={(e) => {
+                      const target = e.target as HTMLElement;
+                      if (target.closest('button, a, input, [role="menuitem"], .no-row-click')) return;
+                      setSelectedWifi(wifi);
+                      setDetailsModalOpen(true);
+                    }}
                   >
                     <TableCell className="font-medium">
                       <div className="flex items-center gap-2">
@@ -264,15 +269,15 @@ export function Wifi() {
                         {wifi.ssid}
                       </div>
                     </TableCell>
-                    <TableCell>
+                    <TableCell onClick={(e) => e.stopPropagation()}>
                       <div className="flex items-center gap-2">
                         <span className="font-mono bg-muted px-2 py-1 rounded text-sm w-32 truncate">
                           {showPasswords[wifi.id] ? wifi.password : '••••••••••••'}
                         </span>
-                        <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => togglePasswordVisibility(wifi.id)} title={showPasswords[wifi.id] ? "Ocultar senha" : "Ver senha"}>
+                        <Button variant="ghost" size="icon" className="h-6 w-6" onClick={(e) => { e.stopPropagation(); togglePasswordVisibility(wifi.id); }} title={showPasswords[wifi.id] ? "Ocultar senha" : "Ver senha"}>
                           {showPasswords[wifi.id] ? <EyeOff className="w-3 h-3 text-muted-foreground" /> : <Eye className="w-3 h-3 text-muted-foreground" />}
                         </Button>
-                        <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => copyToClipboard(wifi.password, wifi.id)} title="Copiar senha">
+                        <Button variant="ghost" size="icon" className="h-6 w-6" onClick={(e) => { e.stopPropagation(); copyToClipboard(wifi.password, wifi.id); }} title="Copiar senha">
                           {copiedId === wifi.id ? (
                             <Check className="w-3 h-3 text-green-500" />
                           ) : (
@@ -297,7 +302,7 @@ export function Wifi() {
                         <span className="text-muted-foreground text-sm">-</span>
                       )}
                     </TableCell>
-                    <TableCell className="text-right" onClick={e => e.stopPropagation()}>
+                    <TableCell className="text-right no-row-click" onClick={e => e.stopPropagation()}>
                       <DropdownMenu>
                         <DropdownMenuTrigger asChild>
                           <Button variant="ghost" size="icon">

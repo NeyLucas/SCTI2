@@ -358,7 +358,12 @@ export function Notebooks() {
                   <TableRow 
                     key={nb.id}
                     className="cursor-pointer hover:bg-muted/50 transition-colors"
-                    onClick={() => { setSelectedNotebook(nb); setDetailsModalOpen(true); }}
+                    onClick={(e) => {
+                      const target = e.target as HTMLElement;
+                      if (target.closest('button, a, input, [role="menuitem"], .no-row-click')) return;
+                      setSelectedNotebook(nb);
+                      setDetailsModalOpen(true);
+                    }}
                   >
                     <TableCell>
                       <div className="flex items-center gap-2 text-muted-foreground" title={nb.type === 'PC' ? 'Computador Desktop' : 'Notebook'}>
@@ -390,7 +395,7 @@ export function Notebooks() {
                       )}
                     </TableCell>
                     {(canEdit || canDelete) && (
-                      <TableCell className="text-right" onClick={e => e.stopPropagation()}>
+                      <TableCell className="text-right no-row-click" onClick={e => e.stopPropagation()}>
                         <DropdownMenu>
                           <DropdownMenuTrigger asChild>
                             <Button variant="ghost" size="icon">

@@ -245,7 +245,12 @@ export function Users() {
                   <TableRow 
                     key={user.id}
                     className="cursor-pointer hover:bg-muted/50 transition-colors"
-                    onClick={() => { setSelectedUserDetails(user); setDetailsModalOpen(true); }}
+                    onClick={(e) => {
+                      const target = e.target as HTMLElement;
+                      if (target.closest('button, a, input, [role="menuitem"], .no-row-click')) return;
+                      setSelectedUserDetails(user);
+                      setDetailsModalOpen(true);
+                    }}
                   >
                     <TableCell className="font-medium">
                       <div className="flex items-center gap-3">
@@ -287,7 +292,7 @@ export function Users() {
                         </Badge>
                       )}
                     </TableCell>
-                    <TableCell className="text-right" onClick={e => e.stopPropagation()}>
+                    <TableCell className="text-right no-row-click" onClick={e => e.stopPropagation()}>
                       {(canEdit || canDelete) && (
                         <DropdownMenu>
                           <DropdownMenuTrigger asChild>

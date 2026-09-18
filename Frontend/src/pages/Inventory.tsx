@@ -447,7 +447,9 @@ export function Inventory() {
                 sortedItems.map((item) => (
                   <TableRow 
                     key={item.id} 
-                    onClick={() => {
+                    onClick={(e) => {
+                      const target = e.target as HTMLElement;
+                      if (target.closest('button, a, input, [role="menuitem"], .no-row-click')) return;
                       setSelectedItemDetails(item);
                       setDetailsModalOpen(true);
                     }}
@@ -467,7 +469,7 @@ export function Inventory() {
                       <div className="max-w-[200px] truncate text-muted-foreground">{item.description || "-"}</div>
                     </TableCell>
                     {(canEdit || canDelete) && (
-                      <TableCell className="text-right" onClick={(e) => e.stopPropagation()}>
+                      <TableCell className="text-right no-row-click" onClick={(e) => e.stopPropagation()}>
                         <DropdownMenu>
                           <DropdownMenuTrigger asChild>
                             <Button variant="ghost" size="icon">

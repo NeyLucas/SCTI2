@@ -347,12 +347,17 @@ export function Collectors() {
                   <TableRow 
                     key={collector.id}
                     className="cursor-pointer hover:bg-muted/50 transition-colors"
-                    onClick={() => { setSelectedCollector(collector); setDetailsModalOpen(true); }}
+                    onClick={(e) => {
+                      const target = e.target as HTMLElement;
+                      if (target.closest('button, a, input, [role="menuitem"], .no-row-click')) return;
+                      setSelectedCollector(collector);
+                      setDetailsModalOpen(true);
+                    }}
                   >
                     <TableCell className="font-medium">{collector.name}</TableCell>
                     <TableCell className="hidden sm:table-cell">{collector.branch?.name || "-"}</TableCell>
                     <TableCell>{collector.remoteUser || "-"}</TableCell>
-                    <TableCell className="hidden lg:table-cell">
+                    <TableCell className="hidden lg:table-cell" onClick={e => e.stopPropagation()}>
                       {collector.email ? (
                         <div className="flex items-center gap-2">
                           <span>{collector.email}</span>
@@ -380,7 +385,7 @@ export function Collectors() {
                       )}
                     </TableCell>
                     {(canEdit || canDelete) && (
-                      <TableCell className="text-right" onClick={e => e.stopPropagation()}>
+                      <TableCell className="text-right no-row-click" onClick={e => e.stopPropagation()}>
                         <DropdownMenu>
                           <DropdownMenuTrigger asChild>
                             <Button variant="ghost" size="icon">

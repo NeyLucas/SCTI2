@@ -192,7 +192,12 @@ export function Network() {
                   <TableRow 
                     key={n.id}
                     className="cursor-pointer hover:bg-muted/50 transition-colors"
-                    onClick={() => { setSelectedNetwork(n); setDetailsModalOpen(true); }}
+                    onClick={(e) => {
+                      const target = e.target as HTMLElement;
+                      if (target.closest('button, a, input, [role="menuitem"], .no-row-click')) return;
+                      setSelectedNetwork(n);
+                      setDetailsModalOpen(true);
+                    }}
                   >
                     <TableCell className="font-medium">
                       <div className="flex items-center gap-2">
@@ -200,7 +205,7 @@ export function Network() {
                         <span>{n.name}</span>
                       </div>
                     </TableCell>
-                    <TableCell className="font-mono text-sm text-muted-foreground break-all">
+                    <TableCell className="font-mono text-sm text-muted-foreground break-all" onClick={e => e.stopPropagation()}>
                       <div className="flex items-center gap-2">
                         <Folder className="w-3 h-3 flex-shrink-0" />
                         {n.path}
@@ -213,11 +218,11 @@ export function Network() {
                         </Button>
                       </div>
                     </TableCell>
-                    <TableCell className="hidden md:table-cell">
+                    <TableCell className="hidden md:table-cell" onClick={e => e.stopPropagation()}>
                       {n.description ? (
                         <div 
                           className="max-w-[200px] truncate cursor-pointer hover:text-primary transition-colors text-sm text-muted-foreground"
-                          onClick={() => setNotesNetwork(n)}
+                          onClick={(e) => { e.stopPropagation(); setNotesNetwork(n); }}
                           title="Clique para ler a descrição completa"
                         >
                           {n.description}
@@ -226,7 +231,7 @@ export function Network() {
                         <span className="text-muted-foreground text-sm">-</span>
                       )}
                     </TableCell>
-                    <TableCell className="text-right" onClick={e => e.stopPropagation()}>
+                    <TableCell className="text-right no-row-click" onClick={e => e.stopPropagation()}>
                       <DropdownMenu>
                         <DropdownMenuTrigger asChild>
                           <Button variant="ghost" size="icon">
