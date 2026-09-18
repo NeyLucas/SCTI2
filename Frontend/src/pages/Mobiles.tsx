@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Smartphone, MoreHorizontal, Plus, Search, Edit, Trash, Copy, Check, Eye, EyeOff, Filter } from 'lucide-react';
+import { Smartphone, MoreHorizontal, Plus, Search, Edit, Trash, Copy, Check, Eye, EyeOff, Filter, Download } from 'lucide-react';
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -15,6 +15,9 @@ import { toast } from "sonner";
 import { api } from "@/lib/api";
 import { usePermissions } from "@/hooks/usePermissions";
 import { DetailsModal } from "@/components/ui/details-modal";
+import { useAuth } from "@/store/useAuth";
+import { ExportReportModal, FilterOptions } from "@/components/reports/ExportReportModal";
+import { exportMobilesReport } from "@/services/reportService";
 
 export function Mobiles() {
   const [mobiles, setMobiles] = useState<any[]>([]);
@@ -40,6 +43,8 @@ export function Mobiles() {
   
   const [detailsModalOpen, setDetailsModalOpen] = useState(false);
   const [selectedMobile, setSelectedMobile] = useState<any>(null);
+  const [isExportModalOpen, setIsExportModalOpen] = useState(false);
+  const { user } = useAuth();
 
     const [newBranchName, setNewBranchName] = useState("");
 
@@ -212,6 +217,57 @@ export function Mobiles() {
     return matchesSearch && matchesType && matchesBranch && matchesDefective;
   });
 
+  const handleExportMobiles = async (format: "pdf" | "excel", filters: FilterOptions) => {
+    let target = [...mobiles];
+
+    if (filters.search) {
+      const term = filters.search.toLowerCase();
+      target = target.filter(m =>
+        (m.name || "").toLowerCase().includes(term) ||
+        (m.userName || "").toLowerCase().includes(term) ||
+        (m.rca || "").toLowerCase().includes(term) ||
+        (m.number || "").toLowerCase().includes(term) ||
+        (m.email || "").toLowerCase().includes(term)
+      );
+    }
+    if (filters.branchId && filters.branchId !== "ALL") {
+      target = target.filter(m => m.branchId === filters.branchId);
+    }
+    if (filters.typeOrCategory && filters.typeOrCategory !== "ALL") {
+      target = target.filter(m => m.type === filters.typeOrCategory);
+    }
+    if (filters.status && filters.status !== "ALL") {
+      if (filters.status === "NORMAL") target = target.filter(m => !m.isDefective);
+      if (filters.status === "DEFECTIVE") target = target.filter(m => m.isDefective);
+    }
+
+    const summaryParts: string[] = [];
+    if (filters.typeOrCategory && filters.typeOrCategory !== "ALL") {
+      summaryParts.push(`Tipo: ${filters.typeOrCategory === "TABLET" ? "Tablets" : "Celulares"}`);
+    } else {
+      summaryParts.push("Tipos: Celulares & Tablets");
+    }
+    if (filters.branchId && filters.branchId !== "ALL") {
+      const br = branches.find(b => b.id === filters.branchId);
+      summaryParts.push(`Filial: ${br?.name || "Específica"}`);
+    } else {
+      summaryParts.push("Filiais: Todas");
+    }
+    if (filters.status && filters.status !== "ALL") {
+      summaryParts.push(`Situação: ${filters.status === "DEFECTIVE" ? "Com Avaria" : "Sem Avaria"}`);
+    }
+    if (filters.search) {
+      summaryParts.push(`Termo: "${filters.search}"`);
+    }
+
+    await exportMobilesReport({
+      mobiles: target,
+      filtersSummary: summaryParts.join(" | "),
+      currentUser: user,
+      format,
+    });
+  };
+
   return (
     <div className="space-y-6 animate-in fade-in duration-500 max-w-7xl mx-auto">
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
@@ -224,12 +280,18 @@ export function Mobiles() {
             Gerenciamento de Celulares e Tablets corporativos em uso.
           </p>
         </div>
-        {canCreate && (
-          <Button className="w-full sm:w-auto shrink-0" onClick={() => openModal()}>
-            <Plus className="w-4 h-4 mr-2" />
-            Novo Aparelho
+        <div className="flex flex-col sm:flex-row sm:flex-wrap w-full sm:w-auto items-stretch sm:items-center gap-2">
+          <Button variant="outline" className="w-full sm:w-auto shrink-0" onClick={() => setIsExportModalOpen(true)}>
+            <Download className="w-4 h-4 mr-2" />
+            Exportar
           </Button>
-        )}
+          {canCreate && (
+            <Button className="w-full sm:w-auto shrink-0" onClick={() => openModal()}>
+              <Plus className="w-4 h-4 mr-2" />
+              Novo Aparelho
+            </Button>
+          )}
+        </div>
       </div>
 
       {/* Barra de Filtros Avançados */}
@@ -624,6 +686,22 @@ export function Mobiles() {
           ]}
         />
       )}
+
+      <ExportReportModal
+        isOpen={isExportModalOpen}
+        onClose={() => setIsExportModalOpen(false)}
+        module="mobiles"
+        title="Exportar Relatório de Celulares & Tablets"
+        branches={branches}
+        initialFilters={{
+          branchId: branchFilter,
+          typeOrCategory: typeFilter,
+          status: defectiveFilter === "YES" ? "DEFECTIVE" : defectiveFilter === "NO" ? "NORMAL" : "ALL",
+          search: search,
+        }}
+        filteredCount={filtered.length}
+        onExport={handleExportMobiles}
+      />
     </div>
   );
 }

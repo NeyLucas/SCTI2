@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { ScanLine, MoreHorizontal, Plus, Search, Edit, Trash, Copy, Check, Eye, EyeOff, Filter } from 'lucide-react';
+import { ScanLine, MoreHorizontal, Plus, Search, Edit, Trash, Copy, Check, Eye, EyeOff, Filter, Download } from 'lucide-react';
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -14,6 +14,9 @@ import { toast } from "sonner";
 import { api } from "@/lib/api";
 import { usePermissions } from "@/hooks/usePermissions";
 import { DetailsModal } from "@/components/ui/details-modal";
+import { useAuth } from "@/store/useAuth";
+import { ExportReportModal, FilterOptions } from "@/components/reports/ExportReportModal";
+import { exportCollectorsReport } from "@/services/reportService";
 
 export function Collectors() {
   const [collectors, setCollectors] = useState<any[]>([]);
@@ -34,6 +37,8 @@ export function Collectors() {
   const [returnWithDefect, setReturnWithDefect] = useState(false);
   const [detailsModalOpen, setDetailsModalOpen] = useState(false);
   const [selectedCollector, setSelectedCollector] = useState<any>(null);
+  const [isExportModalOpen, setIsExportModalOpen] = useState(false);
+  const { user } = useAuth();
 
   const [formData, setFormData] = useState({
     id: "",
@@ -180,6 +185,47 @@ export function Collectors() {
     return matchesSearch && matchesBranch && matchesDefective;
   });
 
+  const handleExportCollectors = async (format: "pdf" | "excel", filters: FilterOptions) => {
+    let target = [...collectors];
+
+    if (filters.search) {
+      const term = filters.search.toLowerCase();
+      target = target.filter(c =>
+        (c.name || "").toLowerCase().includes(term) ||
+        (c.remoteUser || "").toLowerCase().includes(term) ||
+        (c.email || "").toLowerCase().includes(term)
+      );
+    }
+    if (filters.branchId && filters.branchId !== "ALL") {
+      target = target.filter(c => c.branchId === filters.branchId);
+    }
+    if (filters.status && filters.status !== "ALL") {
+      if (filters.status === "NORMAL") target = target.filter(c => !c.isDefective);
+      if (filters.status === "DEFECTIVE") target = target.filter(c => c.isDefective);
+    }
+
+    const summaryParts: string[] = [];
+    if (filters.branchId && filters.branchId !== "ALL") {
+      const br = branches.find(b => b.id === filters.branchId);
+      summaryParts.push(`Filial: ${br?.name || "Específica"}`);
+    } else {
+      summaryParts.push("Filiais: Todas");
+    }
+    if (filters.status && filters.status !== "ALL") {
+      summaryParts.push(`Situação: ${filters.status === "DEFECTIVE" ? "Com Avaria" : "Sem Avaria"}`);
+    }
+    if (filters.search) {
+      summaryParts.push(`Termo: "${filters.search}"`);
+    }
+
+    await exportCollectorsReport({
+      collectors: target,
+      filtersSummary: summaryParts.join(" | "),
+      currentUser: user,
+      format,
+    });
+  };
+
   return (
     <div className="space-y-6 animate-in fade-in duration-500 max-w-7xl mx-auto">
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
@@ -192,12 +238,18 @@ export function Collectors() {
             Gerenciamento de coletores de dados alocados na operação.
           </p>
         </div>
-        {canCreate && (
-          <Button className="w-full sm:w-auto shrink-0" onClick={() => openModal()}>
-            <Plus className="w-4 h-4 mr-2" />
-            Novo Coletor
+        <div className="flex flex-col sm:flex-row sm:flex-wrap w-full sm:w-auto items-stretch sm:items-center gap-2">
+          <Button variant="outline" className="w-full sm:w-auto shrink-0" onClick={() => setIsExportModalOpen(true)}>
+            <Download className="w-4 h-4 mr-2" />
+            Exportar
           </Button>
-        )}
+          {canCreate && (
+            <Button className="w-full sm:w-auto shrink-0" onClick={() => openModal()}>
+              <Plus className="w-4 h-4 mr-2" />
+              Novo Coletor
+            </Button>
+          )}
+        </div>
       </div>
 
       {/* Barra de Filtros Avançados */}
@@ -530,6 +582,21 @@ export function Collectors() {
           ]}
         />
       )}
+
+      <ExportReportModal
+        isOpen={isExportModalOpen}
+        onClose={() => setIsExportModalOpen(false)}
+        module="collectors"
+        title="Exportar Relatório de Coletores"
+        branches={branches}
+        initialFilters={{
+          branchId: branchFilter,
+          status: defectiveFilter === "YES" ? "DEFECTIVE" : defectiveFilter === "NO" ? "NORMAL" : "ALL",
+          search: search,
+        }}
+        filteredCount={filtered.length}
+        onExport={handleExportCollectors}
+      />
     </div>
   );
 }

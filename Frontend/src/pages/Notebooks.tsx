@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Laptop, Monitor, MoreHorizontal, Plus, Search, Edit, Trash, FileText, Filter } from 'lucide-react';
+import { Laptop, Monitor, MoreHorizontal, Plus, Search, Edit, Trash, FileText, Filter, Download } from 'lucide-react';
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -16,6 +16,9 @@ import { toast } from "sonner";
 import { api } from "@/lib/api";
 import { usePermissions } from "@/hooks/usePermissions";
 import { DetailsModal } from "@/components/ui/details-modal";
+import { useAuth } from "@/store/useAuth";
+import { ExportReportModal, FilterOptions } from "@/components/reports/ExportReportModal";
+import { exportNotebooksReport } from "@/services/reportService";
 
 export function Notebooks() {
   const [notebooks, setNotebooks] = useState<any[]>([]);
@@ -37,6 +40,8 @@ export function Notebooks() {
   const [viewNotes, setViewNotes] = useState<{ name: string; notes: string } | null>(null);
   const [detailsModalOpen, setDetailsModalOpen] = useState(false);
   const [selectedNotebook, setSelectedNotebook] = useState<any>(null);
+  const [isExportModalOpen, setIsExportModalOpen] = useState(false);
+  const { user } = useAuth();
 
   const [formData, setFormData] = useState({
     id: "",
@@ -182,6 +187,55 @@ export function Notebooks() {
     return matchesSearch && matchesBranch && matchesDefective;
   });
 
+  const handleExportNotebooks = async (format: "pdf" | "excel", filters: FilterOptions) => {
+    let target = [...notebooks];
+
+    if (filters.search) {
+      const term = filters.search.toLowerCase();
+      target = target.filter(n =>
+        (n.name || "").toLowerCase().includes(term) ||
+        (n.userName || "").toLowerCase().includes(term) ||
+        (n.notes || "").toLowerCase().includes(term)
+      );
+    }
+    if (filters.branchId && filters.branchId !== "ALL") {
+      target = target.filter(n => n.branchId === filters.branchId);
+    }
+    if (filters.typeOrCategory && filters.typeOrCategory !== "ALL") {
+      target = target.filter(n => n.type === filters.typeOrCategory);
+    }
+    if (filters.status && filters.status !== "ALL") {
+      if (filters.status === "NORMAL") target = target.filter(n => !n.isDefective);
+      if (filters.status === "DEFECTIVE") target = target.filter(n => n.isDefective);
+    }
+
+    const summaryParts: string[] = [];
+    if (filters.typeOrCategory && filters.typeOrCategory !== "ALL") {
+      summaryParts.push(`Tipo: ${filters.typeOrCategory === "PC" ? "Computadores (PC)" : "Notebooks"}`);
+    } else {
+      summaryParts.push("Tipos: Notebooks & PCs");
+    }
+    if (filters.branchId && filters.branchId !== "ALL") {
+      const br = branches.find(b => b.id === filters.branchId);
+      summaryParts.push(`Filial: ${br?.name || "Específica"}`);
+    } else {
+      summaryParts.push("Filiais: Todas");
+    }
+    if (filters.status && filters.status !== "ALL") {
+      summaryParts.push(`Situação: ${filters.status === "DEFECTIVE" ? "Com Avaria" : "Sem Avaria"}`);
+    }
+    if (filters.search) {
+      summaryParts.push(`Termo: "${filters.search}"`);
+    }
+
+    await exportNotebooksReport({
+      notebooks: target,
+      filtersSummary: summaryParts.join(" | "),
+      currentUser: user,
+      format,
+    });
+  };
+
   return (
     <div className="space-y-6 animate-in fade-in duration-500 max-w-7xl mx-auto">
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
@@ -194,12 +248,18 @@ export function Notebooks() {
             Gerenciamento de notebooks e PCs corporativos alocados com colaboradores.
           </p>
         </div>
-        {canCreate && (
-          <Button className="w-full sm:w-auto shrink-0" onClick={() => openModal()}>
-            <Plus className="w-4 h-4 mr-2" />
-            Novo Computador
+        <div className="flex flex-col sm:flex-row sm:flex-wrap w-full sm:w-auto items-stretch sm:items-center gap-2">
+          <Button variant="outline" className="w-full sm:w-auto shrink-0" onClick={() => setIsExportModalOpen(true)}>
+            <Download className="w-4 h-4 mr-2" />
+            Exportar
           </Button>
-        )}
+          {canCreate && (
+            <Button className="w-full sm:w-auto shrink-0" onClick={() => openModal()}>
+              <Plus className="w-4 h-4 mr-2" />
+              Novo Computador
+            </Button>
+          )}
+        </div>
       </div>
 
       {/* Barra de Filtros Avançados */}
@@ -527,7 +587,7 @@ export function Notebooks() {
           isOpen={detailsModalOpen}
           onClose={() => setDetailsModalOpen(false)}
           title={selectedNotebook.name}
-          description="Notebook"
+          description={selectedNotebook.type === 'PC' ? 'Computador' : 'Notebook'}
           details={[
             { label: "Usuário", value: selectedNotebook.userName },
             { label: "Filial", value: selectedNotebook.branch?.name || "Nenhuma" },
@@ -536,6 +596,21 @@ export function Notebooks() {
           ]}
         />
       )}
+
+      <ExportReportModal
+        isOpen={isExportModalOpen}
+        onClose={() => setIsExportModalOpen(false)}
+        module="notebooks"
+        title="Exportar Relatório de Computadores & Notebooks"
+        branches={branches}
+        initialFilters={{
+          branchId: branchFilter,
+          status: defectiveFilter === "YES" ? "DEFECTIVE" : defectiveFilter === "NO" ? "NORMAL" : "ALL",
+          search: search,
+        }}
+        filteredCount={filtered.length}
+        onExport={handleExportNotebooks}
+      />
     </div>
   );
 }

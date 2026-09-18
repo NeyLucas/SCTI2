@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Package, ArrowUpDown, ChevronDown, ChevronUp, MoreHorizontal, Plus, Search, Edit, Trash, Tags, Filter } from 'lucide-react';
+import { Package, ArrowUpDown, ChevronDown, ChevronUp, MoreHorizontal, Plus, Search, Edit, Trash, Tags, Filter, Download, RotateCcw } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -20,7 +20,9 @@ import { BatchAddModal } from "@/components/inventory/BatchAddModal";
 import { AllocationsTable } from "@/components/inventory/AllocationsTable";
 import { ItemDetailsModal } from "@/components/inventory/ItemDetailsModal";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { RotateCcw } from 'lucide-react';
+import { useAuth } from "@/store/useAuth";
+import { ExportReportModal, FilterOptions } from "@/components/reports/ExportReportModal";
+import { exportInventoryReport } from "@/services/reportService";
 
 export function Inventory() {
   const [activeTab, setActiveTab] = useState<'inventory' | 'allocations'>('inventory');
@@ -42,6 +44,9 @@ export function Inventory() {
   const [isBatchAddOpen, setIsBatchAddOpen] = useState(false);
   const [detailsModalOpen, setDetailsModalOpen] = useState(false);
   const [selectedItemDetails, setSelectedItemDetails] = useState<any>(null);
+  const [isExportModalOpen, setIsExportModalOpen] = useState(false);
+  const [branches, setBranches] = useState<any[]>([]);
+  const { user } = useAuth();
   
   const [formData, setFormData] = useState({
     id: "",
@@ -64,6 +69,7 @@ export function Inventory() {
   useEffect(() => {
     fetchItems();
     fetchCategories();
+    api.get('/branches').then(res => setBranches(res.data)).catch(() => {});
   }, []);
 
   const fetchItems = async () => {
@@ -214,7 +220,75 @@ export function Inventory() {
     return 0;
   });
 
-return (
+  const handleExportInventory = async (format: "pdf" | "excel", filters: FilterOptions) => {
+    let targetItems = [...items];
+
+    if (filters.search) {
+      const term = filters.search.toLowerCase();
+      targetItems = targetItems.filter(i =>
+        i.name.toLowerCase().includes(term) || (i.category?.name || "").toLowerCase().includes(term)
+      );
+    }
+    if (filters.typeOrCategory && filters.typeOrCategory !== "ALL") {
+      targetItems = targetItems.filter(i => i.categoryId === filters.typeOrCategory);
+    }
+    if (filters.status && filters.status !== "ALL") {
+      if (filters.status === "AVAILABLE") targetItems = targetItems.filter(i => (i.qtyAvailable || 0) > 0);
+      else if (filters.status === "DEFECTIVE") targetItems = targetItems.filter(i => (i.qtyDefective || 0) > 0);
+      else if (filters.status === "IN_USE") targetItems = targetItems.filter(i => (i.qtyInUse || 0) > 0);
+      else if (filters.status === "EMPTY") targetItems = targetItems.filter(i => ((i.qtyAvailable || 0) + (i.qtyDefective || 0) + (i.qtyInUse || 0)) === 0);
+    }
+
+    let allocationsData: any[] = [];
+    if (filters.includeCustody) {
+      try {
+        const res = await api.get('/inventory/allocations');
+        allocationsData = res.data;
+        if (filters.branchId && filters.branchId !== "ALL") {
+          allocationsData = allocationsData.filter((a: any) => a.branchId === filters.branchId);
+        }
+      } catch (err) {
+        console.warn("Erro ao buscar alocações para relatório:", err);
+      }
+    }
+
+    const summaryParts: string[] = [];
+    if (filters.typeOrCategory && filters.typeOrCategory !== "ALL") {
+      const cat = categories.find(c => c.id === filters.typeOrCategory);
+      summaryParts.push(`Categoria: ${cat?.name || "Específica"}`);
+    } else {
+      summaryParts.push("Categorias: Todas");
+    }
+    if (filters.branchId && filters.branchId !== "ALL") {
+      const br = branches.find((b: any) => b.id === filters.branchId);
+      summaryParts.push(`Filial: ${br?.name || "Específica"}`);
+    } else {
+      summaryParts.push("Filiais: Todas");
+    }
+    if (filters.status && filters.status !== "ALL") {
+      const statusMap: Record<string, string> = {
+        AVAILABLE: "Com Disponibilidade",
+        DEFECTIVE: "Com Avaria",
+        IN_USE: "Com Itens em Uso",
+        EMPTY: "Estoque Zerado",
+      };
+      summaryParts.push(`Situação: ${statusMap[filters.status] || filters.status}`);
+    }
+    if (filters.search) {
+      summaryParts.push(`Termo: "${filters.search}"`);
+    }
+
+    await exportInventoryReport({
+      items: targetItems,
+      allocations: allocationsData,
+      includeCustody: filters.includeCustody,
+      filtersSummary: summaryParts.join(" | "),
+      currentUser: user,
+      format,
+    });
+  };
+
+  return (
     <div className="space-y-6 animate-in fade-in duration-500 max-w-7xl mx-auto">
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
@@ -227,6 +301,10 @@ return (
           </p>
         </div>
         <div className="flex flex-col sm:flex-row sm:flex-wrap w-full sm:w-auto items-stretch sm:items-center gap-2">
+          <Button variant="outline" className="w-full sm:w-auto shrink-0" onClick={() => setIsExportModalOpen(true)}>
+            <Download className="w-4 h-4 mr-2" />
+            Exportar
+          </Button>
           {canCreate && (
             <>
               <Button variant="default" className="w-full sm:w-auto bg-blue-600 hover:bg-blue-700 text-white" onClick={() => setIsBatchAddOpen(true)}>
@@ -607,6 +685,22 @@ return (
           }}
         />
       )}
+
+      <ExportReportModal
+        isOpen={isExportModalOpen}
+        onClose={() => setIsExportModalOpen(false)}
+        module="inventory"
+        title="Exportar Relatório de Inventário"
+        branches={branches}
+        categories={categories}
+        initialFilters={{
+          typeOrCategory: categoryFilter,
+          search: search,
+          includeCustody: true,
+        }}
+        filteredCount={filteredItems.length}
+        onExport={handleExportInventory}
+      />
     </div>
   );
 }

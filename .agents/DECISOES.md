@@ -33,6 +33,17 @@ Este arquivo contém todas as decisões-chave do projeto SCTI 2. Eu devo consult
   - Queries do TanStack Query não devem ter efeitos colaterais (como `setLocalMatrix`) dentro de `queryFn`, pois quando o dado já se encontra fresco no cache o `queryFn` não é executado novamente.
   - Componentes de formulário/matriz usam `localMatrix || serverMatrix || normalizeMatrix({})` e sincronizam via `useEffect`, garantindo renderização imediata sem spinners infinitos.
 
+- **Geração de Relatórios Formais (PDF e Excel):**
+  - Implementação client-side com `jspdf`, `jspdf-autotable` e `exceljs`, garantindo performance instantânea no navegador sem dependências pesadas no backend.
+  - Disponível nas 4 telas principais de patrimônio da TI: **Inventário Geral**, **Celulares & Tablets**, **Coletores de Dados** e **Computadores/Notebooks**.
+  - **Identidade Visual Corporativa:**
+    - Cabeçalho padronizado contendo o nome da empresa (**Serrana Distribuidora**), indicação expressa de **Departamento de Tecnologia da Informação (TI)**, título formal do documento, data/hora de emissão e usuário emissor.
+    - Logotipo oficial carregado a partir de `Frontend/public/Logo-serrana.png` (ou `logo.png`) com preservação de proporção e fallback elegante.
+    - Rodapé com paginação automática (`Página X de Y`) e nota de confidencialidade/uso interno.
+  - **Filtros Dinâmicos:** O modal `<ExportReportModal />` herda os filtros ativos na tela (Filial, Situação/Status, Tipo/Categoria, Busca) e permite ajustes finos antes do download.
+  - **Inventário com Custódia Nominal:** Checkbox opcional que inclui detalhamento de com quem está cada item em uso (destinatário, filial, data de saída, quantidade). No Excel, gera automaticamente a aba adicional "Custódia Detalhada".
+  - **Segurança (Cybersecurity):** Credenciais e senhas de e-mails/contas gravadas nos controles jamais são incluídas nos relatórios gerados.
+
 > **Aviso ao Agente:** Todo novo framework inserido, regra de linting peculiar ou padrão arquitetural diferente adotado durante o desenvolvimento, deverá ser documentado aqui.
 
 ## Padrões de Interface (UI)
@@ -48,3 +59,4 @@ Este arquivo contém todas as decisões-chave do projeto SCTI 2. Eu devo consult
 - O botão "Selecionar Arquivos" deve ter largura total (`w-full`) com o clipe.
 - Anexos listados verticalmente abaixo.
 - Cada anexo em bloco `w-full`, `bg-muted/30`, borda sutil, nome truncado à esquerda, ícone de lixeira (vermelho) fixo à direita.
+
