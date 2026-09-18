@@ -9,6 +9,8 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
+import { useQueryClient } from "@tanstack/react-query";
+import { atomicCache } from "@/lib/cacheUtils";
 import { api } from "@/lib/api";
 
 const userSchema = z.object({
@@ -64,16 +66,24 @@ export function UserModal({ isOpen, onClose, onSuccess, user }: UserModalProps) 
     }
   }, [user, isOpen, reset]);
 
+  const queryClient = useQueryClient();
+
   const onSubmit = async (data: UserForm) => {
     setIsLoading(true);
     try {
       if (user) {
         // Edit
-        await api.put(`/users/${user.id}`, data);
+        const res = await api.put(`/users/${user.id}`, data);
+        atomicCache.updateItem(queryClient, ['users'], res.data || { ...user, ...data });
         toast.success("Usuário atualizado com sucesso!");
       } else {
         // Create
-        await api.post('/users', data);
+        const res = await api.post('/users', data);
+        if (res.data) {
+          atomicCache.addItem(queryClient, ['users'], res.data);
+        } else {
+          queryClient.invalidateQueries({ queryKey: ['users'] });
+        }
         toast.success("Usuário cadastrado com sucesso! A senha provisória padrão foi definida.");
       }
       onSuccess();

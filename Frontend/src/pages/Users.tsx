@@ -12,6 +12,7 @@ import { getAvatarColor, getAvatarUrl } from "@/lib/utils";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
+import { atomicCache } from "@/lib/cacheUtils";
 import { toast } from "sonner";
 import { UserModal } from "@/components/users/UserModal";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -64,9 +65,10 @@ export function Users() {
   const deleteMutation = useMutation({
     mutationFn: async (id: string) => {
       await api.delete(`/users/${id}`);
+      return id;
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['users'] });
+    onSuccess: (deletedId) => {
+      atomicCache.removeItem(queryClient, ['users'], deletedId);
       toast.success("Usuário excluído com sucesso");
       setUserToDelete(null);
     },
@@ -94,9 +96,10 @@ export function Users() {
   const toggleStatusMutation = useMutation({
     mutationFn: async ({ id, status }: { id: string, status: string }) => {
       await api.put(`/users/${id}`, { status });
+      return { id, status };
     },
-    onSuccess: (_, variables) => {
-      queryClient.invalidateQueries({ queryKey: ['users'] });
+    onSuccess: ({ id, status }, variables) => {
+      atomicCache.patchItem(queryClient, ['users'], id, { status });
       toast.success(variables.status === 'ACTIVE' ? "Usuário ativado com sucesso" : "Usuário desativado com sucesso");
       setUserToToggleStatus(null);
     },

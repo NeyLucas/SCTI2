@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
+import { atomicCache } from "@/lib/cacheUtils";
 import { toast } from "sonner";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -164,10 +165,15 @@ function PriorityTable({ title, endpoint, queryKey, canCreate, canEdit, canDelet
 
   const createMutation = useMutation({
     mutationFn: async (data: { name: string, color: string }) => {
-      await api.post(endpoint, data);
+      const res = await api.post(endpoint, data);
+      return res.data;
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: [queryKey] });
+    onSuccess: (newItem) => {
+      if (newItem) {
+        atomicCache.addItem(queryClient, [queryKey], newItem);
+      } else {
+        queryClient.invalidateQueries({ queryKey: [queryKey] });
+      }
       setNewValue("");
       setNewColor("#64748b");
       toast.success(`${title} criado com sucesso!`);
@@ -177,10 +183,11 @@ function PriorityTable({ title, endpoint, queryKey, canCreate, canEdit, canDelet
 
   const updateMutation = useMutation({
     mutationFn: async ({ id, name, color }: { id: string, name: string, color: string }) => {
-      await api.put(`${endpoint}/${id}`, { name, color });
+      const res = await api.put(`${endpoint}/${id}`, { name, color });
+      return res.data || { id, name, color };
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: [queryKey] });
+    onSuccess: (updatedItem) => {
+      atomicCache.updateItem(queryClient, [queryKey], updatedItem);
       setEditingId(null);
       toast.success("Registro atualizado com sucesso!");
     },
@@ -190,9 +197,10 @@ function PriorityTable({ title, endpoint, queryKey, canCreate, canEdit, canDelet
   const deleteMutation = useMutation({
     mutationFn: async (id: string) => {
       await api.delete(`${endpoint}/${id}`);
+      return id;
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: [queryKey] });
+    onSuccess: (deletedId) => {
+      atomicCache.removeItem(queryClient, [queryKey], deletedId);
       setItemToDelete(null);
       toast.success("Registro excluído com sucesso!");
     },
@@ -359,10 +367,15 @@ function RegisterTable({ title, endpoint, queryKey, canCreate, canEdit, canDelet
 
   const createMutation = useMutation({
     mutationFn: async (name: string) => {
-      await api.post(endpoint, { name });
+      const res = await api.post(endpoint, { name });
+      return res.data;
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: [queryKey] });
+    onSuccess: (newItem) => {
+      if (newItem) {
+        atomicCache.addItem(queryClient, [queryKey], newItem);
+      } else {
+        queryClient.invalidateQueries({ queryKey: [queryKey] });
+      }
       setNewValue("");
       toast.success(`${title} criado com sucesso!`);
     },
@@ -371,10 +384,11 @@ function RegisterTable({ title, endpoint, queryKey, canCreate, canEdit, canDelet
 
   const updateMutation = useMutation({
     mutationFn: async ({ id, name }: { id: string, name: string }) => {
-      await api.put(`${endpoint}/${id}`, { name });
+      const res = await api.put(`${endpoint}/${id}`, { name });
+      return res.data || { id, name };
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: [queryKey] });
+    onSuccess: (updatedItem) => {
+      atomicCache.updateItem(queryClient, [queryKey], updatedItem);
       setEditingId(null);
       toast.success("Registro atualizado com sucesso!");
     },
@@ -384,9 +398,10 @@ function RegisterTable({ title, endpoint, queryKey, canCreate, canEdit, canDelet
   const deleteMutation = useMutation({
     mutationFn: async (id: string) => {
       await api.delete(`${endpoint}/${id}`);
+      return id;
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: [queryKey] });
+    onSuccess: (deletedId) => {
+      atomicCache.removeItem(queryClient, [queryKey], deletedId);
       setItemToDelete(null);
       toast.success("Registro excluído com sucesso!");
     },

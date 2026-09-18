@@ -22,6 +22,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 interface BatchAddModalProps {
   isOpen: boolean;
   onClose: () => void;
+  onSuccess?: () => void;
 }
 
 interface BatchTransaction {
@@ -33,7 +34,7 @@ interface BatchTransaction {
   isTransfer: boolean;
 }
 
-export function BatchAddModal({ isOpen, onClose }: BatchAddModalProps) {
+export function BatchAddModal({ isOpen, onClose, onSuccess }: BatchAddModalProps) {
   const [type, setType] = useState<'IN' | 'OUT'>('IN');
   const [selectedItem, setSelectedItem] = useState<any | null>(null);
   const [quantity, setQuantity] = useState<number>(1);
@@ -171,6 +172,7 @@ export function BatchAddModal({ isOpen, onClose }: BatchAddModalProps) {
       toast.success('Lote de movimentação registrado com sucesso!');
       queryClient.invalidateQueries({ queryKey: ['inventoryItems'] });
       queryClient.invalidateQueries({ queryKey: ['inventoryAllocations'] });
+      if (onSuccess) onSuccess();
       handleClose();
     } catch (error: any) {
       console.error(error);

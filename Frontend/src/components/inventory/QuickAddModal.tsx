@@ -21,11 +21,12 @@ import { Checkbox } from "@/components/ui/checkbox";
 interface QuickAddModalProps {
   isOpen: boolean;
   onClose: () => void;
+  onSuccess?: () => void;
   defaultType?: 'IN' | 'OUT';
   defaultIsTransfer?: boolean;
 }
 
-export function QuickAddModal({ isOpen, onClose, defaultType = 'IN', defaultIsTransfer = false }: QuickAddModalProps) {
+export function QuickAddModal({ isOpen, onClose, onSuccess, defaultType = 'IN', defaultIsTransfer = false }: QuickAddModalProps) {
   const [type, setType] = useState<'IN' | 'OUT'>(defaultType);
   const [selectedItem, setSelectedItem] = useState<any | null>(null);
   const [quantity, setQuantity] = useState<number>(1);
@@ -123,6 +124,7 @@ export function QuickAddModal({ isOpen, onClose, defaultType = 'IN', defaultIsTr
       toast.success(type === 'IN' ? 'Entrada registrada com sucesso!' : 'Saída registrada com sucesso!');
       queryClient.invalidateQueries({ queryKey: ['inventoryItems'] });
       queryClient.invalidateQueries({ queryKey: ['inventoryAllocations'] });
+      if (onSuccess) onSuccess();
       handleClose();
     } catch (error: any) {
       console.error(error);

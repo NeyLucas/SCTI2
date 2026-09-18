@@ -1,4 +1,6 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { atomicCache } from '@/lib/cacheUtils';
 import { Package, ArrowUpDown, ChevronDown, ChevronUp, MoreHorizontal, Plus, Search, Edit, Trash, Tags, Filter, Download, RotateCcw } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -26,8 +28,32 @@ import { exportInventoryReport } from "@/services/reportService";
 
 export function Inventory() {
   const [activeTab, setActiveTab] = useState<'inventory' | 'allocations'>('inventory');
-  const [items, setItems] = useState<any[]>([]);
-  const [categories, setCategories] = useState<any[]>([]);
+  const queryClient = useQueryClient();
+
+  const { data: items = [], isLoading, refetch: fetchItems } = useQuery<any[]>({
+    queryKey: ['inventoryItems'],
+    queryFn: async () => {
+      const res = await api.get('/inventory/items');
+      return res.data;
+    },
+  });
+
+  const { data: categories = [], refetch: fetchCategories } = useQuery<any[]>({
+    queryKey: ['inventoryCategories'],
+    queryFn: async () => {
+      const res = await api.get('/inventory/categories');
+      return res.data;
+    },
+  });
+
+  const { data: branches = [] } = useQuery<any[]>({
+    queryKey: ['branches'],
+    queryFn: async () => {
+      const res = await api.get('/branches');
+      return res.data;
+    },
+  });
+
   const [search, setSearch] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("ALL");
   const [availableFilter, setAvailableFilter] = useState("ALL");
@@ -45,7 +71,6 @@ export function Inventory() {
   const [detailsModalOpen, setDetailsModalOpen] = useState(false);
   const [selectedItemDetails, setSelectedItemDetails] = useState<any>(null);
   const [isExportModalOpen, setIsExportModalOpen] = useState(false);
-  const [branches, setBranches] = useState<any[]>([]);
   const { user } = useAuth();
   
   const [formData, setFormData] = useState({
@@ -66,30 +91,6 @@ export function Inventory() {
   const [categoryToDelete, setCategoryToDelete] = useState<string | null>(null);
   const [selectedDescription, setSelectedDescription] = useState<{ name: string; description: string } | null>(null);
 
-  useEffect(() => {
-    fetchItems();
-    fetchCategories();
-    api.get('/branches').then(res => setBranches(res.data)).catch(() => {});
-  }, []);
-
-  const fetchItems = async () => {
-    try {
-      const res = await api.get('/inventory/items');
-      setItems(res.data);
-    } catch (e) {
-      console.error(e);
-    }
-  };
-
-  const fetchCategories = async () => {
-    try {
-      const res = await api.get('/inventory/categories');
-      setCategories(res.data);
-    } catch (e) {
-      console.error(e);
-    }
-  };
-
   const handleSaveItem = async () => {
     if (!formData.name || (!customCategoryMode && !formData.categoryId) || (customCategoryMode && !newCategoryName.trim())) {
       toast.error("Nome e Categoria são obrigatórios!");
@@ -102,7 +103,7 @@ export function Inventory() {
       try {
         const res = await api.post('/inventory/categories', { name: newCategoryName.trim() });
         finalCategoryId = res.data.id;
-        setCategories(prev => [...prev, res.data]);
+        atomicCache.addItem(queryClient, ['inventoryCategories'], res.data);
       } catch (err) {
         toast.error("Erro ao criar a nova categoria.");
         return;
@@ -113,13 +114,14 @@ export function Inventory() {
 
     try {
       if (formData.id) {
-        await api.put(`/inventory/items/${formData.id}`, payload);
+        const res = await api.put(`/inventory/items/${formData.id}`, payload);
+        atomicCache.updateItem(queryClient, ['inventoryItems'], res.data);
       } else {
-        await api.post('/inventory/items', payload);
+        const res = await api.post('/inventory/items', payload);
+        atomicCache.addItem(queryClient, ['inventoryItems'], res.data);
       }
       toast.success(formData.id ? "Item atualizado!" : "Item criado!");
       setIsItemModalOpen(false);
-      fetchItems();
     } catch (e) {
       toast.error("Erro ao salvar item.");
     }
@@ -129,8 +131,8 @@ export function Inventory() {
     if (!itemToDelete) return;
     try {
       await api.delete(`/inventory/items/${itemToDelete}`);
+      atomicCache.removeItem(queryClient, ['inventoryItems'], itemToDelete);
       toast.success("Excluído com sucesso!");
-      fetchItems();
     } catch (e) {
       toast.error("Erro ao excluir item.");
     } finally {
@@ -143,14 +145,15 @@ export function Inventory() {
     
     try {
       if (editingCategoryId) {
-        await api.put(`/inventory/categories/${editingCategoryId}`, { name: categoryName });
+        const res = await api.put(`/inventory/categories/${editingCategoryId}`, { name: categoryName });
+        atomicCache.updateItem(queryClient, ['inventoryCategories'], res.data);
       } else {
-        await api.post('/inventory/categories', { name: categoryName });
+        const res = await api.post('/inventory/categories', { name: categoryName });
+        atomicCache.addItem(queryClient, ['inventoryCategories'], res.data);
       }
       toast.success(editingCategoryId ? "Categoria atualizada!" : "Categoria criada!");
       setCategoryName("");
       setEditingCategoryId("");
-      fetchCategories();
     } catch (e) {
       toast.error("Erro ao salvar categoria.");
     }
@@ -160,8 +163,8 @@ export function Inventory() {
     if (!categoryToDelete) return;
     try {
       await api.delete(`/inventory/categories/${categoryToDelete}`);
+      atomicCache.removeItem(queryClient, ['inventoryCategories'], categoryToDelete);
       toast.success("Excluída com sucesso!");
-      fetchCategories();
     } catch (e) {
       toast.error("Erro ao excluir categoria.");
     } finally {
@@ -665,11 +668,13 @@ export function Inventory() {
       <QuickAddModal 
         isOpen={isQuickAddOpen} 
         onClose={() => setIsQuickAddOpen(false)} 
+        onSuccess={() => fetchItems()}
       />
       
       <BatchAddModal 
         isOpen={isBatchAddOpen} 
         onClose={() => setIsBatchAddOpen(false)} 
+        onSuccess={() => fetchItems()}
       />
 
       {selectedItemDetails && (

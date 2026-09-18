@@ -12,6 +12,7 @@ import { Label } from "@/components/ui/label";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
+import { atomicCache } from "@/lib/cacheUtils";
 import { toast } from "sonner";
 import { Textarea } from "@/components/ui/textarea";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -60,27 +61,40 @@ export function Passwords() {
   });
 
   const createMutation = useMutation({
-    mutationFn: async (data: any) => await api.post('/passwords', data),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['passwords'] });
+    mutationFn: async (data: any) => {
+      const res = await api.post('/passwords', data);
+      return res.data;
+    },
+    onSuccess: (newItem) => {
+      if (newItem) {
+        atomicCache.addItem(queryClient, ['passwords'], newItem);
+      } else {
+        queryClient.invalidateQueries({ queryKey: ['passwords'] });
+      }
       toast.success("Credencial adicionada com sucesso!");
       setIsModalOpen(false);
     }
   });
 
   const updateMutation = useMutation({
-    mutationFn: async (data: any) => await api.put(`/passwords/${editingPwd.id}`, data),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['passwords'] });
+    mutationFn: async (data: any) => {
+      const res = await api.put(`/passwords/${editingPwd.id}`, data);
+      return res.data || { ...editingPwd, ...data };
+    },
+    onSuccess: (updatedItem) => {
+      atomicCache.updateItem(queryClient, ['passwords'], updatedItem);
       toast.success("Credencial atualizada!");
       setIsModalOpen(false);
     }
   });
 
   const deleteMutation = useMutation({
-    mutationFn: async (id: string) => await api.delete(`/passwords/${id}`),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['passwords'] });
+    mutationFn: async (id: string) => {
+      await api.delete(`/passwords/${id}`);
+      return id;
+    },
+    onSuccess: (deletedId) => {
+      atomicCache.removeItem(queryClient, ['passwords'], deletedId);
       toast.success("Credencial deletada com sucesso.");
     }
   });

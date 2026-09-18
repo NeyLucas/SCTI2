@@ -19,8 +19,10 @@ import { DetailsModal } from "@/components/ui/details-modal";
 import { useAuth } from "@/store/useAuth";
 import { ExportReportModal, FilterOptions } from "@/components/reports/ExportReportModal";
 import { exportNotebooksReport } from "@/services/reportService";
+import { useQueryClient } from '@tanstack/react-query';
 
 export function Notebooks() {
+  const queryClient = useQueryClient();
   const [notebooks, setNotebooks] = useState<any[]>([]);
   const [branches, setBranches] = useState<any[]>([]);
   const [inventoryItems, setInventoryItems] = useState<any[]>([]);
@@ -122,6 +124,7 @@ export function Notebooks() {
       setIsModalOpen(false);
       fetchNotebooks();
       fetchInventory();
+      queryClient.invalidateQueries({ queryKey: ['inventoryItems'] });
     } catch (e) {
       toast.error("Erro na comunicação com o servidor.");
     }
@@ -134,6 +137,7 @@ export function Notebooks() {
       toast.success("Excluído com sucesso!");
       fetchNotebooks();
       fetchInventory();
+      queryClient.invalidateQueries({ queryKey: ['inventoryItems'] });
     } catch (e) {
       toast.error("Erro ao excluir notebook ou problema na comunicação.");
     } finally {

@@ -17,9 +17,11 @@ import { usePermissions } from "@/hooks/usePermissions";
 import { DetailsModal } from "@/components/ui/details-modal";
 import { useAuth } from "@/store/useAuth";
 import { ExportReportModal, FilterOptions } from "@/components/reports/ExportReportModal";
+import { useQueryClient } from '@tanstack/react-query';
 import { exportMobilesReport } from "@/services/reportService";
 
 export function Mobiles() {
+  const queryClient = useQueryClient();
   const [mobiles, setMobiles] = useState<any[]>([]);
   const [branches, setBranches] = useState<any[]>([]);
   const [inventoryItems, setInventoryItems] = useState<any[]>([]);
@@ -139,6 +141,7 @@ export function Mobiles() {
       setIsModalOpen(false);
       fetchMobiles();
       fetchInventory(); // Atualiza estoque
+      queryClient.invalidateQueries({ queryKey: ['inventoryItems'] });
     } catch (e) {
       toast.error("Erro na comunicação com o servidor.");
     }
@@ -151,6 +154,7 @@ export function Mobiles() {
       toast.success("Excluído com sucesso!");
       fetchMobiles();
       fetchInventory();
+      queryClient.invalidateQueries({ queryKey: ['inventoryItems'] });
     } catch (e) {
       toast.error("Erro ao excluir aparelho ou falha na comunicação.");
     } finally {

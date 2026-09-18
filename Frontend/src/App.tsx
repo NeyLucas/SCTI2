@@ -34,8 +34,9 @@ const queryClient = new QueryClient({
     queries: {
       refetchOnWindowFocus: false,
       retry: 1,
-      staleTime: 5 * 60 * 1000, // 5 minutos de cache real, não faz fetch repetido
-      gcTime: 10 * 60 * 1000, // Mantém dados no lixo da memória por 10 minutos
+      staleTime: 10 * 1000, // 10 segundos: permite revalidação rápida sem congelar por 5 minutos
+      gcTime: 10 * 60 * 1000, // Mantém dados em memória por 10 minutos para transições instantâneas
+      refetchOnMount: true, // Revalida em background ao montar a tela enquanto exibe o cache existente
     },
   },
 });

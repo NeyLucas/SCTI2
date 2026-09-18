@@ -44,6 +44,12 @@ Este arquivo contém todas as decisões-chave do projeto SCTI 2. Eu devo consult
   - **Inventário com Custódia Nominal:** Checkbox opcional que inclui detalhamento de com quem está cada item em uso (destinatário, filial, data de saída, quantidade). No Excel, gera automaticamente a aba adicional "Custódia Detalhada".
   - **Segurança (Cybersecurity):** Credenciais e senhas de e-mails/contas gravadas nos controles jamais são incluídas nos relatórios gerados.
 
+- **Cache Atômico e Revalidação sem Recarregar Página:**
+  - Implementado utilitário `atomicCache` (`Frontend/src/lib/cacheUtils.ts`) que manipula o cache em memória do TanStack Query (`queryClient.setQueriesData`) de forma atômica e reativa.
+  - Ao criar, editar ou excluir registros (ferramentas internas, cadastros base, senhas, usuários, itens do inventário e categorias), as listas em cache são atualizadas atomicamente de imediato (`addItem`, `updateItem`, `removeItem`, `patchItem`), preservando os itens inalterados em cache e refletindo instantaneamente na interface sem necessidade de F5.
+  - Configuração do TanStack Query em `App.tsx`: `staleTime: 10_000` (10s para revalidação suave em background), `gcTime: 10 * 60 * 1000` (10 minutos preservando o cache em memória) e `refetchOnMount: true` (renderiza o cache imediatamente ao montar a página e sincroniza dados em segundo plano).
+  - No backend (`Backend/src/server.ts`), desativado o `etag` (`app.set('etag', false)`) e aplicado middleware em `/api` com cabeçalhos `Cache-Control: no-store, no-cache, must-revalidate, proxy-revalidate`, `Pragma: no-cache` e `Expires: 0` para evitar respostas HTTP 304 ou armazenamento estático desatualizado pelo navegador nas rotas de API.
+
 > **Aviso ao Agente:** Todo novo framework inserido, regra de linting peculiar ou padrão arquitetural diferente adotado durante o desenvolvimento, deverá ser documentado aqui.
 
 ## Padrões de Interface (UI)

@@ -48,6 +48,7 @@ export const prisma = new PrismaClient({ adapter });
 initSocket(server);
 initCronJobs();
 
+app.set('etag', false);
 app.use(cors());
 app.use(helmet({
   crossOriginResourcePolicy: { policy: "cross-origin" },
@@ -55,6 +56,15 @@ app.use(helmet({
 }));
 app.use(morgan('dev'));
 app.use(express.json());
+
+// Prevenir cache HTTP estático do navegador para endpoints de API
+app.use('/api', (req, res, next) => {
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+  res.setHeader('Pragma', 'no-cache');
+  res.setHeader('Expires', '0');
+  res.setHeader('Surrogate-Control', 'no-store');
+  next();
+});
 
 // Servir arquivos estáticos da pasta uploads
 app.use('/uploads', express.static(path.join(__dirname, '../uploads'), {

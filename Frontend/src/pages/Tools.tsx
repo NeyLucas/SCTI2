@@ -1,5 +1,6 @@
 import React, { useState, useRef } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { atomicCache } from '@/lib/cacheUtils';
 import { 
   Search, Wrench, Download, Plus, ExternalLink, 
   Trash2, Edit3, X, UploadCloud, Star, Sparkles 
@@ -65,8 +66,8 @@ export function Tools() {
   // Mutations
   const createMutation = useMutation({
     mutationFn: toolService.createTool,
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['internal-tools'] });
+    onSuccess: (newTool) => {
+      atomicCache.addItem(queryClient, ['internal-tools'], newTool);
       queryClient.invalidateQueries({ queryKey: ['internal-tools-categories'] });
       toast.success('Ferramenta cadastrada com sucesso!');
       handleCloseDialog();
@@ -76,8 +77,8 @@ export function Tools() {
 
   const updateMutation = useMutation({
     mutationFn: ({ id, formData }: { id: string; formData: FormData }) => toolService.updateTool(id, formData),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['internal-tools'] });
+    onSuccess: (updatedTool) => {
+      atomicCache.updateItem(queryClient, ['internal-tools'], updatedTool);
       queryClient.invalidateQueries({ queryKey: ['internal-tools-categories'] });
       toast.success('Ferramenta atualizada com sucesso!');
       handleCloseDialog();
@@ -87,8 +88,8 @@ export function Tools() {
 
   const deleteMutation = useMutation({
     mutationFn: toolService.deleteTool,
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['internal-tools'] });
+    onSuccess: (_, deletedId) => {
+      atomicCache.removeItem(queryClient, ['internal-tools'], deletedId);
       queryClient.invalidateQueries({ queryKey: ['internal-tools-categories'] });
       toast.success('Ferramenta excluída com sucesso!');
       setToolToDelete(null);
@@ -98,8 +99,8 @@ export function Tools() {
 
   const toggleFavoriteMutation = useMutation({
     mutationFn: toolService.toggleFavorite,
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['internal-tools'] });
+    onSuccess: (favTool) => {
+      atomicCache.updateItem(queryClient, ['internal-tools'], favTool);
     },
     onError: () => toast.error('Erro ao alternar favorito.'),
   });

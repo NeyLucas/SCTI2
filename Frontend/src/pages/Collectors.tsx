@@ -17,8 +17,10 @@ import { DetailsModal } from "@/components/ui/details-modal";
 import { useAuth } from "@/store/useAuth";
 import { ExportReportModal, FilterOptions } from "@/components/reports/ExportReportModal";
 import { exportCollectorsReport } from "@/services/reportService";
+import { useQueryClient } from '@tanstack/react-query';
 
 export function Collectors() {
+  const queryClient = useQueryClient();
   const [collectors, setCollectors] = useState<any[]>([]);
   const [branches, setBranches] = useState<any[]>([]);
   const [inventoryItems, setInventoryItems] = useState<any[]>([]);
@@ -116,6 +118,7 @@ export function Collectors() {
       setIsModalOpen(false);
       fetchCollectors();
       fetchInventory();
+      queryClient.invalidateQueries({ queryKey: ['inventoryItems'] });
     } catch (e) {
       toast.error("Erro na comunicação com o servidor.");
     }
@@ -128,6 +131,7 @@ export function Collectors() {
       toast.success("Excluído com sucesso!");
       fetchCollectors();
       fetchInventory();
+      queryClient.invalidateQueries({ queryKey: ['inventoryItems'] });
     } catch (e) {
       toast.error("Erro ao excluir coletor ou problema na comunicação.");
     } finally {
