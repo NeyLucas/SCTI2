@@ -295,36 +295,45 @@ export function ExportReportModal({
 
           {/* Opção Especial de Inventário: Detalhamento de Custódia */}
           {module === "inventory" && (
-            <div className="p-3 bg-blue-50/50 dark:bg-blue-950/20 border border-blue-200 dark:border-blue-900/50 rounded-lg flex items-start gap-2.5">
+            <div
+              className="p-3 bg-muted/50 hover:bg-muted/70 dark:bg-muted/30 border border-border rounded-lg flex items-start gap-3 transition-colors cursor-pointer"
+              onClick={() => setIncludeCustody(!includeCustody)}
+            >
               <Checkbox
                 id="includeCustody"
                 checked={includeCustody}
                 onCheckedChange={(c) => setIncludeCustody(!!c)}
-                className="mt-0.5"
+                className="mt-0.5 data-[state=checked]:bg-primary"
+                onClick={(e) => e.stopPropagation()}
               />
-              <div className="flex flex-col gap-0.5">
+              <div className="flex flex-col gap-0.5 select-none">
                 <label
                   htmlFor="includeCustody"
-                  className="text-xs font-semibold text-blue-950 dark:text-blue-200 cursor-pointer"
+                  className="text-xs font-semibold text-foreground cursor-pointer"
+                  onClick={(e) => e.stopPropagation()}
                 >
                   Incluir detalhamento de custódia nominal
                 </label>
-                <span className="text-[11px] text-blue-800/80 dark:text-blue-300/80">
-                  Exibe nominalmente com quem está cada item em uso, filial e data de entrega. No Excel, cria uma aba dedicada "Custódia Detalhada".
+                <span className="text-[11px] text-muted-foreground leading-relaxed">
+                  Exibe nominalmente com quem está cada item em uso, filial e data de entrega. No Excel, cria uma aba dedicada &quot;Custódia Detalhada&quot;.
                 </span>
               </div>
             </div>
           )}
         </div>
 
-        <DialogFooter className="pt-2 gap-2 sm:gap-0">
-          <Button variant="outline" onClick={onClose} disabled={isExporting}>
+        <DialogFooter className="pt-4 border-t mt-2 flex flex-row justify-end gap-3">
+          <Button variant="outline" onClick={onClose} disabled={isExporting} className="px-4">
             Cancelar
           </Button>
           <Button
             onClick={handleExecuteExport}
             disabled={isExporting}
-            className={selectedFormat === "excel" ? "bg-emerald-600 hover:bg-emerald-700" : "bg-primary"}
+            className={
+              selectedFormat === "excel"
+                ? "bg-emerald-600 hover:bg-emerald-700 text-white px-4 shadow-sm"
+                : "bg-primary hover:bg-primary/90 text-primary-foreground px-4 shadow-sm"
+            }
           >
             {isExporting ? (
               <>
