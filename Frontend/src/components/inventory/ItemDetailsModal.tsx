@@ -85,7 +85,7 @@ export function ItemDetailsModal({
                   </Badge>
                 )}
               </div>
-              <DialogDescription className="text-xs text-muted-foreground mt-0.5">
+              <DialogDescription className="sr-only">
                 Detalhes patrimoniais e controle de custódia
               </DialogDescription>
             </div>

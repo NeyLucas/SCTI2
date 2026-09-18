@@ -129,8 +129,8 @@ export default function CreateTaskModal({ open, onOpenChange, onSuccess }: Creat
       <DialogContent className="sm:max-w-[600px] max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Nova Tarefa / Demanda</DialogTitle>
-          <DialogDescription>
-            Crie uma nova demanda para a equipe. Selecione múltiplos responsáveis para clonar a tarefa.
+          <DialogDescription className="sr-only">
+            Criar nova tarefa
           </DialogDescription>
         </DialogHeader>
 
@@ -191,9 +191,6 @@ export default function CreateTaskModal({ open, onOpenChange, onSuccess }: Creat
                 </label>
               ))}
             </div>
-            <p className="text-xs text-muted-foreground">
-              A tarefa será compartilhada entre os responsáveis selecionados.
-            </p>
           </div>
 
           <div className="space-y-2">

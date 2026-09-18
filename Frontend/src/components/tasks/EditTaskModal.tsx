@@ -154,8 +154,8 @@ export default function EditTaskModal({ request, open, onOpenChange, onSuccess }
       <DialogContent className="sm:max-w-[600px] max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Editar Solicitação</DialogTitle>
-          <DialogDescription>
-            Faça as alterações necessárias. Isso refletirá para todos os responsáveis.
+          <DialogDescription className="sr-only">
+            Editar solicitação
           </DialogDescription>
         </DialogHeader>
 

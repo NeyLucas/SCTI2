@@ -65,3 +65,9 @@ Este arquivo contém todas as decisões-chave do projeto SCTI 2. Eu devo consult
 - **Aviso:** Nunca utilizar `sm:gap-0` no `DialogFooter`, pois em telas desktop (>= 640px) isso remove o espaçamento e cola os botões de ação.
 - **Cards de seleção/checkbox:** Devem utilizar os tokens semânticos (`bg-muted/50 border border-border`, `text-foreground font-semibold` e `text-muted-foreground`) garantindo excelente contraste e legibilidade tanto em tema claro quanto escuro.
 
+### 4. Microcopy e Legendas Enxutas (Menos é Mais)
+- **Subtítulos de Modais/Diálogos:** Não incluir textos óbvios ou explicativos redundantes (ex: *"Exporte os dados com filtros e identidade..."*, *"Dar baixa na custódia e retornar unidades..."*, *"Crie uma nova demanda..."*). O título do modal deve ser conciso e autoexplicativo. Se o componente exigir `DialogDescription` por acessibilidade, use `className="sr-only"`.
+- **Botões Seletores e Toggle Cards:** Devem conter apenas ícone e nome do formato/opção (ex: "PDF Executivo", "Excel (.xlsx)"), sem adicionar legendas óbvias em parágrafos abaixo.
+- **Opções e Checkboxes:** Rótulo direto e enxuto em uma única linha (ex: *"Incluir detalhamento de custódia nominal (itens em uso)"*), evitando parágrafos explicativos que poluam a tela.
+- **Formulários:** Evitar adicionar textos auxiliares para conceitos autoexplicativos ou fórmulas óbvias.
+

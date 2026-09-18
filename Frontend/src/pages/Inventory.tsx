@@ -565,9 +565,6 @@ export function Inventory() {
                 <Input type="number" value={formData.qtyInUse} onChange={e => setFormData({...formData, qtyInUse: parseInt(e.target.value) || 0})} />
               </div>
             </div>
-            <p className="text-xs text-muted-foreground">
-              A quantidade <b>Total</b> será calculada automaticamente: (Disponível + Disp. c/ Avaria + Em Uso).
-            </p>
 
             <div className="grid gap-2 col-span-full">
               <Label>Descrição</Label>

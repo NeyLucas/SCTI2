@@ -83,8 +83,8 @@ export function ReturnAllocationModal({
             </div>
             <div>
               <DialogTitle>Devolução de Item ao Estoque</DialogTitle>
-              <DialogDescription>
-                Dar baixa na custódia e retornar unidades para o estoque.
+              <DialogDescription className="sr-only">
+                Devolução de Item ao Estoque
               </DialogDescription>
             </div>
           </div>

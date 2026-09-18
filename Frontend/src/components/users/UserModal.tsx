@@ -148,10 +148,7 @@ export function UserModal({ isOpen, onClose, onSuccess, user }: UserModalProps) 
               checked={isAdminValue}
               onChange={(e) => setValue("isAdmin", e.target.checked)}
             />
-            <div className="flex flex-col">
-              <Label htmlFor="isAdmin" className="font-medium cursor-pointer">Privilégios de Administrador</Label>
-              <span className="text-xs text-muted-foreground">Concede acesso administrativo independente do cargo.</span>
-            </div>
+            <Label htmlFor="isAdmin" className="font-medium cursor-pointer">Privilégios de Administrador</Label>
           </div>
 
           <DialogFooter className="pt-4">

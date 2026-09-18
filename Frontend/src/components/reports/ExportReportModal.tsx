@@ -103,8 +103,8 @@ export function ExportReportModal({
             </div>
             <div>
               <DialogTitle>{title}</DialogTitle>
-              <DialogDescription>
-                Exporte os dados com filtros e identidade corporativa formal.
+              <DialogDescription className="sr-only">
+                {title}
               </DialogDescription>
             </div>
           </div>
@@ -121,44 +121,34 @@ export function ExportReportModal({
                 type="button"
                 onClick={() => setSelectedFormat("pdf")}
                 className={cn(
-                  "p-3 rounded-lg border text-left flex flex-col gap-1.5 transition-all relative",
+                  "p-3 rounded-lg border text-left flex items-center justify-between transition-all relative",
                   selectedFormat === "pdf"
-                    ? "border-primary bg-primary/5 ring-2 ring-primary/20 text-foreground"
-                    : "border-border hover:bg-muted/50 text-muted-foreground"
+                    ? "border-primary bg-primary/5 ring-2 ring-primary/20 text-foreground font-semibold"
+                    : "border-border hover:bg-muted/50 text-muted-foreground font-medium"
                 )}
               >
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2 font-semibold text-sm">
-                    <FileText className="w-4 h-4 text-rose-600" />
-                    PDF Executivo
-                  </div>
-                  {selectedFormat === "pdf" && <Check className="w-4 h-4 text-primary" />}
+                <div className="flex items-center gap-2 text-sm">
+                  <FileText className="w-4 h-4 text-rose-600" />
+                  PDF Executivo
                 </div>
-                <span className="text-[11px] leading-tight text-muted-foreground">
-                  Documento formal para leitura, impressão e auditoria.
-                </span>
+                {selectedFormat === "pdf" && <Check className="w-4 h-4 text-primary" />}
               </button>
 
               <button
                 type="button"
                 onClick={() => setSelectedFormat("excel")}
                 className={cn(
-                  "p-3 rounded-lg border text-left flex flex-col gap-1.5 transition-all relative",
+                  "p-3 rounded-lg border text-left flex items-center justify-between transition-all relative",
                   selectedFormat === "excel"
-                    ? "border-emerald-600 bg-emerald-500/5 ring-2 ring-emerald-600/20 text-foreground"
-                    : "border-border hover:bg-muted/50 text-muted-foreground"
+                    ? "border-emerald-600 bg-emerald-500/5 ring-2 ring-emerald-600/20 text-foreground font-semibold"
+                    : "border-border hover:bg-muted/50 text-muted-foreground font-medium"
                 )}
               >
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2 font-semibold text-sm">
-                    <Sheet className="w-4 h-4 text-emerald-600" />
-                    Excel (.xlsx)
-                  </div>
-                  {selectedFormat === "excel" && <Check className="w-4 h-4 text-emerald-600" />}
+                <div className="flex items-center gap-2 text-sm">
+                  <Sheet className="w-4 h-4 text-emerald-600" />
+                  Excel (.xlsx)
                 </div>
-                <span className="text-[11px] leading-tight text-muted-foreground">
-                  Planilha estruturada e estilizada para análise de dados.
-                </span>
+                {selectedFormat === "excel" && <Check className="w-4 h-4 text-emerald-600" />}
               </button>
             </div>
           </div>
@@ -296,28 +286,23 @@ export function ExportReportModal({
           {/* Opção Especial de Inventário: Detalhamento de Custódia */}
           {module === "inventory" && (
             <div
-              className="p-3 bg-muted/50 hover:bg-muted/70 dark:bg-muted/30 border border-border rounded-lg flex items-start gap-3 transition-colors cursor-pointer"
+              className="px-3 py-2.5 bg-muted/40 hover:bg-muted/60 dark:bg-muted/20 border border-border rounded-lg flex items-center gap-2.5 transition-colors cursor-pointer"
               onClick={() => setIncludeCustody(!includeCustody)}
             >
               <Checkbox
                 id="includeCustody"
                 checked={includeCustody}
                 onCheckedChange={(c) => setIncludeCustody(!!c)}
-                className="mt-0.5 data-[state=checked]:bg-primary"
+                className="data-[state=checked]:bg-primary"
                 onClick={(e) => e.stopPropagation()}
               />
-              <div className="flex flex-col gap-0.5 select-none">
-                <label
-                  htmlFor="includeCustody"
-                  className="text-xs font-semibold text-foreground cursor-pointer"
-                  onClick={(e) => e.stopPropagation()}
-                >
-                  Incluir detalhamento de custódia nominal
-                </label>
-                <span className="text-[11px] text-muted-foreground leading-relaxed">
-                  Exibe nominalmente com quem está cada item em uso, filial e data de entrega. No Excel, cria uma aba dedicada &quot;Custódia Detalhada&quot;.
-                </span>
-              </div>
+              <label
+                htmlFor="includeCustody"
+                className="text-xs font-medium text-foreground cursor-pointer select-none"
+                onClick={(e) => e.stopPropagation()}
+              >
+                Incluir detalhamento de custódia nominal (itens em uso)
+              </label>
             </div>
           )}
         </div>
