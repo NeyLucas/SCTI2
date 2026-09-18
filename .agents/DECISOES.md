@@ -60,3 +60,8 @@ Este arquivo contém todas as decisões-chave do projeto SCTI 2. Eu devo consult
 - Anexos listados verticalmente abaixo.
 - Cada anexo em bloco `w-full`, `bg-muted/30`, borda sutil, nome truncado à esquerda, ícone de lixeira (vermelho) fixo à direita.
 
+### 3. Rodapés de Diálogos e Modais (DialogFooter)
+- **Espaçamento entre botões:** Sempre utilizar `gap-3` (ou `gap-2.5`) e separador superior (`pt-4 border-t mt-2 flex flex-row justify-end`).
+- **Aviso:** Nunca utilizar `sm:gap-0` no `DialogFooter`, pois em telas desktop (>= 640px) isso remove o espaçamento e cola os botões de ação.
+- **Cards de seleção/checkbox:** Devem utilizar os tokens semânticos (`bg-muted/50 border border-border`, `text-foreground font-semibold` e `text-muted-foreground`) garantindo excelente contraste e legibilidade tanto em tema claro quanto escuro.
+
