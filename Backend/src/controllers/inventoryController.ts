@@ -2,6 +2,7 @@ import { Request, Response } from 'express';
 import { prisma } from '../server';
 import { recalculateAllInventory } from '../utils/inventoryHelper';
 import { generateAuthCode } from './termController';
+import { parseLocalDate } from '../utils/dateHelper';
 
 // ==============================
 // CATEGORIES
@@ -210,6 +211,7 @@ export const createInventoryTransaction = async (req: Request, res: Response) =>
 
       // Se for saída marcada para "Em Uso" e houver destinatário informado, registra alocação
       let allocation = null;
+      let createdTerm = null;
       if (type === 'OUT' && isTransfer && recipient && recipient.trim()) {
         allocation = await tx.inventoryAllocation.create({
           data: {
@@ -218,7 +220,7 @@ export const createInventoryTransaction = async (req: Request, res: Response) =>
             quantity,
             recipient: recipient.trim(),
             branchId: branchId || null,
-            checkoutDate: checkoutDate ? new Date(checkoutDate) : new Date(),
+            checkoutDate: parseLocalDate(checkoutDate),
             notes: reason || null,
             isDefective,
             status: 'IN_USE'
@@ -231,7 +233,7 @@ export const createInventoryTransaction = async (req: Request, res: Response) =>
           const cleanCpf = String(termData.cpf || '').replace(/\D/g, '');
           const currentItem = await tx.inventoryItem.findUnique({ where: { id: itemId }, include: { category: true } });
 
-          await tx.responsibilityTerm.create({
+          createdTerm = await tx.responsibilityTerm.create({
             data: {
               authCode,
               category: currentItem?.category?.name || 'INVENTARIO',
@@ -245,15 +247,22 @@ export const createInventoryTransaction = async (req: Request, res: Response) =>
               serialOrImei: termData.serialOrImei?.trim() || 'N/A',
               deviceValue: termData.deviceValue ? Number(termData.deviceValue) : null,
               chipNumber: termData.chipNumber?.trim() || null,
+              deviceEmail: termData.deviceEmail?.trim() || null,
               accessories: Array.isArray(termData.accessories) ? termData.accessories : [],
               deliveryCondition: termData.deliveryCondition?.trim() || 'Bom estado',
-              deliveryDate: checkoutDate ? new Date(checkoutDate) : new Date(),
-              expectedReturnDate: termData.expectedReturnDate ? new Date(termData.expectedReturnDate) : null,
+              deliveryDate: parseLocalDate(checkoutDate),
+              expectedReturnDate: termData.expectedReturnDate ? parseLocalDate(termData.expectedReturnDate) : null,
               notes: termData.notes?.trim() || reason?.trim() || null,
               branchId: branchId || allocation.branchId,
               technicianId: userId,
               allocationId: allocation.id,
               status: 'ACTIVE',
+            },
+            include: {
+              branch: true,
+              technician: {
+                select: { id: true, name: true, email: true, role: true }
+              }
             }
           });
         }
@@ -308,7 +317,7 @@ export const createInventoryTransaction = async (req: Request, res: Response) =>
         }
       });
 
-      return { transaction, allocation };
+      return { transaction, allocation, term: createdTerm };
     });
 
     res.status(201).json(result);
@@ -380,7 +389,7 @@ export const createBatchTransactions = async (req: Request, res: Response) => {
               quantity,
               recipient: itemRecipient,
               branchId: itemBranchId,
-              checkoutDate: itemCheckoutDate ? new Date(itemCheckoutDate) : new Date(),
+              checkoutDate: parseLocalDate(itemCheckoutDate),
               notes: t.reason || reason || null,
               isDefective,
               status: 'IN_USE'

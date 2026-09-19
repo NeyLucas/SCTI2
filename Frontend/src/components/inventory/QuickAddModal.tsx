@@ -14,10 +14,11 @@ import { api } from "@/lib/api";
 import { toast } from "sonner";
 import { useQueryClient, useQuery } from "@tanstack/react-query";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { ArrowDownToLine, ArrowUpFromLine, Minus, Plus, X, User, FileText, Check } from "lucide-react";
+import { ArrowDownToLine, ArrowUpFromLine, Minus, Plus, X, User, FileText, Check, ChevronDown } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Checkbox } from "@/components/ui/checkbox";
 import { generateResponsibilityTermPdf } from "@/services/reportService";
+import { format } from "date-fns";
 
 interface QuickAddModalProps {
   isOpen: boolean;
@@ -35,8 +36,8 @@ export function QuickAddModal({ isOpen, onClose, onSuccess, defaultType = 'IN', 
   const [isDefective, setIsDefective] = useState(false);
   const [isTransfer, setIsTransfer] = useState(defaultIsTransfer);
   const [recipient, setRecipient] = useState("");
-  const [branchId, setBranchId] = useState("none");
-  const [checkoutDate, setCheckoutDate] = useState("");
+  const [branchId, setBranchId] = useState("");
+  const [checkoutDate, setCheckoutDate] = useState(() => format(new Date(), "yyyy-MM-dd'T'HH:mm"));
   const [isLoading, setIsLoading] = useState(false);
   const queryClient = useQueryClient();
 
@@ -51,9 +52,18 @@ export function QuickAddModal({ isOpen, onClose, onSuccess, defaultType = 'IN', 
   const [termValue, setTermValue] = useState("");
   const [termCondition, setTermCondition] = useState("Bom estado");
   const [termReturnDate, setTermReturnDate] = useState("");
-  const [selectedAccessories, setSelectedAccessories] = useState<string[]>(["Carregador", "Cabo USB"]);
+  const [termChipNumber, setTermChipNumber] = useState("");
+  const [termDeviceEmail, setTermDeviceEmail] = useState("");
+  const [selectedAccessories, setSelectedAccessories] = useState<string[]>([]);
+  const [customAccessory, setCustomAccessory] = useState("");
+  const [isAccessoriesOpen, setIsAccessoriesOpen] = useState(false);
 
-  const commonAccessories = ["Carregador", "Cabo USB", "Capa de Proteção", "Película", "Mochila / Case", "Fonte"];
+  const allInventoryAccessories = [
+    "Carregador", "Cabo USB", "Capa de Proteção", "Película", 
+    "Carregador / Fonte", "Mochila / Case", "Mouse", "Teclado", 
+    "Cabo HDMI", "Filtro de Linha", "Pistola / Grip", 
+    "Carregador / Berço", "Cabo de Comunicação", "Bateria Extra"
+  ];
 
   // Busca filiais para associação na saída
   const { data: branches = [] } = useQuery({
@@ -68,7 +78,7 @@ export function QuickAddModal({ isOpen, onClose, onSuccess, defaultType = 'IN', 
     if (isOpen) {
       setType(defaultType);
       setIsTransfer(defaultIsTransfer);
-      setCheckoutDate(new Date().toISOString().split('T')[0]);
+      setCheckoutDate(format(new Date(), "yyyy-MM-dd'T'HH:mm"));
     }
   }, [isOpen, defaultType, defaultIsTransfer]);
 
@@ -81,7 +91,7 @@ export function QuickAddModal({ isOpen, onClose, onSuccess, defaultType = 'IN', 
     setIsTransfer(false);
     setRecipient("");
     setBranchId("none");
-    setCheckoutDate("");
+    setCheckoutDate(format(new Date(), "yyyy-MM-dd'T'HH:mm"));
     setGenerateTerm(false);
     setTermCpf("");
     setTermRole("");
@@ -92,7 +102,11 @@ export function QuickAddModal({ isOpen, onClose, onSuccess, defaultType = 'IN', 
     setTermValue("");
     setTermCondition("Bom estado");
     setTermReturnDate("");
-    setSelectedAccessories(["Carregador", "Cabo USB"]);
+    setTermChipNumber("");
+    setTermDeviceEmail("");
+    setSelectedAccessories([]);
+    setCustomAccessory("");
+    setIsAccessoriesOpen(false);
   };
 
   const handleClose = () => {
@@ -136,6 +150,14 @@ export function QuickAddModal({ isOpen, onClose, onSuccess, defaultType = 'IN', 
           toast.error("O CPF do colaborador é obrigatório ao gerar o termo!");
           return;
         }
+        if (!termEmail.trim()) {
+          toast.error("O E-mail do colaborador é obrigatório ao gerar o termo!");
+          return;
+        }
+        if (!termPhone.trim()) {
+          toast.error("O Telefone/Contato do colaborador é obrigatório ao gerar o termo!");
+          return;
+        }
         if (!termSerialOrImei.trim()) {
           toast.error("A identificação (Nº de Série / IMEI) é obrigatória ao gerar o termo!");
           return;
@@ -150,7 +172,7 @@ export function QuickAddModal({ isOpen, onClose, onSuccess, defaultType = 'IN', 
 
     try {
       setIsLoading(true);
-      await api.post('/inventory/transaction', {
+      const res = await api.post('/inventory/transaction', {
         itemId: selectedItem.id,
         type,
         quantity,
@@ -165,10 +187,12 @@ export function QuickAddModal({ isOpen, onClose, onSuccess, defaultType = 'IN', 
           cpf: termCpf.trim(),
           role: termRole.trim() || undefined,
           sector: termSector.trim() || undefined,
-          email: termEmail.trim() || undefined,
-          phone: termPhone.trim() || undefined,
+          email: termEmail.trim(),
+          phone: termPhone.trim(),
           serialOrImei: termSerialOrImei.trim(),
           deviceValue: termValue ? Number(termValue) : undefined,
+          chipNumber: termChipNumber.trim() || undefined,
+          deviceEmail: termDeviceEmail.trim() || undefined,
           deliveryCondition: termCondition,
           expectedReturnDate: termReturnDate || undefined,
           accessories: selectedAccessories,
@@ -181,29 +205,10 @@ export function QuickAddModal({ isOpen, onClose, onSuccess, defaultType = 'IN', 
       queryClient.invalidateQueries({ queryKey: ['inventoryAllocations'] });
       queryClient.invalidateQueries({ queryKey: ['responsibilityTerms'] });
 
-      // Se gerou termo, emite o PDF automaticamente
-      if (type === 'OUT' && isTransfer && generateTerm) {
+      // Se gerou termo, emite o PDF automaticamente utilizando o registro oficial retornado do banco
+      if (type === 'OUT' && isTransfer && generateTerm && res.data?.term) {
         try {
-          const branchObj = branches.find((b: any) => b.id === branchId);
-          await generateResponsibilityTermPdf({
-            recipientName: recipient.trim(),
-            recipientCpf: termCpf.trim(),
-            recipientRole: termRole.trim() || null,
-            recipientSector: termSector.trim() || null,
-            recipientEmail: termEmail.trim() || null,
-            recipientPhone: termPhone.trim() || null,
-            deviceName: selectedItem.name,
-            serialOrImei: termSerialOrImei.trim(),
-            deviceValue: termValue ? Number(termValue) : null,
-            category: selectedItem.category?.name || 'INVENTARIO',
-            deliveryCondition: termCondition,
-            deliveryDate: checkoutDate ? new Date(checkoutDate) : new Date(),
-            expectedReturnDate: termReturnDate ? new Date(termReturnDate) : null,
-            accessories: selectedAccessories,
-            notes: reason,
-            branch: branchObj,
-            status: 'ACTIVE',
-          });
+          await generateResponsibilityTermPdf(res.data.term);
         } catch (pdfErr) {
           console.error("Erro ao gerar PDF:", pdfErr);
         }
@@ -361,9 +366,9 @@ export function QuickAddModal({ isOpen, onClose, onSuccess, defaultType = 'IN', 
                       </div>
 
                       <div className="space-y-1">
-                        <Label className="text-xs">Data da Saída</Label>
+                        <Label className="text-xs">Data e Hora da Saída</Label>
                         <Input
-                          type="date"
+                          type="datetime-local"
                           value={checkoutDate}
                           onChange={(e) => setCheckoutDate(e.target.value)}
                           className="h-8 text-xs bg-background"
@@ -420,21 +425,43 @@ export function QuickAddModal({ isOpen, onClose, onSuccess, defaultType = 'IN', 
                             </div>
 
                             <div className="space-y-1">
-                              <Label className="text-[11px] font-semibold">Telefone / Contato</Label>
+                              <Label className="text-[11px] font-semibold">Telefone / Contato do Colaborador *</Label>
                               <Input
                                 placeholder="Ex: (86) 99999-9999"
                                 value={termPhone}
                                 onChange={(e) => setTermPhone(e.target.value)}
                                 className="h-8 text-xs"
+                                required
                               />
                             </div>
 
                             <div className="space-y-1 sm:col-span-2">
-                              <Label className="text-[11px] font-semibold">E-mail do Colaborador</Label>
+                              <Label className="text-[11px] font-semibold">E-mail do Colaborador *</Label>
                               <Input
                                 placeholder="colaborador@serrana.agr.br"
                                 value={termEmail}
                                 onChange={(e) => setTermEmail(e.target.value)}
+                                className="h-8 text-xs"
+                                required
+                              />
+                            </div>
+
+                            <div className="space-y-1">
+                              <Label className="text-[11px] font-semibold">Linha / Chip do Aparelho (Opcional)</Label>
+                              <Input
+                                placeholder="Ex: (86) 98888-8888"
+                                value={termChipNumber}
+                                onChange={(e) => setTermChipNumber(e.target.value)}
+                                className="h-8 text-xs"
+                              />
+                            </div>
+
+                            <div className="space-y-1">
+                              <Label className="text-[11px] font-semibold">E-mail do Aparelho (Opcional)</Label>
+                              <Input
+                                placeholder="aparelho@serrana.agr.br"
+                                value={termDeviceEmail}
+                                onChange={(e) => setTermDeviceEmail(e.target.value)}
                                 className="h-8 text-xs"
                               />
                             </div>
@@ -488,36 +515,86 @@ export function QuickAddModal({ isOpen, onClose, onSuccess, defaultType = 'IN', 
                             </div>
                           </div>
 
-                          {/* Seleção Rápida de Acessórios */}
-                          <div className="space-y-1.5 pt-1">
-                            <Label className="text-[11px] font-semibold">Acessórios Inclusos</Label>
-                            <div className="flex flex-wrap gap-1.5">
-                              {commonAccessories.map((acc) => {
-                                const isSelected = selectedAccessories.includes(acc);
-                                return (
-                                  <button
-                                    key={acc}
-                                    type="button"
-                                    onClick={() => {
-                                      if (isSelected) {
-                                        setSelectedAccessories(selectedAccessories.filter(a => a !== acc));
-                                      } else {
-                                        setSelectedAccessories([...selectedAccessories, acc]);
+                          {/* Seção de Acessórios Inclusos (Accordion Colapsável) */}
+                          <div className="pt-2 border-t border-primary/10">
+                            <button
+                              type="button"
+                              onClick={() => setIsAccessoriesOpen(!isAccessoriesOpen)}
+                              className="flex items-center justify-between w-full py-1 text-[11px] font-semibold text-primary hover:text-primary/80 transition-colors"
+                            >
+                              <span className="flex items-center gap-1.5">
+                                Acessórios Inclusos ({selectedAccessories.length} selecionado{selectedAccessories.length === 1 ? '' : 's'})
+                              </span>
+                              <ChevronDown className={cn("w-4 h-4 transition-transform duration-200", isAccessoriesOpen && "rotate-180")} />
+                            </button>
+
+                            {isAccessoriesOpen && (
+                              <div className="space-y-2 pt-2 animate-in fade-in duration-150">
+                                <div className="flex flex-wrap gap-1.5">
+                                  {[...allInventoryAccessories, ...selectedAccessories.filter(a => !allInventoryAccessories.includes(a))].map((acc) => {
+                                    const isSelected = selectedAccessories.includes(acc);
+                                    return (
+                                      <button
+                                        key={acc}
+                                        type="button"
+                                        onClick={() => {
+                                          if (isSelected) {
+                                            setSelectedAccessories(selectedAccessories.filter(a => a !== acc));
+                                          } else {
+                                            setSelectedAccessories([...selectedAccessories, acc]);
+                                          }
+                                        }}
+                                        className={cn(
+                                          "px-2.5 py-1 rounded-lg text-[11px] font-medium border transition-all flex items-center gap-1",
+                                          isSelected
+                                            ? "bg-primary text-primary-foreground border-primary"
+                                            : "bg-muted/40 text-muted-foreground border-border hover:border-primary/40"
+                                        )}
+                                      >
+                                        {isSelected && <Check className="w-3 h-3" />}
+                                        {acc}
+                                      </button>
+                                    );
+                                  })}
+                                </div>
+
+                                {/* Adicionar acessório customizado */}
+                                <div className="flex gap-2 items-center pt-1">
+                                  <Input
+                                    placeholder="Adicionar outro acessório..."
+                                    value={customAccessory}
+                                    onChange={(e) => setCustomAccessory(e.target.value)}
+                                    onKeyDown={(e) => {
+                                      if (e.key === 'Enter') {
+                                        e.preventDefault();
+                                        const val = customAccessory.trim();
+                                        if (val && !selectedAccessories.includes(val)) {
+                                          setSelectedAccessories([...selectedAccessories, val]);
+                                          setCustomAccessory("");
+                                        }
                                       }
                                     }}
-                                    className={cn(
-                                      "px-2.5 py-1 rounded-lg text-[11px] font-medium border transition-all flex items-center gap-1",
-                                      isSelected
-                                        ? "bg-primary text-primary-foreground border-primary"
-                                        : "bg-muted/40 text-muted-foreground border-border hover:border-primary/40"
-                                    )}
+                                    className="h-7 text-xs flex-1"
+                                  />
+                                  <Button
+                                    type="button"
+                                    size="sm"
+                                    variant="secondary"
+                                    onClick={() => {
+                                      const val = customAccessory.trim();
+                                      if (val && !selectedAccessories.includes(val)) {
+                                        setSelectedAccessories([...selectedAccessories, val]);
+                                        setCustomAccessory("");
+                                      }
+                                    }}
+                                    className="h-7 text-xs px-2.5"
                                   >
-                                    {isSelected && <Check className="w-3 h-3" />}
-                                    {acc}
-                                  </button>
-                                );
-                              })}
-                            </div>
+                                    <Plus className="w-3 h-3 mr-1" />
+                                    Adicionar
+                                  </Button>
+                                </div>
+                              </div>
+                            )}
                           </div>
                         </div>
                       )}

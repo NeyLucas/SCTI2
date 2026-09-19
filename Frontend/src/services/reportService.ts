@@ -957,29 +957,59 @@ export async function generateResponsibilityTermPdf(term: any) {
   doc.setTextColor(100, 116, 139); // Slate-500
   doc.text("DEPARTAMENTO DE TECNOLOGIA DA INFORMAÇÃO (TI)", textStartX, startY + 8.5);
 
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(10.5);
-  doc.setTextColor(15, 23, 42); // Slate-900
-  doc.text("TERMO DE RESPONSABILIDADE E ENTREGA DE EQUIPAMENTO", textStartX, startY + 14);
+  // Helper para parser seguro de data sem recuo de fuso horário
+  const parseTermDate = (d: any): Date => {
+    if (!d) return new Date();
+    if (d instanceof Date) return d;
+    const str = String(d).trim();
+    if (/^\d{4}-\d{2}-\d{2}$/.test(str)) {
+      const [y, m, day] = str.split('-').map(Number);
+      return new Date(y, m - 1, day, 12, 0, 0);
+    }
+    if (/^\d{4}-\d{2}-\d{2}T00:00:00/.test(str)) {
+      const [y, m, day] = str.substring(0, 10).split('-').map(Number);
+      return new Date(y, m - 1, day, 12, 0, 0);
+    }
+    const parsed = new Date(str);
+    return isNaN(parsed.getTime()) ? new Date() : parsed;
+  };
 
-  // Metadados à Direita
-  const emissionDate = term.deliveryDate ? new Date(term.deliveryDate) : (term.createdAt ? new Date(term.createdAt) : new Date());
-  const dateStr = format(emissionDate, "dd/MM/yyyy HH:mm", { locale: ptBR });
+  const isReturned = term.status === "RETURNED";
+  let headerDate: Date;
+  if (isReturned) {
+    headerDate = term.returnDate ? parseTermDate(term.returnDate) : (term.updatedAt ? new Date(term.updatedAt) : new Date());
+  } else if (term.updatedAt && term.createdAt && Math.abs(new Date(term.updatedAt).getTime() - new Date(term.createdAt).getTime()) > 2000) {
+    headerDate = new Date(term.updatedAt);
+  } else if (term.createdAt) {
+    headerDate = new Date(term.createdAt);
+  } else {
+    headerDate = term.deliveryDate ? parseTermDate(term.deliveryDate) : new Date();
+  }
+  const dateStr = format(headerDate, "dd/MM/yyyy HH:mm", { locale: ptBR });
   const authCodeStr = term.authCode || `SCTI-TR-${term.termNumber || "0001"}`;
 
+  // Metadados à Direita
   doc.setFont("helvetica", "bold");
-  doc.setFontSize(8);
+  doc.setFontSize(8.5);
   doc.setTextColor(30, 58, 138);
   doc.text(authCodeStr, pageWidth - margin, startY + 4, { align: "right" });
 
   doc.setFont("helvetica", "normal");
   doc.setFontSize(7.5);
   doc.setTextColor(100, 116, 139);
-  doc.text(`Data: ${dateStr}`, pageWidth - margin, startY + 8.5, { align: "right" });
-  doc.text(`Status: ${term.status === "RETURNED" ? "DEVOLVIDO" : "ATIVO / EM POSSE"}`, pageWidth - margin, startY + 13, { align: "right" });
+  doc.text(`Data: ${dateStr}`, pageWidth - margin, startY + 9, { align: "right" });
+
+  // Título e Identidade em linha dedicada (para JAMAIS sobrepor com os metadados à direita)
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(10);
+  doc.setTextColor(15, 23, 42); // Slate-900
+  const docTitle = isReturned
+    ? "TERMO DE RESPONSABILIDADE - DEVOLUÇÃO DE EQUIPAMENTO"
+    : "TERMO DE RESPONSABILIDADE E ENTREGA DE EQUIPAMENTO";
+  doc.text(docTitle, textStartX, startY + 16.5);
 
   // Linha Divisória
-  let currentY = startY + 18;
+  let currentY = startY + 21;
   doc.setDrawColor(226, 232, 240);
   doc.setLineWidth(0.5);
   doc.line(margin, currentY, pageWidth - margin, currentY);
@@ -1027,7 +1057,7 @@ export async function generateResponsibilityTermPdf(term: any) {
     body: [
       ["Nome Completo:", term.recipientName || "-", "CPF:", formatCpf(term.recipientCpf)],
       ["Cargo / Função:", term.recipientRole || "Não informado", "Filial:", term.branch?.name || "Geral"],
-      ["E-mail:", term.recipientEmail || "-", "Telefone / Contato:", term.recipientPhone || term.chipNumber || "-"],
+      ["E-mail:", term.recipientEmail || "-", "Telefone / Contato:", term.recipientPhone || "-"],
     ],
   });
 
@@ -1054,6 +1084,7 @@ export async function generateResponsibilityTermPdf(term: any) {
       ["Categoria:", term.category || "Equipamento", "Marca / Modelo:", term.deviceName || "-"],
       ["Nº Série / IMEI:", term.serialOrImei || "-", "Valor Estimado:", formattedValue],
       ["Condição Entrega:", term.deliveryCondition || "Bom estado", "Linha / Chip:", term.chipNumber || "Nenhum"],
+      ["E-mail Aparelho:", term.deviceEmail || "-", "Status Posse:", isReturned ? (term.returnCondition || "Devolvido") : "Em posse / Ativo"],
     ],
   });
 
@@ -1066,9 +1097,20 @@ export async function generateResponsibilityTermPdf(term: any) {
     ? term.accessories.join("   •   ") 
     : "Nenhum acessório adicional registrado";
 
-  const returnDateFormatted = term.expectedReturnDate 
-    ? format(new Date(term.expectedReturnDate), "dd/MM/yyyy", { locale: ptBR }) 
-    : "Uso contínuo / Indeterminado";
+  const deliveryDateObj = term.deliveryDate ? parseTermDate(term.deliveryDate) : (term.createdAt ? new Date(term.createdAt) : new Date());
+  const deliveryDateStr = format(deliveryDateObj, "dd/MM/yyyy", { locale: ptBR });
+
+  let returnFieldStr: string;
+  if (isReturned) {
+    const returnDateObj = term.returnDate ? new Date(term.returnDate) : (term.updatedAt ? new Date(term.updatedAt) : new Date());
+    const returnDateStr = format(returnDateObj, "dd/MM/yyyy HH:mm", { locale: ptBR });
+    returnFieldStr = `Data de Devolução: ${returnDateStr} (${term.returnCondition || "Devolvido em bom estado"})`;
+  } else {
+    const expectedStr = term.expectedReturnDate 
+      ? format(parseTermDate(term.expectedReturnDate), "dd/MM/yyyy", { locale: ptBR }) 
+      : "Uso contínuo / Indeterminado";
+    returnFieldStr = `Previsão de Devolução: ${expectedStr}`;
+  }
 
   autoTable(doc, {
     startY: currentY,
@@ -1081,7 +1123,7 @@ export async function generateResponsibilityTermPdf(term: any) {
     },
     body: [
       ["Acessórios:", `•  ${accessoriesList}`],
-      ["Data de Entrega:", `${format(emissionDate, "dd/MM/yyyy", { locale: ptBR })}    |    Previsão de Devolução: ${returnDateFormatted}`],
+      ["Prazos / Devolução:", `Data de Entrega: ${deliveryDateStr}    |    ${returnFieldStr}`],
       ["Observações:", term.notes || "Sem observações adicionais."],
     ],
   });
@@ -1157,7 +1199,7 @@ export async function generateResponsibilityTermPdf(term: any) {
   doc.setFont("helvetica", "normal");
   doc.setFontSize(6.8);
   doc.setTextColor(51, 65, 85);
-  doc.text(`Emitido por: ${techName} ${techEmail}`, box2X + 4, currentY + 10.5);
+  doc.text(`Emitido/Atualizado por: ${techName} ${techEmail}`, box2X + 4, currentY + 10.5);
   doc.text(`Data/Hora: ${dateStr}`, box2X + 4, currentY + 14.5);
 
   doc.setFont("helvetica", "bold");
@@ -1167,7 +1209,7 @@ export async function generateResponsibilityTermPdf(term: any) {
   doc.setFont("helvetica", "italic");
   doc.setFontSize(6);
   doc.setTextColor(100, 116, 139);
-  doc.text("Documento emitido eletronicamente via SCTI 2.", box2X + 4, currentY + 23);
+  doc.text(`Documento emitido eletronicamente via SCTI 2.${isReturned ? " [STATUS: DEVOLVIDO]" : ""}`, box2X + 4, currentY + 23);
   doc.text("Possui fé pública interna e dispensa assinatura física do emissor.", box2X + 4, currentY + 26);
 
   // Rodapé do documento
