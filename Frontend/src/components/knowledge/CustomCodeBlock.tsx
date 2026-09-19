@@ -8,6 +8,7 @@ export const CustomCodeBlockComponent = (props: any) => {
   const [copied, setCopied] = useState(false);
 
   const handleCopy = (e: React.MouseEvent) => {
+    e.preventDefault();
     e.stopPropagation();
     const text = node.textContent;
     navigator.clipboard.writeText(text);
@@ -17,23 +18,48 @@ export const CustomCodeBlockComponent = (props: any) => {
 
   return (
     <NodeViewWrapper className="knowledge-code-block-wrapper relative group">
-      {/* Minimalist Floating Copy Button in Top Right */}
-      <button
-        type="button"
-        onClick={handleCopy}
-        className="absolute top-3 right-3 z-10 p-1.5 rounded-md text-slate-400 hover:text-slate-700 dark:text-slate-500 dark:hover:text-slate-200 hover:bg-slate-200/60 dark:hover:bg-slate-800/60 transition-all cursor-pointer select-none"
-        title="Copiar código"
+      {/* Minimalist Floating Copy Button strictly non-editable and isolated from ProseMirror */}
+      <div 
+        contentEditable={false} 
+        className="absolute top-3 right-3 z-10 select-none pointer-events-auto"
       >
-        {copied ? (
-          <Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400 transition-transform scale-110" />
-        ) : (
-          <Copy className="w-4 h-4 transition-transform hover:scale-105" />
-        )}
-      </button>
+        <button
+          type="button"
+          tabIndex={-1}
+          contentEditable={false}
+          onClick={handleCopy}
+          className="p-1.5 rounded-md text-slate-400 hover:text-slate-700 dark:text-slate-500 dark:hover:text-slate-200 hover:bg-slate-200/60 dark:hover:bg-slate-800/60 transition-all cursor-pointer"
+          title="Copiar código"
+        >
+          {copied ? (
+            <Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400 transition-transform scale-110" />
+          ) : (
+            <Copy className="w-4 h-4 transition-transform hover:scale-105" />
+          )}
+        </button>
+      </div>
 
       {/* Code content */}
-      <pre>
-        <NodeViewContent />
+      <pre
+        style={{
+          whiteSpace: 'pre-wrap',
+          wordBreak: 'break-word',
+          overflowWrap: 'anywhere',
+          paddingRight: '3.5rem',
+          boxSizing: 'border-box',
+          width: '100%',
+          maxWidth: '100%',
+        }}
+      >
+        <NodeViewContent
+          as={"code" as any}
+          style={{
+            whiteSpace: 'pre-wrap',
+            wordBreak: 'break-word',
+            overflowWrap: 'anywhere',
+            display: 'block',
+          }}
+        />
       </pre>
     </NodeViewWrapper>
   );

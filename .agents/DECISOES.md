@@ -89,4 +89,11 @@ Este arquivo contém todas as decisões-chave do projeto SCTI 2. Eu devo consult
 - **Ícones de Visualização ("Olhinho"), Cópia e Células Interativas:** Os botões internos das células (como alternar visibilidade de senhas ou copiar valores) devem sempre invocar `e.stopPropagation()` no `onClick` e possuir células com `onClick={e => e.stopPropagation()}`.
 - **DropdownMenu e Prevenção de Fall-Through:** `DropdownMenuTrigger` e `DropdownMenuItem` no componente base `Frontend/src/components/ui/dropdown-menu.tsx` possuem `stopPropagation` em `onClick` e `onPointerDown`, prevenindo que a seleção de itens de menu (como "Editar" ou "Excluir") propague para as linhas ou dispare o modal de detalhes por fall-through do navegador.
 
-
+### 6. Editor Rich Text (TipTap / Base de Conhecimento)
+- **Checklists e Task Lists:**
+  - Em `knowledge-editor.css`, listas de tarefas (`ul[data-type="taskList"]` e `li[data-type="taskItem"]`) utilizam `display: flex !important; flex-direction: row !important; align-items: flex-start !important;`.
+  - As regras genéricas de `li` possuem `:not([data-type="taskItem"])` para não impor `display: list-item`, prevenindo quebras de linha que empurravam o texto para baixo do checkbox.
+- **Blocos de Código (`CustomCodeBlock`):**
+  - Elementos flutuantes dentro de `NodeViewWrapper` (como o botão de copiar) possuem obrigatoriamente `contentEditable={false}` e `tabIndex={-1}`.
+  - O `contentEditable={false}` impede que o navegador torne o botão editável, evitando que o usuário digite dentro dele ou cause crash no ProseMirror ao apagá-lo.
+  - **Quebra de Linha e Espaçamento de Cópia:** Blocos de código (`pre` e `code`) utilizam `white-space: pre-wrap !important; word-break: break-word !important; overflow-wrap: anywhere !important;` tanto no editor quanto no leitor. O container possui `padding-right: 3.5rem !important;` para garantir que o texto quebre linhas de forma fluida antes do botão flutuante de copiar, eliminando scrollbars horizontais e sobreposição visual.

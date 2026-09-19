@@ -95,20 +95,82 @@
   margin-bottom: 0.25rem !important;
 }
 
-.tiptap-content li,
-.knowledge-content li,
-.ProseMirror li {
+.tiptap-content li:not([data-type="taskItem"]),
+.knowledge-content li:not([data-type="taskItem"]),
+.ProseMirror li:not([data-type="taskItem"]) {
   display: list-item !important;
   margin-top: 0.25rem !important;
   margin-bottom: 0.25rem !important;
   line-height: 1.6 !important;
 }
 
-.tiptap-content li > p,
-.knowledge-content li > p,
-.ProseMirror li > p {
+.tiptap-content li:not([data-type="taskItem"]) > p,
+.knowledge-content li:not([data-type="taskItem"]) > p,
+.ProseMirror li:not([data-type="taskItem"]) > p {
   margin: 0 !important;
   display: inline;
+}
+
+/* Task Lists (Checkboxes) - Ensure checkbox and text are inline horizontally */
+ul[data-type="taskList"],
+.tiptap-content ul[data-type="taskList"],
+.knowledge-content ul[data-type="taskList"],
+.ProseMirror ul[data-type="taskList"] {
+  list-style: none !important;
+  padding-left: 0 !important;
+  margin: 0.5rem 0 !important;
+}
+
+ul[data-type="taskList"] li,
+.tiptap-content ul[data-type="taskList"] li,
+.knowledge-content ul[data-type="taskList"] li,
+.ProseMirror ul[data-type="taskList"] li,
+li[data-type="taskItem"] {
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: flex-start !important;
+  gap: 0.5rem !important;
+  margin-top: 0.35rem !important;
+  margin-bottom: 0.35rem !important;
+  list-style: none !important;
+}
+
+ul[data-type="taskList"] li > label,
+li[data-type="taskItem"] > label {
+  flex: 0 0 auto !important;
+  user-select: none !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  margin-top: 0.2rem !important;
+}
+
+ul[data-type="taskList"] li > label input[type="checkbox"],
+li[data-type="taskItem"] > label input[type="checkbox"] {
+  cursor: pointer !important;
+  width: 1.05rem !important;
+  height: 1.05rem !important;
+  accent-color: var(--color-primary) !important;
+  border-radius: 0.25rem !important;
+  margin: 0 !important;
+}
+
+ul[data-type="taskList"] li > div,
+li[data-type="taskItem"] > div {
+  flex: 1 1 auto !important;
+  min-width: 0 !important;
+}
+
+ul[data-type="taskList"] li > div > p,
+li[data-type="taskItem"] > div > p {
+  margin: 0 !important;
+  display: inline-block !important;
+  width: 100% !important;
+  line-height: 1.6 !important;
+}
+
+li[data-type="taskItem"][data-checked="true"] > div > p {
+  text-decoration: line-through !important;
+  opacity: 0.6 !important;
 }
 
 /* Blockquote */
@@ -173,16 +235,23 @@ mark *,
 /* Code Blocks */
 .tiptap-content pre,
 .knowledge-content pre,
-.ProseMirror pre {
+.ProseMirror pre,
+.knowledge-code-block-wrapper pre {
   background-color: #f6f8fa !important;
   color: #1e293b !important;
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace !important;
   font-size: 0.85rem !important;
   line-height: 1.65 !important;
-  padding: 1rem 3.25rem 1rem 1.25rem !important;
+  padding: 1rem 3.5rem 1rem 1.25rem !important;
   border-radius: 0.75rem !important;
   border: 1px solid #e2e8f0 !important;
-  overflow-x: auto !important;
+  white-space: pre-wrap !important;
+  word-break: break-word !important;
+  overflow-wrap: anywhere !important;
+  overflow-x: hidden !important;
+  box-sizing: border-box !important;
+  width: 100% !important;
+  max-width: 100% !important;
   margin: 1rem 0 !important;
   position: relative !important;
   box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.03) !important;
@@ -190,7 +259,8 @@ mark *,
 
 .dark .tiptap-content pre,
 .dark .knowledge-content pre,
-.dark .ProseMirror pre {
+.dark .ProseMirror pre,
+.dark .knowledge-code-block-wrapper pre {
   background-color: #0f172a !important;
   color: #e2e8f0 !important;
   border-color: #1e293b !important;
@@ -198,7 +268,8 @@ mark *,
 
 .tiptap-content pre code,
 .knowledge-content pre code,
-.ProseMirror pre code {
+.ProseMirror pre code,
+.knowledge-code-block-wrapper pre code {
   background: transparent !important;
   color: inherit !important;
   padding: 0 !important;
@@ -206,14 +277,20 @@ mark *,
   font-size: inherit !important;
   font-family: inherit !important;
   display: block !important;
-  white-space: pre !important;
+  white-space: pre-wrap !important;
+  word-break: break-word !important;
+  overflow-wrap: anywhere !important;
   outline: none !important;
+  box-sizing: border-box !important;
+  width: 100% !important;
+  max-width: 100% !important;
 }
 
 /* Editor Wrapper for Code Blocks (ensures exact match with Reader) */
 .knowledge-code-block-wrapper {
   margin: 1rem 0 !important;
   position: relative !important;
+  width: 100% !important;
 }
 
 .knowledge-code-block-wrapper pre {

@@ -62,11 +62,11 @@ export const atomicCache = {
   /**
    * Atualiza parcialmente campos de um item específico (ex: alternar favorito, status, etc.)
    */
-  patchItem: <T extends { id?: string | number }>(
+  patchItem: <T extends Record<string, any> = Record<string, any>>(
     queryClient: QueryClient,
     queryKey: unknown[],
     id: string | number,
-    patch: Partial<T>
+    patch: Partial<T> | Record<string, any>
   ) => {
     queryClient.setQueriesData({ queryKey }, (oldData: unknown) => {
       if (!Array.isArray(oldData)) return oldData;
