@@ -469,6 +469,7 @@ model ResponsibilityTerm {
   serialOrImei        String      // IMEI, Serial, Código de Barras
   deviceValue         Float?      // Valor em R$
   chipNumber          String?
+  deviceEmail         String?     // E-mail configurado no aparelho/equipamento
   accessories         String[]    @default([]) // ["Carregador", "Cabo USB", "Capa"]
   deliveryCondition   String?     // "Novo", "Excelente", "Bom estado", etc.
   deliveryDate        DateTime    @default(now())

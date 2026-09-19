@@ -108,6 +108,7 @@ export function TermsTab({ branches }: TermsTabProps) {
       serialOrImei: term.serialOrImei || '',
       deviceValue: term.deviceValue || '',
       chipNumber: term.chipNumber || '',
+      deviceEmail: term.deviceEmail || '',
       deliveryCondition: term.deliveryCondition || 'Bom estado',
       expectedReturnDate: term.expectedReturnDate ? new Date(term.expectedReturnDate).toISOString().split('T')[0] : '',
       notes: term.notes || '',
@@ -118,6 +119,10 @@ export function TermsTab({ branches }: TermsTabProps) {
 
   const handleConfirmEdit = async () => {
     if (!termToEdit) return;
+    if (!editFormData.recipientName?.trim() || !editFormData.recipientCpf?.trim() || !editFormData.recipientEmail?.trim() || !editFormData.recipientPhone?.trim() || !editFormData.deviceName?.trim() || !editFormData.serialOrImei?.trim()) {
+      toast.error('Preencha os campos obrigatórios: Nome, CPF, E-mail, Telefone, Dispositivo e Serial/IMEI.');
+      return;
+    }
     try {
       setIsSubmittingEdit(true);
       await api.put(`/terms/${termToEdit.id}`, editFormData);
@@ -484,7 +489,7 @@ export function TermsTab({ branches }: TermsTabProps) {
             </div>
 
             <div className="space-y-1.5">
-              <Label className="text-xs">E-mail</Label>
+              <Label className="text-xs">E-mail do Colaborador *</Label>
               <Input
                 value={editFormData.recipientEmail || ''}
                 onChange={(e) => setEditFormData({ ...editFormData, recipientEmail: e.target.value })}
@@ -493,7 +498,7 @@ export function TermsTab({ branches }: TermsTabProps) {
             </div>
 
             <div className="space-y-1.5">
-              <Label className="text-xs">Telefone / Contato</Label>
+              <Label className="text-xs">Telefone / Contato do Colaborador *</Label>
               <Input
                 value={editFormData.recipientPhone || ''}
                 onChange={(e) => setEditFormData({ ...editFormData, recipientPhone: e.target.value })}
@@ -531,10 +536,19 @@ export function TermsTab({ branches }: TermsTabProps) {
             </div>
 
             <div className="space-y-1.5">
-              <Label className="text-xs">Número do Chip / Linha</Label>
+              <Label className="text-xs">Número do Chip / Linha do Aparelho</Label>
               <Input
                 value={editFormData.chipNumber || ''}
                 onChange={(e) => setEditFormData({ ...editFormData, chipNumber: e.target.value })}
+                className="h-9 text-xs rounded-xl"
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <Label className="text-xs">E-mail do Aparelho (Opcional)</Label>
+              <Input
+                value={editFormData.deviceEmail || ''}
+                onChange={(e) => setEditFormData({ ...editFormData, deviceEmail: e.target.value })}
                 className="h-9 text-xs rounded-xl"
               />
             </div>

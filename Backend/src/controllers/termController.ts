@@ -1,6 +1,7 @@
 import { Request, Response } from 'express';
 import { prisma } from '../server';
 import crypto from 'crypto';
+import { parseLocalDate } from '../utils/dateHelper';
 
 export const generateAuthCode = (prefix = 'SCTI-TR') => {
   const year = new Date().getFullYear();
@@ -118,6 +119,7 @@ export const createTerm = async (req: Request, res: Response) => {
       serialOrImei,
       deviceValue,
       chipNumber,
+      deviceEmail,
       accessories,
       deliveryCondition,
       deliveryDate,
@@ -130,9 +132,9 @@ export const createTerm = async (req: Request, res: Response) => {
       dataCollectorId,
     } = req.body;
 
-    if (!recipientName || !recipientCpf || !deviceName || !serialOrImei || !branchId) {
+    if (!recipientName || !recipientCpf || !recipientEmail || !recipientPhone || !deviceName || !serialOrImei || !branchId) {
       return res.status(400).json({
-        error: 'Campos obrigatórios: Nome, CPF, Dispositivo, Serial/IMEI e Filial'
+        error: 'Campos obrigatórios: Nome, CPF, E-mail, Telefone/Contato do Colaborador, Dispositivo, Serial/IMEI e Filial'
       });
     }
 
@@ -153,10 +155,11 @@ export const createTerm = async (req: Request, res: Response) => {
         serialOrImei: serialOrImei.trim(),
         deviceValue: deviceValue ? Number(deviceValue) : null,
         chipNumber: chipNumber?.trim() || null,
+        deviceEmail: deviceEmail?.trim() || null,
         accessories: Array.isArray(accessories) ? accessories : [],
         deliveryCondition: deliveryCondition?.trim() || 'Bom estado',
-        deliveryDate: deliveryDate ? new Date(deliveryDate) : new Date(),
-        expectedReturnDate: expectedReturnDate ? new Date(expectedReturnDate) : null,
+        deliveryDate: parseLocalDate(deliveryDate),
+        expectedReturnDate: expectedReturnDate ? parseLocalDate(expectedReturnDate) : null,
         notes: notes?.trim() || null,
         branchId,
         technicianId,
@@ -195,6 +198,7 @@ export const updateTerm = async (req: Request, res: Response) => {
       serialOrImei,
       deviceValue,
       chipNumber,
+      deviceEmail,
       accessories,
       deliveryCondition,
       deliveryDate,
@@ -219,10 +223,11 @@ export const updateTerm = async (req: Request, res: Response) => {
     if (serialOrImei !== undefined) dataToUpdate.serialOrImei = serialOrImei.trim();
     if (deviceValue !== undefined) dataToUpdate.deviceValue = deviceValue ? Number(deviceValue) : null;
     if (chipNumber !== undefined) dataToUpdate.chipNumber = chipNumber?.trim() || null;
+    if (deviceEmail !== undefined) dataToUpdate.deviceEmail = deviceEmail?.trim() || null;
     if (accessories !== undefined) dataToUpdate.accessories = Array.isArray(accessories) ? accessories : [];
     if (deliveryCondition !== undefined) dataToUpdate.deliveryCondition = deliveryCondition?.trim() || null;
-    if (deliveryDate !== undefined) dataToUpdate.deliveryDate = new Date(deliveryDate);
-    if (expectedReturnDate !== undefined) dataToUpdate.expectedReturnDate = expectedReturnDate ? new Date(expectedReturnDate) : null;
+    if (deliveryDate !== undefined) dataToUpdate.deliveryDate = parseLocalDate(deliveryDate);
+    if (expectedReturnDate !== undefined) dataToUpdate.expectedReturnDate = expectedReturnDate ? parseLocalDate(expectedReturnDate) : null;
     if (notes !== undefined) dataToUpdate.notes = notes?.trim() || null;
     if (branchId !== undefined) dataToUpdate.branchId = branchId;
 
@@ -259,7 +264,7 @@ export const returnTerm = async (req: Request, res: Response) => {
       return res.status(404).json({ error: 'Termo não encontrado' });
     }
 
-    const resolvedReturnDate = returnDate ? new Date(returnDate) : new Date();
+    const resolvedReturnDate = returnDate ? parseLocalDate(returnDate) : new Date();
 
     const result = await prisma.$transaction(async (tx) => {
       // 1. Atualiza o Termo

@@ -9,6 +9,7 @@ import {
   recalculateMobileInventory 
 } from '../utils/inventoryHelper';
 import { generateAuthCode } from './termController';
+import { parseLocalDate } from '../utils/dateHelper';
 
 export const getMobiles = async (req: Request, res: Response) => {
   try {
@@ -74,8 +75,8 @@ export const createMobile = async (req: Request, res: Response) => {
       deviceType: type as any,
       termData: termData ? {
         ...termData,
-        chipNumber: number || termData.chipNumber,
-        email,
+        chipNumber: termData.chipNumber || number,
+        deviceEmail: email,
       } : undefined
     });
     await recalculateMobileInventory(type as MobileType);
@@ -135,16 +136,17 @@ export const updateMobile = async (req: Request, res: Response) => {
           recipientCpf: cleanCpf,
           recipientRole: termData.role?.trim() || null,
           recipientSector: termData.sector?.trim() || null,
-          recipientEmail: email?.trim() || null,
-          recipientPhone: number || null,
+          recipientEmail: termData.email?.trim() || null,
+          recipientPhone: termData.phone?.trim() || null,
           deviceName: name.trim(),
           serialOrImei: termData.serialOrImei?.trim() || 'N/A',
           deviceValue: termData.deviceValue ? Number(termData.deviceValue) : null,
-          chipNumber: number?.trim() || null,
+          chipNumber: termData.chipNumber?.trim() || number?.trim() || null,
+          deviceEmail: email?.trim() || null,
           accessories: Array.isArray(termData.accessories) ? termData.accessories : [],
           deliveryCondition: termData.deliveryCondition?.trim() || 'Bom estado',
-          deliveryDate: termData.deliveryDate ? new Date(termData.deliveryDate) : new Date(),
-          expectedReturnDate: termData.expectedReturnDate ? new Date(termData.expectedReturnDate) : null,
+          deliveryDate: termData.deliveryDate ? parseLocalDate(termData.deliveryDate) : new Date(),
+          expectedReturnDate: termData.expectedReturnDate ? parseLocalDate(termData.expectedReturnDate) : null,
           notes: termData.notes?.trim() || null,
           branchId: branchId || oldMobile.branchId,
           technicianId: userId,
@@ -172,18 +174,21 @@ export const deleteMobile = async (req: Request, res: Response) => {
     const mobile = await prisma.mobileDevice.findUnique({ where: { id } });
     if (!mobile) return res.status(404).json({ error: 'Not found' });
 
-    await prisma.mobileDevice.delete({
-      where: { id }
-    });
-
     const isDefectiveOnReturn = returnWithDefect !== undefined ? returnWithDefect : mobile.isDefective;
     const catKey = mobile.type === 'CELULAR' ? 'INVENTORY_CATEGORY_MOBILE' : 'INVENTORY_CATEGORY_TABLET';
+    
+    // Atualiza termo e inventário ANTES de deletar o dispositivo para preservar os vínculos
     await handleDeviceInventoryOnDelete(catKey, mobile.name, isDefectiveOnReturn, {
       deviceId: mobile.id,
       recipientName: mobile.userName,
       userId,
       returnCondition,
     });
+
+    await prisma.mobileDevice.delete({
+      where: { id }
+    });
+
     await recalculateMobileInventory(mobile.type);
 
     res.json({ success: true });

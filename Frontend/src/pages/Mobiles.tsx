@@ -69,13 +69,17 @@ export function Mobiles() {
     cpf: "",
     role: "",
     sector: "",
+    email: "",
+    phone: "",
     serialOrImei: "",
     deviceValue: "",
     deliveryCondition: "Bom estado",
     expectedReturnDate: "",
-    accessories: ["Carregador", "Cabo USB", "Capa de Proteção"] as string[],
+    accessories: [] as string[],
     notes: ""
   });
+  const [customAccessory, setCustomAccessory] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   const [customModelMode, setCustomModelMode] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
@@ -135,7 +139,7 @@ export function Mobiles() {
 
   const handleSave = async () => {
     if (!formData.type || !formData.branchId || !formData.userName || !formData.email || !formData.emailPassword) {
-      toast.error("Preencha todos os campos obrigatórios!");
+      toast.error("Preencha todos os campos obrigatórios do aparelho!");
       return;
     }
 
@@ -144,11 +148,22 @@ export function Mobiles() {
         toast.error("O CPF do colaborador é obrigatório para gerar o termo!");
         return;
       }
+      if (!termFields.email.trim()) {
+        toast.error("O E-mail do colaborador é obrigatório para gerar o termo!");
+        return;
+      }
+      if (!termFields.phone.trim()) {
+        toast.error("O Telefone/Contato do colaborador é obrigatório para gerar o termo!");
+        return;
+      }
       if (!termFields.serialOrImei.trim()) {
         toast.error("O IMEI / Nº de Série é obrigatório para gerar o termo!");
         return;
       }
     }
+
+    if (isSubmitting) return;
+    setIsSubmitting(true);
     
     const payload = { 
       ...formData, 
@@ -156,7 +171,9 @@ export function Mobiles() {
       termData: termFields.generateTerm ? {
         ...termFields,
         chipNumber: formData.number,
-        email: formData.email,
+        deviceEmail: formData.email,
+        email: termFields.email.trim(),
+        phone: termFields.phone.trim(),
         recipientName: formData.userName
       } : undefined
     };
@@ -183,8 +200,10 @@ export function Mobiles() {
       fetchMobiles();
       fetchInventory(); // Atualiza estoque
       queryClient.invalidateQueries({ queryKey: ['inventoryItems'] });
-    } catch (e) {
-      toast.error("Erro na comunicação com o servidor.");
+    } catch (e: any) {
+      toast.error(e.response?.data?.error || "Erro na comunicação com o servidor.");
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -234,13 +253,16 @@ export function Mobiles() {
         cpf: mobile.activeTerm?.recipientCpf || "",
         role: mobile.activeTerm?.recipientRole || "",
         sector: mobile.activeTerm?.recipientSector || "",
+        email: mobile.activeTerm?.recipientEmail || "",
+        phone: mobile.activeTerm?.recipientPhone || "",
         serialOrImei: mobile.activeTerm?.serialOrImei || "",
         deviceValue: mobile.activeTerm?.deviceValue ? String(mobile.activeTerm.deviceValue) : "",
         deliveryCondition: mobile.activeTerm?.deliveryCondition || "Bom estado",
         expectedReturnDate: mobile.activeTerm?.expectedReturnDate ? mobile.activeTerm.expectedReturnDate.split('T')[0] : "",
-        accessories: mobile.activeTerm?.accessories || ["Carregador", "Cabo USB", "Capa de Proteção"],
+        accessories: mobile.activeTerm?.accessories || [],
         notes: mobile.activeTerm?.notes || ""
       });
+      setCustomAccessory("");
     } else {
       setCustomModelMode(false);
       setFormData({
@@ -260,13 +282,16 @@ export function Mobiles() {
         cpf: "",
         role: "",
         sector: "",
+        email: "",
+        phone: "",
         serialOrImei: "",
         deviceValue: "",
         deliveryCondition: "Bom estado",
         expectedReturnDate: "",
-        accessories: ["Carregador", "Cabo USB", "Capa de Proteção"],
+        accessories: [],
         notes: ""
       });
+      setCustomAccessory("");
     }
     
     setIsModalOpen(true);
@@ -674,17 +699,17 @@ export function Mobiles() {
             </div>
 
             <div className="grid gap-2">
-              <Label>Número da Linha (Opcional)</Label>
+              <Label>Número da Linha / Chip do Aparelho (Opcional)</Label>
               <Input value={formData.number} onChange={e => setFormData({...formData, number: e.target.value})} placeholder="Ex: (00) 90000-0000" />
             </div>
 
             <div className="grid gap-2">
-              <Label>Email</Label>
-              <Input type="email" value={formData.email} onChange={e => setFormData({...formData, email: e.target.value})} placeholder="Ex: usuario@empresa.com.br" />
+              <Label>E-mail do Aparelho (Conta Google / Apple)</Label>
+              <Input type="email" value={formData.email} onChange={e => setFormData({...formData, email: e.target.value})} placeholder="Ex: aparelho@empresa.com.br" />
             </div>
 
             <div className="grid gap-2">
-              <Label>Senha do Email</Label>
+              <Label>Senha do E-mail do Aparelho</Label>
               <div className="relative">
                 <Input 
                   type={showPassword ? "text" : "password"} 
@@ -771,6 +796,29 @@ export function Mobiles() {
                         </div>
 
                         <div className="space-y-1">
+                          <Label className="text-[11px] font-semibold">E-mail do Colaborador *</Label>
+                          <Input
+                            type="email"
+                            placeholder="colaborador@serrana.agr.br"
+                            value={termFields.email}
+                            onChange={(e) => setTermFields(prev => ({ ...prev, email: e.target.value }))}
+                            className="h-8 text-xs"
+                            required
+                          />
+                        </div>
+
+                        <div className="space-y-1">
+                          <Label className="text-[11px] font-semibold">Telefone / Contato do Colaborador *</Label>
+                          <Input
+                            placeholder="(00) 00000-0000"
+                            value={termFields.phone}
+                            onChange={(e) => setTermFields(prev => ({ ...prev, phone: e.target.value }))}
+                            className="h-8 text-xs"
+                            required
+                          />
+                        </div>
+
+                        <div className="space-y-1">
                           <Label className="text-[11px] font-semibold">Cargo / Função</Label>
                           <Input
                             placeholder="Ex: Vendedor, Supervisor..."
@@ -846,7 +894,7 @@ export function Mobiles() {
                       <div className="space-y-1.5 pt-1">
                         <Label className="text-[11px] font-semibold">Acessórios Inclusos</Label>
                         <div className="flex flex-wrap gap-1.5">
-                          {["Carregador", "Cabo USB", "Capa de Proteção", "Película", "Fone de Ouvido"].map((acc) => {
+                          {["Carregador", "Cabo USB", "Capa de Proteção", "Película", "Fone de Ouvido", ...termFields.accessories.filter(a => !["Carregador", "Cabo USB", "Capa de Proteção", "Película", "Fone de Ouvido"].includes(a))].map((acc) => {
                             const isSelected = termFields.accessories.includes(acc);
                             return (
                               <button
@@ -872,6 +920,41 @@ export function Mobiles() {
                             );
                           })}
                         </div>
+                        {/* Adicionar acessório customizado */}
+                        <div className="flex gap-2 items-center pt-1.5">
+                          <Input
+                            placeholder="Adicionar outro acessório..."
+                            value={customAccessory}
+                            onChange={(e) => setCustomAccessory(e.target.value)}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter') {
+                                e.preventDefault();
+                                const val = customAccessory.trim();
+                                if (val && !termFields.accessories.includes(val)) {
+                                  setTermFields(prev => ({ ...prev, accessories: [...prev.accessories, val] }));
+                                  setCustomAccessory("");
+                                }
+                              }
+                            }}
+                            className="h-7 text-xs flex-1"
+                          />
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="secondary"
+                            onClick={() => {
+                              const val = customAccessory.trim();
+                              if (val && !termFields.accessories.includes(val)) {
+                                setTermFields(prev => ({ ...prev, accessories: [...prev.accessories, val] }));
+                                setCustomAccessory("");
+                              }
+                            }}
+                            className="h-7 text-xs px-2.5"
+                          >
+                            <Plus className="w-3 h-3 mr-1" />
+                            Adicionar
+                          </Button>
+                        </div>
                       </div>
 
                       <div className="space-y-1 pt-1">
@@ -891,7 +974,9 @@ export function Mobiles() {
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setIsModalOpen(false)}>Cancelar</Button>
-            <Button onClick={handleSave}>Salvar</Button>
+            <Button onClick={handleSave} disabled={isSubmitting}>
+              {isSubmitting ? "Salvando..." : "Salvar"}
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

@@ -59,14 +59,17 @@ export function Collectors() {
     cpf: "",
     role: "",
     sector: "",
+    email: "",
     phone: "",
     serialOrImei: "",
     deviceValue: "",
     deliveryCondition: "Bom estado",
     expectedReturnDate: "",
-    accessories: ["Pistola / Grip", "Carregador / Berço", "Cabo de Comunicação"] as string[],
+    accessories: [] as string[],
     notes: ""
   });
+  const [customAccessory, setCustomAccessory] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   const [customModelMode, setCustomModelMode] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
@@ -120,7 +123,7 @@ export function Collectors() {
 
   const handleSave = async () => {
     if (!formData.name || !formData.branchId || !formData.remoteUser || !formData.email || !formData.emailPassword) {
-      toast.error("Preencha todos os campos obrigatórios!");
+      toast.error("Preencha todos os campos obrigatórios do coletor!");
       return;
     }
 
@@ -129,17 +132,30 @@ export function Collectors() {
         toast.error("O CPF do colaborador é obrigatório para gerar o termo!");
         return;
       }
+      if (!termFields.email.trim()) {
+        toast.error("O E-mail do colaborador é obrigatório para gerar o termo!");
+        return;
+      }
+      if (!termFields.phone.trim()) {
+        toast.error("O Telefone/Contato do colaborador é obrigatório para gerar o termo!");
+        return;
+      }
       if (!termFields.serialOrImei.trim()) {
         toast.error("O Nº de Série / Cód. Barras é obrigatório para gerar o termo!");
         return;
       }
     }
 
+    if (isSubmitting) return;
+    setIsSubmitting(true);
+
     const payload: any = {
       ...formData,
       termData: termFields.generateTerm ? {
         ...termFields,
-        email: formData.email,
+        email: termFields.email.trim(),
+        phone: termFields.phone.trim(),
+        deviceEmail: formData.email,
         recipientName: formData.remoteUser
       } : undefined
     };
@@ -166,8 +182,10 @@ export function Collectors() {
       fetchCollectors();
       fetchInventory();
       queryClient.invalidateQueries({ queryKey: ['inventoryItems'] });
-    } catch (e) {
-      toast.error("Erro na comunicação com o servidor.");
+    } catch (e: any) {
+      toast.error(e.response?.data?.error || "Erro na comunicação com o servidor.");
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -216,14 +234,16 @@ export function Collectors() {
         cpf: collector.activeTerm?.recipientCpf || "",
         role: collector.activeTerm?.recipientRole || "",
         sector: collector.activeTerm?.recipientSector || "",
+        email: collector.activeTerm?.recipientEmail || "",
         phone: collector.activeTerm?.recipientPhone || "",
         serialOrImei: collector.activeTerm?.serialOrImei || "",
         deviceValue: collector.activeTerm?.deviceValue ? String(collector.activeTerm.deviceValue) : "",
         deliveryCondition: collector.activeTerm?.deliveryCondition || "Bom estado",
         expectedReturnDate: collector.activeTerm?.expectedReturnDate ? collector.activeTerm.expectedReturnDate.split('T')[0] : "",
-        accessories: collector.activeTerm?.accessories || ["Pistola / Grip", "Carregador / Berço", "Cabo de Comunicação"],
+        accessories: collector.activeTerm?.accessories || [],
         notes: collector.activeTerm?.notes || ""
       });
+      setCustomAccessory("");
     } else {
       setCustomModelMode(false);
       setFormData({
@@ -240,14 +260,16 @@ export function Collectors() {
         cpf: "",
         role: "",
         sector: "",
+        email: "",
         phone: "",
         serialOrImei: "",
         deviceValue: "",
         deliveryCondition: "Bom estado",
         expectedReturnDate: "",
-        accessories: ["Pistola / Grip", "Carregador / Berço", "Cabo de Comunicação"],
+        accessories: [],
         notes: ""
       });
+      setCustomAccessory("");
     }
     setIsModalOpen(true);
   };
@@ -585,12 +607,12 @@ export function Collectors() {
             </div>
 
             <div className="grid gap-2">
-              <Label>Email</Label>
+              <Label>E-mail do Coletor (Aparelho)</Label>
               <Input type="email" value={formData.email} onChange={e => setFormData({...formData, email: e.target.value})} placeholder="Ex: coletor01@empresa.com.br" />
             </div>
 
             <div className="grid gap-2">
-              <Label>Senha do Email</Label>
+              <Label>Senha do E-mail do Coletor</Label>
               <div className="relative">
                 <Input 
                   type={showPassword ? "text" : "password"} 
@@ -677,6 +699,29 @@ export function Collectors() {
                         </div>
 
                         <div className="space-y-1">
+                          <Label className="text-[11px] font-semibold">E-mail do Colaborador *</Label>
+                          <Input
+                            type="email"
+                            placeholder="colaborador@serrana.agr.br"
+                            value={termFields.email}
+                            onChange={(e) => setTermFields(prev => ({ ...prev, email: e.target.value }))}
+                            className="h-8 text-xs"
+                            required
+                          />
+                        </div>
+
+                        <div className="space-y-1">
+                          <Label className="text-[11px] font-semibold">Telefone / Contato do Colaborador *</Label>
+                          <Input
+                            placeholder="(00) 00000-0000"
+                            value={termFields.phone}
+                            onChange={(e) => setTermFields(prev => ({ ...prev, phone: e.target.value }))}
+                            className="h-8 text-xs"
+                            required
+                          />
+                        </div>
+
+                        <div className="space-y-1">
                           <Label className="text-[11px] font-semibold">Cargo / Função</Label>
                           <Input
                             placeholder="Ex: Separador, Conferente..."
@@ -704,16 +749,6 @@ export function Collectors() {
                             onChange={(e) => setTermFields(prev => ({ ...prev, serialOrImei: e.target.value }))}
                             className="h-8 text-xs"
                             required
-                          />
-                        </div>
-
-                        <div className="space-y-1">
-                          <Label className="text-[11px] font-semibold">Telefone de Contato</Label>
-                          <Input
-                            placeholder="Ex: (86) 99999-9999"
-                            value={termFields.phone}
-                            onChange={(e) => setTermFields(prev => ({ ...prev, phone: e.target.value }))}
-                            className="h-8 text-xs"
                           />
                         </div>
 
@@ -762,7 +797,7 @@ export function Collectors() {
                       <div className="space-y-1.5 pt-1">
                         <Label className="text-[11px] font-semibold">Acessórios Inclusos</Label>
                         <div className="flex flex-wrap gap-1.5">
-                          {["Pistola / Grip", "Carregador / Berço", "Cabo de Comunicação", "Bateria Extra", "Capa Protetora", "Alça de Mão"].map((acc) => {
+                          {["Pistola / Grip", "Carregador / Berço", "Cabo de Comunicação", "Bateria Extra", "Capa Protetora", "Alça de Mão", ...termFields.accessories.filter(a => !["Pistola / Grip", "Carregador / Berço", "Cabo de Comunicação", "Bateria Extra", "Capa Protetora", "Alça de Mão"].includes(a))].map((acc) => {
                             const isSelected = termFields.accessories.includes(acc);
                             return (
                               <button
@@ -788,6 +823,41 @@ export function Collectors() {
                             );
                           })}
                         </div>
+                        {/* Adicionar acessório customizado */}
+                        <div className="flex gap-2 items-center pt-1.5">
+                          <Input
+                            placeholder="Adicionar outro acessório..."
+                            value={customAccessory}
+                            onChange={(e) => setCustomAccessory(e.target.value)}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter') {
+                                e.preventDefault();
+                                const val = customAccessory.trim();
+                                if (val && !termFields.accessories.includes(val)) {
+                                  setTermFields(prev => ({ ...prev, accessories: [...prev.accessories, val] }));
+                                  setCustomAccessory("");
+                                }
+                              }
+                            }}
+                            className="h-7 text-xs flex-1"
+                          />
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="secondary"
+                            onClick={() => {
+                              const val = customAccessory.trim();
+                              if (val && !termFields.accessories.includes(val)) {
+                                setTermFields(prev => ({ ...prev, accessories: [...prev.accessories, val] }));
+                                setCustomAccessory("");
+                              }
+                            }}
+                            className="h-7 text-xs px-2.5"
+                          >
+                            <Plus className="w-3 h-3 mr-1" />
+                            Adicionar
+                          </Button>
+                        </div>
                       </div>
 
                       <div className="space-y-1 pt-1">
@@ -807,7 +877,9 @@ export function Collectors() {
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setIsModalOpen(false)}>Cancelar</Button>
-            <Button onClick={handleSave}>Salvar</Button>
+            <Button onClick={handleSave} disabled={isSubmitting}>
+              {isSubmitting ? "Salvando..." : "Salvar"}
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

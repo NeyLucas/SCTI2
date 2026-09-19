@@ -8,6 +8,7 @@ import {
   recalculateCollectorInventory 
 } from '../utils/inventoryHelper';
 import { generateAuthCode } from './termController';
+import { parseLocalDate } from '../utils/dateHelper';
 
 export const getCollectors = async (req: Request, res: Response) => {
   try {
@@ -69,7 +70,7 @@ export const createCollector = async (req: Request, res: Response) => {
       deviceType: 'COLLECTOR',
       termData: termData ? {
         ...termData,
-        email,
+        deviceEmail: email,
       } : undefined
     });
     await recalculateCollectorInventory();
@@ -126,15 +127,16 @@ export const updateCollector = async (req: Request, res: Response) => {
           recipientCpf: cleanCpf,
           recipientRole: termData.role?.trim() || null,
           recipientSector: termData.sector?.trim() || null,
-          recipientEmail: email?.trim() || null,
+          recipientEmail: termData.email?.trim() || null,
           recipientPhone: termData.phone?.trim() || null,
           deviceName: name.trim(),
           serialOrImei: termData.serialOrImei?.trim() || 'N/A',
           deviceValue: termData.deviceValue ? Number(termData.deviceValue) : null,
+          deviceEmail: email?.trim() || null,
           accessories: Array.isArray(termData.accessories) ? termData.accessories : [],
           deliveryCondition: termData.deliveryCondition?.trim() || 'Bom estado',
-          deliveryDate: termData.deliveryDate ? new Date(termData.deliveryDate) : new Date(),
-          expectedReturnDate: termData.expectedReturnDate ? new Date(termData.expectedReturnDate) : null,
+          deliveryDate: termData.deliveryDate ? parseLocalDate(termData.deliveryDate) : new Date(),
+          expectedReturnDate: termData.expectedReturnDate ? parseLocalDate(termData.expectedReturnDate) : null,
           notes: termData.notes?.trim() || null,
           branchId: branchId || oldCollector.branchId,
           technicianId: userId,
@@ -162,17 +164,20 @@ export const deleteCollector = async (req: Request, res: Response) => {
     const collector = await prisma.dataCollector.findUnique({ where: { id } });
     if (!collector) return res.status(404).json({ error: 'Not found' });
 
-    await prisma.dataCollector.delete({
-      where: { id }
-    });
-
     const isDefectiveOnReturn = returnWithDefect !== undefined ? returnWithDefect : collector.isDefective;
+    
+    // Atualiza termo e inventário ANTES de deletar o dispositivo para preservar os vínculos
     await handleDeviceInventoryOnDelete('INVENTORY_CATEGORY_COLLECTOR', collector.name, isDefectiveOnReturn, {
       deviceId: collector.id,
       recipientName: collector.remoteUser,
       userId,
       returnCondition,
     });
+
+    await prisma.dataCollector.delete({
+      where: { id }
+    });
+
     await recalculateCollectorInventory();
 
     res.json({ success: true });

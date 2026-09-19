@@ -7,6 +7,7 @@ import {
   recalculateComputerInventory 
 } from '../utils/inventoryHelper';
 import { generateAuthCode } from './termController';
+import { parseLocalDate } from '../utils/dateHelper';
 
 export const getNotebooks = async (req: Request, res: Response) => {
   try {
@@ -130,8 +131,8 @@ export const updateNotebook = async (req: Request, res: Response) => {
           deviceValue: termData.deviceValue ? Number(termData.deviceValue) : null,
           accessories: Array.isArray(termData.accessories) ? termData.accessories : [],
           deliveryCondition: termData.deliveryCondition?.trim() || 'Bom estado',
-          deliveryDate: termData.deliveryDate ? new Date(termData.deliveryDate) : new Date(),
-          expectedReturnDate: termData.expectedReturnDate ? new Date(termData.expectedReturnDate) : null,
+          deliveryDate: termData.deliveryDate ? parseLocalDate(termData.deliveryDate) : new Date(),
+          expectedReturnDate: termData.expectedReturnDate ? parseLocalDate(termData.expectedReturnDate) : null,
           notes: notes || termData.notes?.trim() || null,
           branchId: branchId || oldNotebook.branchId,
           technicianId: userId,
@@ -159,18 +160,21 @@ export const deleteNotebook = async (req: Request, res: Response) => {
     const notebook = await prisma.notebook.findUnique({ where: { id } });
     if (!notebook) return res.status(404).json({ error: 'Not found' });
 
-    await prisma.notebook.delete({
-      where: { id }
-    });
-
     const isDefectiveOnReturn = returnWithDefect !== undefined ? returnWithDefect : notebook.isDefective;
     const categoryKey = notebook.type === 'NOTEBOOK' ? 'INVENTORY_CATEGORY_NOTEBOOK' : 'INVENTORY_CATEGORY_PC';
+    
+    // Atualiza termo e inventário ANTES de deletar o dispositivo para preservar os vínculos
     await handleDeviceInventoryOnDelete(categoryKey, notebook.name, isDefectiveOnReturn, {
       deviceId: notebook.id,
       recipientName: notebook.userName,
       userId,
       returnCondition,
     });
+
+    await prisma.notebook.delete({
+      where: { id }
+    });
+
     await recalculateComputerInventory(notebook.type as 'NOTEBOOK' | 'PC');
 
     res.json({ success: true });
