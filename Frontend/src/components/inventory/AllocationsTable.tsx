@@ -76,6 +76,11 @@ export function AllocationsTable({ initialItemId }: AllocationsTableProps) {
   const formatDateTime = (dateStr: string | null) => {
     if (!dateStr) return "-";
     try {
+      const str = String(dateStr).trim();
+      if (/^\d{4}-\d{2}-\d{2}T00:00:00/.test(str)) {
+        const [y, m, d] = str.substring(0, 10).split('-').map(Number);
+        return `${String(d).padStart(2, '0')}/${String(m).padStart(2, '0')}/${y}`;
+      }
       return format(new Date(dateStr), "dd/MM/yyyy 'às' HH:mm", { locale: ptBR });
     } catch {
       return dateStr;
