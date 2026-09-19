@@ -228,7 +228,9 @@ Este arquivo contém todas as decisões-chave do projeto SCTI 2. Eu devo consult
   - Substitui a assinatura física manual do técnico de TI por um carimbo/selo digital com fé pública e validade corporativa.
   - Exibe o código de validação institucional (`authCode`), data/hora exata do registro e credenciais do técnico da TI responsável, viabilizando operações remotas com filiais em outros estados sem necessidade de envio de papel físico. O colaborador recebedor assina digitalmente ou via canhoto conforme a política da empresa.
 - **Design e Identidade Visual do PDF (`reportService.ts`):**
-  - Alinhado com o padrão SCTI 2 (paleta institucional azul marinho `#1e3a8a`, tipografia limpa, tabela de identificação do equipamento e acessórios, 5 cláusulas jurídicas e declaração de responsabilidade), sem termos desnecessários ou campos herdados de GLPI.
+  - Alinhado com o padrão institucional (paleta azul marinho `#1e3a8a`, tipografia limpa, tabela de identificação do equipamento e acessórios, 5 cláusulas jurídicas e declaração de responsabilidade), sem termos desnecessários ou campos herdados de GLPI.
+  - **Nome Dinâmico do Sistema:** O nome do sistema nos rodapés dos relatórios e na chancela digital do termo é obtido dinamicamente da configuração `COMPANY_NAME` salva no banco de dados (aba "Identidade" nas Configurações, ex: `"SCTI - Serrana"`), eliminando referências fixas como "SCTI 2".
+  - **Espaçamento de Cláusulas (Seção 4):** Adicionado espaçamento inicial (`currentY += 3.5`) antes do primeiro item das cláusulas de responsabilidade, prevenindo que o texto fique colado na tarja do título da seção.
 - **Separação Rigorosa de Dados (Aparelho vs. Colaborador):**
   - Os formulários padrão dos módulos de controle (Celulares/Tablets, PCs e Coletores) tratam exclusivamente dos dados DO APARELHO (ex: número da linha/chip, e-mail/conta do dispositivo como Google/Apple).
   - Ao marcar a geração de termo de responsabilidade, os dados do colaborador recebedor (`recipientCpf`, `recipientEmail`, `recipientPhone`) tornam-se estritamente obrigatórios.

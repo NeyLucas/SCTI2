@@ -3,6 +3,27 @@ import autoTable from "jspdf-autotable";
 import ExcelJS from "exceljs";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
+import { api } from "@/lib/api";
+
+// Cache em memória para o nome do sistema configurado na aba 'Identidade'
+let cachedSystemName: string | null = null;
+
+export async function getSystemName(forceRefresh = false): Promise<string> {
+  if (cachedSystemName && !forceRefresh) return cachedSystemName;
+  try {
+    const res = await api.get('/settings?keys=COMPANY_NAME');
+    if (Array.isArray(res.data)) {
+      const found = res.data.find((s: any) => s.key === 'COMPANY_NAME');
+      if (found && found.value && typeof found.value === 'string' && found.value.trim()) {
+        cachedSystemName = found.value.trim();
+        return cachedSystemName;
+      }
+    }
+  } catch (err) {
+    console.warn("Erro ao buscar COMPANY_NAME nas configurações:", err);
+  }
+  return "SCTI - Serrana";
+}
 
 // Interface comum de metadados para emissão
 export interface ReportMetadata {
@@ -166,7 +187,7 @@ function renderFallbackLogo(doc: jsPDF, x: number, y: number) {
 }
 
 // Rodapé corporativo com numeração automática de páginas
-function setupPdfFooter(doc: jsPDF) {
+function setupPdfFooter(doc: jsPDF, systemName = "SCTI - Serrana") {
   const pageCount = doc.getNumberOfPages();
   const pageWidth = doc.internal.pageSize.getWidth();
   const pageHeight = doc.internal.pageSize.getHeight();
@@ -181,7 +202,7 @@ function setupPdfFooter(doc: jsPDF) {
     doc.setFontSize(7.5);
     doc.setTextColor(148, 163, 184); // Slate-400
     doc.text(
-      "SCTI 2 - Sistema de Controle de TI | Serrana Distribuidora - Uso Interno e Confidencial",
+      `${systemName} | Serrana Distribuidora - Uso Interno e Confidencial`,
       14,
       pageHeight - 7
     );
@@ -203,12 +224,13 @@ export interface ExportInventoryParams {
 }
 
 export async function exportInventoryReport(params: ExportInventoryParams) {
-  const { items, allocations = [], includeCustody = false, filtersSummary, currentUser, format: fileFormat } = params;
+  const { items, allocations = [], includeCustody = false, filtersSummary, currentUser, format: exportFormat } = params;
+  const filenameDate = format(new Date(), "yyyyMMdd_HHmm");
+  const systemName = await getSystemName();
   const title = includeCustody ? "Relatório de Inventário Geral & Custódia" : "Relatório de Inventário Geral de TI";
   const now = new Date();
-  const filenameDate = format(now, "yyyy-MM-dd_HHmm");
 
-  if (fileFormat === "pdf") {
+  if (exportFormat === "pdf") {
     const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
     const logoObj = await getCompanyLogoBase64();
     const startY = renderPdfHeader(
@@ -329,14 +351,14 @@ export async function exportInventoryReport(params: ExportInventoryParams) {
       });
     }
 
-    setupPdfFooter(doc);
+    setupPdfFooter(doc, systemName);
     doc.save(`Relatorio_Inventario_${filenameDate}.pdf`);
     return;
   }
 
   // GERAÇÃO EM EXCEL (.xlsx)
   const workbook = new ExcelJS.Workbook();
-  workbook.creator = currentUser?.name || "SCTI 2";
+  workbook.creator = currentUser?.name || systemName;
   workbook.created = new Date();
 
   // Aba 1: Estoque Consolidado
@@ -496,12 +518,13 @@ export interface ExportMobilesParams {
 }
 
 export async function exportMobilesReport(params: ExportMobilesParams) {
-  const { mobiles, filtersSummary, currentUser, format: fileFormat } = params;
+  const { mobiles, filtersSummary, currentUser, format: exportFormat } = params;
+  const filenameDate = format(new Date(), "yyyyMMdd_HHmm");
+  const systemName = await getSystemName();
   const title = "Relatório de Celulares e Tablets da TI";
   const now = new Date();
-  const filenameDate = format(now, "yyyy-MM-dd_HHmm");
 
-  if (fileFormat === "pdf") {
+  if (exportFormat === "pdf") {
     const doc = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
     const logoObj = await getCompanyLogoBase64();
     const startY = renderPdfHeader(
@@ -530,7 +553,7 @@ export async function exportMobilesReport(params: ExportMobilesParams) {
     autoTable(doc, {
       startY,
       head,
-      body: body.length > 0 ? body : [["Nenhum celular ou tablet encontrado para os filtros selecionados.", "", "", "", "", "", "", ""]],
+      body: body.length > 0 ? body : [["Nenhum celular ou tablet encontrado para los filtros selecionados.", "", "", "", "", "", "", ""]],
       theme: "striped",
       headStyles: {
         fillColor: [30, 41, 59],
@@ -558,14 +581,14 @@ export async function exportMobilesReport(params: ExportMobilesParams) {
       margin: { left: 14, right: 14 },
     });
 
-    setupPdfFooter(doc);
+    setupPdfFooter(doc, systemName);
     doc.save(`Relatorio_Celulares_Tablets_${filenameDate}.pdf`);
     return;
   }
 
   // EXCEL
   const workbook = new ExcelJS.Workbook();
-  workbook.creator = currentUser?.name || "SCTI 2";
+  workbook.creator = currentUser?.name || systemName;
   const sheet = workbook.addWorksheet("Celulares e Tablets", { views: [{ showGridLines: true }] });
 
   sheet.mergeCells("A1:H1");
@@ -652,12 +675,13 @@ export interface ExportCollectorsParams {
 }
 
 export async function exportCollectorsReport(params: ExportCollectorsParams) {
-  const { collectors, filtersSummary, currentUser, format: fileFormat } = params;
+  const { collectors, filtersSummary, currentUser, format: exportFormat } = params;
+  const filenameDate = format(new Date(), "yyyyMMdd_HHmm");
+  const systemName = await getSystemName();
   const title = "Relatório de Coletores de Dados da TI";
   const now = new Date();
-  const filenameDate = format(now, "yyyy-MM-dd_HHmm");
 
-  if (fileFormat === "pdf") {
+  if (exportFormat === "pdf") {
     const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
     const logoObj = await getCompanyLogoBase64();
     const startY = renderPdfHeader(
@@ -708,14 +732,14 @@ export async function exportCollectorsReport(params: ExportCollectorsParams) {
       margin: { left: 14, right: 14 },
     });
 
-    setupPdfFooter(doc);
+    setupPdfFooter(doc, systemName);
     doc.save(`Relatorio_Coletores_${filenameDate}.pdf`);
     return;
   }
 
   // EXCEL
   const workbook = new ExcelJS.Workbook();
-  workbook.creator = currentUser?.name || "SCTI 2";
+  workbook.creator = currentUser?.name || systemName;
   const sheet = workbook.addWorksheet("Coletores", { views: [{ showGridLines: true }] });
 
   sheet.mergeCells("A1:E1");
@@ -783,12 +807,13 @@ export interface ExportNotebooksParams {
 }
 
 export async function exportNotebooksReport(params: ExportNotebooksParams) {
-  const { notebooks, filtersSummary, currentUser, format: fileFormat } = params;
+  const { notebooks, filtersSummary, currentUser, format: exportFormat } = params;
+  const filenameDate = format(new Date(), "yyyyMMdd_HHmm");
+  const systemName = await getSystemName();
   const title = "Relatório de Computadores e Notebooks da TI";
   const now = new Date();
-  const filenameDate = format(now, "yyyy-MM-dd_HHmm");
 
-  if (fileFormat === "pdf") {
+  if (exportFormat === "pdf") {
     const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
     const logoObj = await getCompanyLogoBase64();
     const startY = renderPdfHeader(
@@ -841,14 +866,14 @@ export async function exportNotebooksReport(params: ExportNotebooksParams) {
       margin: { left: 14, right: 14 },
     });
 
-    setupPdfFooter(doc);
+    setupPdfFooter(doc, systemName);
     doc.save(`Relatorio_Computadores_${filenameDate}.pdf`);
     return;
   }
 
   // EXCEL
   const workbook = new ExcelJS.Workbook();
-  workbook.creator = currentUser?.name || "SCTI 2";
+  workbook.creator = currentUser?.name || systemName;
   const sheet = workbook.addWorksheet("Computadores", { views: [{ showGridLines: true }] });
 
   sheet.mergeCells("A1:F1");
@@ -919,7 +944,10 @@ export async function generateResponsibilityTermPdf(term: any) {
   const margin = 14;
   const contentWidth = pageWidth - margin * 2;
 
-  const logoObj = await getCompanyLogoBase64();
+  const [logoObj, systemName] = await Promise.all([
+    getCompanyLogoBase64(),
+    getSystemName()
+  ]);
 
   // 1. Faixa Superior Azul Corporativa
   doc.setFillColor(30, 58, 138); // #1e3a8a
@@ -1132,6 +1160,7 @@ export async function generateResponsibilityTermPdf(term: any) {
 
   // 6. Seção 4: Cláusulas e Compromissos Legais
   currentY = renderSectionHeader("4. CLÁUSULAS E COMPROMISSOS DE RESPONSABILIDADE", currentY);
+  currentY += 3.5; // Espaçamento inicial para não colar no título da seção
 
   const clausulas = [
     "1. Detenção e Uso Exclusivo: O colaborador reconhece que detém apenas a guarda provisória do equipamento, destinado estritamente à execução de suas atividades profissionais corporativas, sendo terminantemente vedado emprestar, alugar ou ceder o bem a terceiros.",
@@ -1209,14 +1238,14 @@ export async function generateResponsibilityTermPdf(term: any) {
   doc.setFont("helvetica", "italic");
   doc.setFontSize(6);
   doc.setTextColor(100, 116, 139);
-  doc.text(`Documento emitido eletronicamente via SCTI 2.${isReturned ? " [STATUS: DEVOLVIDO]" : ""}`, box2X + 4, currentY + 23);
+  doc.text(`Documento emitido eletronicamente via ${systemName}.${isReturned ? " [STATUS: DEVOLVIDO]" : ""}`, box2X + 4, currentY + 23);
   doc.text("Possui fé pública interna e dispensa assinatura física do emissor.", box2X + 4, currentY + 26);
 
   // Rodapé do documento
   doc.setFont("helvetica", "normal");
   doc.setFontSize(7);
   doc.setTextColor(148, 163, 184);
-  doc.text("SCTI 2 - Sistema de Controle de TI | Serrana Distribuidora", margin, pageHeight - 8);
+  doc.text(`${systemName} | Serrana Distribuidora`, margin, pageHeight - 8);
   doc.text(`Página 1 de 1`, pageWidth - margin, pageHeight - 8, { align: "right" });
 
   // Download automático com nome limpo
