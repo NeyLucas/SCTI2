@@ -7,17 +7,25 @@ import {
   handleDeviceInventoryOnUpdate,
   recalculateCollectorInventory 
 } from '../utils/inventoryHelper';
+import { generateAuthCode } from './termController';
 
 export const getCollectors = async (req: Request, res: Response) => {
   try {
     const collectors = await prisma.dataCollector.findMany({
-      include: { branch: true },
+      include: {
+        branch: true,
+        terms: {
+          orderBy: { createdAt: 'desc' },
+          take: 1
+        }
+      },
       orderBy: { name: 'asc' }
     });
 
     const decryptedCollectors = collectors.map(c => ({
       ...c,
-      emailPassword: c.emailPassword ? decrypt(c.emailPassword) : null
+      emailPassword: c.emailPassword ? decrypt(c.emailPassword) : null,
+      activeTerm: c.terms?.[0] || null
     }));
 
     res.json(decryptedCollectors);
@@ -29,7 +37,8 @@ export const getCollectors = async (req: Request, res: Response) => {
 
 export const createCollector = async (req: Request, res: Response) => {
   try {
-    const { name, remoteUser, email, emailPassword, isDefective, branchId } = req.body;
+    const { name, remoteUser, email, emailPassword, isDefective, branchId, termData } = req.body;
+    const userId = (req as any).user?.userId;
     
     if (!name || !branchId || !remoteUser || !email || !emailPassword) {
       return res.status(400).json({ error: 'Missing required fields' });
@@ -52,10 +61,25 @@ export const createCollector = async (req: Request, res: Response) => {
       include: { branch: true }
     });
 
-    await handleDeviceInventoryOnCreate('INVENTORY_CATEGORY_COLLECTOR', name, isDefective || false);
+    await handleDeviceInventoryOnCreate('INVENTORY_CATEGORY_COLLECTOR', name, isDefective || false, {
+      recipientName: remoteUser,
+      branchId,
+      userId,
+      deviceId: newCollector.id,
+      deviceType: 'COLLECTOR',
+      termData: termData ? {
+        ...termData,
+        email,
+      } : undefined
+    });
     await recalculateCollectorInventory();
 
-    res.status(201).json(newCollector);
+    const createdTerm = await prisma.responsibilityTerm.findFirst({
+      where: { dataCollectorId: newCollector.id, status: 'ACTIVE' },
+      include: { branch: true, technician: { select: { id: true, name: true, email: true, role: true } } }
+    });
+
+    res.status(201).json({ ...newCollector, activeTerm: createdTerm });
   } catch (error) {
     console.error('Error creating collector:', error);
     res.status(500).json({ error: 'Internal server error' });
@@ -65,7 +89,8 @@ export const createCollector = async (req: Request, res: Response) => {
 export const updateCollector = async (req: Request, res: Response) => {
   try {
     const id = String(req.params.id);
-    const { name, remoteUser, email, emailPassword, isDefective, branchId } = req.body;
+    const { name, remoteUser, email, emailPassword, isDefective, branchId, termData } = req.body;
+    const userId = (req as any).user?.userId;
 
     const oldCollector = await prisma.dataCollector.findUnique({ where: { id } });
     if (!oldCollector) return res.status(404).json({ error: 'Not found' });
@@ -85,7 +110,42 @@ export const updateCollector = async (req: Request, res: Response) => {
     await handleDeviceInventoryOnUpdate('INVENTORY_CATEGORY_COLLECTOR', oldCollector.name, name, oldCollector.isDefective, isDefective || false);
     await recalculateCollectorInventory();
 
-    res.json(updated);
+    let activeTerm = await prisma.responsibilityTerm.findFirst({
+      where: { dataCollectorId: id, status: 'ACTIVE' },
+      include: { branch: true, technician: { select: { id: true, name: true, email: true, role: true } } }
+    });
+
+    if (termData && termData.generateTerm && !activeTerm) {
+      const authCode = generateAuthCode();
+      const cleanCpf = String(termData.cpf || '').replace(/\D/g, '');
+      activeTerm = await prisma.responsibilityTerm.create({
+        data: {
+          authCode,
+          category: 'COLLECTOR',
+          recipientName: remoteUser.trim(),
+          recipientCpf: cleanCpf,
+          recipientRole: termData.role?.trim() || null,
+          recipientSector: termData.sector?.trim() || null,
+          recipientEmail: email?.trim() || null,
+          recipientPhone: termData.phone?.trim() || null,
+          deviceName: name.trim(),
+          serialOrImei: termData.serialOrImei?.trim() || 'N/A',
+          deviceValue: termData.deviceValue ? Number(termData.deviceValue) : null,
+          accessories: Array.isArray(termData.accessories) ? termData.accessories : [],
+          deliveryCondition: termData.deliveryCondition?.trim() || 'Bom estado',
+          deliveryDate: termData.deliveryDate ? new Date(termData.deliveryDate) : new Date(),
+          expectedReturnDate: termData.expectedReturnDate ? new Date(termData.expectedReturnDate) : null,
+          notes: termData.notes?.trim() || null,
+          branchId: branchId || oldCollector.branchId,
+          technicianId: userId,
+          dataCollectorId: id,
+          status: 'ACTIVE'
+        },
+        include: { branch: true, technician: { select: { id: true, name: true, email: true, role: true } } }
+      });
+    }
+
+    res.json({ ...updated, activeTerm });
   } catch (error) {
     console.error('Error updating collector:', error);
     res.status(500).json({ error: 'Internal server error' });
@@ -96,6 +156,8 @@ export const deleteCollector = async (req: Request, res: Response) => {
   try {
     const id = String(req.params.id);
     const returnWithDefect = req.query.returnWithDefect !== undefined ? req.query.returnWithDefect === 'true' : undefined;
+    const returnCondition = req.query.returnCondition ? String(req.query.returnCondition) : undefined;
+    const userId = (req as any).user?.userId;
     
     const collector = await prisma.dataCollector.findUnique({ where: { id } });
     if (!collector) return res.status(404).json({ error: 'Not found' });
@@ -105,7 +167,12 @@ export const deleteCollector = async (req: Request, res: Response) => {
     });
 
     const isDefectiveOnReturn = returnWithDefect !== undefined ? returnWithDefect : collector.isDefective;
-    await handleDeviceInventoryOnDelete('INVENTORY_CATEGORY_COLLECTOR', collector.name, isDefectiveOnReturn);
+    await handleDeviceInventoryOnDelete('INVENTORY_CATEGORY_COLLECTOR', collector.name, isDefectiveOnReturn, {
+      deviceId: collector.id,
+      recipientName: collector.remoteUser,
+      userId,
+      returnCondition,
+    });
     await recalculateCollectorInventory();
 
     res.json({ success: true });

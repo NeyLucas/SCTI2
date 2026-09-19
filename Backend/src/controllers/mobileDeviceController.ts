@@ -8,17 +8,25 @@ import {
   handleDeviceInventoryOnUpdate,
   recalculateMobileInventory 
 } from '../utils/inventoryHelper';
+import { generateAuthCode } from './termController';
 
 export const getMobiles = async (req: Request, res: Response) => {
   try {
     const mobiles = await prisma.mobileDevice.findMany({
-      include: { branch: true },
+      include: {
+        branch: true,
+        terms: {
+          orderBy: { createdAt: 'desc' },
+          take: 1
+        }
+      },
       orderBy: { name: 'asc' }
     });
 
     const decryptedMobiles = mobiles.map(m => ({
       ...m,
-      emailPassword: m.emailPassword ? decrypt(m.emailPassword) : null
+      emailPassword: m.emailPassword ? decrypt(m.emailPassword) : null,
+      activeTerm: m.terms?.[0] || null
     }));
 
     res.json(decryptedMobiles);
@@ -30,7 +38,8 @@ export const getMobiles = async (req: Request, res: Response) => {
 
 export const createMobile = async (req: Request, res: Response) => {
   try {
-    const { name, type, userName, rca, email, emailPassword, number, isDefective, branchId } = req.body;
+    const { name, type, userName, rca, email, emailPassword, number, isDefective, branchId, termData } = req.body;
+    const userId = (req as any).user?.userId;
     
     if (!name || !type || !branchId || !userName || !email || !emailPassword) {
       return res.status(400).json({ error: 'Missing required fields' });
@@ -55,11 +64,29 @@ export const createMobile = async (req: Request, res: Response) => {
       include: { branch: true }
     });
 
-    const catKey = type === 'CELULAR' ? 'INVENTORY_CATEGORY_MOBILE' : 'INVENTORY_CATEGORY_TABLET';
-    await handleDeviceInventoryOnCreate(catKey, name, isDefective || false);
+    // Atualiza estoque no inventário e opcionalmente gera alocação e termo
+    const categoryKey = type === 'CELULAR' ? 'INVENTORY_CATEGORY_MOBILE' : 'INVENTORY_CATEGORY_TABLET';
+    await handleDeviceInventoryOnCreate(categoryKey, name, isDefective || false, {
+      recipientName: userName,
+      branchId,
+      userId,
+      deviceId: newMobile.id,
+      deviceType: type as any,
+      termData: termData ? {
+        ...termData,
+        chipNumber: number || termData.chipNumber,
+        email,
+      } : undefined
+    });
     await recalculateMobileInventory(type as MobileType);
 
-    res.status(201).json(newMobile);
+    // Retorna o novo mobile com termo se tiver sido criado
+    const createdTerm = await prisma.responsibilityTerm.findFirst({
+      where: { mobileDeviceId: newMobile.id, status: 'ACTIVE' },
+      include: { branch: true, technician: { select: { id: true, name: true, email: true, role: true } } }
+    });
+
+    res.status(201).json({ ...newMobile, activeTerm: createdTerm });
   } catch (error) {
     console.error('Error creating mobile:', error);
     res.status(500).json({ error: 'Internal server error' });
@@ -69,7 +96,8 @@ export const createMobile = async (req: Request, res: Response) => {
 export const updateMobile = async (req: Request, res: Response) => {
   try {
     const id = String(req.params.id);
-    const { name, type, userName, rca, email, emailPassword, number, isDefective, branchId } = req.body;
+    const { name, type, userName, rca, email, emailPassword, number, isDefective, branchId, termData } = req.body;
+    const userId = (req as any).user?.userId;
 
     const oldMobile = await prisma.mobileDevice.findUnique({ where: { id } });
     if (!oldMobile) return res.status(404).json({ error: 'Not found' });
@@ -90,7 +118,44 @@ export const updateMobile = async (req: Request, res: Response) => {
     await handleDeviceInventoryOnUpdate(catKey, oldMobile.name, name, oldMobile.isDefective, isDefective || false);
     await recalculateMobileInventory(type as MobileType);
 
-    res.json(updated);
+    // Se o usuário optou por gerar termo durante a edição e não há termo ativo
+    let activeTerm = await prisma.responsibilityTerm.findFirst({
+      where: { mobileDeviceId: id, status: 'ACTIVE' },
+      include: { branch: true, technician: { select: { id: true, name: true, email: true, role: true } } }
+    });
+
+    if (termData && termData.generateTerm && !activeTerm) {
+      const authCode = generateAuthCode();
+      const cleanCpf = String(termData.cpf || '').replace(/\D/g, '');
+      activeTerm = await prisma.responsibilityTerm.create({
+        data: {
+          authCode,
+          category: type,
+          recipientName: userName.trim(),
+          recipientCpf: cleanCpf,
+          recipientRole: termData.role?.trim() || null,
+          recipientSector: termData.sector?.trim() || null,
+          recipientEmail: email?.trim() || null,
+          recipientPhone: number || null,
+          deviceName: name.trim(),
+          serialOrImei: termData.serialOrImei?.trim() || 'N/A',
+          deviceValue: termData.deviceValue ? Number(termData.deviceValue) : null,
+          chipNumber: number?.trim() || null,
+          accessories: Array.isArray(termData.accessories) ? termData.accessories : [],
+          deliveryCondition: termData.deliveryCondition?.trim() || 'Bom estado',
+          deliveryDate: termData.deliveryDate ? new Date(termData.deliveryDate) : new Date(),
+          expectedReturnDate: termData.expectedReturnDate ? new Date(termData.expectedReturnDate) : null,
+          notes: termData.notes?.trim() || null,
+          branchId: branchId || oldMobile.branchId,
+          technicianId: userId,
+          mobileDeviceId: id,
+          status: 'ACTIVE'
+        },
+        include: { branch: true, technician: { select: { id: true, name: true, email: true, role: true } } }
+      });
+    }
+
+    res.json({ ...updated, activeTerm });
   } catch (error) {
     console.error('Error updating mobile:', error);
     res.status(500).json({ error: 'Internal server error' });
@@ -101,6 +166,8 @@ export const deleteMobile = async (req: Request, res: Response) => {
   try {
     const id = String(req.params.id);
     const returnWithDefect = req.query.returnWithDefect !== undefined ? req.query.returnWithDefect === 'true' : undefined;
+    const returnCondition = req.query.returnCondition ? String(req.query.returnCondition) : undefined;
+    const userId = (req as any).user?.userId;
     
     const mobile = await prisma.mobileDevice.findUnique({ where: { id } });
     if (!mobile) return res.status(404).json({ error: 'Not found' });
@@ -111,7 +178,12 @@ export const deleteMobile = async (req: Request, res: Response) => {
 
     const isDefectiveOnReturn = returnWithDefect !== undefined ? returnWithDefect : mobile.isDefective;
     const catKey = mobile.type === 'CELULAR' ? 'INVENTORY_CATEGORY_MOBILE' : 'INVENTORY_CATEGORY_TABLET';
-    await handleDeviceInventoryOnDelete(catKey, mobile.name, isDefectiveOnReturn);
+    await handleDeviceInventoryOnDelete(catKey, mobile.name, isDefectiveOnReturn, {
+      deviceId: mobile.id,
+      recipientName: mobile.userName,
+      userId,
+      returnCondition,
+    });
     await recalculateMobileInventory(mobile.type);
 
     res.json({ success: true });

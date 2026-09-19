@@ -18,11 +18,14 @@ import {
   Loader2, 
   Filter, 
   AlertCircle,
-  Calendar
+  Calendar,
+  FileText
 } from 'lucide-react';
 import { format } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 import { usePermissions } from '@/hooks/usePermissions';
+import { toast } from 'sonner';
+import { generateResponsibilityTermPdf } from '@/services/reportService';
 
 interface AllocationsTableProps {
   initialItemId?: string;
@@ -34,6 +37,17 @@ export function AllocationsTable({ initialItemId }: AllocationsTableProps) {
   const [branchFilter, setBranchFilter] = useState("ALL");
   const [selectedAllocationForReturn, setSelectedAllocationForReturn] = useState<any>(null);
   const { canEdit } = usePermissions("inventory");
+
+  const handleDownloadTermPdf = async (term: any) => {
+    try {
+      toast.loading('Gerando PDF...', { id: 'alloc-term-pdf' });
+      await generateResponsibilityTermPdf(term);
+      toast.success('PDF baixado com sucesso!', { id: 'alloc-term-pdf' });
+    } catch (err) {
+      console.error(err);
+      toast.error('Erro ao gerar PDF do termo', { id: 'alloc-term-pdf' });
+    }
+  };
 
   // Busca filiais para o filtro
   const { data: branches = [] } = useQuery({
@@ -262,19 +276,34 @@ export function AllocationsTable({ initialItemId }: AllocationsTableProps) {
                     </TableCell>
 
                     <TableCell className="text-right">
-                      {!isFullyReturned && canEdit ? (
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={() => setSelectedAllocationForReturn(alloc)}
-                          className="h-8 border-primary/40 text-primary hover:bg-primary/10 hover:text-primary transition-colors text-xs font-medium"
-                        >
-                          <RotateCcw className="w-3.5 h-3.5 mr-1" />
-                          Devolver
-                        </Button>
-                      ) : (
-                        <span className="text-xs text-muted-foreground/50">Concluído</span>
-                      )}
+                      <div className="flex items-center justify-end gap-1.5">
+                        {alloc.term && (
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={() => handleDownloadTermPdf(alloc.term)}
+                            className="h-8 px-2 text-xs gap-1 border-primary/30 hover:bg-primary/5 hover:text-primary"
+                            title="Baixar Termo de Responsabilidade em PDF"
+                          >
+                            <FileText className="w-3.5 h-3.5 text-primary" />
+                            Termo
+                          </Button>
+                        )}
+                        {!isFullyReturned && canEdit ? (
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => setSelectedAllocationForReturn(alloc)}
+                            className="h-8 border-primary/40 text-primary hover:bg-primary/10 hover:text-primary transition-colors text-xs font-medium"
+                          >
+                            <RotateCcw className="w-3.5 h-3.5 mr-1" />
+                            Devolver
+                          </Button>
+                        ) : (
+                          !alloc.term && <span className="text-xs text-muted-foreground/50">Concluído</span>
+                        )}
+                      </div>
                     </TableCell>
                   </TableRow>
                 );

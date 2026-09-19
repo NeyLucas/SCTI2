@@ -1,0 +1,331 @@
+import { Request, Response } from 'express';
+import { prisma } from '../server';
+import crypto from 'crypto';
+
+export const generateAuthCode = (prefix = 'SCTI-TR') => {
+  const year = new Date().getFullYear();
+  const randomHex = crypto.randomBytes(4).toString('hex').toUpperCase();
+  return `${prefix}-${year}-${randomHex.slice(0, 4)}-${randomHex.slice(4, 8)}`;
+};
+
+export const getTerms = async (req: Request, res: Response) => {
+  try {
+    const { status, branchId, category, search } = req.query;
+
+    const where: any = {};
+
+    if (status && typeof status === 'string' && status !== 'ALL') {
+      where.status = status; // 'ACTIVE' | 'RETURNED' | 'CANCELED'
+    }
+
+    if (branchId && typeof branchId === 'string' && branchId !== 'ALL') {
+      where.branchId = branchId;
+    }
+
+    if (category && typeof category === 'string' && category !== 'ALL') {
+      where.category = category;
+    }
+
+    if (search && typeof search === 'string' && search.trim()) {
+      const term = search.trim();
+      const cleanDigits = term.replace(/\D/g, '');
+      where.OR = [
+        { recipientName: { contains: term, mode: 'insensitive' } },
+        { recipientCpf: { contains: cleanDigits || term, mode: 'insensitive' } },
+        { serialOrImei: { contains: term, mode: 'insensitive' } },
+        { authCode: { contains: term, mode: 'insensitive' } },
+        { deviceName: { contains: term, mode: 'insensitive' } },
+        { chipNumber: { contains: term, mode: 'insensitive' } },
+      ];
+    }
+
+    const terms = await prisma.responsibilityTerm.findMany({
+      where,
+      include: {
+        branch: true,
+        technician: {
+          select: { id: true, name: true, email: true, role: true }
+        },
+        allocation: {
+          include: { item: true }
+        },
+        mobileDevice: true,
+        notebook: true,
+        dataCollector: true,
+      },
+      orderBy: { createdAt: 'desc' },
+    });
+
+    res.json(terms);
+  } catch (error) {
+    console.error('Error fetching responsibility terms:', error);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+};
+
+export const getTermById = async (req: Request, res: Response) => {
+  try {
+    const id = String(req.params.id);
+
+    const term = await prisma.responsibilityTerm.findFirst({
+      where: {
+        OR: [
+          { id },
+          { authCode: id }
+        ]
+      },
+      include: {
+        branch: true,
+        technician: {
+          select: { id: true, name: true, email: true, role: true }
+        },
+        allocation: {
+          include: { item: true }
+        },
+        mobileDevice: true,
+        notebook: true,
+        dataCollector: true,
+      }
+    });
+
+    if (!term) {
+      return res.status(404).json({ error: 'Termo não encontrado' });
+    }
+
+    res.json(term);
+  } catch (error) {
+    console.error('Error fetching term by id:', error);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+};
+
+export const createTerm = async (req: Request, res: Response) => {
+  try {
+    const technicianId = (req as any).user?.userId;
+    if (!technicianId) {
+      return res.status(401).json({ error: 'Não autorizado' });
+    }
+
+    const {
+      category,
+      recipientName,
+      recipientCpf,
+      recipientRole,
+      recipientSector,
+      recipientEmail,
+      recipientPhone,
+      deviceName,
+      serialOrImei,
+      deviceValue,
+      chipNumber,
+      accessories,
+      deliveryCondition,
+      deliveryDate,
+      expectedReturnDate,
+      notes,
+      branchId,
+      allocationId,
+      mobileDeviceId,
+      notebookId,
+      dataCollectorId,
+    } = req.body;
+
+    if (!recipientName || !recipientCpf || !deviceName || !serialOrImei || !branchId) {
+      return res.status(400).json({
+        error: 'Campos obrigatórios: Nome, CPF, Dispositivo, Serial/IMEI e Filial'
+      });
+    }
+
+    const cleanCpf = String(recipientCpf).replace(/\D/g, '');
+    const authCode = generateAuthCode();
+
+    const newTerm = await prisma.responsibilityTerm.create({
+      data: {
+        authCode,
+        category: category || 'OUTRO',
+        recipientName: recipientName.trim(),
+        recipientCpf: cleanCpf,
+        recipientRole: recipientRole?.trim() || null,
+        recipientSector: recipientSector?.trim() || null,
+        recipientEmail: recipientEmail?.trim() || null,
+        recipientPhone: recipientPhone?.trim() || null,
+        deviceName: deviceName.trim(),
+        serialOrImei: serialOrImei.trim(),
+        deviceValue: deviceValue ? Number(deviceValue) : null,
+        chipNumber: chipNumber?.trim() || null,
+        accessories: Array.isArray(accessories) ? accessories : [],
+        deliveryCondition: deliveryCondition?.trim() || 'Bom estado',
+        deliveryDate: deliveryDate ? new Date(deliveryDate) : new Date(),
+        expectedReturnDate: expectedReturnDate ? new Date(expectedReturnDate) : null,
+        notes: notes?.trim() || null,
+        branchId,
+        technicianId,
+        allocationId: allocationId || null,
+        mobileDeviceId: mobileDeviceId || null,
+        notebookId: notebookId || null,
+        dataCollectorId: dataCollectorId || null,
+        status: 'ACTIVE',
+      },
+      include: {
+        branch: true,
+        technician: {
+          select: { id: true, name: true, email: true, role: true }
+        }
+      }
+    });
+
+    res.status(201).json(newTerm);
+  } catch (error) {
+    console.error('Error creating responsibility term:', error);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+};
+
+export const updateTerm = async (req: Request, res: Response) => {
+  try {
+    const id = String(req.params.id);
+    const {
+      recipientName,
+      recipientCpf,
+      recipientRole,
+      recipientSector,
+      recipientEmail,
+      recipientPhone,
+      deviceName,
+      serialOrImei,
+      deviceValue,
+      chipNumber,
+      accessories,
+      deliveryCondition,
+      deliveryDate,
+      expectedReturnDate,
+      notes,
+      branchId,
+    } = req.body;
+
+    const existing = await prisma.responsibilityTerm.findUnique({ where: { id } });
+    if (!existing) {
+      return res.status(404).json({ error: 'Termo não encontrado' });
+    }
+
+    const dataToUpdate: any = {};
+    if (recipientName !== undefined) dataToUpdate.recipientName = recipientName.trim();
+    if (recipientCpf !== undefined) dataToUpdate.recipientCpf = String(recipientCpf).replace(/\D/g, '');
+    if (recipientRole !== undefined) dataToUpdate.recipientRole = recipientRole?.trim() || null;
+    if (recipientSector !== undefined) dataToUpdate.recipientSector = recipientSector?.trim() || null;
+    if (recipientEmail !== undefined) dataToUpdate.recipientEmail = recipientEmail?.trim() || null;
+    if (recipientPhone !== undefined) dataToUpdate.recipientPhone = recipientPhone?.trim() || null;
+    if (deviceName !== undefined) dataToUpdate.deviceName = deviceName.trim();
+    if (serialOrImei !== undefined) dataToUpdate.serialOrImei = serialOrImei.trim();
+    if (deviceValue !== undefined) dataToUpdate.deviceValue = deviceValue ? Number(deviceValue) : null;
+    if (chipNumber !== undefined) dataToUpdate.chipNumber = chipNumber?.trim() || null;
+    if (accessories !== undefined) dataToUpdate.accessories = Array.isArray(accessories) ? accessories : [];
+    if (deliveryCondition !== undefined) dataToUpdate.deliveryCondition = deliveryCondition?.trim() || null;
+    if (deliveryDate !== undefined) dataToUpdate.deliveryDate = new Date(deliveryDate);
+    if (expectedReturnDate !== undefined) dataToUpdate.expectedReturnDate = expectedReturnDate ? new Date(expectedReturnDate) : null;
+    if (notes !== undefined) dataToUpdate.notes = notes?.trim() || null;
+    if (branchId !== undefined) dataToUpdate.branchId = branchId;
+
+    const updated = await prisma.responsibilityTerm.update({
+      where: { id },
+      data: dataToUpdate,
+      include: {
+        branch: true,
+        technician: {
+          select: { id: true, name: true, email: true, role: true }
+        }
+      }
+    });
+
+    res.json(updated);
+  } catch (error) {
+    console.error('Error updating responsibility term:', error);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+};
+
+export const returnTerm = async (req: Request, res: Response) => {
+  try {
+    const id = String(req.params.id);
+    const { returnCondition, returnDate } = req.body;
+    const userId = (req as any).user?.userId;
+
+    const term = await prisma.responsibilityTerm.findUnique({
+      where: { id },
+      include: { allocation: true }
+    });
+
+    if (!term) {
+      return res.status(404).json({ error: 'Termo não encontrado' });
+    }
+
+    const resolvedReturnDate = returnDate ? new Date(returnDate) : new Date();
+
+    const result = await prisma.$transaction(async (tx) => {
+      // 1. Atualiza o Termo
+      const updatedTerm = await tx.responsibilityTerm.update({
+        where: { id },
+        data: {
+          status: 'RETURNED',
+          returnDate: resolvedReturnDate,
+          returnCondition: returnCondition?.trim() || 'Devolvido',
+        },
+        include: {
+          branch: true,
+          technician: {
+            select: { id: true, name: true, email: true, role: true }
+          }
+        }
+      });
+
+      // 2. Se houver alocação vinculada no inventário que ainda está ativa, fecha-a
+      if (term.allocation && term.allocation.status === 'IN_USE') {
+        await tx.inventoryAllocation.update({
+          where: { id: term.allocation.id },
+          data: {
+            status: 'RETURNED',
+            returnDate: resolvedReturnDate,
+            returnedQuantity: term.allocation.quantity,
+            returnedByUserId: userId || null,
+          }
+        });
+
+        // Retorna estoque no item
+        const isDefectiveReturn = returnCondition && returnCondition.toLowerCase().includes('avaria');
+        await tx.inventoryItem.update({
+          where: { id: term.allocation.itemId },
+          data: {
+            qtyInUse: { decrement: term.allocation.quantity },
+            ...(isDefectiveReturn
+              ? { qtyDefective: { increment: term.allocation.quantity } }
+              : { qtyAvailable: { increment: term.allocation.quantity } }),
+          }
+        });
+      }
+
+      return updatedTerm;
+    });
+
+    res.json(result);
+  } catch (error) {
+    console.error('Error returning responsibility term:', error);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+};
+
+export const deleteTerm = async (req: Request, res: Response) => {
+  try {
+    const id = String(req.params.id);
+
+    const term = await prisma.responsibilityTerm.findUnique({ where: { id } });
+    if (!term) {
+      return res.status(404).json({ error: 'Termo não encontrado' });
+    }
+
+    await prisma.responsibilityTerm.delete({ where: { id } });
+    res.json({ success: true });
+  } catch (error) {
+    console.error('Error deleting responsibility term:', error);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+};

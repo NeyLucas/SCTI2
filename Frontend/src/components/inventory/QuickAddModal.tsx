@@ -14,9 +14,10 @@ import { api } from "@/lib/api";
 import { toast } from "sonner";
 import { useQueryClient, useQuery } from "@tanstack/react-query";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { ArrowDownToLine, ArrowUpFromLine, Minus, Plus, X, User } from "lucide-react";
+import { ArrowDownToLine, ArrowUpFromLine, Minus, Plus, X, User, FileText, Check } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Checkbox } from "@/components/ui/checkbox";
+import { generateResponsibilityTermPdf } from "@/services/reportService";
 
 interface QuickAddModalProps {
   isOpen: boolean;
@@ -38,6 +39,21 @@ export function QuickAddModal({ isOpen, onClose, onSuccess, defaultType = 'IN', 
   const [checkoutDate, setCheckoutDate] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const queryClient = useQueryClient();
+
+  // Estados do Termo de Responsabilidade
+  const [generateTerm, setGenerateTerm] = useState(false);
+  const [termCpf, setTermCpf] = useState("");
+  const [termRole, setTermRole] = useState("");
+  const [termSector, setTermSector] = useState("");
+  const [termEmail, setTermEmail] = useState("");
+  const [termPhone, setTermPhone] = useState("");
+  const [termSerialOrImei, setTermSerialOrImei] = useState("");
+  const [termValue, setTermValue] = useState("");
+  const [termCondition, setTermCondition] = useState("Bom estado");
+  const [termReturnDate, setTermReturnDate] = useState("");
+  const [selectedAccessories, setSelectedAccessories] = useState<string[]>(["Carregador", "Cabo USB"]);
+
+  const commonAccessories = ["Carregador", "Cabo USB", "Capa de Proteção", "Película", "Mochila / Case", "Fonte"];
 
   // Busca filiais para associação na saída
   const { data: branches = [] } = useQuery({
@@ -66,6 +82,17 @@ export function QuickAddModal({ isOpen, onClose, onSuccess, defaultType = 'IN', 
     setRecipient("");
     setBranchId("none");
     setCheckoutDate("");
+    setGenerateTerm(false);
+    setTermCpf("");
+    setTermRole("");
+    setTermSector("");
+    setTermEmail("");
+    setTermPhone("");
+    setTermSerialOrImei("");
+    setTermValue("");
+    setTermCondition("Bom estado");
+    setTermReturnDate("");
+    setSelectedAccessories(["Carregador", "Cabo USB"]);
   };
 
   const handleClose = () => {
@@ -100,6 +127,20 @@ export function QuickAddModal({ isOpen, onClose, onSuccess, defaultType = 'IN', 
         toast.error("Informe com quem está o item (destinatário)!");
         return;
       }
+      if (isTransfer && generateTerm) {
+        if (branchId === "none") {
+          toast.error("A filial é obrigatória ao gerar o termo!");
+          return;
+        }
+        if (!termCpf.trim()) {
+          toast.error("O CPF do colaborador é obrigatório ao gerar o termo!");
+          return;
+        }
+        if (!termSerialOrImei.trim()) {
+          toast.error("A identificação (Nº de Série / IMEI) é obrigatória ao gerar o termo!");
+          return;
+        }
+      }
     } else if (type === 'IN' && isTransfer) {
       if (selectedItem.qtyInUse < quantity) {
         toast.error(`Quantidade em uso insuficiente para devolução. Em uso: ${selectedItem.qtyInUse}`);
@@ -118,12 +159,56 @@ export function QuickAddModal({ isOpen, onClose, onSuccess, defaultType = 'IN', 
         isTransfer,
         recipient: type === 'OUT' && isTransfer ? recipient.trim() : undefined,
         branchId: type === 'OUT' && isTransfer && branchId !== 'none' ? branchId : undefined,
-        checkoutDate: type === 'OUT' && isTransfer && checkoutDate ? checkoutDate : undefined
+        checkoutDate: type === 'OUT' && isTransfer && checkoutDate ? checkoutDate : undefined,
+        termData: type === 'OUT' && isTransfer && generateTerm ? {
+          generateTerm: true,
+          cpf: termCpf.trim(),
+          role: termRole.trim() || undefined,
+          sector: termSector.trim() || undefined,
+          email: termEmail.trim() || undefined,
+          phone: termPhone.trim() || undefined,
+          serialOrImei: termSerialOrImei.trim(),
+          deviceValue: termValue ? Number(termValue) : undefined,
+          deliveryCondition: termCondition,
+          expectedReturnDate: termReturnDate || undefined,
+          accessories: selectedAccessories,
+          notes: reason,
+        } : undefined
       });
       
       toast.success(type === 'IN' ? 'Entrada registrada com sucesso!' : 'Saída registrada com sucesso!');
       queryClient.invalidateQueries({ queryKey: ['inventoryItems'] });
       queryClient.invalidateQueries({ queryKey: ['inventoryAllocations'] });
+      queryClient.invalidateQueries({ queryKey: ['responsibilityTerms'] });
+
+      // Se gerou termo, emite o PDF automaticamente
+      if (type === 'OUT' && isTransfer && generateTerm) {
+        try {
+          const branchObj = branches.find((b: any) => b.id === branchId);
+          await generateResponsibilityTermPdf({
+            recipientName: recipient.trim(),
+            recipientCpf: termCpf.trim(),
+            recipientRole: termRole.trim() || null,
+            recipientSector: termSector.trim() || null,
+            recipientEmail: termEmail.trim() || null,
+            recipientPhone: termPhone.trim() || null,
+            deviceName: selectedItem.name,
+            serialOrImei: termSerialOrImei.trim(),
+            deviceValue: termValue ? Number(termValue) : null,
+            category: selectedItem.category?.name || 'INVENTARIO',
+            deliveryCondition: termCondition,
+            deliveryDate: checkoutDate ? new Date(checkoutDate) : new Date(),
+            expectedReturnDate: termReturnDate ? new Date(termReturnDate) : null,
+            accessories: selectedAccessories,
+            notes: reason,
+            branch: branchObj,
+            status: 'ACTIVE',
+          });
+        } catch (pdfErr) {
+          console.error("Erro ao gerar PDF:", pdfErr);
+        }
+      }
+
       if (onSuccess) onSuccess();
       handleClose();
     } catch (error: any) {
@@ -136,7 +221,7 @@ export function QuickAddModal({ isOpen, onClose, onSuccess, defaultType = 'IN', 
 
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && handleClose()}>
-      <DialogContent className="sm:max-w-[450px] overflow-visible">
+      <DialogContent className="sm:max-w-[540px] max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Lançamento Rápido</DialogTitle>
         </DialogHeader>
@@ -261,7 +346,7 @@ export function QuickAddModal({ isOpen, onClose, onSuccess, defaultType = 'IN', 
 
                     <div className="grid grid-cols-2 gap-2">
                       <div className="space-y-1">
-                        <Label className="text-xs">Filial (Opcional)</Label>
+                        <Label className="text-xs">Filial {generateTerm ? "*" : "(Opcional)"}</Label>
                         <Select value={branchId} onValueChange={setBranchId}>
                           <SelectTrigger className="h-8 text-xs bg-background">
                             <SelectValue placeholder="Selecione..." />
@@ -284,6 +369,158 @@ export function QuickAddModal({ isOpen, onClose, onSuccess, defaultType = 'IN', 
                           className="h-8 text-xs bg-background"
                         />
                       </div>
+                    </div>
+
+                    {/* Opção para Gerar Termo de Responsabilidade */}
+                    <div className="pt-2 border-t border-primary/20 space-y-3">
+                      <div className="flex items-center space-x-2">
+                        <Checkbox 
+                          id="quickGenerateTerm" 
+                          checked={generateTerm} 
+                          onCheckedChange={(c) => setGenerateTerm(c as boolean)} 
+                        />
+                        <Label htmlFor="quickGenerateTerm" className="text-xs font-semibold cursor-pointer text-primary flex items-center gap-1.5">
+                          <FileText className="w-3.5 h-3.5" />
+                          Gerar Termo de Responsabilidade e Posse
+                        </Label>
+                      </div>
+
+                      {generateTerm && (
+                        <div className="p-3 bg-background/80 rounded-xl border border-primary/20 space-y-3 animate-in fade-in slide-in-from-top-1 duration-200">
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                            <div className="space-y-1">
+                              <Label className="text-[11px] font-semibold">CPF do Recebedor *</Label>
+                              <Input
+                                placeholder="000.000.000-00"
+                                value={termCpf}
+                                onChange={(e) => setTermCpf(e.target.value)}
+                                className="h-8 text-xs"
+                                required
+                              />
+                            </div>
+
+                            <div className="space-y-1">
+                              <Label className="text-[11px] font-semibold">Cargo / Função</Label>
+                              <Input
+                                placeholder="Ex: Supervisor, Operador..."
+                                value={termRole}
+                                onChange={(e) => setTermRole(e.target.value)}
+                                className="h-8 text-xs"
+                              />
+                            </div>
+
+                            <div className="space-y-1">
+                              <Label className="text-[11px] font-semibold">Setor / Departamento</Label>
+                              <Input
+                                placeholder="Ex: Logística, Vendas..."
+                                value={termSector}
+                                onChange={(e) => setTermSector(e.target.value)}
+                                className="h-8 text-xs"
+                              />
+                            </div>
+
+                            <div className="space-y-1">
+                              <Label className="text-[11px] font-semibold">Telefone / Contato</Label>
+                              <Input
+                                placeholder="Ex: (86) 99999-9999"
+                                value={termPhone}
+                                onChange={(e) => setTermPhone(e.target.value)}
+                                className="h-8 text-xs"
+                              />
+                            </div>
+
+                            <div className="space-y-1 sm:col-span-2">
+                              <Label className="text-[11px] font-semibold">E-mail do Colaborador</Label>
+                              <Input
+                                placeholder="colaborador@serrana.agr.br"
+                                value={termEmail}
+                                onChange={(e) => setTermEmail(e.target.value)}
+                                className="h-8 text-xs"
+                              />
+                            </div>
+
+                            <div className="space-y-1">
+                              <Label className="text-[11px] font-semibold">Nº de Série / IMEI / Cód. Barras *</Label>
+                              <Input
+                                placeholder="Identificador único..."
+                                value={termSerialOrImei}
+                                onChange={(e) => setTermSerialOrImei(e.target.value)}
+                                className="h-8 text-xs"
+                                required
+                              />
+                            </div>
+
+                            <div className="space-y-1">
+                              <Label className="text-[11px] font-semibold">Valor Estimado (R$)</Label>
+                              <Input
+                                type="number"
+                                step="0.01"
+                                placeholder="Ex: 1500.00"
+                                value={termValue}
+                                onChange={(e) => setTermValue(e.target.value)}
+                                className="h-8 text-xs"
+                              />
+                            </div>
+
+                            <div className="space-y-1">
+                              <Label className="text-[11px] font-semibold">Condição de Entrega</Label>
+                              <Select value={termCondition} onValueChange={setTermCondition}>
+                                <SelectTrigger className="h-8 text-xs">
+                                  <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent>
+                                  <SelectItem value="Novo / Lacrado">Novo / Lacrado</SelectItem>
+                                  <SelectItem value="Excelente estado">Excelente estado</SelectItem>
+                                  <SelectItem value="Bom estado">Bom estado</SelectItem>
+                                  <SelectItem value="Com avaria leve">Com avaria leve</SelectItem>
+                                </SelectContent>
+                              </Select>
+                            </div>
+
+                            <div className="space-y-1">
+                              <Label className="text-[11px] font-semibold">Previsão de Devolução</Label>
+                              <Input
+                                type="date"
+                                value={termReturnDate}
+                                onChange={(e) => setTermReturnDate(e.target.value)}
+                                className="h-8 text-xs"
+                              />
+                            </div>
+                          </div>
+
+                          {/* Seleção Rápida de Acessórios */}
+                          <div className="space-y-1.5 pt-1">
+                            <Label className="text-[11px] font-semibold">Acessórios Inclusos</Label>
+                            <div className="flex flex-wrap gap-1.5">
+                              {commonAccessories.map((acc) => {
+                                const isSelected = selectedAccessories.includes(acc);
+                                return (
+                                  <button
+                                    key={acc}
+                                    type="button"
+                                    onClick={() => {
+                                      if (isSelected) {
+                                        setSelectedAccessories(selectedAccessories.filter(a => a !== acc));
+                                      } else {
+                                        setSelectedAccessories([...selectedAccessories, acc]);
+                                      }
+                                    }}
+                                    className={cn(
+                                      "px-2.5 py-1 rounded-lg text-[11px] font-medium border transition-all flex items-center gap-1",
+                                      isSelected
+                                        ? "bg-primary text-primary-foreground border-primary"
+                                        : "bg-muted/40 text-muted-foreground border-border hover:border-primary/40"
+                                    )}
+                                  >
+                                    {isSelected && <Check className="w-3 h-3" />}
+                                    {acc}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        </div>
+                      )}
                     </div>
                   </div>
                 )}

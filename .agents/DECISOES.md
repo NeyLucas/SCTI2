@@ -97,3 +97,25 @@ Este arquivo contém todas as decisões-chave do projeto SCTI 2. Eu devo consult
   - Elementos flutuantes dentro de `NodeViewWrapper` (como o botão de copiar) possuem obrigatoriamente `contentEditable={false}` e `tabIndex={-1}`.
   - O `contentEditable={false}` impede que o navegador torne o botão editável, evitando que o usuário digite dentro dele ou cause crash no ProseMirror ao apagá-lo.
   - **Quebra de Linha e Espaçamento de Cópia:** Blocos de código (`pre` e `code`) utilizam `white-space: pre-wrap !important; word-break: break-word !important; overflow-wrap: anywhere !important;` tanto no editor quanto no leitor. O container possui `padding-right: 3.5rem !important;` para garantir que o texto quebre linhas de forma fluida antes do botão flutuante de copiar, eliminando scrollbars horizontais e sobreposição visual.
+
+### 7. Sistema de Termos de Responsabilidade e Posse (Equipamentos)
+- **Objetivo:** Substituir a ferramenta desktop externa em Python (`controle_termos` - STRS), integrando nativamente ao SCTI 2 a emissão, ciclo de vida e histórico de Termos de Posse e Responsabilidade de aparelhos corporativos.
+- **Modelagem e Relacionamentos (`ResponsibilityTerm`):**
+  - Modelo Prisma `ResponsibilityTerm` com status `ACTIVE`, `RETURNED` e `CANCELED`.
+  - Campos completos para salvaguarda jurídica e patrimonial: `authCode` (código de autenticidade único `SCTI-TR-YYYY-XXXX-XXXX`), `recipientName`, `recipientCpf`, `recipientRole`, `recipientSector`, `recipientEmail`, `recipientPhone`, `deviceName`, `serialOrImei`, `deviceValue`, `chipNumber`, `accessories` (JSON/Array de strings), `deliveryCondition`, `deliveryDate`, `expectedReturnDate`, `notes`, `returnDate`, `returnCondition`.
+  - Relacionamentos com `Branch`, `User` (técnico responsável), `InventoryAllocation` (saída/em uso no inventário) e com os dispositivos de controle (`mobileDeviceId`, `notebookId`, `dataCollectorId`).
+- **Sincronização Bidirecional (Controle ↔ Inventário ↔ Termos):**
+  - **Criação de Aparelho / Saída:**
+    - Ao cadastrar um Celular, Tablet, Computador ou Coletor, ou ao realizar uma saída/alocação no Inventário, o usuário pode marcar `[x] Gerar Termo de Responsabilidade e Posse`.
+    - Isso expande os campos necessários (CPF, identificador Serial/IMEI, valor estimado, condição de entrega, previsão de devolução e checklist de acessórios).
+    - O sistema cria o registro no módulo correspondente, deduz o saldo em estoque, cria a alocação na aba **"Em Uso"** do Inventário e gera o `ResponsibilityTerm` com status `ACTIVE`. O PDF é gerado e baixado automaticamente.
+  - **Edição:**
+    - Caso um aparelho tenha sido criado sem termo, o usuário pode editá-lo no controle e marcar para gerar o termo. O termo é gerado retroativamente e vinculado ao aparelho.
+  - **Devolução / Exclusão:**
+    - Ao excluir um aparelho no controle ou registrar devolução no inventário, a alocação é marcada como devolvida (`RETURNED`), o saldo de estoque retorna ao inventário (normal ou como avariado, conforme seleção do usuário), e o `ResponsibilityTerm` tem seu status alterado para `RETURNED`, registrando a data e a condição de devolução.
+    - O termo NUNCA é apagado fisicamente, permanecendo consultável na aba **"Termos de Posse"** do Inventário com histórico completo e possibilidade contínua de download do PDF.
+- **Chancela Eletrônica de TI (Assinatura Digital sem Papel):**
+  - Substitui a assinatura física manual do técnico de TI por um carimbo/selo digital com fé pública e validade corporativa.
+  - Exibe o código de validação institucional (`authCode`), data/hora exata do registro e credenciais do técnico da TI responsável, viabilizando operações remotas com filiais em outros estados sem necessidade de envio de papel físico. O colaborador recebedor assina digitalmente ou via canhoto conforme a política da empresa.
+- **Design e Identidade Visual do PDF (`reportService.ts`):**
+  - Alinhado com o padrão SCTI 2 (paleta institucional azul marinho `#1e3a8a`, tipografia limpa, tabela de identificação do equipamento e acessórios, 5 cláusulas jurídicas e declaração de responsabilidade), sem termos desnecessários ou campos herdados de GLPI.

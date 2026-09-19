@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { atomicCache } from '@/lib/cacheUtils';
-import { Package, ArrowUpDown, ChevronDown, ChevronUp, MoreHorizontal, Plus, Search, Edit, Trash, Tags, Filter, Download, RotateCcw } from 'lucide-react';
+import { Package, ArrowUpDown, ChevronDown, ChevronUp, MoreHorizontal, Plus, Search, Edit, Trash, Tags, Filter, Download, RotateCcw, FileText } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -20,6 +20,7 @@ import { usePermissions } from "@/hooks/usePermissions";
 import { QuickAddModal } from "@/components/inventory/QuickAddModal";
 import { BatchAddModal } from "@/components/inventory/BatchAddModal";
 import { AllocationsTable } from "@/components/inventory/AllocationsTable";
+import { TermsTab } from "@/components/inventory/TermsTab";
 import { ItemDetailsModal } from "@/components/inventory/ItemDetailsModal";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useAuth } from "@/store/useAuth";
@@ -27,7 +28,7 @@ import { ExportReportModal, FilterOptions } from "@/components/reports/ExportRep
 import { exportInventoryReport } from "@/services/reportService";
 
 export function Inventory() {
-  const [activeTab, setActiveTab] = useState<'inventory' | 'allocations'>('inventory');
+  const [activeTab, setActiveTab] = useState<'inventory' | 'allocations' | 'terms'>('inventory');
   const queryClient = useQueryClient();
 
   const { data: items = [], isLoading, refetch: fetchItems } = useQuery<any[]>({
@@ -329,9 +330,9 @@ export function Inventory() {
         </div>
       </div>
 
-      {/* Abas de Navegação: Estoque Geral vs Saídas & Custódia */}
+      {/* Abas de Navegação: Estoque Geral vs Saídas & Custódia vs Termos de Posse */}
       <Tabs value={activeTab} onValueChange={(v: any) => setActiveTab(v)} className="w-full space-y-4">
-        <TabsList className="grid w-full grid-cols-2 max-w-xs bg-muted/60 p-1">
+        <TabsList className="grid w-full grid-cols-3 max-w-md bg-muted/60 p-1">
           <TabsTrigger value="inventory" className="flex items-center gap-2 text-xs sm:text-sm">
             <Package className="w-4 h-4" />
             Estoque Geral
@@ -339,6 +340,10 @@ export function Inventory() {
           <TabsTrigger value="allocations" className="flex items-center gap-2 text-xs sm:text-sm">
             <RotateCcw className="w-4 h-4" />
             Saídas & Em Uso
+          </TabsTrigger>
+          <TabsTrigger value="terms" className="flex items-center gap-2 text-xs sm:text-sm">
+            <FileText className="w-4 h-4" />
+            Termos de Posse
           </TabsTrigger>
         </TabsList>
 
@@ -502,6 +507,10 @@ export function Inventory() {
 
       <TabsContent value="allocations" className="space-y-4 m-0">
         <AllocationsTable />
+      </TabsContent>
+
+      <TabsContent value="terms" className="space-y-4 m-0">
+        <TermsTab branches={branches} />
       </TabsContent>
     </Tabs>
 

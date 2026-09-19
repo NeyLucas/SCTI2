@@ -36,6 +36,7 @@ model User {
   notifications    Notification[]     @relation("UserNotifications")
   allocatedInventory InventoryAllocation[] @relation("AllocatedByUser")
   returnedInventory  InventoryAllocation[] @relation("ReturnedToUser")
+  issuedTerms        ResponsibilityTerm[]  @relation("TechnicianTerms")
 }
 
 model AppSetting {
@@ -229,6 +230,7 @@ model Branch {
   dataCollectors  DataCollector[]
   notebooks       Notebook[]
   allocations     InventoryAllocation[]
+  terms           ResponsibilityTerm[]
 }
 
 model PasswordCategory {
@@ -376,6 +378,8 @@ model InventoryAllocation {
   item             InventoryItem    @relation(fields: [itemId], references: [id], onDelete: Cascade)
   branch           Branch?          @relation(fields: [branchId], references: [id])
 
+  term             ResponsibilityTerm?
+
   createdAt        DateTime         @default(now())
   updatedAt        DateTime         @updatedAt
 
@@ -406,6 +410,7 @@ model MobileDevice {
   updatedAt      DateTime   @updatedAt
 
   branch         Branch     @relation(fields: [branchId], references: [id])
+  terms          ResponsibilityTerm[]
 }
 
 model DataCollector {
@@ -420,6 +425,7 @@ model DataCollector {
   updatedAt      DateTime @updatedAt
 
   branch         Branch   @relation(fields: [branchId], references: [id])
+  terms          ResponsibilityTerm[]
 }
 
 enum ComputerType {
@@ -439,6 +445,66 @@ model Notebook {
   updatedAt   DateTime @updatedAt
 
   branch      Branch   @relation(fields: [branchId], references: [id])
+  terms       ResponsibilityTerm[]
+}
+
+enum TermStatus {
+  ACTIVE
+  RETURNED
+  CANCELED
+}
+
+model ResponsibilityTerm {
+  id                  String      @id @default(uuid())
+  termNumber          Int         @default(autoincrement())
+  authCode            String      @unique // Código de autenticação digital da TI (ex: SCTI-TR-2026-A7F2)
+  category            String      // CELULAR, TABLET, NOTEBOOK, PC, COLETOR, OUTRO
+  recipientName       String
+  recipientCpf        String
+  recipientRole       String?     // Cargo
+  recipientSector     String?     // Setor
+  recipientEmail      String?
+  recipientPhone      String?
+  deviceName          String      // Ex: "Samsung Galaxy A15"
+  serialOrImei        String      // IMEI, Serial, Código de Barras
+  deviceValue         Float?      // Valor em R$
+  chipNumber          String?
+  accessories         String[]    @default([]) // ["Carregador", "Cabo USB", "Capa"]
+  deliveryCondition   String?     // "Novo", "Excelente", "Bom estado", etc.
+  deliveryDate        DateTime    @default(now())
+  expectedReturnDate  DateTime?
+  returnDate          DateTime?
+  returnCondition     String?     // Condição na devolução
+  status              TermStatus  @default(ACTIVE)
+  notes               String?
+
+  branchId            String
+  branch              Branch      @relation(fields: [branchId], references: [id])
+
+  technicianId        String
+  technician          User        @relation("TechnicianTerms", fields: [technicianId], references: [id])
+
+  // Vínculos opcionais com inventário e controles
+  allocationId        String?     @unique
+  allocation          InventoryAllocation? @relation(fields: [allocationId], references: [id], onDelete: SetNull)
+
+  mobileDeviceId      String?
+  mobileDevice        MobileDevice?        @relation(fields: [mobileDeviceId], references: [id], onDelete: SetNull)
+
+  notebookId          String?
+  notebook            Notebook?            @relation(fields: [notebookId], references: [id], onDelete: SetNull)
+
+  dataCollectorId     String?
+  dataCollector       DataCollector?       @relation(fields: [dataCollectorId], references: [id], onDelete: SetNull)
+
+  createdAt           DateTime    @default(now())
+  updatedAt           DateTime    @updatedAt
+
+  @@index([recipientCpf])
+  @@index([serialOrImei])
+  @@index([status])
+  @@index([branchId])
+  @@index([authCode])
 }
 
 // =========================================================================

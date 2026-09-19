@@ -35,6 +35,7 @@ import fileRoutes from './routes/fileRoutes';
 import auxiliaryRoutes from './routes/auxiliaryRoutes';
 import notificationRoutes from './routes/notificationRoutes';
 import searchRoutes from './routes/searchRoutes';
+import termRoutes from './routes/termRoutes';
 
 dotenv.config();
 
@@ -98,6 +99,7 @@ app.use('/api/collectors', collectorRoutes);
 app.use('/api/notebooks', notebookRoutes);
 app.use('/api/settings', settingsRoutes);
 app.use('/api/knowledge', knowledgeRoutes);
+app.use('/api/terms', termRoutes);
 app.use('/api/links', linkRoutes);
 app.use('/api/tools', toolRoutes);
 app.use('/api/files', fileRoutes);

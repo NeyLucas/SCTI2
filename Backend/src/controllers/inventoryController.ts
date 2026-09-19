@@ -1,6 +1,7 @@
 import { Request, Response } from 'express';
 import { prisma } from '../server';
 import { recalculateAllInventory } from '../utils/inventoryHelper';
+import { generateAuthCode } from './termController';
 
 // ==============================
 // CATEGORIES
@@ -162,7 +163,8 @@ export const createInventoryTransaction = async (req: Request, res: Response) =>
       isTransfer = false,
       recipient,
       branchId,
-      checkoutDate
+      checkoutDate,
+      termData
     } = req.body;
     const userId = (req as any).user.userId;
 
@@ -222,6 +224,39 @@ export const createInventoryTransaction = async (req: Request, res: Response) =>
             status: 'IN_USE'
           }
         });
+
+        // Cria Termo de Responsabilidade se solicitado
+        if (termData && termData.generateTerm) {
+          const authCode = generateAuthCode();
+          const cleanCpf = String(termData.cpf || '').replace(/\D/g, '');
+          const currentItem = await tx.inventoryItem.findUnique({ where: { id: itemId }, include: { category: true } });
+
+          await tx.responsibilityTerm.create({
+            data: {
+              authCode,
+              category: currentItem?.category?.name || 'INVENTARIO',
+              recipientName: recipient.trim(),
+              recipientCpf: cleanCpf,
+              recipientRole: termData.role?.trim() || null,
+              recipientSector: termData.sector?.trim() || null,
+              recipientEmail: termData.email?.trim() || null,
+              recipientPhone: termData.phone?.trim() || null,
+              deviceName: currentItem?.name || 'Equipamento de Inventário',
+              serialOrImei: termData.serialOrImei?.trim() || 'N/A',
+              deviceValue: termData.deviceValue ? Number(termData.deviceValue) : null,
+              chipNumber: termData.chipNumber?.trim() || null,
+              accessories: Array.isArray(termData.accessories) ? termData.accessories : [],
+              deliveryCondition: termData.deliveryCondition?.trim() || 'Bom estado',
+              deliveryDate: checkoutDate ? new Date(checkoutDate) : new Date(),
+              expectedReturnDate: termData.expectedReturnDate ? new Date(termData.expectedReturnDate) : null,
+              notes: termData.notes?.trim() || reason?.trim() || null,
+              branchId: branchId || allocation.branchId,
+              technicianId: userId,
+              allocationId: allocation.id,
+              status: 'ACTIVE',
+            }
+          });
+        }
       }
 
       let qtyTotalChange = 0;
@@ -460,6 +495,7 @@ export const getInventoryAllocations = async (req: Request, res: Response) => {
         branch: {
           select: { id: true, name: true }
         },
+        term: true,
         user: {
           select: { id: true, name: true, avatar: true }
         },
@@ -553,6 +589,18 @@ export const returnInventoryAllocation = async (req: Request, res: Response) => 
           reason: `Devolução (${allocation.recipient})${notes ? `: ${notes}` : ''}`
         }
       });
+
+      // 4. Se tiver termo ativo vinculado e for devolução total, baixa o termo
+      if (isFullyReturned) {
+        await tx.responsibilityTerm.updateMany({
+          where: { allocationId: allocation.id, status: 'ACTIVE' },
+          data: {
+            status: 'RETURNED',
+            returnDate: new Date(),
+            returnCondition: notes ? (isDefectiveReturn ? `Avaria: ${notes}` : notes) : (isDefectiveReturn ? 'Devolvido com avaria' : 'Devolvido em bom estado')
+          }
+        });
+      }
 
       return updatedAllocation;
     });

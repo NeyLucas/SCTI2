@@ -907,3 +907,279 @@ export async function exportNotebooksReport(params: ExportNotebooksParams) {
     `Relatorio_Computadores_${filenameDate}.xlsx`
   );
 }
+
+// =========================================================================
+// GERAÇÃO DE TERMO DE RESPONSABILIDADE (STRS / SCTI 2)
+// =========================================================================
+
+export async function generateResponsibilityTermPdf(term: any) {
+  const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
+  const pageWidth = doc.internal.pageSize.getWidth();
+  const pageHeight = doc.internal.pageSize.getHeight();
+  const margin = 14;
+  const contentWidth = pageWidth - margin * 2;
+
+  const logoObj = await getCompanyLogoBase64();
+
+  // 1. Faixa Superior Azul Corporativa
+  doc.setFillColor(30, 58, 138); // #1e3a8a
+  doc.rect(0, 0, pageWidth, 4, "F");
+
+  // 2. Cabeçalho Institucional
+  const startY = 12;
+  let textStartX = 58;
+
+  if (logoObj) {
+    try {
+      const maxW = 40;
+      const maxH = 14;
+      const ratio = Math.min(maxW / logoObj.width, maxH / logoObj.height);
+      const w = logoObj.width * ratio;
+      const h = logoObj.height * ratio;
+      const yOffset = startY + (maxH - h) / 2;
+      doc.addImage(logoObj.data, "PNG", margin, yOffset, w, h);
+      textStartX = Math.max(textStartX, margin + w + 4);
+    } catch {
+      renderFallbackLogo(doc, margin, startY);
+    }
+  } else {
+    renderFallbackLogo(doc, margin, startY);
+  }
+
+  // Título e Identidade
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(12);
+  doc.setTextColor(30, 41, 59); // Slate-800
+  doc.text("SERRANA DISTRIBUIDORA", textStartX, startY + 4);
+
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(8.5);
+  doc.setTextColor(100, 116, 139); // Slate-500
+  doc.text("DEPARTAMENTO DE TECNOLOGIA DA INFORMAÇÃO (TI)", textStartX, startY + 8.5);
+
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(10.5);
+  doc.setTextColor(15, 23, 42); // Slate-900
+  doc.text("TERMO DE RESPONSABILIDADE E ENTREGA DE EQUIPAMENTO", textStartX, startY + 14);
+
+  // Metadados à Direita
+  const emissionDate = term.deliveryDate ? new Date(term.deliveryDate) : (term.createdAt ? new Date(term.createdAt) : new Date());
+  const dateStr = format(emissionDate, "dd/MM/yyyy HH:mm", { locale: ptBR });
+  const authCodeStr = term.authCode || `SCTI-TR-${term.termNumber || "0001"}`;
+
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(8);
+  doc.setTextColor(30, 58, 138);
+  doc.text(authCodeStr, pageWidth - margin, startY + 4, { align: "right" });
+
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(7.5);
+  doc.setTextColor(100, 116, 139);
+  doc.text(`Data: ${dateStr}`, pageWidth - margin, startY + 8.5, { align: "right" });
+  doc.text(`Status: ${term.status === "RETURNED" ? "DEVOLVIDO" : "ATIVO / EM POSSE"}`, pageWidth - margin, startY + 13, { align: "right" });
+
+  // Linha Divisória
+  let currentY = startY + 18;
+  doc.setDrawColor(226, 232, 240);
+  doc.setLineWidth(0.5);
+  doc.line(margin, currentY, pageWidth - margin, currentY);
+  currentY += 4;
+
+  // Helper para formatar CPF
+  const formatCpf = (cpf?: string) => {
+    if (!cpf) return "-";
+    const c = cpf.replace(/\D/g, "");
+    if (c.length === 11) return c.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, "$1.$2.$3-$4");
+    return cpf;
+  };
+
+  // Helper para formatar Moeda
+  const formatCurrency = (val?: number | null) => {
+    if (val === null || val === undefined || isNaN(Number(val))) return "Não informado";
+    return Number(val).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+  };
+
+  // Helper de Cabeçalho de Seção
+  const renderSectionHeader = (title: string, y: number) => {
+    doc.setFillColor(241, 245, 249); // Slate-100
+    doc.roundedRect(margin, y, contentWidth, 6, 1, 1, "F");
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(8.5);
+    doc.setTextColor(30, 58, 138);
+    doc.text(title, margin + 3, y + 4.2);
+    return y + 8;
+  };
+
+  // 3. Seção 1: Identificação do Colaborador (Recebedor)
+  currentY = renderSectionHeader("1. IDENTIFICAÇÃO DO COLABORADOR (RECEBEDOR)", currentY);
+
+  autoTable(doc, {
+    startY: currentY,
+    margin: { left: margin, right: margin },
+    theme: "plain",
+    styles: { fontSize: 8, cellPadding: 2, textColor: [30, 41, 59] },
+    columnStyles: {
+      0: { fontStyle: "bold", textColor: [71, 85, 105], cellWidth: 32 },
+      1: { cellWidth: 64 },
+      2: { fontStyle: "bold", textColor: [71, 85, 105], cellWidth: 30 },
+      3: { cellWidth: 56 },
+    },
+    body: [
+      ["Nome Completo:", term.recipientName || "-", "CPF:", formatCpf(term.recipientCpf)],
+      ["Cargo / Função:", term.recipientRole || "Não informado", "Filial:", term.branch?.name || "Geral"],
+      ["E-mail:", term.recipientEmail || "-", "Telefone / Contato:", term.recipientPhone || term.chipNumber || "-"],
+    ],
+  });
+
+  currentY = (doc as any).lastAutoTable.finalY + 3;
+
+  // 4. Seção 2: Especificação do Equipamento
+  currentY = renderSectionHeader("2. ESPECIFICAÇÃO DO EQUIPAMENTO", currentY);
+
+  const rawValue = term.deviceValue !== undefined && term.deviceValue !== null ? term.deviceValue : null;
+  const formattedValue = formatCurrency(rawValue);
+
+  autoTable(doc, {
+    startY: currentY,
+    margin: { left: margin, right: margin },
+    theme: "plain",
+    styles: { fontSize: 8, cellPadding: 2, textColor: [30, 41, 59] },
+    columnStyles: {
+      0: { fontStyle: "bold", textColor: [71, 85, 105], cellWidth: 32 },
+      1: { cellWidth: 64 },
+      2: { fontStyle: "bold", textColor: [71, 85, 105], cellWidth: 30 },
+      3: { cellWidth: 56 },
+    },
+    body: [
+      ["Categoria:", term.category || "Equipamento", "Marca / Modelo:", term.deviceName || "-"],
+      ["Nº Série / IMEI:", term.serialOrImei || "-", "Valor Estimado:", formattedValue],
+      ["Condição Entrega:", term.deliveryCondition || "Bom estado", "Linha / Chip:", term.chipNumber || "Nenhum"],
+    ],
+  });
+
+  currentY = (doc as any).lastAutoTable.finalY + 3;
+
+  // 5. Seção 3: Acessórios Inclusos e Prazos
+  currentY = renderSectionHeader("3. ACESSÓRIOS INCLUSOS E PRAZOS", currentY);
+
+  const accessoriesList = Array.isArray(term.accessories) && term.accessories.length > 0 
+    ? term.accessories.join("   •   ") 
+    : "Nenhum acessório adicional registrado";
+
+  const returnDateFormatted = term.expectedReturnDate 
+    ? format(new Date(term.expectedReturnDate), "dd/MM/yyyy", { locale: ptBR }) 
+    : "Uso contínuo / Indeterminado";
+
+  autoTable(doc, {
+    startY: currentY,
+    margin: { left: margin, right: margin },
+    theme: "plain",
+    styles: { fontSize: 8, cellPadding: 2, textColor: [30, 41, 59] },
+    columnStyles: {
+      0: { fontStyle: "bold", textColor: [71, 85, 105], cellWidth: 32 },
+      1: { cellWidth: contentWidth - 32 },
+    },
+    body: [
+      ["Acessórios:", `•  ${accessoriesList}`],
+      ["Data de Entrega:", `${format(emissionDate, "dd/MM/yyyy", { locale: ptBR })}    |    Previsão de Devolução: ${returnDateFormatted}`],
+      ["Observações:", term.notes || "Sem observações adicionais."],
+    ],
+  });
+
+  currentY = (doc as any).lastAutoTable.finalY + 4;
+
+  // 6. Seção 4: Cláusulas e Compromissos Legais
+  currentY = renderSectionHeader("4. CLÁUSULAS E COMPROMISSOS DE RESPONSABILIDADE", currentY);
+
+  const clausulas = [
+    "1. Detenção e Uso Exclusivo: O colaborador reconhece que detém apenas a guarda provisória do equipamento, destinado estritamente à execução de suas atividades profissionais corporativas, sendo terminantemente vedado emprestar, alugar ou ceder o bem a terceiros.",
+    "2. Guarda, Conservação e Sinistros: O colaborador compromete-se a zelar pela integridade física do bem. Em caso de extravio, furto, roubo ou dano, obriga-se a comunicar formalmente o Departamento de TI de imediato e apresentar boletim de ocorrência quando aplicável.",
+    "3. Devolução: Ao término das atividades, alteração de função ou rescisão contratual, o equipamento e todos os seus acessórios deverão ser devolvidos imediatamente à TI em perfeito estado, ressalvado o desgaste natural decorrente do uso regular.",
+    "4. Uso de Linha e Recursos: As linhas móveis e conexões corporativas devem ser empregadas exclusivamente para fins de serviço. O tráfego de dados e ligações poderá ser auditado pela empresa.",
+    "5. Inspeção e Ressarcimento: O equipamento está sujeito a vistorias e inventários periódicos pela TI. Constatado dano decorrente de dolo ou culpa grave/negligência, o colaborador responderá pelos custos de reparo ou reposição nos termos da legislação vigente.",
+  ];
+
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(7.2);
+  doc.setTextColor(51, 65, 85);
+
+  clausulas.forEach((clause) => {
+    const lines = doc.splitTextToSize(clause, contentWidth);
+    doc.text(lines, margin, currentY);
+    currentY += lines.length * 3.3 + 1.2;
+  });
+
+  // Declaração de Aceite
+  currentY += 2;
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(8);
+  doc.setTextColor(15, 23, 42);
+  doc.text("Declaro estar plenamente ciente e de acordo com todas as disposições e compromissos deste termo.", margin, currentY);
+  currentY += 6;
+
+  // 7. Seção 5: Assinaturas (Colaborador + Chancela Digital da TI)
+  const boxWidth = (contentWidth - 6) / 2;
+  const boxHeight = 28;
+
+  // Box 1 (Esquerda): Assinatura do Colaborador
+  doc.setDrawColor(203, 213, 225); // Slate-300
+  doc.setFillColor(255, 255, 255);
+  doc.roundedRect(margin, currentY, boxWidth, boxHeight, 1.5, 1.5, "D");
+
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(7);
+  doc.setTextColor(100, 116, 139);
+  doc.text("ASSINATURA DO COLABORADOR (RECEBEDOR)", margin + boxWidth / 2, currentY + 5, { align: "center" });
+
+  // Linha para assinatura
+  doc.line(margin + 8, currentY + 18, margin + boxWidth - 8, currentY + 18);
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(7.5);
+  doc.setTextColor(30, 41, 59);
+  doc.text((term.recipientName || "Colaborador").toUpperCase(), margin + boxWidth / 2, currentY + 22, { align: "center" });
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(6.5);
+  doc.text(`CPF: ${formatCpf(term.recipientCpf)}`, margin + boxWidth / 2, currentY + 25.5, { align: "center" });
+
+  // Box 2 (Direita): Chancela Eletrônica da TI (Sem necessidade de papel/caneta)
+  const box2X = margin + boxWidth + 6;
+  doc.setFillColor(248, 250, 252); // Slate-50
+  doc.roundedRect(box2X, currentY, boxWidth, boxHeight, 1.5, 1.5, "FD");
+
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(7);
+  doc.setTextColor(30, 58, 138); // Azul Marinho
+  doc.text("CHANCELA DE AUTENTICAÇÃO DIGITAL - TI", box2X + boxWidth / 2, currentY + 5, { align: "center" });
+
+  const techName = term.technician?.name || "Equipe de TI";
+  const techEmail = term.technician?.email ? `(${term.technician.email})` : "";
+
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(6.8);
+  doc.setTextColor(51, 65, 85);
+  doc.text(`Emitido por: ${techName} ${techEmail}`, box2X + 4, currentY + 10.5);
+  doc.text(`Data/Hora: ${dateStr}`, box2X + 4, currentY + 14.5);
+
+  doc.setFont("helvetica", "bold");
+  doc.setTextColor(30, 58, 138);
+  doc.text(`Autenticação: ${authCodeStr}`, box2X + 4, currentY + 19);
+
+  doc.setFont("helvetica", "italic");
+  doc.setFontSize(6);
+  doc.setTextColor(100, 116, 139);
+  doc.text("Documento emitido eletronicamente via SCTI 2.", box2X + 4, currentY + 23);
+  doc.text("Possui fé pública interna e dispensa assinatura física do emissor.", box2X + 4, currentY + 26);
+
+  // Rodapé do documento
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(7);
+  doc.setTextColor(148, 163, 184);
+  doc.text("SCTI 2 - Sistema de Controle de TI | Serrana Distribuidora", margin, pageHeight - 8);
+  doc.text(`Página 1 de 1`, pageWidth - margin, pageHeight - 8, { align: "right" });
+
+  // Download automático com nome limpo
+  const cleanName = (term.recipientName || "Colaborador").replace(/\s+/g, "_");
+  const filename = `Termo_${cleanName}_${authCodeStr.replace(/[^A-Za-z0-9_-]/g, "")}.pdf`;
+  doc.save(filename);
+}
+

@@ -1,9 +1,43 @@
 import { prisma } from '../server';
+import { generateAuthCode } from '../controllers/termController';
+
+export interface DeviceAllocationOptions {
+  recipientName: string;
+  branchId: string;
+  userId: string;
+  deviceId?: string;
+  deviceType?: 'CELULAR' | 'TABLET' | 'NOTEBOOK' | 'PC' | 'COLLECTOR';
+  termData?: {
+    generateTerm?: boolean;
+    cpf?: string;
+    role?: string;
+    sector?: string;
+    email?: string;
+    phone?: string;
+    serialOrImei?: string;
+    deviceValue?: number;
+    chipNumber?: string;
+    accessories?: string[];
+    deliveryCondition?: string;
+    deliveryDate?: string | Date;
+    expectedReturnDate?: string | Date;
+    notes?: string;
+  };
+}
+
+export interface DeviceReturnOptions {
+  deviceId?: string;
+  recipientName?: string;
+  userId?: string;
+  returnCondition?: string;
+  returnDate?: string | Date;
+}
 
 export const handleDeviceInventoryOnCreate = async (
   categoryKey: 'INVENTORY_CATEGORY_MOBILE' | 'INVENTORY_CATEGORY_TABLET' | 'INVENTORY_CATEGORY_COLLECTOR' | 'INVENTORY_CATEGORY_NOTEBOOK' | 'INVENTORY_CATEGORY_PC',
   itemName: string,
-  isDefective: boolean
+  isDefective: boolean,
+  options?: DeviceAllocationOptions
 ) => {
   try {
     const setting = await prisma.appSetting.findUnique({ where: { key: categoryKey } });
@@ -31,6 +65,60 @@ export const handleDeviceInventoryOnCreate = async (
         data: { qtyAvailable: newAvailable, qtyInUse: newInUse, qtyTotal: newTotal }
       });
     }
+
+    // Cria alocação na aba 'Em Uso' do Inventário se informações do recebedor foram fornecidas
+    if (options && options.recipientName && options.userId) {
+      const checkoutDate = options.termData?.deliveryDate ? new Date(options.termData.deliveryDate) : new Date();
+
+      const allocation = await prisma.inventoryAllocation.create({
+        data: {
+          itemId: item.id,
+          userId: options.userId,
+          quantity: 1,
+          recipient: options.recipientName.trim(),
+          branchId: options.branchId || null,
+          checkoutDate,
+          status: 'IN_USE',
+          isDefective,
+          notes: options.termData?.notes || `Alocado via Controle (${options.deviceType || categoryKey.replace('INVENTORY_CATEGORY_', '')})`
+        }
+      });
+
+      // Cria Termo de Responsabilidade vinculado se o usuário optou por gerar termo
+      if (options.termData && options.termData.generateTerm) {
+        const authCode = generateAuthCode();
+        const cleanCpf = String(options.termData.cpf || '').replace(/\D/g, '');
+
+        await prisma.responsibilityTerm.create({
+          data: {
+            authCode,
+            category: options.deviceType || categoryKey.replace('INVENTORY_CATEGORY_', ''),
+            recipientName: options.recipientName.trim(),
+            recipientCpf: cleanCpf,
+            recipientRole: options.termData.role?.trim() || null,
+            recipientSector: options.termData.sector?.trim() || null,
+            recipientEmail: options.termData.email?.trim() || null,
+            recipientPhone: options.termData.phone?.trim() || null,
+            deviceName: itemName.trim(),
+            serialOrImei: options.termData.serialOrImei?.trim() || 'N/A',
+            deviceValue: options.termData.deviceValue ? Number(options.termData.deviceValue) : null,
+            chipNumber: options.termData.chipNumber?.trim() || null,
+            accessories: Array.isArray(options.termData.accessories) ? options.termData.accessories : [],
+            deliveryCondition: options.termData.deliveryCondition?.trim() || 'Bom estado',
+            deliveryDate: checkoutDate,
+            expectedReturnDate: options.termData.expectedReturnDate ? new Date(options.termData.expectedReturnDate) : null,
+            notes: options.termData.notes?.trim() || null,
+            branchId: options.branchId,
+            technicianId: options.userId,
+            allocationId: allocation.id,
+            mobileDeviceId: (options.deviceType === 'CELULAR' || options.deviceType === 'TABLET') ? options.deviceId : null,
+            notebookId: (options.deviceType === 'NOTEBOOK' || options.deviceType === 'PC') ? options.deviceId : null,
+            dataCollectorId: options.deviceType === 'COLLECTOR' ? options.deviceId : null,
+            status: 'ACTIVE',
+          }
+        });
+      }
+    }
   } catch (error) {
     console.error('Error in handleDeviceInventoryOnCreate:', error);
   }
@@ -39,7 +127,8 @@ export const handleDeviceInventoryOnCreate = async (
 export const handleDeviceInventoryOnDelete = async (
   categoryKey: 'INVENTORY_CATEGORY_MOBILE' | 'INVENTORY_CATEGORY_TABLET' | 'INVENTORY_CATEGORY_COLLECTOR' | 'INVENTORY_CATEGORY_NOTEBOOK' | 'INVENTORY_CATEGORY_PC',
   itemName: string,
-  isDefective: boolean
+  isDefective: boolean,
+  options?: DeviceReturnOptions
 ) => {
   try {
     const setting = await prisma.appSetting.findUnique({ where: { key: categoryKey } });
@@ -65,6 +154,61 @@ export const handleDeviceInventoryOnDelete = async (
       await prisma.inventoryItem.update({
         where: { id: item.id },
         data: { qtyAvailable: newAvailable, qtyInUse: newInUse, qtyTotal: newTotal }
+      });
+    }
+
+    const returnDate = options?.returnDate ? new Date(options.returnDate) : new Date();
+    const returnCondition = options?.returnCondition || (isDefective ? 'Devolvido com avaria' : 'Devolvido em bom estado');
+
+    // 1. Localiza alocação em uso vinculada no Inventário
+    const allocation = await prisma.inventoryAllocation.findFirst({
+      where: {
+        itemId: item.id,
+        status: 'IN_USE',
+        ...(options?.recipientName ? { recipient: options.recipientName } : {})
+      },
+      include: { term: true }
+    });
+
+    if (allocation) {
+      await prisma.inventoryAllocation.update({
+        where: { id: allocation.id },
+        data: {
+          status: 'RETURNED',
+          returnDate,
+          returnedQuantity: allocation.quantity,
+          returnedByUserId: options?.userId || null,
+        }
+      });
+
+      if (allocation.term && allocation.term.status === 'ACTIVE') {
+        await prisma.responsibilityTerm.update({
+          where: { id: allocation.term.id },
+          data: {
+            status: 'RETURNED',
+            returnDate,
+            returnCondition,
+          }
+        });
+      }
+    }
+
+    // 2. Se houver termo vinculado diretamente pelo ID do dispositivo, atualiza para devolvido
+    if (options?.deviceId) {
+      await prisma.responsibilityTerm.updateMany({
+        where: {
+          status: 'ACTIVE',
+          OR: [
+            { mobileDeviceId: options.deviceId },
+            { notebookId: options.deviceId },
+            { dataCollectorId: options.deviceId }
+          ]
+        },
+        data: {
+          status: 'RETURNED',
+          returnDate,
+          returnCondition,
+        }
       });
     }
   } catch (error) {

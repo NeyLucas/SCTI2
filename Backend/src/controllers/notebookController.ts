@@ -6,15 +6,27 @@ import {
   handleDeviceInventoryOnUpdate,
   recalculateComputerInventory 
 } from '../utils/inventoryHelper';
+import { generateAuthCode } from './termController';
 
 export const getNotebooks = async (req: Request, res: Response) => {
   try {
     const notebooks = await prisma.notebook.findMany({
-      include: { branch: true },
+      include: {
+        branch: true,
+        terms: {
+          orderBy: { createdAt: 'desc' },
+          take: 1
+        }
+      },
       orderBy: { name: 'asc' }
     });
 
-    res.json(notebooks);
+    const enrichedNotebooks = notebooks.map(n => ({
+      ...n,
+      activeTerm: n.terms?.[0] || null
+    }));
+
+    res.json(enrichedNotebooks);
   } catch (error) {
     console.error('Error fetching notebooks:', error);
     res.status(500).json({ error: 'Internal server error' });
@@ -23,7 +35,8 @@ export const getNotebooks = async (req: Request, res: Response) => {
 
 export const createNotebook = async (req: Request, res: Response) => {
   try {
-    const { name, type, userName, branchId, isDefective, notes } = req.body;
+    const { name, type, userName, branchId, isDefective, notes, termData } = req.body;
+    const userId = (req as any).user?.userId;
 
     if (!name || !userName || !branchId) {
       return res.status(400).json({ error: 'Missing required fields' });
@@ -42,10 +55,22 @@ export const createNotebook = async (req: Request, res: Response) => {
     });
 
     const categoryKey = newNotebook.type === 'NOTEBOOK' ? 'INVENTORY_CATEGORY_NOTEBOOK' : 'INVENTORY_CATEGORY_PC';
-    await handleDeviceInventoryOnCreate(categoryKey, name, isDefective || false);
+    await handleDeviceInventoryOnCreate(categoryKey, name, isDefective || false, {
+      recipientName: userName,
+      branchId,
+      userId,
+      deviceId: newNotebook.id,
+      deviceType: newNotebook.type as any,
+      termData
+    });
     await recalculateComputerInventory(newNotebook.type as 'NOTEBOOK' | 'PC');
 
-    res.status(201).json(newNotebook);
+    const createdTerm = await prisma.responsibilityTerm.findFirst({
+      where: { notebookId: newNotebook.id, status: 'ACTIVE' },
+      include: { branch: true, technician: { select: { id: true, name: true, email: true, role: true } } }
+    });
+
+    res.status(201).json({ ...newNotebook, activeTerm: createdTerm });
   } catch (error) {
     console.error('Error creating notebook:', error);
     res.status(500).json({ error: 'Internal server error' });
@@ -55,7 +80,8 @@ export const createNotebook = async (req: Request, res: Response) => {
 export const updateNotebook = async (req: Request, res: Response) => {
   try {
     const id = String(req.params.id);
-    const { name, type, userName, branchId, isDefective, notes } = req.body;
+    const { name, type, userName, branchId, isDefective, notes, termData } = req.body;
+    const userId = (req as any).user?.userId;
 
     const oldNotebook = await prisma.notebook.findUnique({ where: { id } });
     if (!oldNotebook) return res.status(404).json({ error: 'Not found' });
@@ -81,7 +107,42 @@ export const updateNotebook = async (req: Request, res: Response) => {
       await recalculateComputerInventory(updated.type as 'NOTEBOOK' | 'PC');
     }
 
-    res.json(updated);
+    let activeTerm = await prisma.responsibilityTerm.findFirst({
+      where: { notebookId: id, status: 'ACTIVE' },
+      include: { branch: true, technician: { select: { id: true, name: true, email: true, role: true } } }
+    });
+
+    if (termData && termData.generateTerm && !activeTerm) {
+      const authCode = generateAuthCode();
+      const cleanCpf = String(termData.cpf || '').replace(/\D/g, '');
+      activeTerm = await prisma.responsibilityTerm.create({
+        data: {
+          authCode,
+          category: updated.type,
+          recipientName: userName.trim(),
+          recipientCpf: cleanCpf,
+          recipientRole: termData.role?.trim() || null,
+          recipientSector: termData.sector?.trim() || null,
+          recipientEmail: termData.email?.trim() || null,
+          recipientPhone: termData.phone?.trim() || null,
+          deviceName: name.trim(),
+          serialOrImei: termData.serialOrImei?.trim() || 'N/A',
+          deviceValue: termData.deviceValue ? Number(termData.deviceValue) : null,
+          accessories: Array.isArray(termData.accessories) ? termData.accessories : [],
+          deliveryCondition: termData.deliveryCondition?.trim() || 'Bom estado',
+          deliveryDate: termData.deliveryDate ? new Date(termData.deliveryDate) : new Date(),
+          expectedReturnDate: termData.expectedReturnDate ? new Date(termData.expectedReturnDate) : null,
+          notes: notes || termData.notes?.trim() || null,
+          branchId: branchId || oldNotebook.branchId,
+          technicianId: userId,
+          notebookId: id,
+          status: 'ACTIVE'
+        },
+        include: { branch: true, technician: { select: { id: true, name: true, email: true, role: true } } }
+      });
+    }
+
+    res.json({ ...updated, activeTerm });
   } catch (error) {
     console.error('Error updating notebook:', error);
     res.status(500).json({ error: 'Internal server error' });
@@ -92,6 +153,8 @@ export const deleteNotebook = async (req: Request, res: Response) => {
   try {
     const id = String(req.params.id);
     const returnWithDefect = req.query.returnWithDefect !== undefined ? req.query.returnWithDefect === 'true' : undefined;
+    const returnCondition = req.query.returnCondition ? String(req.query.returnCondition) : undefined;
+    const userId = (req as any).user?.userId;
 
     const notebook = await prisma.notebook.findUnique({ where: { id } });
     if (!notebook) return res.status(404).json({ error: 'Not found' });
@@ -102,7 +165,12 @@ export const deleteNotebook = async (req: Request, res: Response) => {
 
     const isDefectiveOnReturn = returnWithDefect !== undefined ? returnWithDefect : notebook.isDefective;
     const categoryKey = notebook.type === 'NOTEBOOK' ? 'INVENTORY_CATEGORY_NOTEBOOK' : 'INVENTORY_CATEGORY_PC';
-    await handleDeviceInventoryOnDelete(categoryKey, notebook.name, isDefectiveOnReturn);
+    await handleDeviceInventoryOnDelete(categoryKey, notebook.name, isDefectiveOnReturn, {
+      deviceId: notebook.id,
+      recipientName: notebook.userName,
+      userId,
+      returnCondition,
+    });
     await recalculateComputerInventory(notebook.type as 'NOTEBOOK' | 'PC');
 
     res.json({ success: true });

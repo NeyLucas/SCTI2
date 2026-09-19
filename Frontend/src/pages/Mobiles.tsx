@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Smartphone, MoreHorizontal, Plus, Search, Edit, Trash, Copy, Check, Eye, EyeOff, Filter, Download } from 'lucide-react';
+import { Smartphone, MoreHorizontal, Plus, Search, Edit, Trash, Copy, Check, Eye, EyeOff, Filter, Download, FileText } from 'lucide-react';
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -18,7 +18,8 @@ import { DetailsModal } from "@/components/ui/details-modal";
 import { useAuth } from "@/store/useAuth";
 import { ExportReportModal, FilterOptions } from "@/components/reports/ExportReportModal";
 import { useQueryClient } from '@tanstack/react-query';
-import { exportMobilesReport } from "@/services/reportService";
+import { exportMobilesReport, generateResponsibilityTermPdf } from "@/services/reportService";
+import { cn } from "@/lib/utils";
 
 export function Mobiles() {
   const queryClient = useQueryClient();
@@ -42,13 +43,12 @@ export function Mobiles() {
   const [showPassword, setShowPassword] = useState(false);
   const [itemToDelete, setItemToDelete] = useState<string | null>(null);
   const [returnWithDefect, setReturnWithDefect] = useState(false);
+  const [returnCondition, setReturnCondition] = useState("");
   
   const [detailsModalOpen, setDetailsModalOpen] = useState(false);
   const [selectedMobile, setSelectedMobile] = useState<any>(null);
   const [isExportModalOpen, setIsExportModalOpen] = useState(false);
   const { user } = useAuth();
-
-    const [newBranchName, setNewBranchName] = useState("");
 
   const [formData, setFormData] = useState({
     id: "",
@@ -61,6 +61,20 @@ export function Mobiles() {
     number: "",
     isDefective: false,
     branchId: ""
+  });
+
+  // Campos do Termo de Responsabilidade
+  const [termFields, setTermFields] = useState({
+    generateTerm: false,
+    cpf: "",
+    role: "",
+    sector: "",
+    serialOrImei: "",
+    deviceValue: "",
+    deliveryCondition: "Bom estado",
+    expectedReturnDate: "",
+    accessories: ["Carregador", "Cabo USB", "Capa de Proteção"] as string[],
+    notes: ""
   });
 
   const [customModelMode, setCustomModelMode] = useState(false);
@@ -124,20 +138,47 @@ export function Mobiles() {
       toast.error("Preencha todos os campos obrigatórios!");
       return;
     }
+
+    if (termFields.generateTerm) {
+      if (!termFields.cpf.trim()) {
+        toast.error("O CPF do colaborador é obrigatório para gerar o termo!");
+        return;
+      }
+      if (!termFields.serialOrImei.trim()) {
+        toast.error("O IMEI / Nº de Série é obrigatório para gerar o termo!");
+        return;
+      }
+    }
     
-    let finalBranchId = formData.branchId;
-
-
-
-    const payload = { ...formData, branchId: finalBranchId };
+    const payload = { 
+      ...formData, 
+      branchId: formData.branchId,
+      termData: termFields.generateTerm ? {
+        ...termFields,
+        chipNumber: formData.number,
+        email: formData.email,
+        recipientName: formData.userName
+      } : undefined
+    };
 
     try {
+      let res;
       if (formData.id) {
-        await api.put(`/mobiles/${formData.id}`, payload);
+        res = await api.put(`/mobiles/${formData.id}`, payload);
       } else {
-        await api.post('/mobiles', payload);
+        res = await api.post('/mobiles', payload);
       }
       toast.success(formData.id ? "Aparelho atualizado!" : "Aparelho adicionado!");
+
+      if (termFields.generateTerm && res.data?.activeTerm) {
+        try {
+          await generateResponsibilityTermPdf(res.data.activeTerm);
+          toast.success("Termo de Responsabilidade baixado com sucesso!");
+        } catch (pdfErr) {
+          console.error("Erro ao gerar PDF do termo:", pdfErr);
+        }
+      }
+
       setIsModalOpen(false);
       fetchMobiles();
       fetchInventory(); // Atualiza estoque
@@ -150,7 +191,12 @@ export function Mobiles() {
   const handleDelete = async () => {
     if (!itemToDelete) return;
     try {
-      await api.delete(`/mobiles/${itemToDelete}?returnWithDefect=${returnWithDefect}`);
+      const query = new URLSearchParams();
+      query.append("returnWithDefect", String(returnWithDefect));
+      if (returnCondition.trim()) {
+        query.append("returnCondition", returnCondition.trim());
+      }
+      await api.delete(`/mobiles/${itemToDelete}?${query.toString()}`);
       toast.success("Excluído com sucesso!");
       fetchMobiles();
       fetchInventory();
@@ -160,6 +206,7 @@ export function Mobiles() {
     } finally {
       setItemToDelete(null);
       setReturnWithDefect(false);
+      setReturnCondition("");
     }
   };
 
@@ -182,6 +229,18 @@ export function Mobiles() {
         ...mobile,
         emailPassword: mobile.emailPassword || ""
       });
+      setTermFields({
+        generateTerm: false,
+        cpf: mobile.activeTerm?.recipientCpf || "",
+        role: mobile.activeTerm?.recipientRole || "",
+        sector: mobile.activeTerm?.recipientSector || "",
+        serialOrImei: mobile.activeTerm?.serialOrImei || "",
+        deviceValue: mobile.activeTerm?.deviceValue ? String(mobile.activeTerm.deviceValue) : "",
+        deliveryCondition: mobile.activeTerm?.deliveryCondition || "Bom estado",
+        expectedReturnDate: mobile.activeTerm?.expectedReturnDate ? mobile.activeTerm.expectedReturnDate.split('T')[0] : "",
+        accessories: mobile.activeTerm?.accessories || ["Carregador", "Cabo USB", "Capa de Proteção"],
+        notes: mobile.activeTerm?.notes || ""
+      });
     } else {
       setCustomModelMode(false);
       setFormData({
@@ -195,6 +254,18 @@ export function Mobiles() {
         number: "",
         isDefective: false,
         branchId: ""
+      });
+      setTermFields({
+        generateTerm: false,
+        cpf: "",
+        role: "",
+        sector: "",
+        serialOrImei: "",
+        deviceValue: "",
+        deliveryCondition: "Bom estado",
+        expectedReturnDate: "",
+        accessories: ["Carregador", "Cabo USB", "Capa de Proteção"],
+        notes: ""
       });
     }
     
@@ -388,13 +459,14 @@ export function Mobiles() {
                 <TableHead className="hidden sm:table-cell">Número</TableHead>
                 <TableHead className="hidden md:table-cell">Email</TableHead>
                 <TableHead className="text-center hidden md:table-cell">Avaria?</TableHead>
+                <TableHead className="text-center">Termo</TableHead>
                 {(canEdit || canDelete) && <TableHead className="text-right">Ações</TableHead>}
               </TableRow>
             </TableHeader>
             <TableBody>
               {filtered.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={8} className="text-center py-8 text-muted-foreground">
+                  <TableCell colSpan={9} className="text-center py-8 text-muted-foreground">
                     Nenhum aparelho encontrado com os filtros selecionados.
                   </TableCell>
                 </TableRow>
@@ -446,6 +518,22 @@ export function Mobiles() {
                         <span className="text-green-600 font-medium text-sm">NÃO</span>
                       )}
                     </TableCell>
+                    <TableCell className="text-center no-row-click" onClick={e => e.stopPropagation()}>
+                      {mobile.activeTerm ? (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="h-7 px-2 text-xs border-blue-200 text-blue-700 hover:bg-blue-50 dark:border-blue-900 dark:text-blue-300 flex items-center gap-1 mx-auto"
+                          title={`Baixar Termo (${mobile.activeTerm.authCode})`}
+                          onClick={() => generateResponsibilityTermPdf(mobile.activeTerm)}
+                        >
+                          <FileText className="w-3.5 h-3.5" />
+                          <span className="hidden lg:inline">PDF</span>
+                        </Button>
+                      ) : (
+                        <span className="text-muted-foreground text-xs">-</span>
+                      )}
+                    </TableCell>
                     {(canEdit || canDelete) && (
                       <TableCell className="text-right no-row-click" onClick={e => e.stopPropagation()}>
                         <DropdownMenu>
@@ -465,6 +553,7 @@ export function Mobiles() {
                                 onClick={() => {
                                   setItemToDelete(mobile.id);
                                   setReturnWithDefect(mobile.isDefective || false);
+                                  setReturnCondition("");
                                 }} 
                                 className="cursor-pointer text-destructive focus:bg-destructive/10"
                               >
@@ -485,7 +574,7 @@ export function Mobiles() {
 
       {/* Modal de Cadastro / Edição */}
       <Dialog open={isModalOpen} onOpenChange={setIsModalOpen}>
-        <DialogContent className="max-w-md">
+        <DialogContent className="max-w-xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>{formData.id ? "Editar Aparelho" : "Novo Aparelho"}</DialogTitle>
           </DialogHeader>
@@ -516,11 +605,10 @@ export function Mobiles() {
 
             <div className="grid gap-2">
               <div className="flex justify-between items-center">
-                <Label>Filial</Label>
-                
+                <Label>Filial {termFields.generateTerm ? "*" : ""}</Label>
               </div>
                 
-                <Select
+              <Select
                 value={formData.branchId}
                 onValueChange={(val) => setFormData({ ...formData, branchId: val })}
               >
@@ -626,6 +714,180 @@ export function Mobiles() {
                 Este aparelho apresenta avaria / está em manutenção
               </Label>
             </div>
+
+            {/* Seção do Termo de Responsabilidade */}
+            <div className="pt-3 border-t space-y-3">
+              {formData.id && mobiles.find(m => m.id === formData.id)?.activeTerm ? (
+                <div className="p-3 bg-blue-50/70 dark:bg-blue-950/30 rounded-xl border border-blue-200 dark:border-blue-800 flex items-center justify-between">
+                  <div className="space-y-0.5">
+                    <span className="text-xs font-semibold text-blue-700 dark:text-blue-300 flex items-center gap-1.5">
+                      <FileText className="w-3.5 h-3.5" />
+                      Termo de Responsabilidade Ativo
+                    </span>
+                    <p className="text-[11px] text-muted-foreground font-mono">
+                      Cód: {mobiles.find(m => m.id === formData.id)?.activeTerm?.authCode}
+                    </p>
+                  </div>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    className="h-8 text-xs border-blue-300 text-blue-700 hover:bg-blue-100 dark:border-blue-700 dark:text-blue-300 flex items-center gap-1"
+                    onClick={() => {
+                      const activeTerm = mobiles.find(m => m.id === formData.id)?.activeTerm;
+                      if (activeTerm) generateResponsibilityTermPdf(activeTerm);
+                    }}
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    Baixar PDF
+                  </Button>
+                </div>
+              ) : (
+                <>
+                  <div className="flex items-center space-x-2">
+                    <Checkbox 
+                      id="mobileGenerateTerm" 
+                      checked={termFields.generateTerm} 
+                      onCheckedChange={(c) => setTermFields(prev => ({ ...prev, generateTerm: c as boolean }))} 
+                    />
+                    <Label htmlFor="mobileGenerateTerm" className="text-xs font-semibold cursor-pointer text-primary flex items-center gap-1.5">
+                      <FileText className="w-3.5 h-3.5" />
+                      Gerar Termo de Responsabilidade e Posse
+                    </Label>
+                  </div>
+
+                  {termFields.generateTerm && (
+                    <div className="p-3 bg-background/80 rounded-xl border border-primary/20 space-y-3 animate-in fade-in slide-in-from-top-1 duration-200">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        <div className="space-y-1">
+                          <Label className="text-[11px] font-semibold">CPF do Colaborador *</Label>
+                          <Input
+                            placeholder="000.000.000-00"
+                            value={termFields.cpf}
+                            onChange={(e) => setTermFields(prev => ({ ...prev, cpf: e.target.value }))}
+                            className="h-8 text-xs"
+                            required
+                          />
+                        </div>
+
+                        <div className="space-y-1">
+                          <Label className="text-[11px] font-semibold">Cargo / Função</Label>
+                          <Input
+                            placeholder="Ex: Vendedor, Supervisor..."
+                            value={termFields.role}
+                            onChange={(e) => setTermFields(prev => ({ ...prev, role: e.target.value }))}
+                            className="h-8 text-xs"
+                          />
+                        </div>
+
+                        <div className="space-y-1">
+                          <Label className="text-[11px] font-semibold">Setor / Departamento</Label>
+                          <Input
+                            placeholder="Ex: Comercial, Vendas..."
+                            value={termFields.sector}
+                            onChange={(e) => setTermFields(prev => ({ ...prev, sector: e.target.value }))}
+                            className="h-8 text-xs"
+                          />
+                        </div>
+
+                        <div className="space-y-1">
+                          <Label className="text-[11px] font-semibold">IMEI / Nº de Série *</Label>
+                          <Input
+                            placeholder="Identificador do aparelho..."
+                            value={termFields.serialOrImei}
+                            onChange={(e) => setTermFields(prev => ({ ...prev, serialOrImei: e.target.value }))}
+                            className="h-8 text-xs"
+                            required
+                          />
+                        </div>
+
+                        <div className="space-y-1">
+                          <Label className="text-[11px] font-semibold">Valor Estimado (R$)</Label>
+                          <Input
+                            type="number"
+                            step="0.01"
+                            placeholder="Ex: 1200.00"
+                            value={termFields.deviceValue}
+                            onChange={(e) => setTermFields(prev => ({ ...prev, deviceValue: e.target.value }))}
+                            className="h-8 text-xs"
+                          />
+                        </div>
+
+                        <div className="space-y-1">
+                          <Label className="text-[11px] font-semibold">Condição de Entrega</Label>
+                          <Select 
+                            value={termFields.deliveryCondition} 
+                            onValueChange={(val) => setTermFields(prev => ({ ...prev, deliveryCondition: val }))}
+                          >
+                            <SelectTrigger className="h-8 text-xs">
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="Novo / Lacrado">Novo / Lacrado</SelectItem>
+                              <SelectItem value="Excelente estado">Excelente estado</SelectItem>
+                              <SelectItem value="Bom estado">Bom estado</SelectItem>
+                              <SelectItem value="Com avaria leve">Com avaria leve</SelectItem>
+                            </SelectContent>
+                          </Select>
+                        </div>
+
+                        <div className="space-y-1 sm:col-span-2">
+                          <Label className="text-[11px] font-semibold">Previsão de Devolução (Opcional)</Label>
+                          <Input
+                            type="date"
+                            value={termFields.expectedReturnDate}
+                            onChange={(e) => setTermFields(prev => ({ ...prev, expectedReturnDate: e.target.value }))}
+                            className="h-8 text-xs"
+                          />
+                        </div>
+                      </div>
+
+                      {/* Seleção Rápida de Acessórios */}
+                      <div className="space-y-1.5 pt-1">
+                        <Label className="text-[11px] font-semibold">Acessórios Inclusos</Label>
+                        <div className="flex flex-wrap gap-1.5">
+                          {["Carregador", "Cabo USB", "Capa de Proteção", "Película", "Fone de Ouvido"].map((acc) => {
+                            const isSelected = termFields.accessories.includes(acc);
+                            return (
+                              <button
+                                key={acc}
+                                type="button"
+                                onClick={() => {
+                                  if (isSelected) {
+                                    setTermFields(prev => ({ ...prev, accessories: prev.accessories.filter(a => a !== acc) }));
+                                  } else {
+                                    setTermFields(prev => ({ ...prev, accessories: [...prev.accessories, acc] }));
+                                  }
+                                }}
+                                className={cn(
+                                  "px-2.5 py-1 rounded-lg text-[11px] font-medium border transition-all flex items-center gap-1",
+                                  isSelected
+                                    ? "bg-primary text-primary-foreground border-primary"
+                                    : "bg-muted/40 text-muted-foreground border-border hover:border-primary/40"
+                                )}
+                              >
+                                {isSelected && <Check className="w-3 h-3" />}
+                                {acc}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+
+                      <div className="space-y-1 pt-1">
+                        <Label className="text-[11px] font-semibold">Observações do Termo</Label>
+                        <Input
+                          placeholder="Notas adicionais sobre a entrega..."
+                          value={termFields.notes}
+                          onChange={(e) => setTermFields(prev => ({ ...prev, notes: e.target.value }))}
+                          className="h-8 text-xs"
+                        />
+                      </div>
+                    </div>
+                  )}
+                </>
+              )}
+            </div>
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setIsModalOpen(false)}>Cancelar</Button>
@@ -641,24 +903,37 @@ export function Mobiles() {
           if (!open) {
             setItemToDelete(null);
             setReturnWithDefect(false);
+            setReturnCondition("");
           }
         }}
         title="Excluir Aparelho"
         description="Tem certeza que deseja excluir este aparelho do controle? O aparelho será desvinculado do funcionário e o estoque do inventário será atualizado automaticamente."
         onConfirm={handleDelete}
       >
-        <div 
-          className="flex items-center space-x-2 pt-2 cursor-pointer select-none" 
-          onClick={() => setReturnWithDefect(!returnWithDefect)}
-        >
-          <Checkbox
-            id="returnWithDefectMobile"
-            checked={returnWithDefect}
-            onCheckedChange={(checked) => setReturnWithDefect(!!checked)}
-          />
-          <Label htmlFor="returnWithDefectMobile" className="text-sm font-medium cursor-pointer text-foreground">
-            Retornar ao inventário como <span className="font-semibold text-amber-600">Disp. c/ Avaria</span>
-          </Label>
+        <div className="space-y-3 pt-2">
+          <div 
+            className="flex items-center space-x-2 cursor-pointer select-none" 
+            onClick={() => setReturnWithDefect(!returnWithDefect)}
+          >
+            <Checkbox
+              id="returnWithDefectMobile"
+              checked={returnWithDefect}
+              onCheckedChange={(checked) => setReturnWithDefect(!!checked)}
+            />
+            <Label htmlFor="returnWithDefectMobile" className="text-sm font-medium cursor-pointer text-foreground">
+              Retornar ao inventário como <span className="font-semibold text-amber-600">Disp. c/ Avaria</span>
+            </Label>
+          </div>
+          <div className="space-y-1">
+            <Label htmlFor="mobileReturnCondition" className="text-xs text-muted-foreground">Condição de Devolução (para o termo e inventário)</Label>
+            <Input 
+              id="mobileReturnCondition"
+              placeholder="Ex: Devolvido em bom estado / Tela trincada..." 
+              value={returnCondition}
+              onChange={e => setReturnCondition(e.target.value)}
+              className="h-8 text-xs"
+            />
+          </div>
         </div>
       </ConfirmDialog>
 
