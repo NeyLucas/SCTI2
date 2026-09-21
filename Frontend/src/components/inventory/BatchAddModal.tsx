@@ -184,12 +184,12 @@ export function BatchAddModal({ isOpen, onClose, onSuccess }: BatchAddModalProps
 
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && handleClose()}>
-      <DialogContent className="sm:max-w-[600px] max-h-[90vh] flex flex-col p-0">
+      <DialogContent className={cn("sm:max-w-[600px] max-h-[90vh] flex flex-col p-0", !selectedItem ? "overflow-visible overflow-y-visible overflow-x-visible" : "")}>
         <DialogHeader className="p-6 pb-2 border-b">
           <DialogTitle>Lançamento em Lote</DialogTitle>
         </DialogHeader>
 
-        <div className="flex-1 overflow-y-auto flex flex-col gap-4 p-6 pt-2">
+        <div className={cn("flex-1 flex flex-col gap-4 p-6 pt-2", !selectedItem ? "overflow-visible" : "overflow-y-auto")}>
           
           {/* Adicionador Rápido (Mesmo estilo do QuickAdd) */}
           <div className="bg-muted/30 p-4 rounded-lg border border-border/50 space-y-4">

@@ -86,12 +86,17 @@ export function InventorySearchInput({ onSelect, placeholder = "Buscar item pelo
 
       {isOpen && debouncedTerm.length > 0 && (
         <div className="absolute top-full left-0 right-0 mt-1.5 bg-background border border-border rounded-md shadow-2xl z-[100] overflow-hidden">
-          {results.length === 0 && !isFetching ? (
+          {isFetching && results.length === 0 ? (
+            <div className="p-4 text-center text-xs text-muted-foreground flex items-center justify-center gap-2">
+              <Loader2 className="w-3.5 h-3.5 animate-spin text-primary" />
+              Buscando itens...
+            </div>
+          ) : results.length === 0 ? (
             <div className="p-4 text-center text-sm text-muted-foreground">
               Nenhum item encontrado.
             </div>
           ) : (
-            <div className="overflow-y-auto max-h-[220px] p-1 flex flex-col gap-1">
+            <div className="overflow-y-auto max-h-[260px] p-1 flex flex-col gap-1">
               {results.map((item) => (
                 <button
                   key={item.id}

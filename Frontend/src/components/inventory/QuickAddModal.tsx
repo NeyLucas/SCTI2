@@ -248,7 +248,7 @@ export function QuickAddModal({
 
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && handleClose()}>
-      <DialogContent className="sm:max-w-[540px] max-h-[90vh] overflow-y-auto">
+      <DialogContent className={cn("sm:max-w-[540px]", !selectedItem ? "overflow-visible overflow-y-visible overflow-x-visible" : "max-h-[90vh] overflow-y-auto overflow-x-hidden")}>
         <DialogHeader>
           <DialogTitle>Lançamento Rápido</DialogTitle>
         </DialogHeader>
