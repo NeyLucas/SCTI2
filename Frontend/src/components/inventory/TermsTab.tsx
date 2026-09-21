@@ -16,11 +16,14 @@ import { isValidCpf, isValidEmail, isValidPhone } from '@/lib/masks';
 import { format } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 
+import { usePermissions } from '@/hooks/usePermissions';
+
 interface TermsTabProps {
   branches: any[];
 }
 
 export function TermsTab({ branches }: TermsTabProps) {
+  const { canEdit, canDelete } = usePermissions("inventory");
   const queryClient = useQueryClient();
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('ALL');
@@ -351,7 +354,7 @@ export function TermsTab({ branches }: TermsTabProps) {
                         </Button>
 
                         {/* Registrar Devolução / Baixa */}
-                        {isActive && (
+                        {isActive && canEdit && (
                           <Button
                             type="button"
                             variant="outline"
@@ -366,28 +369,32 @@ export function TermsTab({ branches }: TermsTabProps) {
                         )}
 
                         {/* Editar */}
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon"
-                          onClick={() => handleOpenEditModal(term)}
-                          className="h-8 w-8 text-muted-foreground hover:text-foreground"
-                          title="Editar Informações do Termo"
-                        >
-                          <Edit className="w-3.5 h-3.5" />
-                        </Button>
+                        {canEdit && (
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => handleOpenEditModal(term)}
+                            className="h-8 w-8 text-muted-foreground hover:text-foreground"
+                            title="Editar Informações do Termo"
+                          >
+                            <Edit className="w-3.5 h-3.5" />
+                          </Button>
+                        )}
 
                         {/* Excluir */}
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon"
-                          onClick={() => setTermToDelete(term.id)}
-                          className="h-8 w-8 text-muted-foreground hover:text-destructive"
-                          title="Excluir Termo"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </Button>
+                        {canDelete && (
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => setTermToDelete(term.id)}
+                            className="h-8 w-8 text-muted-foreground hover:text-destructive"
+                            title="Excluir Termo"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </Button>
+                        )}
                       </div>
                     </TableCell>
                   </TableRow>
