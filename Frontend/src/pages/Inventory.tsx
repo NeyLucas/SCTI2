@@ -68,6 +68,8 @@ export function Inventory() {
   const [isItemModalOpen, setIsItemModalOpen] = useState(false);
   const [isCategoryModalOpen, setIsCategoryModalOpen] = useState(false);
   const [isQuickAddOpen, setIsQuickAddOpen] = useState(false);
+  const [quickAddItem, setQuickAddItem] = useState<any | null>(null);
+  const [quickAddType, setQuickAddType] = useState<'IN' | 'OUT'>('IN');
   const [isBatchAddOpen, setIsBatchAddOpen] = useState(false);
   const [detailsModalOpen, setDetailsModalOpen] = useState(false);
   const [selectedItemDetails, setSelectedItemDetails] = useState<any>(null);
@@ -320,7 +322,11 @@ export function Inventory() {
                 <Package className="w-4 h-4 mr-2" />
                 Lote
               </Button>
-              <Button variant="default" className="w-full sm:w-auto bg-emerald-600 hover:bg-emerald-700 text-white" onClick={() => setIsQuickAddOpen(true)}>
+              <Button variant="default" className="w-full sm:w-auto bg-emerald-600 hover:bg-emerald-700 text-white" onClick={() => {
+                setQuickAddItem(null);
+                setQuickAddType('IN');
+                setIsQuickAddOpen(true);
+              }}>
                 <ArrowUpDown className="w-4 h-4 mr-2" />
                 Rápido
               </Button>
@@ -683,8 +689,14 @@ export function Inventory() {
 
       <QuickAddModal 
         isOpen={isQuickAddOpen} 
-        onClose={() => setIsQuickAddOpen(false)} 
+        onClose={() => {
+          setIsQuickAddOpen(false);
+          setQuickAddItem(null);
+          setQuickAddType('IN');
+        }} 
         onSuccess={() => fetchItems()}
+        defaultType={quickAddType}
+        initialItem={quickAddItem}
       />
       
       <BatchAddModal 
@@ -698,7 +710,10 @@ export function Inventory() {
           isOpen={detailsModalOpen}
           onClose={() => setDetailsModalOpen(false)}
           item={selectedItemDetails}
-          onAllocateMore={() => {
+          onAllocateMore={(item) => {
+            setDetailsModalOpen(false);
+            setQuickAddItem(item);
+            setQuickAddType('OUT');
             setIsQuickAddOpen(true);
           }}
         />

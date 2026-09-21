@@ -27,11 +27,19 @@ interface QuickAddModalProps {
   onSuccess?: () => void;
   defaultType?: 'IN' | 'OUT';
   defaultIsTransfer?: boolean;
+  initialItem?: any | null;
 }
 
-export function QuickAddModal({ isOpen, onClose, onSuccess, defaultType = 'IN', defaultIsTransfer = false }: QuickAddModalProps) {
+export function QuickAddModal({ 
+  isOpen, 
+  onClose, 
+  onSuccess, 
+  defaultType = 'IN', 
+  defaultIsTransfer = false,
+  initialItem = null
+}: QuickAddModalProps) {
   const [type, setType] = useState<'IN' | 'OUT'>(defaultType);
-  const [selectedItem, setSelectedItem] = useState<any | null>(null);
+  const [selectedItem, setSelectedItem] = useState<any | null>(initialItem);
   const [quantity, setQuantity] = useState<number>(1);
   const [reason, setReason] = useState("");
   const [isDefective, setIsDefective] = useState(false);
@@ -80,8 +88,13 @@ export function QuickAddModal({ isOpen, onClose, onSuccess, defaultType = 'IN', 
       setType(defaultType);
       setIsTransfer(defaultIsTransfer);
       setCheckoutDate(format(new Date(), "yyyy-MM-dd'T'HH:mm"));
+      if (initialItem) {
+        setSelectedItem(initialItem);
+      } else {
+        setSelectedItem(null);
+      }
     }
-  }, [isOpen, defaultType, defaultIsTransfer]);
+  }, [isOpen, defaultType, defaultIsTransfer, initialItem]);
 
   const resetForm = () => {
     setType('IN');
