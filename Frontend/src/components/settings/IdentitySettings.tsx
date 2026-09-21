@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Save, Image as ImageIcon } from "lucide-react";
 import { toast } from "sonner";
-import { isValidEmail, isValidPhone } from "@/lib/masks";
+import { isValidEmail, isValidPhoneOrRamal, maskPhone } from "@/lib/masks";
 
 export function IdentitySettings({ canEdit = true }: { canEdit?: boolean }) {
   const [companyName, setCompanyName] = useState('SCTI - Serrana');
@@ -39,6 +39,15 @@ export function IdentitySettings({ canEdit = true }: { canEdit?: boolean }) {
     }
   };
 
+  const handlePhoneBlur = () => {
+    if (!phone) return;
+    const digits = phone.replace(/\D/g, '');
+    // Se o usuário digitou um telefone completo (10 ou 11 dígitos) sem formatação, formata automaticamente
+    if (digits.length === 10 || digits.length === 11) {
+      setPhone(maskPhone(digits));
+    }
+  };
+
   const handleSave = async () => {
     if (!companyName || !companyName.trim()) {
       toast.error("O nome do sistema/empresa não pode ser vazio.");
@@ -48,8 +57,8 @@ export function IdentitySettings({ canEdit = true }: { canEdit?: boolean }) {
       toast.error("O e-mail de suporte informado é inválido.");
       return;
     }
-    if (phone && !isValidPhone(phone)) {
-      toast.error("O telefone/ramal informado é inválido. Digite um telefone com DDD ou ramal.");
+    if (phone && !isValidPhoneOrRamal(phone)) {
+      toast.error("O telefone/ramal informado é inválido. Digite um ramal ou telefone com DDD.");
       return;
     }
 
@@ -133,9 +142,9 @@ export function IdentitySettings({ canEdit = true }: { canEdit?: boolean }) {
               <Label htmlFor="phone">Ramal / Telefone</Label>
               <Input 
                 id="phone" 
-                mask="phone" 
                 value={phone} 
                 onChange={e => setPhone(e.target.value)} 
+                onBlur={handlePhoneBlur}
                 disabled={!canEdit} 
                 placeholder="(00) 00000-0000 ou 4002"
               />

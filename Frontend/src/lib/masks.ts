@@ -191,8 +191,22 @@ export function isValidEmail(email: string): boolean {
 export function isValidPhone(phone: string): boolean {
   if (!phone) return false;
   const digits = phone.replace(/\D/g, '');
-  // Ramais possuem 4 dígitos; telefones com DDD possuem 10 ou 11 dígitos
-  return digits.length === 4 || digits.length === 10 || digits.length === 11;
+  // Ramais possuem de 2 a 6 dígitos; telefones com DDD possuem 10 ou 11 dígitos
+  if (digits.length >= 2 && digits.length <= 6) return true;
+  if (digits.length === 10 || digits.length === 11) {
+    const ddd = parseInt(digits.slice(0, 2), 10);
+    return ddd >= 11 && ddd <= 99;
+  }
+  // Telefone + ramal: 12 a 17 dígitos
+  if (digits.length >= 12 && digits.length <= 17) {
+    const ddd = parseInt(digits.slice(0, 2), 10);
+    return ddd >= 11 && ddd <= 99;
+  }
+  return false;
+}
+
+export function isValidPhoneOrRamal(value: string): boolean {
+  return isValidPhone(value);
 }
 
 /**
