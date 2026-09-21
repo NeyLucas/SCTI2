@@ -108,116 +108,6 @@ Este arquivo contém todas as decisões-chave do projeto SCTI 2. Eu devo consult
   - **Criação de Aparelho / Saída:**
     - Ao cadastrar um Celular, Tablet, Computador ou Coletor, ou ao realizar uma saída/alocação no Inventário, o usuário pode marcar `[x] Gerar Termo de Responsabilidade e Posse`.
     - Isso expande os campos necessários (CPF, identificador Serial/IMEI, valor estimado, condição de entrega, previsão de devolução e checklist de acessórios).
-# Banco de Memória e Decisões de Arquitetura
-
-Este arquivo contém todas as decisões-chave do projeto SCTI 2. Eu devo consultá-lo sempre para não cometer erros ou esquecer as definições aprovadas pelo usuário.
-
-## Decisões Tomadas:
-- **Repositório e Pacotes:** Optou-se por padronizar todo o repositório com NPM (Remoção do Bun lock).
-- **Backend Framework:** Node.js com Express.js, focando na facilidade de manutenção (maior aderência ao mercado e estabilidade).
-- **Armazenamento de Arquivos:** Os arquivos físicos (PDFs, Imagens) serão salvos diretamente em disco (pasta `uploads` localmente, e uma pasta dedicada no Windows Server de Produção). O banco de dados salva apenas o caminho/link do arquivo, otimizando performance e backups.
-- **Comunicação Tempo Real (Recados):** Adotou-se o uso de WebSockets (via socket.io) para atualizações imediatas, ao invés de Polling periódico.
-- **Segurança (Rede):** Como a ferramenta vai rodar apenas na LAN (internamente), HTTP simples foi aprovado (sem exigência de SSL).
-- **Banco de Dados:** PostgreSQL com Prisma ORM rodando via Podman (no desenvolvimento via Bazzite).
-- **Execução de Comandos (Distrobox):** Toda execução de comandos Node/NPM/Prisma deve ser feita DENTRO do ambiente isolado (Distrobox `scti-dev`), utilizando o comando `distrobox enter scti-dev -- <comando>` ou similar, visto que o host imutável não possui essas ferramentas globais (exceto Git e Podman).
-- **Gestão de Versão (Git):** Realizar commits frequentemente, sempre após finalizar um pacote de mudanças significativas ou concluir a implementação de uma funcionalidade relevante solicitada pelo usuário. Não deixar acumular muitas alterações sem commitar.
-- **Inventário e Controle de Dispositivos:**
-  - O estoque é subdividido em: `Total = Disponível + Disp. c/ Avaria + Em Uso`.
-  - Itens cadastrados no controle (Celulares/Tablets, Coletores, Notebooks) selecionam modelos existentes na categoria vinculada do inventário.
-  - Ao vincular um item ao controle, `Em Uso` aumenta em 1 e `Disponível` (ou `Disp. c/ Avaria`, se marcado) diminui em 1.
-  - Na devolução/exclusão do controle, um modal de confirmação permite sinalizar se o item retorna em bom estado (`Disponível + 1`) ou com avaria (`Disp. c/ Avaria + 1`), mantendo o total patrimonial intacto.
-- **Controle de Saídas e Custódia do Inventário (Alocações):**
-  - Toda saída de itens do inventário geral marcada para "Em Uso" registra uma custódia na tabela `InventoryAllocation`.
-  - A alocação armazena: `recipient` (destinatário/colaborador/setor), `branchId` (filial), `checkoutDate` (data de entrega), `quantity` e `notes`.
-  - O fluxo de devolução é realizado através do endpoint `POST /inventory/allocations/:id/return` com modal de 1 clique, permitindo devolução total ou parcial e sinalização de retorno "Em bom estado" (`qtyAvailable + 1`) ou "Com avaria" (`qtyDefective + 1`).
-  - Na tela `Inventory.tsx`, a navegação é segmentada entre "Estoque Geral" e a aba dedicada "Saídas & Em Uso", e o `ItemDetailsModal` expõe a lista nominal de quem está com o item sob custódia.
-- **Modais de Confirmação:** Padronização com o componente `<ConfirmDialog>`, substituindo alerts e diálogos nativos.
-- **Identidade Visual e Avatares de Usuários:**
-  - O campo `avatar` armazena o caminho relativo (`/uploads/...`) da imagem gravada em disco.
-  - O helper `getAvatarUrl` (`src/lib/utils.ts`) deve ser sempre utilizado no Frontend para resolver a URL correta (lidando com proxy do Vite e domínios de produção).
-  - Todas as queries do Prisma que projetam usuários (solicitantes, responsáveis, autores de avisos/artigos, remetentes de mensagens) DEVEM incluir `avatar: true` no `select`.
-  - Atualizações de perfil emitem o evento Socket.io `user:updated`, que invalida as queries relevantes e atualiza o estado local de autenticação em tempo real para todos os clientes conectados sem necessidade de reload.
-  - Componentes visuais utilizam `<Avatar>` com `<AvatarImage>` e `<AvatarFallback className={`${getAvatarColor(name)} text-white`}>`.
-- **Matriz de Permissões RBAC e Cache (TanStack Query):**
-  - As definições e consultas da chave `['settings', 'RBAC_MATRIX']` são centralizadas em `Frontend/src/lib/rbac.ts` através da função `fetchRbacMatrix` e `normalizeMatrix`.
-  - Queries do TanStack Query não devem ter efeitos colaterais (como `setLocalMatrix`) dentro de `queryFn`, pois quando o dado já se encontra fresco no cache o `queryFn` não é executado novamente.
-  - Componentes de formulário/matriz usam `localMatrix || serverMatrix || normalizeMatrix({})` e sincronizam via `useEffect`, garantindo renderização imediata sem spinners infinitos.
-
-- **Geração de Relatórios Formais (PDF e Excel):**
-  - Implementação client-side com `jspdf`, `jspdf-autotable` e `exceljs`, garantindo performance instantânea no navegador sem dependências pesadas no backend.
-  - Disponível nas 4 telas principais de patrimônio da TI: **Inventário Geral**, **Celulares & Tablets**, **Coletores de Dados** e **Computadores/Notebooks**.
-  - **Identidade Visual Corporativa:**
-    - Cabeçalho padronizado contendo o nome da empresa (**Serrana Distribuidora**), indicação expressa de **Departamento de Tecnologia da Informação (TI)**, título formal do documento, data/hora de emissão e usuário emissor.
-    - Logotipo oficial carregado a partir de `Frontend/public/Logo-serrana.png` (ou `logo.png`) com preservação de proporção e fallback elegante.
-    - Rodapé com paginação automática (`Página X de Y`) e nota de confidencialidade/uso interno.
-  - **Filtros Dinâmicos:** O modal `<ExportReportModal />` herda os filtros ativos na tela (Filial, Situação/Status, Tipo/Categoria, Busca) e permite ajustes finos antes do download.
-  - **Inventário com Custódia Nominal:** Checkbox opcional que inclui detalhamento de com quem está cada item em uso (destinatário, filial, data de saída, quantidade). No Excel, gera automaticamente a aba adicional "Custódia Detalhada".
-  - **Segurança (Cybersecurity):** Credenciais e senhas de e-mails/contas gravadas nos controles jamais são incluídas nos relatórios gerados.
-
-- **Cache Atômico e Revalidação sem Recarregar Página:**
-  - Implementado utilitário `atomicCache` (`Frontend/src/lib/cacheUtils.ts`) que manipula o cache em memória do TanStack Query (`queryClient.setQueriesData`) de forma atômica e reativa.
-  - Ao criar, editar ou excluir registros (ferramentas internas, cadastros base, senhas, usuários, itens do inventário e categorias), as listas em cache são atualizadas atomicamente de imediato (`addItem`, `updateItem`, `removeItem`, `patchItem`), preservando os itens inalterados em cache e refletindo instantaneamente na interface sem necessidade de F5.
-  - Configuração do TanStack Query em `App.tsx`: `staleTime: 10_000` (10s para revalidação suave em background), `gcTime: 10 * 60 * 1000` (10 minutos preservando o cache em memória) e `refetchOnMount: true` (renderiza o cache imediatamente ao montar a página e sincroniza dados em segundo plano).
-  - No backend (`Backend/src/server.ts`), desativado o `etag` (`app.set('etag', false)`) e aplicado middleware em `/api` com cabeçalhos `Cache-Control: no-store, no-cache, must-revalidate, proxy-revalidate`, `Pragma: no-cache` e `Expires: 0` para evitar respostas HTTP 304 ou armazenamento estático desatualizado pelo navegador nas rotas de API.
-
-> **Aviso ao Agente:** Todo novo framework inserido, regra de linting peculiar ou padrão arquitetural diferente adotado durante o desenvolvimento, deverá ser documentado aqui.
-
-## Padrões de Interface (UI)
-
-### 1. Modais de Detalhes (Visualização)
-- **Cabeçalho:** Tags (prioridade, status) no topo esquerdo, ID/Número no topo direito e título.
-- **Divisor:** Linha horizontal de borda sob o título.
-- **Seção de Metadados:** Grid de 2 colunas com título/valor (ex: texto menor cinza para rótulo e texto normal para valor).
-- **Descrição:** Título da seção seguido por caixa `border`, `rounded-md` e fundo `bg-background` contendo o texto (não solto).
-- **Anexos:** Exibidos em bloco de largura total, cantos arredondados, fundo cinza e ícone de download alinhado à direita.
-
-### 2. Edição de Anexos (Formulários)
-- O botão "Selecionar Arquivos" deve ter largura total (`w-full`) com o clipe.
-- Anexos listados verticalmente abaixo.
-- Cada anexo em bloco `w-full`, `bg-muted/30`, borda sutil, nome truncado à esquerda, ícone de lixeira (vermelho) fixo à direita.
-
-### 3. Rodapés de Diálogos e Modais (DialogFooter)
-- **Espaçamento entre botões:** Sempre utilizar `gap-3` (ou `gap-2.5`) e separador superior (`pt-4 border-t mt-2 flex flex-row justify-end`).
-- **Aviso:** Nunca utilizar `sm:gap-0` no `DialogFooter`, pois em telas desktop (>= 640px) isso remove o espaçamento e cola os botões de ação.
-- **Cards de seleção/checkbox:** Devem utilizar os tokens semânticos (`bg-muted/50 border border-border`, `text-foreground font-semibold` e `text-muted-foreground`) garantindo excelente contraste e legibilidade tanto em tema claro quanto escuro.
-
-### 4. Microcopy e Legendas Enxutas (Menos é Mais)
-- **Subtítulos de Modais/Diálogos:** Não incluir textos óbvios ou explicativos redundantes (ex: *"Exporte os dados com filtros e identidade..."*, *"Dar baixa na custódia e retornar unidades..."*, *"Crie uma nova demanda..."*). O título do modal deve ser conciso e autoexplicativo. Se o componente exigir `DialogDescription` por acessibilidade, use `className="sr-only"`.
-- **Botões Seletores e Toggle Cards:** Devem conter apenas ícone e nome do formato/opção (ex: "PDF Executivo", "Excel (.xlsx)"), sem adicionar legendas óbvias em parágrafos abaixo.
-- **Formulários:** Evitar adicionar textos auxiliares para conceitos autoexplicativos ou fórmulas óbvias.
-
-### 5. Isolamento de Eventos em Tabelas e Modais de Detalhes
-- **Propagação de Cliques em Linhas (`TableRow`):** Linhas de tabela que abrem o modal de detalhes (`setDetailsModalOpen`) devem obrigatoriamente possuir verificação defensiva contra elementos interativos:
-  ```tsx
-  onClick={(e) => {
-    const target = e.target as HTMLElement;
-    if (target.closest('button, a, input, [role="menuitem"], .no-row-click')) return;
-    setSelectedRecord(item);
-    setDetailsModalOpen(true);
-  }}
-  ```
-- **Ícones de Visualização ("Olhinho"), Cópia e Células Interativas:** Os botões internos das células (como alternar visibilidade de senhas ou copiar valores) devem sempre invocar `e.stopPropagation()` no `onClick` e possuir células com `onClick={e => e.stopPropagation()}`.
-- **DropdownMenu e Prevenção de Fall-Through:** `DropdownMenuTrigger` e `DropdownMenuItem` no componente base `Frontend/src/components/ui/dropdown-menu.tsx` possuem `stopPropagation` em `onClick` e `onPointerDown`, prevenindo que a seleção de itens de menu (como "Editar" ou "Excluir") propague para as linhas ou dispare o modal de detalhes por fall-through do navegador.
-
-### 6. Editor Rich Text (TipTap / Base de Conhecimento)
-- **Checklists e Task Lists:**
-  - Em `knowledge-editor.css`, listas de tarefas (`ul[data-type="taskList"]` e `li[data-type="taskItem"]`) utilizam `display: flex !important; flex-direction: row !important; align-items: flex-start !important;`.
-  - As regras genéricas de `li` possuem `:not([data-type="taskItem"])` para não impor `display: list-item`, prevenindo quebras de linha que empurravam o texto para baixo do checkbox.
-- **Blocos de Código (`CustomCodeBlock`):**
-  - Elementos flutuantes dentro de `NodeViewWrapper` (como o botão de copiar) possuem obrigatoriamente `contentEditable={false}` e `tabIndex={-1}`.
-  - O `contentEditable={false}` impede que o navegador torne o botão editável, evitando que o usuário digite dentro dele ou cause crash no ProseMirror ao apagá-lo.
-  - **Quebra de Linha e Espaçamento de Cópia:** Blocos de código (`pre` e `code`) utilizam `white-space: pre-wrap !important; word-break: break-word !important; overflow-wrap: anywhere !important;` tanto no editor quanto no leitor. O container possui `padding-right: 3.5rem !important;` para garantir que o texto quebre linhas de forma fluida antes do botão flutuante de copiar, eliminando scrollbars horizontais e sobreposição visual.
-
-### 7. Sistema de Termos de Responsabilidade e Posse (Equipamentos)
-- **Objetivo:** Substituir a ferramenta desktop externa em Python (`controle_termos` - STRS), integrando nativamente ao SCTI 2 a emissão, ciclo de vida e histórico de Termos de Posse e Responsabilidade de aparelhos corporativos.
-- **Modelagem e Relacionamentos (`ResponsibilityTerm`):**
-  - Modelo Prisma `ResponsibilityTerm` com status `ACTIVE`, `RETURNED` e `CANCELED`.
-  - Campos completos para salvaguarda jurídica e patrimonial: `authCode` (código de autenticidade único `SCTI-TR-YYYY-XXXX-XXXX`), `recipientName`, `recipientCpf`, `recipientRole`, `recipientSector`, `recipientEmail`, `recipientPhone`, `deviceName`, `serialOrImei`, `deviceValue`, `chipNumber`, `accessories` (JSON/Array de strings), `deliveryCondition`, `deliveryDate`, `expectedReturnDate`, `notes`, `returnDate`, `returnCondition`.
-  - Relacionamentos com `Branch`, `User` (técnico responsável), `InventoryAllocation` (saída/em uso no inventário) e com os dispositivos de controle (`mobileDeviceId`, `notebookId`, `dataCollectorId`).
-- **Sincronização Bidirecional (Controle ↔ Inventário ↔ Termos):**
-  - **Criação de Aparelho / Saída:**
-    - Ao cadastrar um Celular, Tablet, Computador ou Coletor, ou ao realizar uma saída/alocação no Inventário, o usuário pode marcar `[x] Gerar Termo de Responsabilidade e Posse`.
-    - Isso expande os campos necessários (CPF, identificador Serial/IMEI, valor estimado, condição de entrega, previsão de devolução e checklist de acessórios).
     - O sistema cria o registro no módulo correspondente, deduz o saldo em estoque, cria a alocação na aba **"Em Uso"** do Inventário e gera o `ResponsibilityTerm` com status `ACTIVE`. O PDF é gerado e baixado automaticamente.
   - **Edição:**
     - Caso um aparelho tenha sido criado sem termo, o usuário pode editá-lo no controle e marcar para gerar o termo. O termo é gerado retroativamente e vinculado ao aparelho.
@@ -249,3 +139,38 @@ Este arquivo contém todas as decisões-chave do projeto SCTI 2. Eu devo consult
   - Todos os formulários iniciam com checklist de acessórios desmarcado por padrão (`[]`).
   - Todas as páginas suportam adição dinâmica de acessórios customizados pelo usuário.
   - No modal de inventário (`QuickAddModal`), a lista reúne os acessórios de todas as categorias de equipamentos e inicia recolhida em um componente accordion com indicador expansível (seta).
+
+### 8. Padrões de Máscaras e Validações de Entrada (Frontend & Backend)
+- **Objetivo:** Garantir a integridade absoluta dos dados inseridos no sistema através de máscaras em tempo real no frontend e validações rígidas espelhadas no backend, eliminando comportamentos anômalos (como digitar letras em campos de número, salvar CPFs ou e-mails com formatos inválidos, ou quebras por IPs/MACs malformados).
+- **Biblioteca Central de Máscaras e Validadores (`Frontend/src/lib/masks.ts`):**
+  - **Máscaras suportadas:**
+    - `cpf`: `000.000.000-00`
+    - `phone`: Dinâmico `(00) 00000-0000` (11 dígitos) ou `(00) 0000-0000` (10 dígitos)
+    - `currency`: Formatação monetária BRL (`R$ 0,00`) com helper `parseCurrency` para conversão em `number` float
+    - `numeric`: Remove tudo que não for dígito (`replace(/\D/g, '')`)
+    - `ip`: Endereçamento IPv4 (`0-255.0-255.0-255.0-255`)
+    - `mac`: Endereço MAC de 6 octetos hexadecimais (`AA:BB:CC:DD:EE:FF`)
+  - **Validadores no Frontend:** `isValidCpf` (algoritmo oficial com cálculo de dígitos verificadores e rejeição de sequências inválidas), `isValidEmail`, `isValidPhone`, `isValidIp`, `isValidMac` e `isValidUrl`.
+- **Componente Base de Entrada (`Frontend/src/components/ui/input.tsx`):**
+  - O componente `<Input />` aceita a prop `mask?: 'cpf' | 'phone' | 'currency' | 'numeric' | 'ip' | 'mac'` e `numericOnly?: boolean`.
+  - **Tratamento de Campos Numéricos:** Quando `mask="numeric"` ou `numericOnly` é definido, o input automaticamente altera `type` para `"text"` e define `inputMode="numeric"`. Isso elimina as falhas crônicas do `type="number"` do HTML5 no navegador (onde caracteres como 'e', 'E', '+', '-' ou letras podem ser digitados e produzem valores vazios ou inesperados). No evento `onKeyDown`, teclas alfabéticas e caracteres inválidos são bloqueados em tempo de digitação, permitindo apenas dígitos e teclas de navegação/edição (Backspace, Tab, Delete, setas).
+  - **Interceptação Transparente:** O `onChange` do `<Input />` intercepta o evento, formata o valor com `applyMask` e dispara o evento sintético para o formulário pai. Dessa forma, todos os formulários controlados (`value={val} onChange={e => setVal(e.target.value)}`) funcionam automaticamente com a máscara sem necessidade de refatorar a lógica de estado do React.
+- **Validação Espelhada no Backend (`Backend/src/utils/validators.ts`):**
+  - Métodos utilitários equivalentes aos do frontend: `isValidCpf`, `isValidEmail`, `isValidPhone`, `isValidIp`, `isValidMac`, `isValidUrl`, `isValidInteger` e `cleanDigits`.
+  - **Campos de Configuração do Sistema (`settingsController.ts`):**
+    - `MIN_PASSWORD_LENGTH`: número inteiro estrito entre 4 e 64.
+    - `UPLOAD_LIMIT_MB`: número inteiro estrito entre 1 e 1024.
+    - `DEFAULT_PASSWORD`: string com no mínimo 4 caracteres.
+    - `SUPPORT_EMAIL`: formato de e-mail corporativo válido.
+    - `SUPPORT_PHONE`: telefone válido com DDD (10 ou 11 dígitos).
+    - `COMPANY_NAME`: string não vazia.
+  - **Dispositivos e Termos de Responsabilidade (`termController.ts`, `inventoryController.ts`, `mobileDeviceController.ts`, `notebookController.ts`, `dataCollectorController.ts`):**
+    - CPF do destinatário validado com algoritmo de dígitos verificadores e higienizado antes de gravar.
+    - E-mail e telefone do destinatário validados.
+    - E-mail e linha/chip do dispositivo validados quando informados.
+    - Quantidades de itens de inventário e de transações validadas como inteiros não-negativos (`qty >= 0`) e quantidades de saída `>= 1`.
+  - **Endereços de Rede (`ipController.ts`):**
+    - IP obrigatoriamente validado contra formato IPv4 válido (4 octetos entre 0 e 255).
+    - MAC Address validado contra formato hexadecimal de 6 pares separados por dois-pontos ou hífens.
+- **Respostas de Erro de Validação:**
+  - O servidor responde com HTTP 400 (`{ error: string }`), e o frontend intercepta e exibe alertas toast sem quebrar a interface ou permitir persistência de dados corrompidos.
