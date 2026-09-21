@@ -253,7 +253,12 @@ export function Inventory() {
     let allocationsData: any[] = [];
     if (filters.includeCustody) {
       try {
-        const res = await api.get('/inventory/allocations');
+        const res = await api.get('/inventory/allocations', {
+          params: {
+            status: 'IN_USE',
+            branchId: filters.branchId && filters.branchId !== "ALL" ? filters.branchId : undefined
+          }
+        });
         allocationsData = res.data;
         if (filters.branchId && filters.branchId !== "ALL") {
           allocationsData = allocationsData.filter((a: any) => a.branchId === filters.branchId);

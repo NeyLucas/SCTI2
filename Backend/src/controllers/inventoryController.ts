@@ -509,7 +509,11 @@ export const getInventoryAllocations = async (req: Request, res: Response) => {
     const where: any = {};
 
     if (status && typeof status === 'string' && status !== 'ALL') {
-      where.status = status; // 'IN_USE' | 'RETURNED' | 'PARTIALLY_RETURNED'
+      if (status === 'IN_USE') {
+        where.status = { in: ['IN_USE', 'PARTIALLY_RETURNED'] };
+      } else {
+        where.status = status; // 'RETURNED'
+      }
     }
 
     if (itemId && typeof itemId === 'string') {

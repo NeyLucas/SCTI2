@@ -304,13 +304,24 @@ export async function exportInventoryReport(params: ExportInventoryParams) {
       doc.setFont("helvetica", "normal");
       doc.setFontSize(7.5);
       doc.setTextColor(100, 116, 139);
+      const isAllocationActive = (a: any) => {
+        if (a.status === 'RETURNED') return false;
+        const pendingQty = Number(a.quantity) - Number(a.returnedQuantity || 0);
+        return pendingQty > 0;
+      };
+
+      const targetItemIds = new Set(items.map((i) => i.id));
+      const activeAllocations = allocations.filter((a) => {
+        const itemMatches = a.itemId ? targetItemIds.has(a.itemId) : (a.item?.id ? targetItemIds.has(a.item.id) : true);
+        return isAllocationActive(a) && itemMatches;
+      });
+
       doc.text(
-        `Total de alocações ativas no momento: ${allocations.filter((a) => !a.isFullyReturned).length}`,
+        `Total de alocações ativas no momento: ${activeAllocations.length}`,
         14,
         finalY + 4
       );
 
-      const activeAllocations = allocations.filter((a) => !a.isFullyReturned);
       const custodyHead = [["Item", "Com quem está (Destinatário)", "Filial", "Qtd", "Data Saída", "Entregue por"]];
       const custodyBody = activeAllocations.map((a) => [
         a.item?.name || "Item",
@@ -472,7 +483,18 @@ export async function exportInventoryReport(params: ExportInventoryParams) {
     headerRow2.getCell(1).alignment = { vertical: "middle", horizontal: "left" };
     headerRow2.getCell(3).alignment = { vertical: "middle", horizontal: "left" };
 
-    const activeAllocations = allocations.filter((a) => !a.isFullyReturned);
+    const isAllocationActive = (a: any) => {
+      if (a.status === 'RETURNED') return false;
+      const pendingQty = Number(a.quantity) - Number(a.returnedQuantity || 0);
+      return pendingQty > 0;
+    };
+
+    const targetItemIds = new Set(items.map((i) => i.id));
+    const activeAllocations = allocations.filter((a) => {
+      const itemMatches = a.itemId ? targetItemIds.has(a.itemId) : (a.item?.id ? targetItemIds.has(a.item.id) : true);
+      return isAllocationActive(a) && itemMatches;
+    });
+
     activeAllocations.forEach((a) => {
       const row = sheet2.addRow([
         a.item?.name || "Item",
