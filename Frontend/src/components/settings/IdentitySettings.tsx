@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Save, Image as ImageIcon } from "lucide-react";
 import { toast } from "sonner";
+import { isValidEmail, isValidPhone } from "@/lib/masks";
 
 export function IdentitySettings({ canEdit = true }: { canEdit?: boolean }) {
   const [companyName, setCompanyName] = useState('SCTI - Serrana');
@@ -39,12 +40,25 @@ export function IdentitySettings({ canEdit = true }: { canEdit?: boolean }) {
   };
 
   const handleSave = async () => {
+    if (!companyName || !companyName.trim()) {
+      toast.error("O nome do sistema/empresa não pode ser vazio.");
+      return;
+    }
+    if (!isValidEmail(supportEmail)) {
+      toast.error("O e-mail de suporte informado é inválido.");
+      return;
+    }
+    if (phone && !isValidPhone(phone)) {
+      toast.error("O telefone/ramal informado é inválido. Digite um telefone com DDD ou ramal.");
+      return;
+    }
+
     setIsLoading(true);
     try {
       const settingsToSave = [
-        { key: 'COMPANY_NAME', value: companyName },
-        { key: 'SUPPORT_EMAIL', value: supportEmail },
-        { key: 'SUPPORT_PHONE', value: phone }
+        { key: 'COMPANY_NAME', value: companyName.trim() },
+        { key: 'SUPPORT_EMAIL', value: supportEmail.trim() },
+        { key: 'SUPPORT_PHONE', value: phone.trim() }
       ];
       const res = await fetch('http://localhost:3000/api/settings', {
         method: 'POST',
@@ -57,9 +71,9 @@ export function IdentitySettings({ canEdit = true }: { canEdit?: boolean }) {
       
       if (res.ok) {
         toast.success("Identidade salva com sucesso!");
-        // Update global context or reload to apply name changes
       } else {
-        toast.error("Erro ao salvar identidade.");
+        const data = await res.json().catch(() => ({}));
+        toast.error(data.error || "Erro ao salvar identidade.");
       }
     } catch (e) {
       toast.error("Erro de comunicação com servidor.");
@@ -108,16 +122,23 @@ export function IdentitySettings({ canEdit = true }: { canEdit?: boolean }) {
         <CardContent className="space-y-4">
           <div className="grid gap-2">
             <Label htmlFor="companyName">Nome do Sistema / Empresa</Label>
-            <Input id="companyName" value={companyName} onChange={e => setCompanyName(e.target.value)} disabled={!canEdit} />
+            <Input id="companyName" value={companyName} onChange={e => setCompanyName(e.target.value)} disabled={!canEdit} placeholder="Ex: SCTI - Serrana" />
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="grid gap-2">
               <Label htmlFor="supportEmail">E-mail de Suporte TI</Label>
-              <Input id="supportEmail" type="email" value={supportEmail} onChange={e => setSupportEmail(e.target.value)} disabled={!canEdit} />
+              <Input id="supportEmail" type="email" value={supportEmail} onChange={e => setSupportEmail(e.target.value)} disabled={!canEdit} placeholder="ti@serrana.com.br" />
             </div>
             <div className="grid gap-2">
               <Label htmlFor="phone">Ramal / Telefone</Label>
-              <Input id="phone" value={phone} onChange={e => setPhone(e.target.value)} disabled={!canEdit} />
+              <Input 
+                id="phone" 
+                mask="phone" 
+                value={phone} 
+                onChange={e => setPhone(e.target.value)} 
+                disabled={!canEdit} 
+                placeholder="(00) 00000-0000 ou 4002"
+              />
             </div>
           </div>
           {canEdit && (

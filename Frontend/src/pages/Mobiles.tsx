@@ -20,6 +20,7 @@ import { ExportReportModal, FilterOptions } from "@/components/reports/ExportRep
 import { useQueryClient } from '@tanstack/react-query';
 import { exportMobilesReport, generateResponsibilityTermPdf } from "@/services/reportService";
 import { cn } from "@/lib/utils";
+import { isValidCpf, isValidEmail, isValidPhone } from "@/lib/masks";
 
 export function Mobiles() {
   const queryClient = useQueryClient();
@@ -143,17 +144,27 @@ export function Mobiles() {
       return;
     }
 
+    if (!isValidEmail(formData.email)) {
+      toast.error("O E-mail da conta do aparelho informado é inválido!");
+      return;
+    }
+
+    if (formData.number && !isValidPhone(formData.number)) {
+      toast.error("O número de linha/chip do aparelho informado é inválido!");
+      return;
+    }
+
     if (termFields.generateTerm) {
-      if (!termFields.cpf.trim()) {
-        toast.error("O CPF do colaborador é obrigatório para gerar o termo!");
+      if (!termFields.cpf.trim() || !isValidCpf(termFields.cpf)) {
+        toast.error("O CPF do colaborador é obrigatório e deve ser válido!");
         return;
       }
-      if (!termFields.email.trim()) {
-        toast.error("O E-mail do colaborador é obrigatório para gerar o termo!");
+      if (!termFields.email.trim() || !isValidEmail(termFields.email)) {
+        toast.error("O E-mail do colaborador é obrigatório e deve ser válido!");
         return;
       }
-      if (!termFields.phone.trim()) {
-        toast.error("O Telefone/Contato do colaborador é obrigatório para gerar o termo!");
+      if (!termFields.phone.trim() || !isValidPhone(termFields.phone)) {
+        toast.error("O Telefone/Contato do colaborador é obrigatório e deve ser válido!");
         return;
       }
       if (!termFields.serialOrImei.trim()) {
@@ -694,13 +705,13 @@ export function Mobiles() {
               </div>
               <div className="grid gap-2">
                 <Label>RCA (Opcional)</Label>
-                <Input value={formData.rca} onChange={e => setFormData({...formData, rca: e.target.value})} placeholder="Ex: 123" />
+                <Input mask="numeric" value={formData.rca} onChange={e => setFormData({...formData, rca: e.target.value})} placeholder="Ex: 123" />
               </div>
             </div>
 
             <div className="grid gap-2">
               <Label>Número da Linha / Chip do Aparelho (Opcional)</Label>
-              <Input value={formData.number} onChange={e => setFormData({...formData, number: e.target.value})} placeholder="Ex: (00) 90000-0000" />
+              <Input mask="phone" value={formData.number} onChange={e => setFormData({...formData, number: e.target.value})} placeholder="Ex: (00) 90000-0000" />
             </div>
 
             <div className="grid gap-2">
@@ -787,6 +798,7 @@ export function Mobiles() {
                         <div className="space-y-1">
                           <Label className="text-[11px] font-semibold">CPF do Colaborador *</Label>
                           <Input
+                            mask="cpf"
                             placeholder="000.000.000-00"
                             value={termFields.cpf}
                             onChange={(e) => setTermFields(prev => ({ ...prev, cpf: e.target.value }))}
@@ -810,6 +822,7 @@ export function Mobiles() {
                         <div className="space-y-1">
                           <Label className="text-[11px] font-semibold">Telefone / Contato do Colaborador *</Label>
                           <Input
+                            mask="phone"
                             placeholder="(00) 00000-0000"
                             value={termFields.phone}
                             onChange={(e) => setTermFields(prev => ({ ...prev, phone: e.target.value }))}

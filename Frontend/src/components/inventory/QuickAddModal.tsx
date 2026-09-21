@@ -19,6 +19,7 @@ import { cn } from "@/lib/utils";
 import { Checkbox } from "@/components/ui/checkbox";
 import { generateResponsibilityTermPdf } from "@/services/reportService";
 import { format } from "date-fns";
+import { isValidCpf, isValidEmail, isValidPhone } from "@/lib/masks";
 
 interface QuickAddModalProps {
   isOpen: boolean;
@@ -123,8 +124,8 @@ export function QuickAddModal({ isOpen, onClose, onSuccess, defaultType = 'IN', 
       toast.error("Selecione um item primeiro!");
       return;
     }
-    if (quantity <= 0) {
-      toast.error("A quantidade deve ser maior que zero!");
+    if (!Number.isInteger(quantity) || quantity <= 0) {
+      toast.error("A quantidade deve ser um número inteiro positivo maior que zero!");
       return;
     }
     
@@ -146,16 +147,24 @@ export function QuickAddModal({ isOpen, onClose, onSuccess, defaultType = 'IN', 
           toast.error("A filial é obrigatória ao gerar o termo!");
           return;
         }
-        if (!termCpf.trim()) {
-          toast.error("O CPF do colaborador é obrigatório ao gerar o termo!");
+        if (!termCpf.trim() || !isValidCpf(termCpf)) {
+          toast.error("O CPF do colaborador é obrigatório e deve ser válido!");
           return;
         }
-        if (!termEmail.trim()) {
-          toast.error("O E-mail do colaborador é obrigatório ao gerar o termo!");
+        if (!termEmail.trim() || !isValidEmail(termEmail)) {
+          toast.error("O E-mail do colaborador é obrigatório e deve ser válido!");
           return;
         }
-        if (!termPhone.trim()) {
-          toast.error("O Telefone/Contato do colaborador é obrigatório ao gerar o termo!");
+        if (!termPhone.trim() || !isValidPhone(termPhone)) {
+          toast.error("O Telefone/Contato do colaborador é obrigatório e deve ser válido!");
+          return;
+        }
+        if (termDeviceEmail && !isValidEmail(termDeviceEmail)) {
+          toast.error("O E-mail do aparelho informado é inválido!");
+          return;
+        }
+        if (termChipNumber && !isValidPhone(termChipNumber)) {
+          toast.error("O número de linha/chip informado é inválido!");
           return;
         }
         if (!termSerialOrImei.trim()) {
@@ -288,11 +297,10 @@ export function QuickAddModal({ isOpen, onClose, onSuccess, defaultType = 'IN', 
                 
                 <div className="relative flex-1">
                   <Input 
-                    type="number" 
+                    mask="numeric" 
                     value={quantity}
                     onChange={(e) => setQuantity(Math.max(1, parseInt(e.target.value) || 1))}
                     className="text-center text-xl font-bold h-12"
-                    min={1}
                   />
                 </div>
 
@@ -396,6 +404,7 @@ export function QuickAddModal({ isOpen, onClose, onSuccess, defaultType = 'IN', 
                             <div className="space-y-1">
                               <Label className="text-[11px] font-semibold">CPF do Recebedor *</Label>
                               <Input
+                                mask="cpf"
                                 placeholder="000.000.000-00"
                                 value={termCpf}
                                 onChange={(e) => setTermCpf(e.target.value)}
@@ -427,6 +436,7 @@ export function QuickAddModal({ isOpen, onClose, onSuccess, defaultType = 'IN', 
                             <div className="space-y-1">
                               <Label className="text-[11px] font-semibold">Telefone / Contato do Colaborador *</Label>
                               <Input
+                                mask="phone"
                                 placeholder="Ex: (86) 99999-9999"
                                 value={termPhone}
                                 onChange={(e) => setTermPhone(e.target.value)}
@@ -438,6 +448,7 @@ export function QuickAddModal({ isOpen, onClose, onSuccess, defaultType = 'IN', 
                             <div className="space-y-1 sm:col-span-2">
                               <Label className="text-[11px] font-semibold">E-mail do Colaborador *</Label>
                               <Input
+                                type="email"
                                 placeholder="colaborador@serrana.agr.br"
                                 value={termEmail}
                                 onChange={(e) => setTermEmail(e.target.value)}
@@ -449,6 +460,7 @@ export function QuickAddModal({ isOpen, onClose, onSuccess, defaultType = 'IN', 
                             <div className="space-y-1">
                               <Label className="text-[11px] font-semibold">Linha / Chip do Aparelho (Opcional)</Label>
                               <Input
+                                mask="phone"
                                 placeholder="Ex: (86) 98888-8888"
                                 value={termChipNumber}
                                 onChange={(e) => setTermChipNumber(e.target.value)}

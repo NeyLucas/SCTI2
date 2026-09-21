@@ -34,13 +34,27 @@ export const getNotebooks = async (req: Request, res: Response) => {
   }
 };
 
+import { isValidCpf, isValidEmail, isValidPhone } from '../utils/validators';
+
 export const createNotebook = async (req: Request, res: Response) => {
   try {
     const { name, type, userName, branchId, isDefective, notes, termData } = req.body;
     const userId = (req as any).user?.userId;
 
     if (!name || !userName || !branchId) {
-      return res.status(400).json({ error: 'Missing required fields' });
+      return res.status(400).json({ error: 'Campos obrigatórios ausentes: Modelo, Usuário e Filial.' });
+    }
+
+    if (termData && termData.generateTerm) {
+      if (!termData.cpf || !isValidCpf(termData.cpf)) {
+        return res.status(400).json({ error: 'O CPF do colaborador informado é inválido.' });
+      }
+      if (!termData.email || !isValidEmail(termData.email)) {
+        return res.status(400).json({ error: 'O e-mail do colaborador informado é inválido.' });
+      }
+      if (!termData.phone || !isValidPhone(termData.phone)) {
+        return res.status(400).json({ error: 'O telefone do colaborador informado é inválido.' });
+      }
     }
 
     const newNotebook = await prisma.notebook.create({

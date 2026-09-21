@@ -17,24 +17,34 @@ export const getIps = async (req: Request, res: Response) => {
   }
 };
 
+import { isValidIp, isValidMac } from '../utils/validators';
+
 export const createIp = async (req: Request, res: Response) => {
   try {
     const { ip, device, macAddress, branchId, typeId, typeName } = req.body;
     let finalTypeId = typeId;
     if (!finalTypeId && typeName) {
-      const type = await prisma.ipType.create({ data: { name: typeName } });
+      const type = await prisma.ipType.create({ data: { name: typeName.trim() } });
       finalTypeId = type.id;
     }
     
-    if (!ip || !device || !branchId || !typeId) {
-      return res.status(400).json({ error: 'Missing required fields' });
+    if (!ip || !device || !branchId || !finalTypeId) {
+      return res.status(400).json({ error: 'Campos obrigatórios: IP, Dispositivo, Filial e Tipo.' });
+    }
+
+    if (!isValidIp(ip)) {
+      return res.status(400).json({ error: 'Endereço IPv4 inválido. O formato deve ser X.X.X.X com octetos de 0 a 255.' });
+    }
+
+    if (macAddress && !isValidMac(macAddress)) {
+      return res.status(400).json({ error: 'MAC Address inválido. O formato deve ser AA:BB:CC:DD:EE:FF.' });
     }
 
     const newIp = await prisma.ipAddress.create({
       data: {
-        ip,
-        device,
-        macAddress,
+        ip: ip.trim(),
+        device: device.trim(),
+        macAddress: macAddress ? macAddress.trim().toUpperCase() : null,
         branchId,
         typeId: finalTypeId
       },
@@ -56,9 +66,23 @@ export const updateIp = async (req: Request, res: Response) => {
     const id = String(req.params.id);
     const { ip, device, macAddress, branchId, typeId } = req.body;
 
+    if (ip && !isValidIp(ip)) {
+      return res.status(400).json({ error: 'Endereço IPv4 inválido. O formato deve ser X.X.X.X com octetos de 0 a 255.' });
+    }
+
+    if (macAddress && !isValidMac(macAddress)) {
+      return res.status(400).json({ error: 'MAC Address inválido. O formato deve ser AA:BB:CC:DD:EE:FF.' });
+    }
+
     const updatedIp = await prisma.ipAddress.update({
       where: { id },
-      data: { ip, device, macAddress, branchId, typeId },
+      data: {
+        ip: ip ? ip.trim() : undefined,
+        device: device ? device.trim() : undefined,
+        macAddress: macAddress !== undefined ? (macAddress ? macAddress.trim().toUpperCase() : null) : undefined,
+        branchId,
+        typeId
+      },
       include: { branch: true, type: true }
     });
 

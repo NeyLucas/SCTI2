@@ -3,6 +3,7 @@ import { prisma } from '../server';
 import { recalculateAllInventory } from '../utils/inventoryHelper';
 import { generateAuthCode } from './termController';
 import { parseLocalDate } from '../utils/dateHelper';
+import { isValidCpf, isValidEmail, isValidPhone, isValidInteger } from '../utils/validators';
 
 // ==============================
 // CATEGORIES
@@ -23,10 +24,10 @@ export const getInventoryCategories = async (req: Request, res: Response) => {
 export const createInventoryCategory = async (req: Request, res: Response) => {
   try {
     const { name } = req.body;
-    if (!name) return res.status(400).json({ error: 'Name is required' });
+    if (!name || !name.trim()) return res.status(400).json({ error: 'O nome da categoria é obrigatório' });
 
     const newCategory = await prisma.inventoryCategory.create({
-      data: { name }
+      data: { name: name.trim() }
     });
     res.status(201).json(newCategory);
   } catch (error) {
@@ -39,11 +40,11 @@ export const updateInventoryCategory = async (req: Request, res: Response) => {
   try {
     const id = String(req.params.id);
     const { name } = req.body;
-    if (!name) return res.status(400).json({ error: 'Name is required' });
+    if (!name || !name.trim()) return res.status(400).json({ error: 'O nome da categoria é obrigatório' });
 
     const updated = await prisma.inventoryCategory.update({
       where: { id },
-      data: { name }
+      data: { name: name.trim() }
     });
     res.json(updated);
   } catch (error) {
@@ -86,19 +87,27 @@ export const getInventoryItems = async (req: Request, res: Response) => {
 export const createInventoryItem = async (req: Request, res: Response) => {
   try {
     const { name, description, categoryId, qtyAvailable, qtyInUse, qtyDefective } = req.body;
-    if (!name) return res.status(400).json({ error: 'Name is required' });
+    if (!name || !name.trim()) return res.status(400).json({ error: 'O nome do item é obrigatório' });
 
-    const total = (Number(qtyAvailable) || 0) + (Number(qtyInUse) || 0) + (Number(qtyDefective) || 0);
+    const qAvail = Number(qtyAvailable ?? 0);
+    const qUse = Number(qtyInUse ?? 0);
+    const qDef = Number(qtyDefective ?? 0);
+
+    if (!isValidInteger(qAvail, 0) || !isValidInteger(qUse, 0) || !isValidInteger(qDef, 0)) {
+      return res.status(400).json({ error: 'As quantidades devem ser números inteiros maiores ou iguais a zero.' });
+    }
+
+    const total = qAvail + qUse + qDef;
 
     const newItem = await prisma.inventoryItem.create({
       data: {
-        name,
-        description,
+        name: name.trim(),
+        description: description?.trim() || null,
         categoryId: categoryId || null,
         qtyTotal: total,
-        qtyAvailable: Number(qtyAvailable) || 0,
-        qtyInUse: Number(qtyInUse) || 0,
-        qtyDefective: Number(qtyDefective) || 0,
+        qtyAvailable: qAvail,
+        qtyInUse: qUse,
+        qtyDefective: qDef,
       },
       include: { category: true }
     });
@@ -114,18 +123,28 @@ export const updateInventoryItem = async (req: Request, res: Response) => {
     const id = String(req.params.id);
     const { name, description, categoryId, qtyAvailable, qtyInUse, qtyDefective } = req.body;
 
-    const total = (Number(qtyAvailable) || 0) + (Number(qtyInUse) || 0) + (Number(qtyDefective) || 0);
+    if (!name || !name.trim()) return res.status(400).json({ error: 'O nome do item é obrigatório' });
+
+    const qAvail = Number(qtyAvailable ?? 0);
+    const qUse = Number(qtyInUse ?? 0);
+    const qDef = Number(qtyDefective ?? 0);
+
+    if (!isValidInteger(qAvail, 0) || !isValidInteger(qUse, 0) || !isValidInteger(qDef, 0)) {
+      return res.status(400).json({ error: 'As quantidades devem ser números inteiros maiores ou iguais a zero.' });
+    }
+
+    const total = qAvail + qUse + qDef;
 
     const updatedItem = await prisma.inventoryItem.update({
       where: { id },
       data: {
-        name,
-        description,
+        name: name.trim(),
+        description: description?.trim() || null,
         categoryId: categoryId || null,
         qtyTotal: total,
-        qtyAvailable: Number(qtyAvailable) || 0,
-        qtyInUse: Number(qtyInUse) || 0,
-        qtyDefective: Number(qtyDefective) || 0,
+        qtyAvailable: qAvail,
+        qtyInUse: qUse,
+        qtyDefective: qDef,
       },
       include: { category: true }
     });
@@ -170,11 +189,30 @@ export const createInventoryTransaction = async (req: Request, res: Response) =>
     const userId = (req as any).user.userId;
 
     if (!itemId || !type || quantity === undefined) {
-      return res.status(400).json({ error: 'Missing required fields' });
+      return res.status(400).json({ error: 'Campos obrigatórios ausentes.' });
     }
 
-    if (quantity <= 0) {
-      return res.status(400).json({ error: 'Quantity must be positive' });
+    const numQty = Number(quantity);
+    if (!isValidInteger(numQty, 1)) {
+      return res.status(400).json({ error: 'A quantidade deve ser um número inteiro positivo maior que zero.' });
+    }
+
+    if (termData && termData.generateTerm) {
+      if (!termData.cpf || !isValidCpf(termData.cpf)) {
+        return res.status(400).json({ error: 'O CPF do colaborador informado é inválido.' });
+      }
+      if (!termData.email || !isValidEmail(termData.email)) {
+        return res.status(400).json({ error: 'O e-mail do colaborador informado é inválido.' });
+      }
+      if (!termData.phone || !isValidPhone(termData.phone)) {
+        return res.status(400).json({ error: 'O telefone do colaborador informado é inválido.' });
+      }
+      if (termData.deviceEmail && !isValidEmail(termData.deviceEmail)) {
+        return res.status(400).json({ error: 'O e-mail do aparelho informado é inválido.' });
+      }
+      if (termData.chipNumber && !isValidPhone(termData.chipNumber)) {
+        return res.status(400).json({ error: 'O número de linha/chip informado é inválido.' });
+      }
     }
 
     // Busca o item para validar o saldo

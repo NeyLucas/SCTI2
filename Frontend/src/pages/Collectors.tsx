@@ -19,6 +19,7 @@ import { ExportReportModal, FilterOptions } from "@/components/reports/ExportRep
 import { exportCollectorsReport, generateResponsibilityTermPdf } from "@/services/reportService";
 import { useQueryClient } from '@tanstack/react-query';
 import { cn } from "@/lib/utils";
+import { isValidCpf, isValidEmail, isValidPhone } from "@/lib/masks";
 
 export function Collectors() {
   const queryClient = useQueryClient();
@@ -127,17 +128,22 @@ export function Collectors() {
       return;
     }
 
+    if (!isValidEmail(formData.email)) {
+      toast.error("E-mail do coletor inválido!");
+      return;
+    }
+
     if (termFields.generateTerm) {
-      if (!termFields.cpf.trim()) {
-        toast.error("O CPF do colaborador é obrigatório para gerar o termo!");
+      if (!termFields.cpf.trim() || !isValidCpf(termFields.cpf)) {
+        toast.error("CPF do colaborador inválido!");
         return;
       }
-      if (!termFields.email.trim()) {
-        toast.error("O E-mail do colaborador é obrigatório para gerar o termo!");
+      if (!termFields.email.trim() || !isValidEmail(termFields.email)) {
+        toast.error("E-mail do colaborador inválido!");
         return;
       }
-      if (!termFields.phone.trim()) {
-        toast.error("O Telefone/Contato do colaborador é obrigatório para gerar o termo!");
+      if (!termFields.phone.trim() || !isValidPhone(termFields.phone)) {
+        toast.error("Telefone/Contato do colaborador inválido!");
         return;
       }
       if (!termFields.serialOrImei.trim()) {
@@ -691,6 +697,7 @@ export function Collectors() {
                           <Label className="text-[11px] font-semibold">CPF do Colaborador *</Label>
                           <Input
                             placeholder="000.000.000-00"
+                            mask="cpf"
                             value={termFields.cpf}
                             onChange={(e) => setTermFields(prev => ({ ...prev, cpf: e.target.value }))}
                             className="h-8 text-xs"
@@ -714,6 +721,7 @@ export function Collectors() {
                           <Label className="text-[11px] font-semibold">Telefone / Contato do Colaborador *</Label>
                           <Input
                             placeholder="(00) 00000-0000"
+                            mask="phone"
                             value={termFields.phone}
                             onChange={(e) => setTermFields(prev => ({ ...prev, phone: e.target.value }))}
                             className="h-8 text-xs"

@@ -16,6 +16,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { quickLinkService, QuickLink } from "@/services/quickLinkService";
+import { isValidUrl } from "@/lib/masks";
 
 export function Links() {
   const queryClient = useQueryClient();
@@ -141,6 +142,11 @@ export function Links() {
     let formattedUrl = formUrl.trim();
     if (!formattedUrl.startsWith('http://') && !formattedUrl.startsWith('https://')) {
       formattedUrl = `https://${formattedUrl}`;
+    }
+
+    if (!isValidUrl(formattedUrl)) {
+      toast.error('URL inválida!');
+      return;
     }
 
     const payload: any = {

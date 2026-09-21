@@ -17,6 +17,7 @@ import { toast } from "sonner";
 import { Textarea } from "@/components/ui/textarea";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { DetailsModal } from "@/components/ui/details-modal";
+import { isValidUrl } from "@/lib/masks";
 
 export function Passwords() {
   const queryClient = useQueryClient();
@@ -101,6 +102,11 @@ export function Passwords() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (formData.url.trim() && !isValidUrl(formData.url.trim())) {
+      toast.error("URL inválida! Deve começar com http:// ou https://");
+      return;
+    }
+
     let finalCategoryId = formData.categoryId;
 
     if (customCategoryMode && newCategoryName.trim()) {

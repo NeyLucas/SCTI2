@@ -21,6 +21,7 @@ import { ExportReportModal, FilterOptions } from "@/components/reports/ExportRep
 import { exportNotebooksReport, generateResponsibilityTermPdf } from "@/services/reportService";
 import { useQueryClient } from '@tanstack/react-query';
 import { cn } from "@/lib/utils";
+import { isValidCpf, isValidEmail, isValidPhone } from "@/lib/masks";
 
 export function Notebooks() {
   const queryClient = useQueryClient();
@@ -134,16 +135,16 @@ export function Notebooks() {
     }
 
     if (termFields.generateTerm) {
-      if (!termFields.cpf.trim()) {
-        toast.error("O CPF do colaborador é obrigatório para gerar o termo!");
+      if (!termFields.cpf.trim() || !isValidCpf(termFields.cpf)) {
+        toast.error("CPF do colaborador inválido!");
         return;
       }
-      if (!termFields.email.trim()) {
-        toast.error("O E-mail do colaborador é obrigatório para gerar o termo!");
+      if (!termFields.email.trim() || !isValidEmail(termFields.email)) {
+        toast.error("E-mail do colaborador inválido!");
         return;
       }
-      if (!termFields.phone.trim()) {
-        toast.error("O Telefone/Contato do colaborador é obrigatório para gerar o termo!");
+      if (!termFields.phone.trim() || !isValidPhone(termFields.phone)) {
+        toast.error("Telefone/Contato do colaborador inválido!");
         return;
       }
       if (!termFields.serialOrImei.trim()) {
@@ -707,6 +708,7 @@ export function Notebooks() {
                           <Label className="text-[11px] font-semibold">CPF do Colaborador *</Label>
                           <Input
                             placeholder="000.000.000-00"
+                            mask="cpf"
                             value={termFields.cpf}
                             onChange={(e) => setTermFields(prev => ({ ...prev, cpf: e.target.value }))}
                             className="h-8 text-xs"
@@ -760,6 +762,7 @@ export function Notebooks() {
                           <Label className="text-[11px] font-semibold">Telefone de Contato</Label>
                           <Input
                             placeholder="Ex: (86) 99999-9999"
+                            mask="phone"
                             value={termFields.phone}
                             onChange={(e) => setTermFields(prev => ({ ...prev, phone: e.target.value }))}
                             className="h-8 text-xs"

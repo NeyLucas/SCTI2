@@ -14,6 +14,7 @@ import { api } from "@/lib/api";
 import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { DetailsModal } from "@/components/ui/details-modal";
+import { isValidIp, isValidMac } from "@/lib/masks";
 
 export function IPs() {
   const queryClient = useQueryClient();
@@ -96,6 +97,15 @@ export function IPs() {
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (!isValidIp(formData.ip)) {
+      toast.error("Endereço IP inválido! Ex: 192.168.1.100");
+      return;
+    }
+    if (formData.macAddress && !isValidMac(formData.macAddress)) {
+      toast.error("Endereço MAC inválido! Ex: 00:1A:2B:3C:4D:5E");
+      return;
+    }
+
     if (editingIp) {
       updateMutation.mutate(formData);
     } else {
@@ -328,6 +338,7 @@ export function IPs() {
                 <Label htmlFor="ip">Endereço IP</Label>
                 <Input 
                   id="ip" 
+                  mask="ip"
                   value={formData.ip}
                   onChange={(e) => setFormData({...formData, ip: e.target.value})}
                   placeholder="ex: 192.168.1.100"
@@ -347,6 +358,7 @@ export function IPs() {
                 <Label htmlFor="macAddress">MAC Address (Opcional)</Label>
                 <Input 
                   id="macAddress" 
+                  mask="mac"
                   value={formData.macAddress}
                   onChange={(e) => setFormData({...formData, macAddress: e.target.value})}
                   placeholder="ex: 00:1A:2B:3C:4D:5E"

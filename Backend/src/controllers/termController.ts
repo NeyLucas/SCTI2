@@ -100,6 +100,8 @@ export const getTermById = async (req: Request, res: Response) => {
   }
 };
 
+import { isValidCpf, isValidEmail, isValidPhone } from '../utils/validators';
+
 export const createTerm = async (req: Request, res: Response) => {
   try {
     const technicianId = (req as any).user?.userId;
@@ -136,6 +138,26 @@ export const createTerm = async (req: Request, res: Response) => {
       return res.status(400).json({
         error: 'Campos obrigatórios: Nome, CPF, E-mail, Telefone/Contato do Colaborador, Dispositivo, Serial/IMEI e Filial'
       });
+    }
+
+    if (!isValidCpf(recipientCpf)) {
+      return res.status(400).json({ error: 'O CPF do colaborador informado é inválido.' });
+    }
+
+    if (!isValidEmail(recipientEmail)) {
+      return res.status(400).json({ error: 'O e-mail do colaborador informado é inválido.' });
+    }
+
+    if (!isValidPhone(recipientPhone)) {
+      return res.status(400).json({ error: 'O telefone do colaborador informado é inválido.' });
+    }
+
+    if (deviceEmail && !isValidEmail(deviceEmail)) {
+      return res.status(400).json({ error: 'O e-mail do aparelho informado é inválido.' });
+    }
+
+    if (chipNumber && !isValidPhone(chipNumber)) {
+      return res.status(400).json({ error: 'O número de linha/chip informado é inválido.' });
     }
 
     const cleanCpf = String(recipientCpf).replace(/\D/g, '');
@@ -210,6 +232,22 @@ export const updateTerm = async (req: Request, res: Response) => {
     const existing = await prisma.responsibilityTerm.findUnique({ where: { id } });
     if (!existing) {
       return res.status(404).json({ error: 'Termo não encontrado' });
+    }
+
+    if (recipientCpf && !isValidCpf(recipientCpf)) {
+      return res.status(400).json({ error: 'O CPF do colaborador informado é inválido.' });
+    }
+    if (recipientEmail && !isValidEmail(recipientEmail)) {
+      return res.status(400).json({ error: 'O e-mail do colaborador informado é inválido.' });
+    }
+    if (recipientPhone && !isValidPhone(recipientPhone)) {
+      return res.status(400).json({ error: 'O telefone do colaborador informado é inválido.' });
+    }
+    if (deviceEmail && !isValidEmail(deviceEmail)) {
+      return res.status(400).json({ error: 'O e-mail do aparelho informado é inválido.' });
+    }
+    if (chipNumber && !isValidPhone(chipNumber)) {
+      return res.status(400).json({ error: 'O número de linha/chip informado é inválido.' });
     }
 
     const dataToUpdate: any = {};

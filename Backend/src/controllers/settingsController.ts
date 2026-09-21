@@ -3,6 +3,7 @@ import { prisma } from '../server';
 import bcrypt from 'bcrypt';
 import { invalidateRbacCache, checkPermission } from '../middlewares/rbacMiddleware';
 import { globalCache } from '../lib/cache';
+import { isValidEmail, isValidPhone, isValidInteger } from '../utils/validators';
 
 // Lista configurações pelo array de chaves
 export const getSettings = async (req: Request, res: Response) => {
@@ -78,6 +79,38 @@ export const saveSettings = async (req: Request, res: Response) => {
       if (['MIN_PASSWORD_LENGTH', 'DEFAULT_PASSWORD', 'UPLOAD_LIMIT_MB'].includes(s.key)) needsPolicies = true;
       if (['INVENTORY_CATEGORY_MOBILE', 'INVENTORY_CATEGORY_TABLET', 'INVENTORY_CATEGORY_COLLECTOR', 'INVENTORY_CATEGORY_NOTEBOOK', 'INVENTORY_CATEGORY_PC'].includes(s.key)) needsInventory = true;
       if (s.key === 'RBAC_MATRIX') needsSettings = true;
+
+      // Validação estrita dos valores
+      if (s.key === 'MIN_PASSWORD_LENGTH') {
+        if (!isValidInteger(s.value, 4, 64)) {
+          return res.status(400).json({ error: 'O tamanho mínimo de senha deve ser um número inteiro entre 4 e 64.' });
+        }
+      }
+      if (s.key === 'UPLOAD_LIMIT_MB') {
+        if (!isValidInteger(s.value, 1, 1024)) {
+          return res.status(400).json({ error: 'O limite de upload deve ser um número inteiro entre 1 e 1024 MB.' });
+        }
+      }
+      if (s.key === 'DEFAULT_PASSWORD') {
+        if (typeof s.value !== 'string' || s.value.length < 4) {
+          return res.status(400).json({ error: 'A senha padrão deve ter no mínimo 4 caracteres.' });
+        }
+      }
+      if (s.key === 'SUPPORT_EMAIL') {
+        if (!isValidEmail(s.value)) {
+          return res.status(400).json({ error: 'O e-mail de suporte informado é inválido.' });
+        }
+      }
+      if (s.key === 'SUPPORT_PHONE') {
+        if (s.value && !isValidPhone(s.value)) {
+          return res.status(400).json({ error: 'O telefone/ramal de suporte informado é inválido.' });
+        }
+      }
+      if (s.key === 'COMPANY_NAME') {
+        if (!s.value || typeof s.value !== 'string' || !s.value.trim()) {
+          return res.status(400).json({ error: 'O nome do sistema/empresa não pode ser vazio.' });
+        }
+      }
     }
 
     if (needsIdentity && !(await checkPermission(userRole, userIsAdmin, 'settings_identity', 'edit'))) {

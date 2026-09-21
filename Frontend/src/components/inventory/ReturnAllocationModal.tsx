@@ -127,9 +127,7 @@ export function ReturnAllocationModal({
             <div className="flex gap-2 items-center">
               <Input
                 id="returnQty"
-                type="number"
-                min={1}
-                max={pendingQty}
+                mask="numeric"
                 value={quantity}
                 onChange={(e) => setQuantity(Math.min(pendingQty, Math.max(1, parseInt(e.target.value) || 1)))}
                 className="w-28 text-center font-semibold"

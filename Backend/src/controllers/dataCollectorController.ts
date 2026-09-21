@@ -36,13 +36,31 @@ export const getCollectors = async (req: Request, res: Response) => {
   }
 };
 
+import { isValidCpf, isValidEmail, isValidPhone } from '../utils/validators';
+
 export const createCollector = async (req: Request, res: Response) => {
   try {
     const { name, remoteUser, email, emailPassword, isDefective, branchId, termData } = req.body;
     const userId = (req as any).user?.userId;
     
     if (!name || !branchId || !remoteUser || !email || !emailPassword) {
-      return res.status(400).json({ error: 'Missing required fields' });
+      return res.status(400).json({ error: 'Campos obrigatórios ausentes.' });
+    }
+
+    if (!isValidEmail(email)) {
+      return res.status(400).json({ error: 'O e-mail da conta do coletor informado é inválido.' });
+    }
+
+    if (termData && termData.generateTerm) {
+      if (!termData.cpf || !isValidCpf(termData.cpf)) {
+        return res.status(400).json({ error: 'O CPF do colaborador informado é inválido.' });
+      }
+      if (!termData.email || !isValidEmail(termData.email)) {
+        return res.status(400).json({ error: 'O e-mail do colaborador informado é inválido.' });
+      }
+      if (!termData.phone || !isValidPhone(termData.phone)) {
+        return res.status(400).json({ error: 'O telefone do colaborador informado é inválido.' });
+      }
     }
 
     let encryptedPassword = null;

@@ -97,6 +97,11 @@ export function Inventory() {
       toast.error("Nome e Categoria são obrigatórios!");
       return;
     }
+
+    if (formData.qtyAvailable < 0 || formData.qtyDefective < 0 || formData.qtyInUse < 0) {
+      toast.error("Quantidades não podem ser negativas!");
+      return;
+    }
     
     let finalCategoryId = formData.categoryId;
 
@@ -568,15 +573,15 @@ export function Inventory() {
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <div className="grid gap-2">
                 <Label>Disponível</Label>
-                <Input type="number" value={formData.qtyAvailable} onChange={e => setFormData({...formData, qtyAvailable: parseInt(e.target.value) || 0})} />
+                <Input mask="numeric" value={formData.qtyAvailable} onChange={e => setFormData({...formData, qtyAvailable: parseInt(e.target.value) || 0})} />
               </div>
               <div className="grid gap-2">
                 <Label>Disp. c/ Avaria</Label>
-                <Input type="number" value={formData.qtyDefective} onChange={e => setFormData({...formData, qtyDefective: parseInt(e.target.value) || 0})} />
+                <Input mask="numeric" value={formData.qtyDefective} onChange={e => setFormData({...formData, qtyDefective: parseInt(e.target.value) || 0})} />
               </div>
               <div className="grid gap-2">
                 <Label>Em Uso</Label>
-                <Input type="number" value={formData.qtyInUse} onChange={e => setFormData({...formData, qtyInUse: parseInt(e.target.value) || 0})} />
+                <Input mask="numeric" value={formData.qtyInUse} onChange={e => setFormData({...formData, qtyInUse: parseInt(e.target.value) || 0})} />
               </div>
             </div>
 

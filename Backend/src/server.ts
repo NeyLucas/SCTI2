@@ -121,11 +121,22 @@ app.get('*', (req, res, next) => {
   res.sendFile(path.join(frontendDistPath, 'index.html'));
 });
 
+import { z } from 'zod';
+
 // Global Error Handler
 app.use((err: Error, req: Request, res: Response, next: NextFunction) => {
   console.error(err);
+  if (err instanceof z.ZodError) {
+    const errorMsg = err.issues.map(i => i.message).join(', ');
+    return res.status(400).json({
+      status: 'error',
+      error: errorMsg || 'Dados de entrada inválidos.',
+      issues: err.issues,
+    });
+  }
   res.status(500).json({
     status: 'error',
+    error: err.message || 'Internal Server Error',
     message: err.message || 'Internal Server Error',
   });
 });

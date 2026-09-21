@@ -18,6 +18,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { toolService, InternalTool } from "@/services/toolService";
 import { useSettings } from "@/contexts/SettingsContext";
+import { isValidUrl } from "@/lib/masks";
 
 export function Tools() {
   const queryClient = useQueryClient();
@@ -148,7 +149,10 @@ export function Tools() {
       return;
     }
 
-    
+    if (formExternalUrl.trim() && !isValidUrl(formExternalUrl.trim())) {
+      toast.error('URL externa inválida! Deve começar com http:// ou https://');
+      return;
+    }
 
     const formData = new FormData();
     formData.append('name', formName.trim());

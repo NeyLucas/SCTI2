@@ -12,6 +12,7 @@ import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { toast } from 'sonner';
 import { api } from '@/lib/api';
 import { generateResponsibilityTermPdf } from '@/services/reportService';
+import { isValidCpf, isValidEmail, isValidPhone } from '@/lib/masks';
 import { format } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 
@@ -121,6 +122,26 @@ export function TermsTab({ branches }: TermsTabProps) {
     if (!termToEdit) return;
     if (!editFormData.recipientName?.trim() || !editFormData.recipientCpf?.trim() || !editFormData.recipientEmail?.trim() || !editFormData.recipientPhone?.trim() || !editFormData.deviceName?.trim() || !editFormData.serialOrImei?.trim()) {
       toast.error('Preencha os campos obrigatórios: Nome, CPF, E-mail, Telefone, Dispositivo e Serial/IMEI.');
+      return;
+    }
+    if (!isValidCpf(editFormData.recipientCpf)) {
+      toast.error('CPF do colaborador inválido!');
+      return;
+    }
+    if (!isValidEmail(editFormData.recipientEmail)) {
+      toast.error('E-mail do colaborador inválido!');
+      return;
+    }
+    if (!isValidPhone(editFormData.recipientPhone)) {
+      toast.error('Telefone do colaborador inválido!');
+      return;
+    }
+    if (editFormData.chipNumber?.trim() && !isValidPhone(editFormData.chipNumber)) {
+      toast.error('Número do chip / linha inválido!');
+      return;
+    }
+    if (editFormData.deviceEmail?.trim() && !isValidEmail(editFormData.deviceEmail)) {
+      toast.error('E-mail do aparelho inválido!');
       return;
     }
     try {
@@ -473,6 +494,7 @@ export function TermsTab({ branches }: TermsTabProps) {
             <div className="space-y-1.5">
               <Label className="text-xs">CPF *</Label>
               <Input
+                mask="cpf"
                 value={editFormData.recipientCpf || ''}
                 onChange={(e) => setEditFormData({ ...editFormData, recipientCpf: e.target.value })}
                 className="h-9 text-xs rounded-xl"
@@ -500,6 +522,7 @@ export function TermsTab({ branches }: TermsTabProps) {
             <div className="space-y-1.5">
               <Label className="text-xs">Telefone / Contato do Colaborador *</Label>
               <Input
+                mask="phone"
                 value={editFormData.recipientPhone || ''}
                 onChange={(e) => setEditFormData({ ...editFormData, recipientPhone: e.target.value })}
                 className="h-9 text-xs rounded-xl"
@@ -538,6 +561,7 @@ export function TermsTab({ branches }: TermsTabProps) {
             <div className="space-y-1.5">
               <Label className="text-xs">Número do Chip / Linha do Aparelho</Label>
               <Input
+                mask="phone"
                 value={editFormData.chipNumber || ''}
                 onChange={(e) => setEditFormData({ ...editFormData, chipNumber: e.target.value })}
                 className="h-9 text-xs rounded-xl"

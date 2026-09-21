@@ -10,6 +10,7 @@ import {
 } from '../utils/inventoryHelper';
 import { generateAuthCode } from './termController';
 import { parseLocalDate } from '../utils/dateHelper';
+import { isValidCpf, isValidEmail, isValidPhone, cleanDigits } from '../utils/validators';
 
 export const getMobiles = async (req: Request, res: Response) => {
   try {
@@ -43,7 +44,27 @@ export const createMobile = async (req: Request, res: Response) => {
     const userId = (req as any).user?.userId;
     
     if (!name || !type || !branchId || !userName || !email || !emailPassword) {
-      return res.status(400).json({ error: 'Missing required fields' });
+      return res.status(400).json({ error: 'Campos obrigatórios ausentes.' });
+    }
+
+    if (!isValidEmail(email)) {
+      return res.status(400).json({ error: 'O e-mail do aparelho informado é inválido.' });
+    }
+
+    if (number && !isValidPhone(number)) {
+      return res.status(400).json({ error: 'O número de linha/chip informado é inválido.' });
+    }
+
+    if (termData && termData.generateTerm) {
+      if (!termData.cpf || !isValidCpf(termData.cpf)) {
+        return res.status(400).json({ error: 'O CPF do colaborador informado é inválido.' });
+      }
+      if (!termData.email || !isValidEmail(termData.email)) {
+        return res.status(400).json({ error: 'O e-mail do colaborador informado é inválido.' });
+      }
+      if (!termData.phone || !isValidPhone(termData.phone)) {
+        return res.status(400).json({ error: 'O telefone do colaborador informado é inválido.' });
+      }
     }
 
     let encryptedPassword = null;
@@ -53,12 +74,13 @@ export const createMobile = async (req: Request, res: Response) => {
 
     const newMobile = await prisma.mobileDevice.create({
       data: {
-        name,
+        name: name.trim(),
         type: type as MobileType,
-        userName, rca,
-        email,
+        userName: userName.trim(),
+        rca: rca ? cleanDigits(rca) : null,
+        email: email.trim(),
         emailPassword: encryptedPassword as string,
-        number,
+        number: number ? number.trim() : null,
         isDefective: isDefective || false,
         branchId
       },

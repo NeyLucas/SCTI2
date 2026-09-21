@@ -242,6 +242,7 @@ export function BatchAddModal({ isOpen, onClose, onSuccess }: BatchAddModalProps
                           <Minus className="w-4 h-4" />
                         </Button>
                         <Input 
+                          mask="numeric"
                           className="h-10 flex-1 rounded-none border-x-0 text-center font-bold px-0 focus-visible:ring-0" 
                           value={quantity} 
                           onChange={(e) => setQuantity(Math.max(1, parseInt(e.target.value) || 1))}

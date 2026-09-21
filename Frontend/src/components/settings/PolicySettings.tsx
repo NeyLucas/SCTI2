@@ -37,12 +37,29 @@ export function PolicySettings({ canEdit = true }: { canEdit?: boolean }) {
   };
 
   const handleSave = async () => {
+    const minLen = parseInt(minPasswordLength, 10);
+    if (isNaN(minLen) || minLen < 4 || minLen > 64) {
+      toast.error("O tamanho mínimo de senha deve ser um número inteiro entre 4 e 64.");
+      return;
+    }
+
+    const upMb = parseInt(uploadLimitMb, 10);
+    if (isNaN(upMb) || upMb < 1 || upMb > 1024) {
+      toast.error("O limite de upload deve ser um número inteiro entre 1 e 1024 MB.");
+      return;
+    }
+
+    if (!defaultPassword || defaultPassword.trim().length < 4) {
+      toast.error("A senha padrão provisória deve ter no mínimo 4 caracteres.");
+      return;
+    }
+
     setIsLoading(true);
     try {
       const settingsToSave = [
-        { key: 'MIN_PASSWORD_LENGTH', value: minPasswordLength },
-        { key: 'DEFAULT_PASSWORD', value: defaultPassword },
-        { key: 'UPLOAD_LIMIT_MB', value: uploadLimitMb },
+        { key: 'MIN_PASSWORD_LENGTH', value: String(minLen) },
+        { key: 'DEFAULT_PASSWORD', value: defaultPassword.trim() },
+        { key: 'UPLOAD_LIMIT_MB', value: String(upMb) },
       ];
       const res = await fetch('http://localhost:3000/api/settings', {
         method: 'POST',
@@ -56,7 +73,8 @@ export function PolicySettings({ canEdit = true }: { canEdit?: boolean }) {
       if (res.ok) {
         toast.success("Políticas atualizadas com sucesso!");
       } else {
-        toast.error("Erro ao salvar políticas.");
+        const data = await res.json().catch(() => ({}));
+        toast.error(data.error || "Erro ao salvar políticas.");
       }
     } catch (e) {
       toast.error("Erro de comunicação com servidor.");
@@ -89,11 +107,25 @@ export function PolicySettings({ canEdit = true }: { canEdit?: boolean }) {
             <div className="grid gap-4 md:grid-cols-2">
               <div className="grid gap-2">
                 <Label htmlFor="minPasswordLength">Tamanho mínimo de Senha</Label>
-                <Input id="minPasswordLength" type="number" value={minPasswordLength} onChange={e => setMinPasswordLength(e.target.value)} disabled={!canEdit} />
+                <Input 
+                  id="minPasswordLength" 
+                  mask="numeric" 
+                  value={minPasswordLength} 
+                  onChange={e => setMinPasswordLength(e.target.value)} 
+                  disabled={!canEdit} 
+                  placeholder="Ex: 6"
+                />
               </div>
               <div className="grid gap-2">
                 <Label htmlFor="defaultPassword">Senha Padrão</Label>
-                <Input id="defaultPassword" type="text" value={defaultPassword} onChange={e => setDefaultPassword(e.target.value)} disabled={!canEdit} />
+                <Input 
+                  id="defaultPassword" 
+                  type="text" 
+                  value={defaultPassword} 
+                  onChange={e => setDefaultPassword(e.target.value)} 
+                  disabled={!canEdit} 
+                  placeholder="Ex: padrao123"
+                />
               </div>
             </div>
           </CardContent>
@@ -110,7 +142,14 @@ export function PolicySettings({ canEdit = true }: { canEdit?: boolean }) {
           <CardContent className="space-y-4">
             <div className="grid gap-2">
               <Label htmlFor="uploadLimitMb">Limite máximo por arquivo (MB)</Label>
-              <Input id="uploadLimitMb" type="number" value={uploadLimitMb} onChange={e => setUploadLimitMb(e.target.value)} disabled={!canEdit} />
+              <Input 
+                id="uploadLimitMb" 
+                mask="numeric" 
+                value={uploadLimitMb} 
+                onChange={e => setUploadLimitMb(e.target.value)} 
+                disabled={!canEdit} 
+                placeholder="Ex: 5"
+              />
             </div>
           </CardContent>
         </Card>
