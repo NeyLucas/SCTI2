@@ -34,12 +34,23 @@ export interface ReportMetadata {
   totalRecords: number;
 }
 
-// Carregador seguro da logo institucional (PNG da pasta public/ ou fallback)
-export async function getCompanyLogoBase64(): Promise<{ data: string; width: number; height: number } | null> {
-  const candidateUrls = ["/Logo-serrana.png", "/logo-serrana.png", "/logo.png", "/Logo.png"];
+export interface LogoImage {
+  data: string;
+  width: number;
+  height: number;
+}
 
-  for (const src of candidateUrls) {
-    const loaded = await new Promise<{ data: string; width: number; height: number } | null>((resolve) => {
+export interface GroupLogos {
+  serrana: LogoImage | null;
+  decvet: LogoImage | null;
+  thenda: LogoImage | null;
+}
+
+let cachedGroupLogos: GroupLogos | null = null;
+
+async function loadSingleLogo(candidates: string[]): Promise<LogoImage | null> {
+  for (const src of candidates) {
+    const loaded = await new Promise<LogoImage | null>((resolve) => {
       const img = new Image();
       img.crossOrigin = "Anonymous";
       img.src = src;
@@ -71,6 +82,26 @@ export async function getCompanyLogoBase64(): Promise<{ data: string; width: num
   return null;
 }
 
+// Carregador seguro das 3 logos das empresas do Grupo Serrana (Serrana, Decvet e Thenda)
+export async function getGroupLogosBase64(forceRefresh = false): Promise<GroupLogos> {
+  if (cachedGroupLogos && !forceRefresh) return cachedGroupLogos;
+
+  const [serrana, decvet, thenda] = await Promise.all([
+    loadSingleLogo(["/Logo-serrana.png", "/logo-serrana.png", "/logo.png", "/Logo.png"]),
+    loadSingleLogo(["/LOGO-DECVET.png", "/logo-decvet.png", "/LOGO-DECVET.PNG"]),
+    loadSingleLogo(["/LOGO-THENDA.png", "/logo-thenda.png", "/LOGO-THENDA.PNG"]),
+  ]);
+
+  cachedGroupLogos = { serrana, decvet, thenda };
+  return cachedGroupLogos;
+}
+
+// Compatibilidade retroativa
+export async function getCompanyLogoBase64(): Promise<LogoImage | null> {
+  const logos = await getGroupLogosBase64();
+  return logos.serrana || logos.decvet || logos.thenda;
+}
+
 // Download nativo no navegador sem dependências extras
 function triggerDownload(blob: Blob, filename: string) {
   const url = URL.createObjectURL(blob);
@@ -83,54 +114,70 @@ function triggerDownload(blob: Blob, filename: string) {
   URL.revokeObjectURL(url);
 }
 
-// Cabeçalho institucional formal para PDF
+// Renderizador unificado das 3 logos institucionais com divisores elegantes
+function renderGroupLogos(
+  doc: jsPDF,
+  logos: GroupLogos,
+  startX: number,
+  startY: number,
+  targetHeight = 9.5
+): { endX: number; height: number } {
+  let currentX = startX;
+  const items: { logo: LogoImage; name: string }[] = [];
+  if (logos.serrana) items.push({ logo: logos.serrana, name: "SERRANA" });
+  if (logos.decvet) items.push({ logo: logos.decvet, name: "DECVET" });
+  if (logos.thenda) items.push({ logo: logos.thenda, name: "THENDA" });
+
+  if (items.length === 0) {
+    renderFallbackLogo(doc, startX, startY);
+    return { endX: startX + 42, height: targetHeight };
+  }
+
+  items.forEach((item, index) => {
+    const { logo } = item;
+    let h = targetHeight;
+    const ratio = logo.width / logo.height;
+    if (ratio > 3.2) {
+      h = targetHeight * 0.72;
+    }
+    const w = h * ratio;
+    const yOffset = startY + (targetHeight - h) / 2;
+
+    try {
+      doc.addImage(logo.data, "PNG", currentX, yOffset, w, h);
+    } catch (e) {
+      console.warn("Erro ao renderizar logo no PDF:", e);
+    }
+
+    currentX += w;
+
+    if (index < items.length - 1) {
+      currentX += 3;
+      doc.setDrawColor(203, 213, 225); // Slate-300
+      doc.setLineWidth(0.4);
+      doc.line(currentX, startY + 1, currentX, startY + targetHeight - 1);
+      currentX += 3;
+    }
+  });
+
+  return { endX: currentX, height: targetHeight };
+}
+
+// Cabeçalho institucional formal para PDF com os 3 logos do Grupo Serrana
 function renderPdfHeader(
   doc: jsPDF,
   meta: ReportMetadata,
-  logoObj: { data: string; width: number; height: number } | null
+  logos: GroupLogos
 ): number {
   const pageWidth = doc.internal.pageSize.getWidth();
-  let startY = 14;
+  const startY = 10;
 
-  // Faixa superior com acento sutil
-  doc.setFillColor(30, 58, 138); // Azul Marinho Corporativo (#1e3a8a)
+  // Faixa superior azul corporativo (#1e3a8a)
+  doc.setFillColor(30, 58, 138);
   doc.rect(0, 0, pageWidth, 4, "F");
 
-  // Logo ou Emblema proporcional
-  let textStartX = 62;
-  if (logoObj) {
-    try {
-      const maxW = 44;
-      const maxH = 16;
-      const ratio = Math.min(maxW / logoObj.width, maxH / logoObj.height);
-      const w = logoObj.width * ratio;
-      const h = logoObj.height * ratio;
-      const yOffset = startY + (maxH - h) / 2;
-      doc.addImage(logoObj.data, "PNG", 14, yOffset, w, h);
-      textStartX = Math.max(textStartX, 14 + w + 4);
-    } catch {
-      renderFallbackLogo(doc, 14, startY);
-    }
-  } else {
-    renderFallbackLogo(doc, 14, startY);
-  }
-
-  // Título Institucional e da TI
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(13);
-  doc.setTextColor(30, 41, 59); // Slate-800
-  doc.text("SERRANA DISTRIBUIDORA", textStartX, startY + 5);
-
-  doc.setFont("helvetica", "normal");
-  doc.setFontSize(9);
-  doc.setTextColor(100, 116, 139); // Slate-500
-  doc.text("DEPARTAMENTO DE TECNOLOGIA DA INFORMAÇÃO (TI)", textStartX, startY + 10);
-
-  // Título do Relatório
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(12);
-  doc.setTextColor(15, 23, 42); // Slate-900
-  doc.text(meta.title.toUpperCase(), textStartX, startY + 16);
+  // Renderizar as 3 logos na esquerda
+  renderGroupLogos(doc, logos, 14, startY, 9.5);
 
   // Bloco de Metadados de Emissão (Direita)
   const now = new Date();
@@ -140,12 +187,32 @@ function renderPdfHeader(
   doc.setFont("helvetica", "normal");
   doc.setFontSize(8);
   doc.setTextColor(100, 116, 139);
-  doc.text(`Emissão: ${dateStr}`, pageWidth - 14, startY + 5, { align: "right" });
-  doc.text(`Emitido por: ${emitterStr}`, pageWidth - 14, startY + 10, { align: "right" });
-  doc.text(`Total de Registros: ${meta.totalRecords}`, pageWidth - 14, startY + 15, { align: "right" });
+  doc.text(`Emissão: ${dateStr}`, pageWidth - 14, startY + 2.5, { align: "right" });
+  doc.text(`Emitido por: ${emitterStr}`, pageWidth - 14, startY + 6, { align: "right" });
+  doc.text(`Total de Registros: ${meta.totalRecords}`, pageWidth - 14, startY + 9.5, { align: "right" });
+
+  // Título Institucional e da TI
+  const titleY = startY + 13.5;
+
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(11);
+  doc.setTextColor(30, 41, 59); // Slate-800
+  doc.text("GRUPO SERRANA", 14, titleY);
+
+  const groupWidth = doc.getTextWidth("GRUPO SERRANA");
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(8.5);
+  doc.setTextColor(100, 116, 139); // Slate-500
+  doc.text("  •  DEPARTAMENTO DE TECNOLOGIA DA INFORMAÇÃO (TI)", 14 + groupWidth, titleY);
+
+  // Título do Relatório
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(11.5);
+  doc.setTextColor(15, 23, 42); // Slate-900
+  doc.text(meta.title.toUpperCase(), 14, titleY + 5.5);
 
   // Linha divisória fina
-  const lineY = startY + 20;
+  const lineY = titleY + 9.5;
   doc.setDrawColor(226, 232, 240); // Slate-200
   doc.setLineWidth(0.5);
   doc.line(14, lineY, pageWidth - 14, lineY);
@@ -177,13 +244,11 @@ function renderPdfHeader(
 // Fallback visual de logotipo se a imagem física não estiver na pasta
 function renderFallbackLogo(doc: jsPDF, x: number, y: number) {
   doc.setFillColor(30, 58, 138); // Azul escuro
-  doc.roundedRect(x, y, 36, 14, 2, 2, "F");
+  doc.roundedRect(x, y, 42, 12, 1.5, 1.5, "F");
   doc.setFont("helvetica", "bold");
-  doc.setFontSize(9);
+  doc.setFontSize(8.5);
   doc.setTextColor(255, 255, 255);
-  doc.text("SERRANA", x + 18, y + 6.5, { align: "center" });
-  doc.setFontSize(6);
-  doc.text("DISTRIBUIDORA", x + 18, y + 10.5, { align: "center" });
+  doc.text("GRUPO SERRANA", x + 21, y + 7.5, { align: "center" });
 }
 
 // Rodapé corporativo com numeração automática de páginas
@@ -202,7 +267,7 @@ function setupPdfFooter(doc: jsPDF, systemName = "SCTI - Serrana") {
     doc.setFontSize(7.5);
     doc.setTextColor(148, 163, 184); // Slate-400
     doc.text(
-      `${systemName} | Serrana Distribuidora - Uso Interno e Confidencial`,
+      `${systemName} | Grupo Serrana - Uso Interno e Confidencial`,
       14,
       pageHeight - 7
     );
@@ -232,7 +297,7 @@ export async function exportInventoryReport(params: ExportInventoryParams) {
 
   if (exportFormat === "pdf") {
     const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
-    const logoObj = await getCompanyLogoBase64();
+    const logos = await getGroupLogosBase64();
     const startY = renderPdfHeader(
       doc,
       {
@@ -241,7 +306,7 @@ export async function exportInventoryReport(params: ExportInventoryParams) {
         filtersSummary,
         totalRecords: items.length,
       },
-      logoObj
+      logos
     );
 
     // Tabela 1: Estoque Consolidado
@@ -380,7 +445,7 @@ export async function exportInventoryReport(params: ExportInventoryParams) {
   // Banner Corporativo
   sheet1.mergeCells("A1:F1");
   const titleCell = sheet1.getCell("A1");
-  titleCell.value = "SERRANA DISTRIBUIDORA - DEPARTAMENTO DE TECNOLOGIA DA INFORMAÇÃO";
+  titleCell.value = "GRUPO SERRANA - DEPARTAMENTO DE TECNOLOGIA DA INFORMAÇÃO";
   titleCell.font = { name: "Arial", size: 12, bold: true, color: { argb: "FFFFFFFF" } };
   titleCell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF1E3A8A" } };
   titleCell.alignment = { vertical: "middle", horizontal: "center" };
@@ -458,7 +523,7 @@ export async function exportInventoryReport(params: ExportInventoryParams) {
 
     sheet2.mergeCells("A1:G1");
     const titleCell2 = sheet2.getCell("A1");
-    titleCell2.value = "SERRANA DISTRIBUIDORA - DETALHAMENTO DE ITENS SOB CUSTÓDIA / USO";
+    titleCell2.value = "GRUPO SERRANA - DETALHAMENTO DE ITENS SOB CUSTÓDIA / USO";
     titleCell2.font = { name: "Arial", size: 12, bold: true, color: { argb: "FFFFFFFF" } };
     titleCell2.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF1E3A8A" } };
     titleCell2.alignment = { vertical: "middle", horizontal: "center" };
@@ -548,7 +613,7 @@ export async function exportMobilesReport(params: ExportMobilesParams) {
 
   if (exportFormat === "pdf") {
     const doc = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
-    const logoObj = await getCompanyLogoBase64();
+    const logos = await getGroupLogosBase64();
     const startY = renderPdfHeader(
       doc,
       {
@@ -557,7 +622,7 @@ export async function exportMobilesReport(params: ExportMobilesParams) {
         filtersSummary,
         totalRecords: mobiles.length,
       },
-      logoObj
+      logos
     );
 
     const head = [["Modelo / Aparelho", "Tipo", "Usuário / Colaborador", "Linha / Telefone", "RCA", "E-mail", "Filial", "Situação"]];
@@ -615,7 +680,7 @@ export async function exportMobilesReport(params: ExportMobilesParams) {
 
   sheet.mergeCells("A1:H1");
   const titleCell = sheet.getCell("A1");
-  titleCell.value = "SERRANA DISTRIBUIDORA - CONTROLE DE CELULARES & TABLETS";
+  titleCell.value = "GRUPO SERRANA - CONTROLE DE CELULARES & TABLETS";
   titleCell.font = { name: "Arial", size: 12, bold: true, color: { argb: "FFFFFFFF" } };
   titleCell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF1E3A8A" } };
   titleCell.alignment = { vertical: "middle", horizontal: "center" };
@@ -705,7 +770,7 @@ export async function exportCollectorsReport(params: ExportCollectorsParams) {
 
   if (exportFormat === "pdf") {
     const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
-    const logoObj = await getCompanyLogoBase64();
+    const logos = await getGroupLogosBase64();
     const startY = renderPdfHeader(
       doc,
       {
@@ -714,7 +779,7 @@ export async function exportCollectorsReport(params: ExportCollectorsParams) {
         filtersSummary,
         totalRecords: collectors.length,
       },
-      logoObj
+      logos
     );
 
     const head = [["Identificação / Modelo", "Usuário Remoto", "Filial", "E-mail de Acesso", "Situação"]];
@@ -766,7 +831,7 @@ export async function exportCollectorsReport(params: ExportCollectorsParams) {
 
   sheet.mergeCells("A1:E1");
   const titleCell = sheet.getCell("A1");
-  titleCell.value = "SERRANA DISTRIBUIDORA - CONTROLE DE COLETORES DE DADOS";
+  titleCell.value = "GRUPO SERRANA - CONTROLE DE COLETORES DE DADOS";
   titleCell.font = { name: "Arial", size: 12, bold: true, color: { argb: "FFFFFFFF" } };
   titleCell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF1E3A8A" } };
   titleCell.alignment = { vertical: "middle", horizontal: "center" };
@@ -837,7 +902,7 @@ export async function exportNotebooksReport(params: ExportNotebooksParams) {
 
   if (exportFormat === "pdf") {
     const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
-    const logoObj = await getCompanyLogoBase64();
+    const logos = await getGroupLogosBase64();
     const startY = renderPdfHeader(
       doc,
       {
@@ -846,7 +911,7 @@ export async function exportNotebooksReport(params: ExportNotebooksParams) {
         filtersSummary,
         totalRecords: notebooks.length,
       },
-      logoObj
+      logos
     );
 
     const head = [["Identificação / Modelo", "Tipo", "Usuário / Setor", "Filial", "Situação", "Observações"]];
@@ -900,7 +965,7 @@ export async function exportNotebooksReport(params: ExportNotebooksParams) {
 
   sheet.mergeCells("A1:F1");
   const titleCell = sheet.getCell("A1");
-  titleCell.value = "SERRANA DISTRIBUIDORA - CONTROLE DE COMPUTADORES & NOTEBOOKS";
+  titleCell.value = "GRUPO SERRANA - CONTROLE DE COMPUTADORES & NOTEBOOKS";
   titleCell.font = { name: "Arial", size: 12, bold: true, color: { argb: "FFFFFFFF" } };
   titleCell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF1E3A8A" } };
   titleCell.alignment = { vertical: "middle", horizontal: "center" };
@@ -966,8 +1031,8 @@ export async function generateResponsibilityTermPdf(term: any) {
   const margin = 14;
   const contentWidth = pageWidth - margin * 2;
 
-  const [logoObj, systemName] = await Promise.all([
-    getCompanyLogoBase64(),
+  const [logos, systemName] = await Promise.all([
+    getGroupLogosBase64(),
     getSystemName()
   ]);
 
@@ -976,36 +1041,10 @@ export async function generateResponsibilityTermPdf(term: any) {
   doc.rect(0, 0, pageWidth, 4, "F");
 
   // 2. Cabeçalho Institucional
-  const startY = 12;
-  let textStartX = 58;
+  const startY = 10;
 
-  if (logoObj) {
-    try {
-      const maxW = 40;
-      const maxH = 14;
-      const ratio = Math.min(maxW / logoObj.width, maxH / logoObj.height);
-      const w = logoObj.width * ratio;
-      const h = logoObj.height * ratio;
-      const yOffset = startY + (maxH - h) / 2;
-      doc.addImage(logoObj.data, "PNG", margin, yOffset, w, h);
-      textStartX = Math.max(textStartX, margin + w + 4);
-    } catch {
-      renderFallbackLogo(doc, margin, startY);
-    }
-  } else {
-    renderFallbackLogo(doc, margin, startY);
-  }
-
-  // Título e Identidade
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(12);
-  doc.setTextColor(30, 41, 59); // Slate-800
-  doc.text("SERRANA DISTRIBUIDORA", textStartX, startY + 4);
-
-  doc.setFont("helvetica", "normal");
-  doc.setFontSize(8.5);
-  doc.setTextColor(100, 116, 139); // Slate-500
-  doc.text("DEPARTAMENTO DE TECNOLOGIA DA INFORMAÇÃO (TI)", textStartX, startY + 8.5);
+  // Renderizar as 3 logos na esquerda
+  renderGroupLogos(doc, logos, margin, startY, 9.5);
 
   // Helper para parser seguro de data sem recuo de fuso horário
   const parseTermDate = (d: any): Date => {
@@ -1042,24 +1081,38 @@ export async function generateResponsibilityTermPdf(term: any) {
   doc.setFont("helvetica", "bold");
   doc.setFontSize(8.5);
   doc.setTextColor(30, 58, 138);
-  doc.text(authCodeStr, pageWidth - margin, startY + 4, { align: "right" });
+  doc.text(authCodeStr, pageWidth - margin, startY + 3.5, { align: "right" });
 
   doc.setFont("helvetica", "normal");
   doc.setFontSize(7.5);
   doc.setTextColor(100, 116, 139);
-  doc.text(`Data: ${dateStr}`, pageWidth - margin, startY + 9, { align: "right" });
+  doc.text(`Data: ${dateStr}`, pageWidth - margin, startY + 8, { align: "right" });
 
-  // Título e Identidade em linha dedicada (para JAMAIS sobrepor com os metadados à direita)
+  // Título e Identidade
+  const titleY = startY + 13.5;
+
   doc.setFont("helvetica", "bold");
-  doc.setFontSize(10);
+  doc.setFontSize(10.5);
+  doc.setTextColor(30, 41, 59); // Slate-800
+  doc.text("GRUPO SERRANA", margin, titleY);
+
+  const groupWidth = doc.getTextWidth("GRUPO SERRANA");
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(8);
+  doc.setTextColor(100, 116, 139); // Slate-500
+  doc.text("  •  DEPARTAMENTO DE TECNOLOGIA DA INFORMAÇÃO (TI)", margin + groupWidth, titleY);
+
+  // Título do Termo
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(9.5);
   doc.setTextColor(15, 23, 42); // Slate-900
   const docTitle = isReturned
     ? "TERMO DE RESPONSABILIDADE - DEVOLUÇÃO DE EQUIPAMENTO"
     : "TERMO DE RESPONSABILIDADE E ENTREGA DE EQUIPAMENTO";
-  doc.text(docTitle, textStartX, startY + 16.5);
+  doc.text(docTitle, margin, titleY + 5);
 
   // Linha Divisória
-  let currentY = startY + 21;
+  let currentY = titleY + 8.5;
   doc.setDrawColor(226, 232, 240);
   doc.setLineWidth(0.5);
   doc.line(margin, currentY, pageWidth - margin, currentY);
@@ -1267,7 +1320,7 @@ export async function generateResponsibilityTermPdf(term: any) {
   doc.setFont("helvetica", "normal");
   doc.setFontSize(7);
   doc.setTextColor(148, 163, 184);
-  doc.text(`${systemName} | Serrana Distribuidora`, margin, pageHeight - 8);
+  doc.text(`${systemName} | Grupo Serrana`, margin, pageHeight - 8);
   doc.text(`Página 1 de 1`, pageWidth - margin, pageHeight - 8, { align: "right" });
 
   // Download automático com nome limpo

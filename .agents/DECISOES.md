@@ -37,9 +37,10 @@ Este arquivo contém todas as decisões-chave do projeto SCTI 2. Eu devo consult
   - Implementação client-side com `jspdf`, `jspdf-autotable` e `exceljs`, garantindo performance instantânea no navegador sem dependências pesadas no backend.
   - Disponível nas 4 telas principais de patrimônio da TI: **Inventário Geral**, **Celulares & Tablets**, **Coletores de Dados** e **Computadores/Notebooks**.
   - **Identidade Visual Corporativa:**
-    - Cabeçalho padronizado contendo o nome da empresa (**Serrana Distribuidora**), indicação expressa de **Departamento de Tecnologia da Informação (TI)**, título formal do documento, data/hora de emissão e usuário emissor.
-    - Logotipo oficial carregado a partir de `Frontend/public/Logo-serrana.png` (ou `logo.png`) com preservação de proporção e fallback elegante.
-    - Rodapé com paginação automática (`Página X de Y`) e nota de confidencialidade/uso interno.
+    - Cabeçalho padronizado contendo a chancela institucional do grupo (**GRUPO SERRANA**), indicação expressa de **Departamento de Tecnologia da Informação (TI)**, título formal do documento, data/hora de emissão e usuário emissor.
+    - Conjunto de logotipos oficiais das 3 empresas do conglomerado carregados a partir da pasta `Frontend/public`: **Serrana Distribuidora** (`Logo-serrana.png`), **Decvet** (`LOGO-DECVET.png`) e **Thenda** (`LOGO-THENDA.png`), alinhados horizontalmente com divisores elegantes em proporção áurea e fallback seguro.
+    - Na geração de planilhas Excel (.xlsx), cabeçalhos e títulos oficiais adotam a denominação **GRUPO SERRANA**.
+    - Rodapé com paginação automática (`Página X de Y`) e nota de confidencialidade/uso interno do Grupo Serrana.
   - **Filtros Dinâmicos:** O modal `<ExportReportModal />` herda os filtros ativos na tela (Filial, Situação/Status, Tipo/Categoria, Busca) e permite ajustes finos antes do download.
   - **Inventário com Custódia Nominal:** Checkbox opcional que inclui detalhamento de com quem está cada item em uso (destinatário, filial, data de saída, quantidade). No Excel, gera automaticamente a aba adicional "Custódia Detalhada".
   - **Segurança (Cybersecurity):** Credenciais e senhas de e-mails/contas gravadas nos controles jamais são incluídas nos relatórios gerados.
