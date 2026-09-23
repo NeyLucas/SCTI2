@@ -1,6 +1,6 @@
 @echo off
 echo ========================================================
-echo INSTALADOR DE SERVICO DO WINDOWS - SCTI 2 (NODE/PM2)
+echo INSTALADOR DE SERVICO DO WINDOWS - SCTI (NODE/PM2)
 echo ========================================================
 echo.
 
@@ -26,13 +26,13 @@ call pm2 save
 echo.
 echo 3. Instalando o Servico do Windows...
 echo NOTA: Quando perguntado "Perform environment setup ( ? Yes )", pressione ENTER.
-call pm2-service-install -n SCTI2_Service
+call pm2-service-install -n SCTI_Service
 
 echo.
 echo ========================================================
 echo CONCLUIDO!
-echo O SCTI2 agora vai iniciar automaticamente com o Windows.
-echo Para reiniciar manualmente: pm2 restart SCTI2-Backend
-echo Para ver logs: pm2 logs SCTI2-Backend
+echo O SCTI agora vai iniciar automaticamente com o Windows.
+echo Para reiniciar manualmente: pm2 restart SCTI-Backend
+echo Para ver logs: pm2 logs SCTI-Backend
 echo ========================================================
 pause

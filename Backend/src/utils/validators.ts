@@ -1,5 +1,5 @@
 /**
- * SCTI 2 - Utilitários Universais de Validações (Backend)
+ * SCTI - Utilitários Universais de Validações (Backend)
  */
 
 /**

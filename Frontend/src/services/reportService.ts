@@ -1021,7 +1021,7 @@ export async function exportNotebooksReport(params: ExportNotebooksParams) {
 }
 
 // =========================================================================
-// GERAÇÃO DE TERMO DE RESPONSABILIDADE (STRS / SCTI 2)
+// GERAÇÃO DE TERMO DE RESPONSABILIDADE (STRS / SCTI)
 // =========================================================================
 
 export async function generateResponsibilityTermPdf(term: any) {

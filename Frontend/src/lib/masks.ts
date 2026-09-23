@@ -1,5 +1,5 @@
 /**
- * SCTI 2 - Utilitários Universais de Máscaras e Validações (Frontend)
+ * SCTI - Utilitários Universais de Máscaras e Validações (Frontend)
  */
 
 // ==========================================

@@ -1,4 +1,4 @@
-# SCTI 2: Cronograma e Módulos de Desenvolvimento
+# SCTI: Cronograma e Módulos de Desenvolvimento
 
 Este documento serve como nosso mapa principal do projeto. Trabalhamos iterativamente, construindo os módulos (Modelagem > Backend > Frontend > Integração) seguindo o planejamento abaixo.
 

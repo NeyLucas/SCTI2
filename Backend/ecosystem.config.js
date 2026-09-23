@@ -1,7 +1,7 @@
 module.exports = {
   apps: [
     {
-      name: "SCTI2-Backend",
+      name: "SCTI-Backend",
       script: "./dist/server.js",
       instances: 1,
       autorestart: true,

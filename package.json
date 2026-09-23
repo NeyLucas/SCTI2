@@ -1,7 +1,7 @@
 {
-  "name": "scti-2",
+  "name": "scti",
   "version": "1.0.0",
-  "description": "Sistema para organização e controle da equipe de TI da Serrana Distribuidora.",
+  "description": "SCTI - Sistema de Controle da TI (Grupo Serrana).",
   "main": "index.js",
   "scripts": {
     "dev": "concurrently \"npm run dev --prefix Backend\" \"npm run dev --prefix Frontend\"",

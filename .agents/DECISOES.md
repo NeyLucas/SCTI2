@@ -1,6 +1,6 @@
 # Banco de Memória e Decisões de Arquitetura
 
-Este arquivo contém todas as decisões-chave do projeto SCTI 2. Eu devo consultá-lo sempre para não cometer erros ou esquecer as definições aprovadas pelo usuário.
+Este arquivo contém todas as decisões-chave do projeto SCTI (Sistema de Controle da TI). Eu devo consultá-lo sempre para não cometer erros ou esquecer as definições aprovadas pelo usuário.
 
 ## Decisões Tomadas:
 - **Repositório e Pacotes:** Optou-se por padronizar todo o repositório com NPM (Remoção do Bun lock).
