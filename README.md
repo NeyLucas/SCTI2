@@ -46,7 +46,7 @@ Acesse a pasta `Backend/` e crie um arquivo `.env`:
 
 ```env
 PORT=3000
-DATABASE_URL="postgresql://scti_admin:admin@localhost:5432/scti_db?schema=public"
+DATABASE_URL="postgresql://usuario:senha@localhost:5432/nome_do_banco?schema=public"
 JWT_SECRET="sua-chave-secreta-jwt-aqui"
 ENCRYPTION_KEY="sua-chave-de-criptografia-aes256-aqui"
 ```
@@ -59,9 +59,9 @@ ENCRYPTION_KEY="sua-chave-de-criptografia-aes256-aqui"
 **Via Docker (Recomendado):**
 Crie um arquivo `.env` na raiz do projeto contendo as credenciais do banco:
 ```env
-POSTGRES_USER=scti_admin
-POSTGRES_PASSWORD=admin
-POSTGRES_DB=scti_db
+POSTGRES_USER=usuario
+POSTGRES_PASSWORD=senha
+POSTGRES_DB=nome_do_banco
 ```
 Em seguida, execute:
 ```bash
@@ -69,7 +69,7 @@ docker compose up -d
 ```
 
 **Via PostgreSQL Nativo:**  
-Basta criar uma base de dados vazia chamada `scti_db` no seu PostgreSQL e apontar a `DATABASE_URL` no `Backend/.env`.
+Basta criar uma base de dados vazia no seu PostgreSQL e apontar a `DATABASE_URL` no `Backend/.env`.
 
 ### 5. Executar as Migrações e Inicializar os Dados (Seed)
 Acesse a pasta `Backend/`:
@@ -80,7 +80,7 @@ cd Backend
 npx prisma generate
 
 # Executa as migrações para criar as tabelas
-npx prisma migrate dev
+npx prisma migrate deploy
 
 # Popula o banco com as configurações base, RBAC e categorias iniciais
 npx prisma db seed

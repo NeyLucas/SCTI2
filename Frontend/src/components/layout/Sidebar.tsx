@@ -110,7 +110,7 @@ export function Sidebar({ isMobileOpen = false, onMobileClose }: SidebarProps) {
         )}
       </div>
 
-      <div className="flex-1 overflow-y-auto overflow-x-hidden py-4 px-3 space-y-1">
+      <div className="flex-1 overflow-y-auto overflow-x-hidden py-4 px-3 space-y-1 sidebar-scroll">
         {NAV_ITEMS.map((item) => {
           // Filtrar items e sub-items baseados na permissão
           let canViewItem = true;
