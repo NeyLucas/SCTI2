@@ -7,7 +7,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Badge } from '@/components/ui/badge';
 import { format, parseISO } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
-import { ChevronDown, ChevronRight, CheckCircle, Edit, Trash2, MoreVertical, Copy, Paperclip, Eye, Check, Filter, Search } from 'lucide-react';
+import { ChevronDown, ChevronRight, CheckCircle, Edit, Trash2, MoreVertical, Copy, Paperclip, Eye, Check, Filter, Search, AlertCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
@@ -15,7 +15,7 @@ import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import RequestDetailsModal from './RequestDetailsModal';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { getAvatarUrl, getAvatarColor } from '@/lib/utils';
+import { getAvatarUrl, getAvatarColor, cn } from '@/lib/utils';
 
 interface RequestedTasksTableProps {
   requests: TaskRequest[];
@@ -67,7 +67,7 @@ export default function RequestedTasksTable({ requests, onConfirmTask, onConfirm
     switch (status) {
       case 'TODO': return <Badge variant="secondary">A Fazer</Badge>;
       case 'IN_PROGRESS': return <Badge className="bg-yellow-500/10 text-yellow-500 border-yellow-500/20">Em Progresso</Badge>;
-      case 'AWAITING_CONFIRMATION': return <Badge className="bg-blue-500/10 text-blue-500 border-blue-500/20">Aguardando Aprovação</Badge>;
+      case 'AWAITING_CONFIRMATION': return <Badge className="bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30 gap-1 font-semibold"><AlertCircle className="w-3 h-3" /> Aguardando Aprovação</Badge>;
       case 'DONE': return <Badge className="bg-emerald-500/10 text-emerald-500 border-emerald-500/20">Aprovado</Badge>;
       case 'ARCHIVED': return <Badge className="bg-green-500/10 text-green-500 border-green-500/20">Concluído</Badge>;
       default: return <Badge variant="outline">{status}</Badge>;
@@ -90,7 +90,12 @@ export default function RequestedTasksTable({ requests, onConfirmTask, onConfirm
     const tasks = request.tasks || [];
     if (tasks.length === 0) return <Badge variant="outline">Sem responsáveis</Badge>;
     if (hasAwaitingTask(tasks)) {
-      return <Badge className="bg-blue-500/10 text-blue-500 border-blue-500/20">Aguardando Aprovação</Badge>;
+      return (
+        <Badge className="bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30 font-semibold gap-1.5 shadow-2xs">
+          <AlertCircle className="w-3.5 h-3.5" />
+          Aguardando Aprovação
+        </Badge>
+      );
     }
     return <Badge className="bg-yellow-500/10 text-yellow-500 border-yellow-500/20">Em Andamento</Badge>;
   };
@@ -274,10 +279,18 @@ export default function RequestedTasksTable({ requests, onConfirmTask, onConfirm
                 </TableCell>
               </TableRow>
             ) : (
-              paginatedRequests.map((request) => (
+              paginatedRequests.map((request) => {
+                const isAwaiting = hasAwaitingTask(request.tasks || []) && !request.groupCompletedAt;
+                return (
                 <React.Fragment key={request.id}>
                   {/* Main Row */}
-                  <TableRow className="cursor-pointer hover:bg-muted/50" onClick={() => toggleRow(request.id)}>
+                  <TableRow 
+                    className={cn(
+                      "cursor-pointer hover:bg-muted/50 transition-colors",
+                      isAwaiting && "bg-amber-500/[0.06] hover:bg-amber-500/[0.1] border-l-4 border-l-amber-500"
+                    )} 
+                    onClick={() => toggleRow(request.id)}
+                  >
                     <TableCell>
                       <Button variant="ghost" size="sm" className="h-6 w-6 p-0">
                         {expandedRows[request.id] ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
@@ -285,8 +298,14 @@ export default function RequestedTasksTable({ requests, onConfirmTask, onConfirm
                     </TableCell>
                     <TableCell className="font-medium">
                       <div className="flex flex-col gap-1">
-                        <div className="flex items-center gap-2">
+                        <div className="flex items-center gap-2 flex-wrap">
                           <span>{request.title}</span>
+                          {isAwaiting && (
+                            <Badge className="bg-amber-500 hover:bg-amber-600 text-white font-bold text-[10px] gap-1 px-2 py-0.5 animate-pulse shadow-2xs">
+                              <AlertCircle className="w-3 h-3" />
+                              Aprovação Pendente
+                            </Badge>
+                          )}
                           {request.attachments && request.attachments.length > 0 && (
                             <TooltipProvider>
                               <Tooltip delayDuration={300}>
@@ -329,6 +348,20 @@ export default function RequestedTasksTable({ requests, onConfirmTask, onConfirm
 
                     <TableCell className="text-right">
                       <div className="flex items-center justify-end gap-2" onClick={e => e.stopPropagation()}>
+                        {isAwaiting && (
+                          <Button
+                            size="sm"
+                            className="h-7 text-xs bg-emerald-600 hover:bg-emerald-700 text-white font-medium gap-1 px-2.5 shadow-2xs"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onConfirmRequestAll(request.id);
+                            }}
+                            title="Aprovar conclusão de todas as tarefas desta solicitação"
+                          >
+                            <CheckCircle className="w-3.5 h-3.5" />
+                            Aprovar
+                          </Button>
+                        )}
 
                         <DropdownMenu>
                           <DropdownMenuTrigger asChild>
@@ -388,43 +421,45 @@ export default function RequestedTasksTable({ requests, onConfirmTask, onConfirm
                                 </TableRow>
                               </TableHeader>
                               <TableBody>
-                                {request.tasks.map(task => (
-                                  <TableRow key={task.id}>
-                                    <TableCell className="py-2">
-                                      <div className="flex items-center gap-2">
-                                        <Avatar className="w-5 h-5 shrink-0">
-                                          <AvatarImage src={getAvatarUrl(task.assignee?.avatar)} className="object-cover" />
-                                          <AvatarFallback className={`${getAvatarColor(task.assignee?.name || '')} text-white text-[8px]`}>
-                                            {task.assignee?.name?.charAt(0).toUpperCase() || 'U'}
-                                          </AvatarFallback>
-                                        </Avatar>
-                                        <span className="text-xs">{task.assignee?.name}</span>
-                                      </div>
-                                    </TableCell>
-                                    <TableCell className="py-2">{getStatusBadge(task.status)}</TableCell>
-                                    <TableCell className="py-2 text-muted-foreground text-xs">
-                                      {task.statusUpdatedAt ? format(parseISO(task.statusUpdatedAt), "dd MMM, HH:mm", { locale: ptBR }) : '-'}
-                                    </TableCell>
-                                    <TableCell className="py-2 text-muted-foreground text-xs">
-                                      {task.completedAt ? format(parseISO(task.completedAt), "dd MMM, HH:mm", { locale: ptBR }) : '-'}
-                                    </TableCell>
-                                    <TableCell className="py-2 text-right">
-                                      {task.status === 'AWAITING_CONFIRMATION' && (
-                                        <Button 
-                                          size="sm" 
-                                          variant="outline" 
-                                          className="h-6 text-[10px] border-green-500 text-green-600 hover:bg-green-50" 
-                                          onClick={(e) => {
-                                            e.stopPropagation();
-                                            onConfirmTask(task.id);
-                                          }}
-                                        >
-                                          <CheckCircle className="w-3 h-3 mr-1" /> Aprovar
-                                        </Button>
-                                      )}
-                                    </TableCell>
-                                  </TableRow>
-                                ))}
+                                {request.tasks.map(task => {
+                                  const taskIsAwaiting = task.status === 'AWAITING_CONFIRMATION';
+                                  return (
+                                    <TableRow key={task.id} className={taskIsAwaiting ? "bg-amber-500/[0.04]" : undefined}>
+                                      <TableCell className="py-2">
+                                        <div className="flex items-center gap-2">
+                                          <Avatar className="w-5 h-5 shrink-0">
+                                            <AvatarImage src={getAvatarUrl(task.assignee?.avatar)} className="object-cover" />
+                                            <AvatarFallback className={`${getAvatarColor(task.assignee?.name || '')} text-white text-[8px]`}>
+                                              {task.assignee?.name?.charAt(0).toUpperCase() || 'U'}
+                                            </AvatarFallback>
+                                          </Avatar>
+                                          <span className="text-xs">{task.assignee?.name}</span>
+                                        </div>
+                                      </TableCell>
+                                      <TableCell className="py-2">{getStatusBadge(task.status)}</TableCell>
+                                      <TableCell className="py-2 text-muted-foreground text-xs">
+                                        {task.statusUpdatedAt ? format(parseISO(task.statusUpdatedAt), "dd MMM, HH:mm", { locale: ptBR }) : '-'}
+                                      </TableCell>
+                                      <TableCell className="py-2 text-muted-foreground text-xs">
+                                        {task.completedAt ? format(parseISO(task.completedAt), "dd MMM, HH:mm", { locale: ptBR }) : '-'}
+                                      </TableCell>
+                                      <TableCell className="py-2 text-right">
+                                        {taskIsAwaiting && (
+                                          <Button 
+                                            size="sm" 
+                                            className="h-6 text-[11px] bg-emerald-600 hover:bg-emerald-700 text-white font-medium gap-1 px-2 shadow-2xs" 
+                                            onClick={(e) => {
+                                              e.stopPropagation();
+                                              onConfirmTask(task.id);
+                                            }}
+                                          >
+                                            <CheckCircle className="w-3 h-3 mr-1" /> Aprovar
+                                          </Button>
+                                        )}
+                                      </TableCell>
+                                    </TableRow>
+                                  );
+                                })}
                                 {request.tasks.length === 0 && (
                                   <TableRow>
                                     <TableCell colSpan={5} className="text-center text-xs text-muted-foreground py-4">
@@ -451,7 +486,8 @@ export default function RequestedTasksTable({ requests, onConfirmTask, onConfirm
                     </TableRow>
                   )}
                 </React.Fragment>
-              ))
+                );
+              })
             )}
           </TableBody>
         </Table>

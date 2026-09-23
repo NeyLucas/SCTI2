@@ -62,7 +62,16 @@ export class MessageController {
           },
           data: { read: true }
         });
+      }
 
+      // Limpa automaticamente qualquer notificação deste remetente do sininho ao abrir o chat
+      await NotificationController.deleteNotificationsByEntity({
+        userId,
+        type: 'MESSAGE',
+        entityId: otherUserId
+      });
+
+      if (unreadCount > 0) {
         try {
           const io = getIO();
           io.to(userId).emit('messagesRead', { otherUserId });
@@ -111,13 +120,11 @@ export class MessageController {
       io.to(senderId).emit('newMessage', message); // send back to sender's other devices
 
       const sender = await prisma.user.findUnique({ where: { id: senderId } });
-      // Generate a notification for the recipient
-      await NotificationController.createNotification({
-        userId: receiverId,
-        title: 'Novo Recado Recebido',
-        content: `Você recebeu um recado de ${sender?.name || 'um usuário'}.`,
-        type: 'MESSAGE',
-        link: '/recados'
+      // Gera ou atualiza a notificação agregada para o destinatário (apenas 1 notificação por remetente)
+      await NotificationController.createOrUpdateMessageNotification({
+        receiverId,
+        senderId,
+        senderName: sender?.name || 'um usuário'
       });
 
       return res.status(201).json(message);

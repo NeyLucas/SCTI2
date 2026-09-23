@@ -17,7 +17,7 @@ import {
   DropdownMenuTrigger 
 } from "@/components/ui/dropdown-menu";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { Check, Info, AlertTriangle, CheckCircle, MessageSquare, XCircle } from "lucide-react";
+import { Check, Info, AlertTriangle, CheckCircle, MessageSquare, XCircle, X } from "lucide-react";
 import { GlobalSearch } from "./GlobalSearch";
 
 interface HeaderProps {
@@ -47,9 +47,7 @@ export function Header({ onMenuClick }: HeaderProps) {
   };
 
   const handleNotificationClick = (notif: AppNotification) => {
-    if (!notif.read) {
-      markAsRead(notif.id);
-    }
+    markAsRead(notif.id);
     if (notif.link) {
       navigate(notif.link);
     }
@@ -110,18 +108,31 @@ export function Header({ onMenuClick }: HeaderProps) {
                   {notifications.map((notif) => (
                     <DropdownMenuItem 
                       key={notif.id} 
-                      className={`flex items-start gap-3 p-4 cursor-pointer border-b last:border-0 rounded-none focus:bg-muted ${!notif.read ? 'bg-primary/5' : ''}`}
+                      className={`group flex items-start gap-3 p-3.5 cursor-pointer border-b last:border-0 rounded-none focus:bg-muted ${!notif.read ? 'bg-primary/5' : ''}`}
                       onClick={() => handleNotificationClick(notif)}
                     >
                       <div className="mt-0.5 shrink-0">
                         {getNotificationIcon(notif.type)}
                       </div>
-                      <div className="flex flex-col gap-1 w-full">
+                      <div className="flex flex-col gap-1 w-full min-w-0">
                         <div className="flex items-center justify-between gap-2">
-                          <p className={`text-sm ${!notif.read ? 'font-semibold' : 'font-medium'}`}>{notif.title}</p>
-                          <span className="text-[10px] text-muted-foreground whitespace-nowrap">
-                            {formatDistanceToNow(new Date(notif.createdAt), { addSuffix: true, locale: ptBR })}
-                          </span>
+                          <p className={`text-sm ${!notif.read ? 'font-semibold' : 'font-medium'} truncate`}>{notif.title}</p>
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            <span className="text-[10px] text-muted-foreground whitespace-nowrap">
+                              {formatDistanceToNow(new Date(notif.createdAt), { addSuffix: true, locale: ptBR })}
+                            </span>
+                            <button
+                              type="button"
+                              title="Remover notificação"
+                              className="opacity-0 group-hover:opacity-100 hover:text-destructive hover:bg-destructive/10 p-0.5 rounded transition-all cursor-pointer"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                markAsRead(notif.id);
+                              }}
+                            >
+                              <X className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
                         </div>
                         <p className="text-xs text-muted-foreground line-clamp-2">{notif.content}</p>
                       </div>

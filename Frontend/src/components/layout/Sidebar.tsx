@@ -79,7 +79,8 @@ export function Sidebar({ isMobileOpen = false, onMobileClose }: SidebarProps) {
   });
 
   const unreadCount = unreadData?.total || 0;
-  const myTasksCount = myTasksData?.count || 0;
+  const myTasksCount = (myTasksData?.count || 0) + (myTasksData?.awaitingApprovalCount || 0);
+  const awaitingApprovalCount = myTasksData?.awaitingApprovalCount || 0;
 
   // Ouvintes de WebSockets para atualizar os badges em tempo real
   useEffect(() => {
@@ -205,6 +206,7 @@ export function Sidebar({ isMobileOpen = false, onMobileClose }: SidebarProps) {
           const isExpanded = expandedMenus.includes(item.name);
           const hasSubItems = allowedSubItems && allowedSubItems.length > 0;
           const badgeCount = getItemBadgeCount(item.name);
+          const isAwaitingItem = item.name === 'Tarefas' && awaitingApprovalCount > 0;
 
           return (
             <div key={item.name}>
@@ -221,7 +223,10 @@ export function Sidebar({ isMobileOpen = false, onMobileClose }: SidebarProps) {
                     <div className="relative flex items-center justify-center shrink-0">
                       <item.icon className="w-5 h-5 shrink-0" />
                       {isCollapsed && badgeCount > 0 && (
-                        <span className="absolute -top-1 -right-1 w-2.5 h-2.5 bg-rose-500 rounded-full ring-2 ring-primary animate-pulse" />
+                        <span className={cn(
+                          "absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full ring-2 ring-primary animate-pulse",
+                          isAwaitingItem ? "bg-amber-500" : "bg-rose-500"
+                        )} />
                       )}
                     </div>
                     {!isCollapsed && <span className="whitespace-nowrap">{item.name}</span>}
@@ -229,7 +234,10 @@ export function Sidebar({ isMobileOpen = false, onMobileClose }: SidebarProps) {
                   {!isCollapsed && (
                     <div className="flex items-center gap-1.5 shrink-0">
                       {badgeCount > 0 && (
-                        <span className="px-1.5 py-0.2 text-[10px] font-bold bg-rose-500 text-white rounded-full min-w-[18px] text-center shadow-xs">
+                        <span className={cn(
+                          "px-1.5 py-0.2 text-[10px] font-bold text-white rounded-full min-w-[18px] text-center shadow-xs",
+                          isAwaitingItem ? "bg-amber-500 animate-pulse" : "bg-rose-500"
+                        )}>
                           {badgeCount}
                         </span>
                       )}
@@ -254,14 +262,20 @@ export function Sidebar({ isMobileOpen = false, onMobileClose }: SidebarProps) {
                   <div className="relative flex items-center justify-center shrink-0">
                     <item.icon className="w-5 h-5 shrink-0" />
                     {isCollapsed && badgeCount > 0 && (
-                      <span className="absolute -top-1 -right-1 w-2.5 h-2.5 bg-rose-500 rounded-full ring-2 ring-primary animate-pulse" />
+                      <span className={cn(
+                        "absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full ring-2 ring-primary animate-pulse",
+                        isAwaitingItem ? "bg-amber-500" : "bg-rose-500"
+                      )} />
                     )}
                   </div>
                   {!isCollapsed && (
                     <>
                       <span className="whitespace-nowrap">{item.name}</span>
                       {badgeCount > 0 && (
-                        <span className="ml-auto px-1.5 py-0.2 text-[10px] font-bold bg-rose-500 text-white rounded-full min-w-[18px] text-center shadow-xs">
+                        <span className={cn(
+                          "ml-auto px-1.5 py-0.2 text-[10px] font-bold text-white rounded-full min-w-[18px] text-center shadow-xs",
+                          isAwaitingItem ? "bg-amber-500 animate-pulse" : "bg-rose-500"
+                        )}>
                           {badgeCount}
                         </span>
                       )}

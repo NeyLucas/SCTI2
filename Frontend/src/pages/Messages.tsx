@@ -19,6 +19,7 @@ import { getAvatarUrl, getAvatarColor, getFileUrl, cn } from '@/lib/utils';
 import { Pin, Send, Search, Paperclip, X, FileText, Download, Mic, Square, ImageIcon, FileIcon, Maximize2, ArrowLeft, Trash2, Pause } from 'lucide-react';
 import { format } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
+import { useNotifications } from '@/contexts/NotificationContext';
 
 interface User {
   id: string;
@@ -78,12 +79,16 @@ export function Messages() {
     refetchInterval: 30000,
   });
   const unreadBySender = unreadData?.bySender || {};
+  const { clearEntityNotifications } = useNotifications();
 
   useEffect(() => {
-    if (selectedUserId && unreadBySender[selectedUserId]) {
-      messageService.markAsRead(selectedUserId).then(() => {
-        queryClient.invalidateQueries({ queryKey: ['unreadMessagesCount'] });
-      }).catch(() => {});
+    if (selectedUserId) {
+      clearEntityNotifications(selectedUserId, 'MESSAGE');
+      if (unreadBySender[selectedUserId]) {
+        messageService.markAsRead(selectedUserId).then(() => {
+          queryClient.invalidateQueries({ queryKey: ['unreadMessagesCount'] });
+        }).catch(() => {});
+      }
     }
   }, [selectedUserId, unreadBySender, queryClient]);
 
@@ -99,6 +104,7 @@ export function Messages() {
       }
       if (textareaRef.current) {
         textareaRef.current.style.height = 'auto';
+        textareaRef.current.focus();
       }
       const targetId = variables.recipientId || selectedUserId;
       queryClient.setQueryData(['messages', targetId], (old: Message[] = []) => {
@@ -371,8 +377,26 @@ export function Messages() {
 
   const handleSend = (e?: React.FormEvent) => {
     e?.preventDefault();
-    if ((!messageInput.trim() && attachments.length === 0) || !selectedUserId) return;
-    sendMessageMutation.mutate({ content: messageInput, files: attachments });
+    if ((!messageInput.trim() && attachments.length === 0) || !selectedUserId || sendMessageMutation.isPending) return;
+    const content = messageInput;
+    const files = attachments;
+    setMessageInput('');
+    setAttachments([]);
+    if (previewMedia) {
+      URL.revokeObjectURL(previewMedia.url);
+      setPreviewMedia(null);
+    }
+    if (textareaRef.current) {
+      textareaRef.current.style.height = 'auto';
+      textareaRef.current.focus();
+    }
+    sendMessageMutation.mutate({ content, files }, {
+      onSettled: () => {
+        setTimeout(() => {
+          textareaRef.current?.focus();
+        }, 10);
+      }
+    });
   };
 
   const selectedUser = users.find(u => u.id === selectedUserId);
@@ -788,11 +812,11 @@ export function Messages() {
                         if (e.key === 'Enter' && !e.shiftKey) {
                           e.preventDefault();
                           handleSend(e);
+                          textareaRef.current?.focus();
                         }
                       }}
                       className="flex-1 resize-none min-h-[44px] max-h-32 scrollbar-none py-2.5"
                       rows={1}
-                      disabled={sendMessageMutation.isPending}
                     />
 
                     {messageInput.trim() || attachments.length > 0 ? (

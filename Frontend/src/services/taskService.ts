@@ -49,7 +49,7 @@ export const taskService = {
     await api.delete(`/tasks/${id}`);
   },
 
-  getMyTasksCount: async (): Promise<{ count: number }> => {
+  getMyTasksCount: async (): Promise<{ count: number; awaitingApprovalCount?: number }> => {
     const { data } = await api.get('/tasks/my-count');
     return data;
   }

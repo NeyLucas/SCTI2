@@ -65,7 +65,14 @@ export const getMyTasksCount = async (req: AuthRequest, res: Response) => {
       }
     });
 
-    return res.json({ count });
+    const awaitingApprovalCount = await prisma.task.count({
+      where: {
+        request: { requesterId: userId },
+        status: 'AWAITING_CONFIRMATION'
+      }
+    });
+
+    return res.json({ count, awaitingApprovalCount });
   } catch (error) {
     console.error('Error fetching my tasks count:', error);
     return res.status(500).json({ error: 'Erro ao buscar contagem de tarefas.' });
@@ -239,6 +246,12 @@ export const confirmTask = async (req: AuthRequest, res: Response) => {
       entityId: task.id + '_done'
     });
 
+    // Limpa a notificação de confirmação do solicitante do sininho
+    await NotificationController.deleteNotificationsByEntity({
+      userId: userId!,
+      entityId: `${task.id}_awaiting`
+    });
+
     // Check se todas as filhas estão completas para marcar o pai
     const allTasks = await prisma.task.findMany({ where: { requestId: task.requestId } });
     const allCompleted = allTasks.every(t => t.status === 'DONE' || t.status === 'ARCHIVED');
@@ -292,6 +305,13 @@ export const confirmRequestAll = async (req: AuthRequest, res: Response) => {
         statusUpdatedAt: new Date(),
         completedAt: new Date()
       }
+    });
+
+    // Limpa as notificações de confirmação de todas as tarefas da demanda
+    const awaitingNotificationIds = request.tasks.map(t => `${t.id}_awaiting`);
+    await NotificationController.deleteNotificationsByEntityList({
+      userId: userId!,
+      entityIds: awaitingNotificationIds
     });
 
     // Verifica se completou tudo

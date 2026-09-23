@@ -193,4 +193,22 @@ Este arquivo contém todas as decisões-chave do projeto SCTI (Sistema de Contro
 - **Endpoints no Backend:**
   - `GET /api/messages/unread-count`: Retorna `{ total: number, bySender: Record<string, number> }` filtrando apenas mensagens não lidas dentro da janela de retenção de recados.
   - `PUT /api/messages/read/:senderId`: Marca como lidas as mensagens recebidas daquele remetente e emite o evento `messagesRead`.
-  - `GET /api/tasks/my-count`: Retorna `{ count: number }` de tarefas atribuídas ao usuário logado ainda pendentes.
+  - `GET /api/tasks/my-count`: Retorna `{ count: number, awaitingApprovalCount: number }` onde `awaitingApprovalCount` contabiliza tarefas aguardando aprovação do solicitante logado.
+
+### 10. Ciclo de Vida de Notificações, Agrupamento de Recados e Indicadores de Aprovação
+- **Auto-Exclusão de Notificações ao Ler:**
+  - Notificações são apagadas fisicamente do banco de dados (`NotificationController.markAsRead` e `markAllAsRead` executam `prisma.notification.deleteMany`) ao serem lidas, evitando acúmulo de notificações obsoletas.
+  - Tanto o clique em uma notificação individual no cabeçalho quanto a ação "Marcar todas como lidas" removem as notificações de imediato na UI (remoção otimista) e no banco de dados.
+  - No menu de notificações do `Header.tsx`, cada item possui um botão de fechar (`X`) no hover que permite dispensar/apagar a notificação sem navegar.
+- **Agrupamento Inteligente de Notificações de Mensagens:**
+  - O método `createOrUpdateMessageNotification` agrega notificações de um mesmo remetente com `entityId: senderId`. Quando um remetente envia múltiplas mensagens consecutivas, o sistema atualiza uma única notificação no banco e no painel (ex: *"X Novos Recados: Você tem X novos recados de [Nome]"*) em vez de criar dezenas de notificações repetidas.
+- **Limpeza Automática por Contexto/Ação:**
+  - Ao entrar na tela de recados e selecionar um contato (`Messages.tsx`), ou ao chamar `getMessages(otherUserId)`, as notificações do tipo `MESSAGE` vinculadas àquele `entityId` são apagadas automaticamente sem exigir clique no sino.
+  - Ao aprovar uma tarefa individual ou confirmar um grupo de tarefas (`TaskController.confirmTask` e `confirmRequestAll`), as notificações de aprovação pendente (`entityId: ${taskId}_awaiting`) são automaticamente apagadas.
+- **Indicadores Visuais de Tarefas Aguardando Aprovação:**
+  - Na aba "Minhas Solicitações" em `Tasks.tsx`, exibe um badge em destaque com contagem pulsante quando houver tarefas no status `AWAITING_CONFIRMATION`.
+  - Na tabela `RequestedTasksTable.tsx`, linhas com aprovação pendente recebem realce visual (borda lateral âmbar e tonalidade de fundo sutil), badge *"Aprovação Pendente"* pulsante e um botão direto de ação rápida *"Aprovar"* na coluna de ações para confirmação em 1 clique.
+  - No menu lateral (`Sidebar.tsx`), o contador de "Tarefas" engloba as aprovações pendentes do solicitante e adota coloração âmbar pulsante quando há aprovações aguardando ação.
+- **Manutenção de Foco nos Recados (`Messages.tsx`):**
+  - O campo de texto `<Textarea />` nunca é desabilitado durante o envio da mutação, prevenindo que o navegador remova o foco (`blur`). O foco é explicitamente restaurado via `ref.focus()` após o envio com `Enter` e no `onSettled`, permitindo o envio contínuo e rápido de mensagens consecutivas.
+

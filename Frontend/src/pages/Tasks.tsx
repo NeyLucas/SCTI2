@@ -1,9 +1,11 @@
 import React, { useEffect, useState } from "react";
-import { Plus, LayoutDashboard, Send, Archive } from "lucide-react";
+import { Plus, LayoutDashboard, Send, Archive, AlertCircle } from "lucide-react";
 import { useAuth } from "@/store/useAuth";
 import { taskService } from "@/services/taskService";
 import { Task, TaskRequest, TaskStatus } from "@/types";
 import { useAllPermissions } from "@/hooks/usePermissions";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useNotifications } from "@/contexts/NotificationContext";
 
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -19,6 +21,8 @@ import { useSearchParams } from "react-router-dom";
 
 export function Tasks() {
   const { user } = useAuth();
+  const queryClient = useQueryClient();
+  const { clearEntityNotifications } = useNotifications();
   const [boardTasks, setBoardTasks] = useState<Task[]>([]);
   const [requestedTasks, setRequestedTasks] = useState<TaskRequest[]>([]);
   const [historyTasks, setHistoryTasks] = useState<Task[]>([]);
@@ -26,6 +30,16 @@ export function Tasks() {
   const canCreate = checkPermission('tasks', 'create');
   const canEdit = checkPermission('tasks', 'edit');
   const canDelete = checkPermission('tasks', 'delete');
+
+  const { data: myTasksData } = useQuery({
+    queryKey: ['myTasksCount'],
+    queryFn: taskService.getMyTasksCount,
+    refetchInterval: 15000,
+  });
+
+  const awaitingCount = myTasksData?.awaitingApprovalCount ?? requestedTasks.filter(r => 
+    !r.groupCompletedAt && r.tasks?.some(t => t.status === 'AWAITING_CONFIRMATION')
+  ).length;
   
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
@@ -95,6 +109,8 @@ export function Tasks() {
   const handleConfirmTask = async (taskId: string) => {
     try {
       await taskService.confirmTask(taskId);
+      clearEntityNotifications(`${taskId}_awaiting`);
+      queryClient.invalidateQueries({ queryKey: ['myTasksCount'] });
       toast.success("Tarefa confirmada!");
       loadTasks();
     } catch (error) {
@@ -106,6 +122,11 @@ export function Tasks() {
   const handleConfirmRequestAll = async (requestId: string) => {
     try {
       await taskService.confirmRequestAll(requestId);
+      const req = requestedTasks.find(r => r.id === requestId);
+      if (req && req.tasks) {
+        req.tasks.forEach(t => clearEntityNotifications(`${t.id}_awaiting`));
+      }
+      queryClient.invalidateQueries({ queryKey: ['myTasksCount'] });
       toast.success("Grupo de tarefas confirmado!");
       loadTasks();
     } catch (error) {
@@ -154,9 +175,15 @@ export function Tasks() {
             <LayoutDashboard className="w-4 h-4" />
             Meu Quadro
           </TabsTrigger>
-          <TabsTrigger value="requests" className="gap-2 py-2.5 data-[state=active]:bg-primary/10 data-[state=active]:text-primary data-[state=active]:shadow-none rounded-md">
+          <TabsTrigger value="requests" className="relative gap-2 py-2.5 data-[state=active]:bg-primary/10 data-[state=active]:text-primary data-[state=active]:shadow-none rounded-md">
             <Send className="w-4 h-4" />
-            Minhas Solicitações
+            <span>Minhas Solicitações</span>
+            {awaitingCount > 0 && (
+              <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-500 text-white animate-pulse shadow-xs">
+                <AlertCircle className="w-3 h-3" />
+                {awaitingCount}
+              </span>
+            )}
           </TabsTrigger>
           <TabsTrigger value="history" className="gap-2 py-2.5 data-[state=active]:bg-primary/10 data-[state=active]:text-primary data-[state=active]:shadow-none rounded-md">
             <Archive className="w-4 h-4" />
