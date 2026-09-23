@@ -526,7 +526,7 @@ export function Inventory() {
       </TabsContent>
 
       <TabsContent value="terms" className="space-y-4 m-0">
-        <TermsTab branches={branches} />
+        <TermsTab branches={branches} categories={categories} />
       </TabsContent>
     </Tabs>
 

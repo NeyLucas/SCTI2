@@ -19,16 +19,44 @@ import { ptBR } from 'date-fns/locale';
 import { usePermissions } from '@/hooks/usePermissions';
 
 interface TermsTabProps {
-  branches: any[];
+  branches?: any[];
+  categories?: any[];
 }
 
-export function TermsTab({ branches }: TermsTabProps) {
+export function TermsTab({ branches = [], categories = [] }: TermsTabProps) {
   const { canEdit, canDelete } = usePermissions("inventory");
   const queryClient = useQueryClient();
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [branchFilter, setBranchFilter] = useState('ALL');
   const [categoryFilter, setCategoryFilter] = useState('ALL');
+
+  // Busca filiais da API caso não venham via props
+  const { data: fetchedBranches = [] } = useQuery<any[]>({
+    queryKey: ['branches'],
+    queryFn: async () => {
+      const res = await api.get('/branches');
+      return res.data;
+    },
+    enabled: branches.length === 0,
+  });
+
+  // Busca categorias de inventário da API caso não venham via props
+  const { data: fetchedCategories = [] } = useQuery<any[]>({
+    queryKey: ['inventoryCategories'],
+    queryFn: async () => {
+      const res = await api.get('/inventory/categories');
+      return res.data;
+    },
+    enabled: categories.length === 0,
+  });
+
+  const branchList = branches.length > 0 ? branches : fetchedBranches;
+  const categoryList = categories.length > 0 ? categories : fetchedCategories;
+
+  // Ordena alfabeticamente para melhor visualização
+  const sortedBranches = [...branchList].sort((a, b) => (a.name || '').localeCompare(b.name || ''));
+  const sortedCategories = [...categoryList].sort((a, b) => (a.name || '').localeCompare(b.name || ''));
 
   // Modais
   const [returnModalOpen, setReturnModalOpen] = useState(false);
@@ -227,28 +255,27 @@ export function TermsTab({ branches }: TermsTabProps) {
 
           {/* Filtro Categoria */}
           <Select value={categoryFilter} onValueChange={setCategoryFilter}>
-            <SelectTrigger className="w-[140px] h-9 text-xs">
+            <SelectTrigger className="w-[140px] sm:w-[160px] h-9 text-xs">
               <SelectValue placeholder="Categoria" />
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="ALL">Todas Categorias</SelectItem>
-              <SelectItem value="CELULAR">Celular</SelectItem>
-              <SelectItem value="TABLET">Tablet</SelectItem>
-              <SelectItem value="NOTEBOOK">Notebook</SelectItem>
-              <SelectItem value="PC">Computador (PC)</SelectItem>
-              <SelectItem value="COLLECTOR">Coletor</SelectItem>
-              <SelectItem value="INVENTARIO">Inventário Geral</SelectItem>
+              {sortedCategories.map((cat: any) => (
+                <SelectItem key={cat.id} value={cat.name}>
+                  {cat.name}
+                </SelectItem>
+              ))}
             </SelectContent>
           </Select>
 
           {/* Filtro Filial */}
           <Select value={branchFilter} onValueChange={setBranchFilter}>
-            <SelectTrigger className="w-[150px] h-9 text-xs">
+            <SelectTrigger className="w-[150px] sm:w-[170px] h-9 text-xs">
               <SelectValue placeholder="Filial" />
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="ALL">Todas as Filiais</SelectItem>
-              {branches.map((b) => (
+              {sortedBranches.map((b: any) => (
                 <SelectItem key={b.id} value={b.id}>
                   {b.name}
                 </SelectItem>
@@ -311,6 +338,7 @@ export function TermsTab({ branches }: TermsTabProps) {
                           <span className="font-medium text-xs text-foreground">{term.deviceName}</span>
                           <span className="text-[11px] text-muted-foreground font-mono">
                             {term.serialOrImei || 'Sem Serial'}
+                            {term.category && ` • ${term.category}`}
                           </span>
                         </div>
                       </div>

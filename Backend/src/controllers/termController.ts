@@ -13,32 +13,52 @@ export const getTerms = async (req: Request, res: Response) => {
   try {
     const { status, branchId, category, search } = req.query;
 
-    const where: any = {};
+    const andConditions: any[] = [];
 
     if (status && typeof status === 'string' && status !== 'ALL') {
-      where.status = status; // 'ACTIVE' | 'RETURNED' | 'CANCELED'
+      andConditions.push({ status }); // 'ACTIVE' | 'RETURNED' | 'CANCELED'
     }
 
     if (branchId && typeof branchId === 'string' && branchId !== 'ALL') {
-      where.branchId = branchId;
+      andConditions.push({ branchId });
     }
 
     if (category && typeof category === 'string' && category !== 'ALL') {
-      where.category = category;
+      const catTrim = category.trim();
+      const upper = catTrim.toUpperCase();
+      const catOrConditions: any[] = [
+        { category: { equals: catTrim, mode: 'insensitive' } },
+        { category: { contains: catTrim, mode: 'insensitive' } }
+      ];
+
+      if (upper === 'COLETOR' || upper === 'COLLECTOR') {
+        catOrConditions.push({ category: { equals: 'COLLECTOR', mode: 'insensitive' } });
+        catOrConditions.push({ category: { equals: 'COLETOR', mode: 'insensitive' } });
+      }
+      if (upper.includes('PC') || upper.includes('COMPUTADOR')) {
+        catOrConditions.push({ category: { equals: 'PC', mode: 'insensitive' } });
+        catOrConditions.push({ category: { equals: 'COMPUTADOR', mode: 'insensitive' } });
+      }
+
+      andConditions.push({ OR: catOrConditions });
     }
 
     if (search && typeof search === 'string' && search.trim()) {
       const term = search.trim();
       const cleanDigits = term.replace(/\D/g, '');
-      where.OR = [
-        { recipientName: { contains: term, mode: 'insensitive' } },
-        { recipientCpf: { contains: cleanDigits || term, mode: 'insensitive' } },
-        { serialOrImei: { contains: term, mode: 'insensitive' } },
-        { authCode: { contains: term, mode: 'insensitive' } },
-        { deviceName: { contains: term, mode: 'insensitive' } },
-        { chipNumber: { contains: term, mode: 'insensitive' } },
-      ];
+      andConditions.push({
+        OR: [
+          { recipientName: { contains: term, mode: 'insensitive' } },
+          { recipientCpf: { contains: cleanDigits || term, mode: 'insensitive' } },
+          { serialOrImei: { contains: term, mode: 'insensitive' } },
+          { authCode: { contains: term, mode: 'insensitive' } },
+          { deviceName: { contains: term, mode: 'insensitive' } },
+          { chipNumber: { contains: term, mode: 'insensitive' } },
+        ]
+      });
     }
+
+    const where: any = andConditions.length > 0 ? { AND: andConditions } : {};
 
     const terms = await prisma.responsibilityTerm.findMany({
       where,
