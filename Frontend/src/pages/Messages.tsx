@@ -16,7 +16,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from 
 import { AudioPlayer } from '@/components/AudioPlayer';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { getAvatarUrl, getAvatarColor, getFileUrl, cn } from '@/lib/utils';
-import { Pin, Send, Search, Paperclip, X, FileText, Download, Mic, Square, ImageIcon, FileIcon, Maximize2, ArrowLeft } from 'lucide-react';
+import { Pin, Send, Search, Paperclip, X, FileText, Download, Mic, Square, ImageIcon, FileIcon, Maximize2, ArrowLeft, Trash2, Pause } from 'lucide-react';
 import { format } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 
@@ -45,10 +45,14 @@ export function Messages() {
 
   // Audio Recording State
   const [isRecording, setIsRecording] = useState(false);
+  const [isPaused, setIsPaused] = useState(false);
   const [recordingTime, setRecordingTime] = useState(0);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const mediaStreamRef = useRef<MediaStream | null>(null);
   const audioChunksRef = useRef<Blob[]>([]);
   const recordingIntervalRef = useRef<NodeJS.Timeout | null>(null);
+  const shouldSendRef = useRef<boolean>(false);
+  const recordingTargetUserIdRef = useRef<string | null>(null);
 
   // Preview State
   const [previewMedia, setPreviewMedia] = useState<{url: string, type: string, file: File} | null>(null);
@@ -84,8 +88,9 @@ export function Messages() {
   }, [selectedUserId, unreadBySender, queryClient]);
 
   const sendMessageMutation = useMutation({
-    mutationFn: (data: { content: string, files: File[] }) => messageService.sendMessage(selectedUserId!, data.content, data.files),
-    onSuccess: (newMessage) => {
+    mutationFn: (data: { content: string, files: File[], recipientId?: string }) => 
+      messageService.sendMessage(data.recipientId || selectedUserId!, data.content, data.files),
+    onSuccess: (newMessage, variables) => {
       setMessageInput('');
       setAttachments([]);
       if (previewMedia) {
@@ -95,7 +100,8 @@ export function Messages() {
       if (textareaRef.current) {
         textareaRef.current.style.height = 'auto';
       }
-      queryClient.setQueryData(['messages', selectedUserId], (old: Message[] = []) => {
+      const targetId = variables.recipientId || selectedUserId;
+      queryClient.setQueryData(['messages', targetId], (old: Message[] = []) => {
         if (old.some(m => m.id === newMessage.id)) return old;
         return [...old, newMessage];
       });
@@ -171,52 +177,152 @@ export function Messages() {
   }, [isLoadingMessages, messages]);
 
   // Audio Recording Handlers
+  const cancelRecording = () => {
+    shouldSendRef.current = false;
+    if (recordingIntervalRef.current) {
+      clearInterval(recordingIntervalRef.current);
+      recordingIntervalRef.current = null;
+    }
+    if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
+      try {
+        mediaRecorderRef.current.stop();
+      } catch (e) {}
+    }
+    if (mediaStreamRef.current) {
+      mediaStreamRef.current.getTracks().forEach(track => {
+        try {
+          track.stop();
+        } catch (e) {}
+      });
+      mediaStreamRef.current = null;
+    }
+    audioChunksRef.current = [];
+    setIsRecording(false);
+    setIsPaused(false);
+    setRecordingTime(0);
+    recordingTargetUserIdRef.current = null;
+  };
+
   const startRecording = async () => {
+    if (!selectedUserId) return;
     try {
+      // Limpar qualquer gravação prévia
+      cancelRecording();
+
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      mediaStreamRef.current = stream;
       const mediaRecorder = new MediaRecorder(stream);
       mediaRecorderRef.current = mediaRecorder;
       audioChunksRef.current = [];
+      shouldSendRef.current = false;
+      recordingTargetUserIdRef.current = selectedUserId;
 
       mediaRecorder.ondataavailable = (e) => {
         if (e.data.size > 0) audioChunksRef.current.push(e.data);
       };
 
       mediaRecorder.onstop = () => {
-        const audioBlob = new Blob(audioChunksRef.current, { type: 'audio/webm' });
-        const audioFile = new File([audioBlob], `Audio_${format(new Date(), 'yyyyMMdd_HHmmss')}.webm`, { type: 'audio/webm' });
-        if (selectedUserId) {
-          sendMessageMutation.mutate({ content: '', files: [audioFile] });
+        // Encerra os tracks do microfone para desativar o ícone de gravação no navegador
+        if (mediaStreamRef.current) {
+          mediaStreamRef.current.getTracks().forEach(track => {
+            try {
+              track.stop();
+            } catch (e) {}
+          });
+          mediaStreamRef.current = null;
         }
-        stream.getTracks().forEach(track => track.stop());
+
+        // Envia SOMENTE se a flag de envio estiver ativa e o target ainda for válido
+        if (shouldSendRef.current && recordingTargetUserIdRef.current) {
+          const targetId = recordingTargetUserIdRef.current;
+          const audioBlob = new Blob(audioChunksRef.current, { type: 'audio/webm' });
+          if (audioBlob.size > 0) {
+            const audioFile = new File(
+              [audioBlob],
+              `Audio_${format(new Date(), 'yyyyMMdd_HHmmss')}.webm`,
+              { type: 'audio/webm' }
+            );
+            sendMessageMutation.mutate({ content: '', files: [audioFile], recipientId: targetId });
+          }
+        }
+
+        audioChunksRef.current = [];
+        shouldSendRef.current = false;
+        recordingTargetUserIdRef.current = null;
       };
 
       mediaRecorder.start();
       setIsRecording(true);
+      setIsPaused(false);
       setRecordingTime(0);
       recordingIntervalRef.current = setInterval(() => {
         setRecordingTime(prev => prev + 1);
       }, 1000);
     } catch (err) {
       console.error("Erro ao acessar microfone", err);
+      import('sonner').then(({ toast }) => {
+        toast.error('Não foi possível acessar o microfone. Verifique as permissões do navegador.');
+      });
+      cancelRecording();
     }
   };
 
-  const stopRecording = () => {
+  const togglePauseRecording = () => {
+    if (!mediaRecorderRef.current) return;
+
+    if (!isPaused && mediaRecorderRef.current.state === 'recording') {
+      try {
+        mediaRecorderRef.current.pause();
+        setIsPaused(true);
+        if (recordingIntervalRef.current) {
+          clearInterval(recordingIntervalRef.current);
+          recordingIntervalRef.current = null;
+        }
+      } catch (err) {
+        console.error("Erro ao pausar gravação", err);
+      }
+    } else if (isPaused && mediaRecorderRef.current.state === 'paused') {
+      try {
+        mediaRecorderRef.current.resume();
+        setIsPaused(false);
+        recordingIntervalRef.current = setInterval(() => {
+          setRecordingTime(prev => prev + 1);
+        }, 1000);
+      } catch (err) {
+        console.error("Erro ao retomar gravação", err);
+      }
+    }
+  };
+
+  const sendRecording = () => {
     if (mediaRecorderRef.current && isRecording) {
-      mediaRecorderRef.current.stop();
+      shouldSendRef.current = true;
+      if (recordingIntervalRef.current) {
+        clearInterval(recordingIntervalRef.current);
+        recordingIntervalRef.current = null;
+      }
       setIsRecording(false);
-      if (recordingIntervalRef.current) clearInterval(recordingIntervalRef.current);
+      setIsPaused(false);
+      setRecordingTime(0);
+      try {
+        mediaRecorderRef.current.stop();
+      } catch (e) {}
     }
   };
 
-  const toggleRecording = () => {
+  // Cancela imediatamente qualquer gravação caso o usuário troque de conversa
+  useEffect(() => {
     if (isRecording) {
-      stopRecording();
-    } else {
-      startRecording();
+      cancelRecording();
     }
-  };
+  }, [selectedUserId]);
+
+  // Cancela a gravação e libera o microfone ao sair da tela/desmontar o componente
+  useEffect(() => {
+    return () => {
+      cancelRecording();
+    };
+  }, []);
 
   // Drag & Drop Handlers
   const handleDragOver = (e: React.DragEvent) => {
@@ -311,6 +417,9 @@ export function Messages() {
                   <button
                     key={u.id}
                     onClick={() => {
+                      if (isRecording) {
+                        cancelRecording();
+                      }
                       setSelectedUserId(u.id);
                       if (unreadCount > 0) {
                         messageService.markAsRead(u.id).then(() => {
@@ -357,7 +466,12 @@ export function Messages() {
               <CardHeader className="shrink-0 border-b border-border bg-primary text-primary-foreground flex flex-col py-3 px-4">
                 <div className="flex flex-row items-center gap-4">
                   <button 
-                    onClick={() => setSelectedUserId(null)} 
+                    onClick={() => {
+                      if (isRecording) {
+                        cancelRecording();
+                      }
+                      setSelectedUserId(null);
+                    }} 
                     className="md:hidden p-2 -ml-2 rounded-full hover:bg-primary-foreground/20 text-primary-foreground shrink-0"
                   >
                     <ArrowLeft className="w-5 h-5" />
@@ -558,36 +672,86 @@ export function Messages() {
 
               {/* Message Input */}
               <div className="p-4 border-t border-border bg-card">
-                <form onSubmit={handleSend} className="flex items-end gap-2">
-                  <input type="file" multiple className="hidden" ref={fileInputRef} onChange={handleFileSelect} />
-                  <input type="file" multiple accept="image/*,video/*" className="hidden" ref={mediaInputRef} onChange={handleFileSelect} />
-                  
-                  <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                      <Button variant="ghost" size="icon" className="text-muted-foreground hover:text-foreground mb-1 shrink-0">
-                        <Paperclip className="w-4 h-4" />
+                {isRecording ? (
+                  <div className="flex items-center gap-2">
+                    <div className="flex-1 min-h-[44px] flex items-center justify-between gap-3 px-3 py-1.5 bg-muted/60 border border-border rounded-lg animate-in fade-in duration-200">
+                      {/* 1. Botão Parar / Descartar (não envia) */}
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        onClick={cancelRecording}
+                        className="text-muted-foreground hover:text-destructive hover:bg-destructive/10 shrink-0 h-9 w-9 cursor-pointer transition-colors"
+                        title="Cancelar gravação (não enviar)"
+                      >
+                        <Trash2 className="w-4 h-4" />
                       </Button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="start">
-                      <DropdownMenuItem onClick={() => fileInputRef.current?.click()} className="cursor-pointer">
-                        <FileIcon className="w-4 h-4 mr-2" />
-                        Documento
-                      </DropdownMenuItem>
-                      <DropdownMenuItem onClick={() => mediaInputRef.current?.click()} className="cursor-pointer">
-                        <ImageIcon className="w-4 h-4 mr-2" />
-                        Foto / Vídeo
-                      </DropdownMenuItem>
-                    </DropdownMenuContent>
-                  </DropdownMenu>
 
-                  {isRecording ? (
-                    <div className="flex-1 min-h-[44px] flex items-center gap-3 px-4 bg-muted/50 rounded-md animate-pulse">
-                      <div className="w-3 h-3 rounded-full bg-destructive" />
-                      <span className="text-sm font-medium text-destructive">
-                        Gravando áudio ({format(new Date(recordingTime * 1000), "mm:ss")})
-                      </span>
+                      {/* Timer e status */}
+                      <div className="flex items-center gap-2.5 flex-1 min-w-0">
+                        <span className={cn(
+                          "w-2.5 h-2.5 rounded-full shrink-0",
+                          isPaused ? "bg-amber-500" : "bg-destructive animate-pulse"
+                        )} />
+                        <span className="text-sm font-semibold tracking-wider tabular-nums text-foreground">
+                          {format(new Date(recordingTime * 1000), "mm:ss")}
+                        </span>
+                        <span className="text-xs text-muted-foreground truncate hidden sm:inline">
+                          {isPaused ? "• Em pausa" : "• Gravando áudio..."}
+                        </span>
+                      </div>
+
+                      {/* 2. Botão Pausar / Retomar gravação */}
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="icon"
+                        onClick={togglePauseRecording}
+                        className={cn(
+                          "h-9 w-9 shrink-0 transition-colors cursor-pointer",
+                          isPaused ? "border-primary text-primary hover:bg-primary/10" : "text-foreground hover:bg-muted"
+                        )}
+                        title={isPaused ? "Retomar gravação" : "Pausar gravação"}
+                      >
+                        {isPaused ? <Mic className="w-4 h-4 text-primary" /> : <Pause className="w-4 h-4" />}
+                      </Button>
                     </div>
-                  ) : (
+
+                    {/* 3. Botão Enviar Áudio */}
+                    <Button
+                      type="button"
+                      size="icon"
+                      onClick={sendRecording}
+                      className="h-11 w-11 shrink-0 bg-primary hover:bg-primary/90 text-primary-foreground shadow-sm cursor-pointer"
+                      title="Enviar áudio"
+                      disabled={sendMessageMutation.isPending}
+                    >
+                      <Send className="w-4 h-4" />
+                    </Button>
+                  </div>
+                ) : (
+                  <form onSubmit={handleSend} className="flex items-end gap-2">
+                    <input type="file" multiple className="hidden" ref={fileInputRef} onChange={handleFileSelect} />
+                    <input type="file" multiple accept="image/*,video/*" className="hidden" ref={mediaInputRef} onChange={handleFileSelect} />
+                    
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <Button variant="ghost" size="icon" className="text-muted-foreground hover:text-foreground mb-1 shrink-0">
+                          <Paperclip className="w-4 h-4" />
+                        </Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="start">
+                        <DropdownMenuItem onClick={() => fileInputRef.current?.click()} className="cursor-pointer">
+                          <FileIcon className="w-4 h-4 mr-2" />
+                          Documento
+                        </DropdownMenuItem>
+                        <DropdownMenuItem onClick={() => mediaInputRef.current?.click()} className="cursor-pointer">
+                          <ImageIcon className="w-4 h-4 mr-2" />
+                          Foto / Vídeo
+                        </DropdownMenuItem>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+
                     <Textarea
                       ref={textareaRef}
                       placeholder="Escreva uma mensagem..."
@@ -630,24 +794,25 @@ export function Messages() {
                       rows={1}
                       disabled={sendMessageMutation.isPending}
                     />
-                  )}
 
-                  {messageInput.trim() || attachments.length > 0 ? (
-                    <Button type="submit" size="icon" className="mb-1 shrink-0" disabled={sendMessageMutation.isPending}>
-                      <Send className="w-4 h-4" />
-                    </Button>
-                  ) : (
-                    <Button 
-                      type="button" 
-                      size="icon" 
-                      variant={isRecording ? 'destructive' : 'default'} 
-                      onClick={toggleRecording}
-                      className="mb-1 shrink-0"
-                    >
-                      {isRecording ? <Square className="w-4 h-4 fill-current" /> : <Mic className="w-4 h-4" />}
-                    </Button>
-                  )}
-                </form>
+                    {messageInput.trim() || attachments.length > 0 ? (
+                      <Button type="submit" size="icon" className="mb-1 shrink-0" disabled={sendMessageMutation.isPending}>
+                        <Send className="w-4 h-4" />
+                      </Button>
+                    ) : (
+                      <Button 
+                        type="button" 
+                        size="icon" 
+                        variant="default" 
+                        onClick={startRecording}
+                        className="mb-1 shrink-0 cursor-pointer"
+                        title="Gravar áudio"
+                      >
+                        <Mic className="w-4 h-4" />
+                      </Button>
+                    )}
+                  </form>
+                )}
               </div>
             </>
           ) : (
