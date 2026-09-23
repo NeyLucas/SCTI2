@@ -6,7 +6,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { ReminderService, Reminder } from "@/services/reminderService";
 
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
 
 export function Reminders() {
@@ -49,7 +49,7 @@ export function Reminders() {
 
   const addReminder = () => {
     if (!newTask.trim()) return;
-    createMutation.mutate(newTask);
+    createMutation.mutate(newTask.trim());
   };
 
   const removeReminder = (id: string) => {
@@ -69,19 +69,34 @@ export function Reminders() {
           <CardDescription className="text-primary-foreground/80">Estes lembretes são visíveis apenas para você.</CardDescription>
         </CardHeader>
         <CardContent className="p-6">
-          <div className="flex flex-col sm:flex-row gap-3">
-            <Input 
-              placeholder="Ex: Trocar senha do servidor backup amanhã..." 
+          <div className="flex flex-col gap-3">
+            <Textarea 
+              placeholder="Ex: Trocar senha do servidor backup amanhã...&#10;• Verificar logs de replicação&#10;• Notificar a equipe" 
               value={newTask}
               onChange={(e) => setNewTask(e.target.value)}
-              onKeyDown={(e) => e.key === 'Enter' && addReminder()}
-              className="h-12 text-base shadow-sm"
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+                  e.preventDefault();
+                  addReminder();
+                }
+              }}
+              rows={3}
+              className="min-h-[85px] text-base shadow-sm py-3 resize-y"
               disabled={createMutation.isPending}
             />
-            <Button onClick={addReminder} disabled={createMutation.isPending} className="w-full sm:w-auto shrink-0 h-12 px-6">
-              <Plus className="w-5 h-5 mr-2" />
-              Adicionar
-            </Button>
+            <div className="flex flex-col sm:flex-row items-center justify-between gap-3">
+              <span className="text-xs text-muted-foreground order-2 sm:order-1">
+                Dica: Pressione <kbd className="px-1.5 py-0.5 text-[10px] font-semibold bg-muted border border-border rounded">Enter</kbd> para quebrar linha ou <kbd className="px-1.5 py-0.5 text-[10px] font-semibold bg-muted border border-border rounded">Ctrl + Enter</kbd> para adicionar.
+              </span>
+              <Button 
+                onClick={addReminder} 
+                disabled={createMutation.isPending || !newTask.trim()} 
+                className="w-full sm:w-auto shrink-0 h-11 px-6 order-1 sm:order-2 self-end cursor-pointer"
+              >
+                <Plus className="w-5 h-5 mr-2" />
+                Adicionar
+              </Button>
+            </div>
           </div>
         </CardContent>
       </Card>
@@ -107,22 +122,22 @@ export function Reminders() {
             {reminders.map((reminder) => (
               <div 
                 key={reminder.id} 
-                className={`flex items-center justify-between p-4 rounded-xl border transition-all ${reminder.done ? 'bg-muted/50 border-transparent opacity-70' : 'bg-card border-border shadow-sm hover:border-primary/50'}`}
+                className={`flex items-start justify-between p-4 rounded-xl border transition-all ${reminder.done ? 'bg-muted/50 border-transparent opacity-70' : 'bg-card border-border shadow-sm hover:border-primary/50'}`}
               >
-                <div className="flex items-center gap-4 flex-1">
-                  <button onClick={() => toggleReminder(reminder.id, reminder.done)} className="shrink-0 text-muted-foreground hover:text-primary transition-colors">
+                <div className="flex items-start gap-4 flex-1 min-w-0">
+                  <button onClick={() => toggleReminder(reminder.id, reminder.done)} className="shrink-0 text-muted-foreground hover:text-primary transition-colors mt-0.5">
                     {reminder.done ? <CheckCircle2 className="w-6 h-6 text-success" /> : <Circle className="w-6 h-6" />}
                   </button>
-                  <div>
-                    <p className={`font-medium text-base ${reminder.done ? 'line-through text-muted-foreground' : 'text-foreground'}`}>
+                  <div className="flex-1 min-w-0">
+                    <p className={`font-medium text-base whitespace-pre-wrap break-words ${reminder.done ? 'line-through text-muted-foreground' : 'text-foreground'}`}>
                       {reminder.title}
                     </p>
-                    <p className="text-xs text-muted-foreground mt-1">
+                    <p className="text-xs text-muted-foreground mt-1.5">
                       {format(parseISO(reminder.date), "dd 'de' MMMM", { locale: ptBR })}
                     </p>
                   </div>
                 </div>
-                <Button variant="ghost" size="icon" onClick={() => removeReminder(reminder.id)} className="text-muted-foreground hover:text-destructive hover:bg-destructive/10">
+                <Button variant="ghost" size="icon" onClick={() => removeReminder(reminder.id)} className="text-muted-foreground hover:text-destructive hover:bg-destructive/10 shrink-0 ml-2">
                   <Trash2 className="w-4 h-4" />
                 </Button>
               </div>
