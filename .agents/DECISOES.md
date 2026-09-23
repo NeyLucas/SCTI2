@@ -50,6 +50,9 @@ Este arquivo contém todas as decisões-chave do projeto SCTI (Sistema de Contro
   - Ao criar, editar ou excluir registros (ferramentas internas, cadastros base, senhas, usuários, itens do inventário e categorias), as listas em cache são atualizadas atomicamente de imediato (`addItem`, `updateItem`, `removeItem`, `patchItem`), preservando os itens inalterados em cache e refletindo instantaneamente na interface sem necessidade de F5.
   - Configuração do TanStack Query em `App.tsx`: `staleTime: 10_000` (10s para revalidação suave em background), `gcTime: 10 * 60 * 1000` (10 minutos preservando o cache em memória) e `refetchOnMount: true` (renderiza o cache imediatamente ao montar a página e sincroniza dados em segundo plano).
   - No backend (`Backend/src/server.ts`), desativado o `etag` (`app.set('etag', false)`) e aplicado middleware em `/api` com cabeçalhos `Cache-Control: no-store, no-cache, must-revalidate, proxy-revalidate`, `Pragma: no-cache` e `Expires: 0` para evitar respostas HTTP 304 ou armazenamento estático desatualizado pelo navegador nas rotas de API.
+- **Filtros Dinâmicos na Aba de Termos de Responsabilidade:**
+  - Os dropdowns de Categoria e Filial na aba de Termos (`TermsTab.tsx`) são 100% dinâmicos, alimentados em tempo real pelas tabelas de Cadastros Base (`/inventory/categories` e `/branches`).
+  - No backend (`termController.ts`), a filtragem por categoria opera com correspondência insensível a maiúsculas/minúsculas (`mode: 'insensitive'`) e suporta tanto o nome da categoria quanto termos legados e abreviações (ex: "Coletor" / "COLLECTOR", "PC" / "Computador"), sem colisão com o filtro de busca textual via operador `{ AND: andConditions }`.
 
 > **Aviso ao Agente:** Todo novo framework inserido, regra de linting peculiar ou padrão arquitetural diferente adotado durante o desenvolvimento, deverá ser documentado aqui.
 
