@@ -175,3 +175,19 @@ Este arquivo contém todas as decisões-chave do projeto SCTI (Sistema de Contro
     - MAC Address validado contra formato hexadecimal de 6 pares separados por dois-pontos ou hífens.
 - **Respostas de Erro de Validação:**
   - O servidor responde com HTTP 400 (`{ error: string }`), e o frontend intercepta e exibe alertas toast sem quebrar a interface ou permitir persistência de dados corrompidos.
+
+### 9. Indicadores Visuais em Tempo Real (Recados e Tarefas)
+- **Objetivo:** Notificar visualmente o usuário conectado sobre novos recados não lidos e tarefas atribuídas a ele, complementando as notificações toast com badges dinâmicos e atualizados via WebSockets em tempo real.
+- **Menu Lateral (Sidebar):**
+  - **Comunicação:** Exibe badge numérico no item pai "Comunicação" (com contagem total de recados não lidos) e no subitem "Recados". Em modo recolhido (collapsed), renderiza um ponto pulsante (`rose-500`) sobre o ícone.
+  - **Tarefas:** Exibe badge com o número de tarefas atribuídas ao usuário logado que estão ativas/pendentes (`status not in ['DONE', 'ARCHIVED']`). Em modo recolhido, renderiza um ponto pulsante sobre o ícone.
+- **Tela de Recados (`Messages.tsx`):**
+  - Na coluna "Contatos", exibe um ponto pulsante no avatar do contato e uma pílula com o número exato de mensagens não lidas enviadas por aquele usuário específico.
+  - Ao selecionar o contato para conversar, as mensagens são marcadas como lidas automaticamente (`PUT /api/messages/read/:senderId`), o socket `messagesRead` é emitido e o badge é limpo imediatamente no cache do TanStack Query.
+- **Card de Tarefas no Dashboard (`StatsCards.tsx`):**
+  - Quando houver tarefas atribuídas ao usuário logado (`tasksCount > 0`), o card "TAREFAS" recebe realce de borda sutil, tag pulsante *"Atribuídas"*, indicação *"para você"* e o ícone ganha destaque com anel pulsante (`animate-ping`).
+  - O `Dashboard.tsx` escuta os eventos WebSockets `taskCreated` e `taskUpdated` para atualizar os contadores instantaneamente sem recarregar a tela.
+- **Endpoints no Backend:**
+  - `GET /api/messages/unread-count`: Retorna `{ total: number, bySender: Record<string, number> }` filtrando apenas mensagens não lidas dentro da janela de retenção de recados.
+  - `PUT /api/messages/read/:senderId`: Marca como lidas as mensagens recebidas daquele remetente e emite o evento `messagesRead`.
+  - `GET /api/tasks/my-count`: Retorna `{ count: number }` de tarefas atribuídas ao usuário logado ainda pendentes.
