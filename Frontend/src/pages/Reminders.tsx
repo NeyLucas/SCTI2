@@ -84,14 +84,11 @@ export function Reminders() {
               className="min-h-[85px] text-base shadow-sm py-3 resize-y"
               disabled={createMutation.isPending}
             />
-            <div className="flex flex-col sm:flex-row items-center justify-between gap-3">
-              <span className="text-xs text-muted-foreground order-2 sm:order-1">
-                Dica: Pressione <kbd className="px-1.5 py-0.5 text-[10px] font-semibold bg-muted border border-border rounded">Enter</kbd> para quebrar linha ou <kbd className="px-1.5 py-0.5 text-[10px] font-semibold bg-muted border border-border rounded">Ctrl + Enter</kbd> para adicionar.
-              </span>
+            <div className="flex justify-end">
               <Button 
                 onClick={addReminder} 
                 disabled={createMutation.isPending || !newTask.trim()} 
-                className="w-full sm:w-auto shrink-0 h-11 px-6 order-1 sm:order-2 self-end cursor-pointer"
+                className="w-full sm:w-auto shrink-0 h-11 px-6 cursor-pointer"
               >
                 <Plus className="w-5 h-5 mr-2" />
                 Adicionar
