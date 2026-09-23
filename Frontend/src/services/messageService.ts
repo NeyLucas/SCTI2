@@ -47,5 +47,15 @@ export const messageService = {
   pinMessage: async (id: string): Promise<Message> => {
     const response = await api.patch(`/messages/${id}/pin`);
     return response.data;
+  },
+
+  getUnreadCount: async (): Promise<{ total: number; bySender: Record<string, number> }> => {
+    const response = await api.get('/messages/unread-count');
+    return response.data;
+  },
+
+  markAsRead: async (senderId: string): Promise<{ success: boolean }> => {
+    const response = await api.put(`/messages/read/${senderId}`);
+    return response.data;
   }
 };

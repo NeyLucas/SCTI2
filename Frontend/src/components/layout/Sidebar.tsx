@@ -5,6 +5,10 @@ import { LayoutDashboard, MessageSquare, CheckSquare, Server, Library, Users, Se
 import { motion, AnimatePresence } from "framer-motion";
 import { useAllPermissions } from "@/hooks/usePermissions";
 import { useSettings } from "@/contexts/SettingsContext";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { messageService } from "@/services/messageService";
+import { taskService } from "@/services/taskService";
+import { getSocket } from "@/lib/socket";
 
 const NAV_ITEMS = [
   { name: 'Dashboard', path: '/', icon: LayoutDashboard },
@@ -59,6 +63,64 @@ export function Sidebar({ isMobileOpen = false, onMobileClose }: SidebarProps) {
   const location = useLocation();
   const { checkPermission, isLoading } = useAllPermissions();
   const { companyName, brandLogo } = useSettings();
+  const queryClient = useQueryClient();
+
+  // Queries para notificações visuais em tempo real
+  const { data: unreadData } = useQuery({
+    queryKey: ['unreadMessagesCount'],
+    queryFn: messageService.getUnreadCount,
+    refetchInterval: 30000,
+  });
+
+  const { data: myTasksData } = useQuery({
+    queryKey: ['myTasksCount'],
+    queryFn: taskService.getMyTasksCount,
+    refetchInterval: 30000,
+  });
+
+  const unreadCount = unreadData?.total || 0;
+  const myTasksCount = myTasksData?.count || 0;
+
+  // Ouvintes de WebSockets para atualizar os badges em tempo real
+  useEffect(() => {
+    const socket = getSocket();
+    if (!socket) return;
+
+    const handleNewMessage = () => {
+      queryClient.invalidateQueries({ queryKey: ['unreadMessagesCount'] });
+    };
+
+    const handleMessagesRead = () => {
+      queryClient.invalidateQueries({ queryKey: ['unreadMessagesCount'] });
+    };
+
+    const handleTaskChange = () => {
+      queryClient.invalidateQueries({ queryKey: ['myTasksCount'] });
+    };
+
+    socket.on('newMessage', handleNewMessage);
+    socket.on('messagesRead', handleMessagesRead);
+    socket.on('taskCreated', handleTaskChange);
+    socket.on('taskUpdated', handleTaskChange);
+
+    return () => {
+      socket.off('newMessage', handleNewMessage);
+      socket.off('messagesRead', handleMessagesRead);
+      socket.off('taskCreated', handleTaskChange);
+      socket.off('taskUpdated', handleTaskChange);
+    };
+  }, [queryClient]);
+
+  const getItemBadgeCount = (itemName: string) => {
+    if (itemName === 'Comunicação') return unreadCount;
+    if (itemName === 'Tarefas') return myTasksCount;
+    return 0;
+  };
+
+  const getSubItemBadgeCount = (subItemName: string) => {
+    if (subItemName === 'Recados') return unreadCount;
+    return 0;
+  };
 
   // Close mobile menu on route change
   useEffect(() => {
@@ -142,6 +204,7 @@ export function Sidebar({ isMobileOpen = false, onMobileClose }: SidebarProps) {
 
           const isExpanded = expandedMenus.includes(item.name);
           const hasSubItems = allowedSubItems && allowedSubItems.length > 0;
+          const badgeCount = getItemBadgeCount(item.name);
 
           return (
             <div key={item.name}>
@@ -155,11 +218,23 @@ export function Sidebar({ isMobileOpen = false, onMobileClose }: SidebarProps) {
                   title={isCollapsed ? item.name : undefined}
                 >
                   <div className={cn("flex items-center gap-3", isCollapsed && "w-full justify-center")}>
-                    <item.icon className="w-5 h-5 shrink-0" />
+                    <div className="relative flex items-center justify-center shrink-0">
+                      <item.icon className="w-5 h-5 shrink-0" />
+                      {isCollapsed && badgeCount > 0 && (
+                        <span className="absolute -top-1 -right-1 w-2.5 h-2.5 bg-rose-500 rounded-full ring-2 ring-primary animate-pulse" />
+                      )}
+                    </div>
                     {!isCollapsed && <span className="whitespace-nowrap">{item.name}</span>}
                   </div>
                   {!isCollapsed && (
-                    <ChevronRight className={cn("w-4 h-4 transition-transform", isExpanded && "rotate-90")} />
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      {badgeCount > 0 && (
+                        <span className="px-1.5 py-0.2 text-[10px] font-bold bg-rose-500 text-white rounded-full min-w-[18px] text-center shadow-xs">
+                          {badgeCount}
+                        </span>
+                      )}
+                      <ChevronRight className={cn("w-4 h-4 transition-transform shrink-0", isExpanded && "rotate-90")} />
+                    </div>
                   )}
                 </button>
               ) : (
@@ -176,8 +251,22 @@ export function Sidebar({ isMobileOpen = false, onMobileClose }: SidebarProps) {
                     if (isCollapsed) setIsCollapsed(false);
                   }}
                 >
-                  <item.icon className="w-5 h-5 shrink-0" />
-                  {!isCollapsed && <span className="whitespace-nowrap">{item.name}</span>}
+                  <div className="relative flex items-center justify-center shrink-0">
+                    <item.icon className="w-5 h-5 shrink-0" />
+                    {isCollapsed && badgeCount > 0 && (
+                      <span className="absolute -top-1 -right-1 w-2.5 h-2.5 bg-rose-500 rounded-full ring-2 ring-primary animate-pulse" />
+                    )}
+                  </div>
+                  {!isCollapsed && (
+                    <>
+                      <span className="whitespace-nowrap">{item.name}</span>
+                      {badgeCount > 0 && (
+                        <span className="ml-auto px-1.5 py-0.2 text-[10px] font-bold bg-rose-500 text-white rounded-full min-w-[18px] text-center shadow-xs">
+                          {badgeCount}
+                        </span>
+                      )}
+                    </>
+                  )}
                 </NavLink>
               )}
 
@@ -191,18 +280,26 @@ export function Sidebar({ isMobileOpen = false, onMobileClose }: SidebarProps) {
                     className="overflow-hidden"
                   >
                     <div className="ml-9 mt-1 mb-2 space-y-1 border-l border-white/10 pl-2">
-                      {allowedSubItems!.map((subItem) => (
-                        <NavLink
-                          key={subItem.name}
-                          to={subItem.path}
-                          className={({ isActive }) => cn(
-                            "flex items-center gap-2 px-3 py-1.5 rounded-md text-sm transition-colors whitespace-nowrap",
-                            isActive ? "bg-white/10 text-white font-medium" : "text-white/60 hover:bg-white/5 hover:text-white"
-                          )}
-                        >
-                          {subItem.name}
-                        </NavLink>
-                      ))}
+                      {allowedSubItems!.map((subItem) => {
+                        const subBadge = getSubItemBadgeCount(subItem.name);
+                        return (
+                          <NavLink
+                            key={subItem.name}
+                            to={subItem.path}
+                            className={({ isActive }) => cn(
+                              "flex items-center justify-between gap-2 px-3 py-1.5 rounded-md text-sm transition-colors whitespace-nowrap",
+                              isActive ? "bg-white/10 text-white font-medium" : "text-white/60 hover:bg-white/5 hover:text-white"
+                            )}
+                          >
+                            <span className="truncate">{subItem.name}</span>
+                            {subBadge > 0 && (
+                              <span className="ml-auto px-1.5 py-0.2 text-[10px] font-bold bg-rose-500 text-white rounded-full min-w-[18px] text-center shadow-xs">
+                                {subBadge}
+                              </span>
+                            )}
+                          </NavLink>
+                        );
+                      })}
                     </div>
                   </motion.div>
                 )}

@@ -8,6 +8,8 @@ const messageController = new MessageController();
 
 router.use(requireAuth);
 
+router.get('/unread-count', messageController.getUnreadCount);
+router.put('/read/:senderId', messageController.markAsRead);
 router.get('/', messageController.getMessages);
 router.post('/', upload.array('files'), messageController.sendMessage);
 router.patch('/:id/pin', messageController.pinMessage);

@@ -15,7 +15,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { AudioPlayer } from '@/components/AudioPlayer';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { getAvatarUrl, getAvatarColor, getFileUrl } from '@/lib/utils';
+import { getAvatarUrl, getAvatarColor, getFileUrl, cn } from '@/lib/utils';
 import { Pin, Send, Search, Paperclip, X, FileText, Download, Mic, Square, ImageIcon, FileIcon, Maximize2, ArrowLeft } from 'lucide-react';
 import { format } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
@@ -68,6 +68,21 @@ export function Messages() {
     enabled: !!selectedUserId
   });
 
+  const { data: unreadData } = useQuery({
+    queryKey: ['unreadMessagesCount'],
+    queryFn: messageService.getUnreadCount,
+    refetchInterval: 30000,
+  });
+  const unreadBySender = unreadData?.bySender || {};
+
+  useEffect(() => {
+    if (selectedUserId && unreadBySender[selectedUserId]) {
+      messageService.markAsRead(selectedUserId).then(() => {
+        queryClient.invalidateQueries({ queryKey: ['unreadMessagesCount'] });
+      }).catch(() => {});
+    }
+  }, [selectedUserId, unreadBySender, queryClient]);
+
   const sendMessageMutation = useMutation({
     mutationFn: (data: { content: string, files: File[] }) => messageService.sendMessage(selectedUserId!, data.content, data.files),
     onSuccess: (newMessage) => {
@@ -106,6 +121,7 @@ export function Messages() {
     if (!socket) return;
 
     const handleNewMessage = (newMessage: Message) => {
+      queryClient.invalidateQueries({ queryKey: ['unreadMessagesCount'] });
       if (
         (newMessage.senderId === currentUser?.id && newMessage.receiverId === selectedUserId) ||
         (newMessage.senderId === selectedUserId && newMessage.receiverId === currentUser?.id)
@@ -122,6 +138,10 @@ export function Messages() {
       }
     };
 
+    const handleMessagesRead = () => {
+      queryClient.invalidateQueries({ queryKey: ['unreadMessagesCount'] });
+    };
+
     const handlePinnedMessage = (updatedMessage: Message) => {
       if (
         (updatedMessage.senderId === currentUser?.id && updatedMessage.receiverId === selectedUserId) ||
@@ -134,10 +154,12 @@ export function Messages() {
     };
 
     socket.on('newMessage', handleNewMessage);
+    socket.on('messagesRead', handleMessagesRead);
     socket.on('messagePinned', handlePinnedMessage);
 
     return () => {
       socket.off('newMessage', handleNewMessage);
+      socket.off('messagesRead', handleMessagesRead);
       socket.off('messagePinned', handlePinnedMessage);
     };
   }, [currentUser?.id, selectedUserId, queryClient]);
@@ -283,24 +305,50 @@ export function Messages() {
           </CardHeader>
           <CardContent className="p-0 flex-1 overflow-y-auto">
             <div className="divide-y divide-border">
-              {filteredUsers.map(u => (
-                <button
-                  key={u.id}
-                  onClick={() => setSelectedUserId(u.id)}
-                  className={`w-full flex items-center gap-3 p-4 text-left transition-colors hover:bg-muted ${selectedUserId === u.id ? 'bg-primary/10 border-l-4 border-l-primary' : 'border-l-4 border-l-transparent'}`}
-                >
-                  <div className="w-10 h-10 shrink-0">
-                    <Avatar className="w-10 h-10">
-                      <AvatarImage src={getAvatarUrl(u.avatar)} className="object-cover" />
-                      <AvatarFallback className={`${getAvatarColor(u.name)} text-white`}>{u.name.charAt(0).toUpperCase()}</AvatarFallback>
-                    </Avatar>
-                  </div>
-                  <div className="flex-1 overflow-hidden">
-                    <h4 className="font-semibold text-sm text-foreground truncate">{u.name}</h4>
-                    <p className="text-xs text-muted-foreground truncate">{u.role}</p>
-                  </div>
-                </button>
-              ))}
+              {filteredUsers.map(u => {
+                const unreadCount = unreadBySender[u.id] || 0;
+                return (
+                  <button
+                    key={u.id}
+                    onClick={() => {
+                      setSelectedUserId(u.id);
+                      if (unreadCount > 0) {
+                        messageService.markAsRead(u.id).then(() => {
+                          queryClient.invalidateQueries({ queryKey: ['unreadMessagesCount'] });
+                        }).catch(() => {});
+                      }
+                    }}
+                    className={cn(
+                      "w-full flex items-center gap-3 p-4 text-left transition-colors hover:bg-muted relative",
+                      selectedUserId === u.id ? "bg-primary/10 border-l-4 border-l-primary" : "border-l-4 border-l-transparent",
+                      unreadCount > 0 && selectedUserId !== u.id && "bg-rose-500/[0.04]"
+                    )}
+                  >
+                    <div className="w-10 h-10 shrink-0 relative">
+                      <Avatar className="w-10 h-10">
+                        <AvatarImage src={getAvatarUrl(u.avatar)} className="object-cover" />
+                        <AvatarFallback className={`${getAvatarColor(u.name)} text-white`}>{u.name.charAt(0).toUpperCase()}</AvatarFallback>
+                      </Avatar>
+                      {unreadCount > 0 && (
+                        <span className="absolute -top-0.5 -right-0.5 w-3 h-3 bg-rose-500 rounded-full ring-2 ring-card animate-pulse" />
+                      )}
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center justify-between gap-1">
+                        <h4 className={cn("text-sm truncate", unreadCount > 0 ? "font-bold text-foreground" : "font-semibold text-foreground")}>
+                          {u.name}
+                        </h4>
+                        {unreadCount > 0 && (
+                          <span className="shrink-0 px-1.5 py-0.2 text-[10px] font-bold bg-rose-500 text-white rounded-full min-w-[18px] text-center shadow-xs animate-in zoom-in-50">
+                            {unreadCount}
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-xs text-muted-foreground truncate">{u.role}</p>
+                    </div>
+                  </button>
+                );
+              })}
             </div>
           </CardContent>
         </Card>

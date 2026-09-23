@@ -2,6 +2,7 @@ import { useNavigate } from 'react-router-dom';
 import { CheckSquare, BellRing, FileText, PackageSearch } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useAllPermissions } from '@/hooks/usePermissions';
+import { cn } from '@/lib/utils';
 
 interface StatsCardsProps {
   tasksCount: number;
@@ -42,26 +43,61 @@ export function StatsCards({ tasksCount, remindersCount, articlesCount, inventor
         </Card>
       )}
 
-      <Card className="relative overflow-hidden flex flex-col justify-center cursor-pointer hover:border-primary transition-colors p-2 xl:p-0" onClick={() => navigate('/tarefas')}>
+      <Card 
+        className={cn(
+          "relative overflow-hidden flex flex-col justify-center cursor-pointer transition-all p-2 xl:p-0",
+          tasksCount > 0 ? "border-primary/60 ring-1 ring-primary/40 shadow-sm bg-primary/[0.02]" : "hover:border-primary"
+        )} 
+        onClick={() => navigate('/tarefas')}
+      >
         <div className="absolute top-0 right-0 w-32 h-32 bg-primary/10 blur-3xl -mr-10 -mt-10"></div>
         
         {/* Desktop Layout */}
         <div className="hidden xl:block">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-1 relative z-10 gap-1">
-            <CardTitle className="text-[10px] uppercase tracking-widest text-muted-foreground font-bold truncate">Tarefas</CardTitle>
-            <div className="w-7 h-7 rounded-lg bg-primary/20 flex items-center justify-center text-primary shrink-0">
+            <div className="flex items-center gap-1.5 min-w-0">
+              <CardTitle className="text-[10px] uppercase tracking-widest text-muted-foreground font-bold truncate">Tarefas</CardTitle>
+              {tasksCount > 0 && (
+                <span className="inline-flex items-center px-1.5 py-0.2 rounded-full text-[9px] font-bold bg-primary text-primary-foreground shadow-xs animate-pulse shrink-0">
+                  Atribuídas
+                </span>
+              )}
+            </div>
+            <div className={cn(
+              "w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-colors relative",
+              tasksCount > 0 ? "bg-primary text-white shadow-sm shadow-primary/30" : "bg-primary/20 text-primary"
+            )}>
               <CheckSquare className="h-3.5 w-3.5" />
+              {tasksCount > 0 && (
+                <span className="absolute -top-1 -right-1 flex h-2.5 w-2.5">
+                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-primary opacity-75"></span>
+                  <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-rose-500"></span>
+                </span>
+              )}
             </div>
           </CardHeader>
           <CardContent className="relative z-10 pb-4">
-            <div className="text-3xl font-black tracking-tighter">{tasksCount}</div>
+            <div className="flex items-baseline gap-2">
+              <div className="text-3xl font-black tracking-tighter text-foreground">{tasksCount}</div>
+              {tasksCount > 0 && (
+                <span className="text-[10px] font-semibold text-primary">para você</span>
+              )}
+            </div>
             <p className="text-[10px] text-muted-foreground mt-0.5 truncate">Na fila de atendimento</p>
           </CardContent>
         </div>
 
         {/* Mobile Layout */}
         <div className="flex xl:hidden flex-col items-center justify-center gap-1 relative z-10">
-          <CheckSquare className="h-5 w-5 text-primary" />
+          <div className="relative">
+            <CheckSquare className="h-5 w-5 text-primary" />
+            {tasksCount > 0 && (
+              <span className="absolute -top-1 -right-1 flex h-2 w-2">
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-rose-400 opacity-75"></span>
+                <span className="relative inline-flex rounded-full h-2 w-2 bg-rose-500"></span>
+              </span>
+            )}
+          </div>
           <div className="text-lg sm:text-xl font-black tracking-tighter">{tasksCount}</div>
         </div>
       </Card>

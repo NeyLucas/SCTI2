@@ -1,17 +1,37 @@
+import { useEffect } from 'react';
 import { StatsCards } from '@/components/dashboard/StatsCards';
 import { NoticeBoard } from '@/components/dashboard/NoticeBoard';
 import { QuickResources } from '@/components/dashboard/QuickResources';
 import { QuickMessage } from '@/components/dashboard/QuickMessage';
 import { DashboardService, DashboardStats } from '@/services/dashboardService';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAllPermissions } from '@/hooks/usePermissions';
+import { getSocket } from '@/lib/socket';
 
 export function Dashboard() {
   const { checkPermission, isLoading: permissionsLoading } = useAllPermissions();
+  const queryClient = useQueryClient();
   const { data: stats, isLoading } = useQuery<DashboardStats>({
     queryKey: ['dashboardStats'],
     queryFn: DashboardService.getStats
   });
+
+  useEffect(() => {
+    const socket = getSocket();
+    if (!socket) return;
+
+    const handleTaskChange = () => {
+      queryClient.invalidateQueries({ queryKey: ['dashboardStats'] });
+    };
+
+    socket.on('taskCreated', handleTaskChange);
+    socket.on('taskUpdated', handleTaskChange);
+
+    return () => {
+      socket.off('taskCreated', handleTaskChange);
+      socket.off('taskUpdated', handleTaskChange);
+    };
+  }, [queryClient]);
 
   return (
     <div className="space-y-6 animate-in fade-in duration-500 xl:h-full flex flex-col min-h-0">

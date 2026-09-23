@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { getBoardTasks, getRequestedTasks, createTask, updateTaskStatus, confirmTask, getHistoryTasks, editTask, deleteTask, confirmRequestAll } from '../controllers/TaskController';
+import { getBoardTasks, getRequestedTasks, createTask, updateTaskStatus, confirmTask, getHistoryTasks, editTask, deleteTask, confirmRequestAll, getMyTasksCount } from '../controllers/TaskController';
 import { requireAuth } from '../middlewares/authMiddleware';
 import { requirePermission } from '../middlewares/rbacMiddleware';
 import { upload } from '../middlewares/uploadMiddleware';
@@ -9,6 +9,7 @@ const taskRoutes = Router();
 // Todas as rotas de tarefas exigem autenticação
 taskRoutes.use(requireAuth);
 
+taskRoutes.get('/my-count', getMyTasksCount);
 taskRoutes.get('/board', getBoardTasks);
 taskRoutes.get('/requested', getRequestedTasks);
 taskRoutes.get('/history', getHistoryTasks);

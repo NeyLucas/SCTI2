@@ -52,6 +52,26 @@ export const getBoardTasks = async (req: AuthRequest, res: Response) => {
   }
 };
 
+// Contagem de tarefas ativas/pendentes atribuídas ao usuário logado
+export const getMyTasksCount = async (req: AuthRequest, res: Response) => {
+  try {
+    const userId = req.user?.userId;
+    if (!userId) return res.status(401).json({ error: 'Não autorizado' });
+
+    const count = await prisma.task.count({
+      where: {
+        assigneeId: userId,
+        status: { notIn: ['DONE', 'ARCHIVED'] }
+      }
+    });
+
+    return res.json({ count });
+  } catch (error) {
+    console.error('Error fetching my tasks count:', error);
+    return res.status(500).json({ error: 'Erro ao buscar contagem de tarefas.' });
+  }
+};
+
 // Puxa as Demandas que o usuário logado solicitou (Aba "Minhas Solicitações")
 export const getRequestedTasks = async (req: AuthRequest, res: Response) => {
   try {
@@ -173,6 +193,11 @@ export const updateTaskStatus = async (req: AuthRequest, res: Response) => {
       });
     }
 
+    try {
+      const io = getIO();
+      io.emit('taskUpdated', updatedTask);
+    } catch (socketError) {}
+
     res.json(updatedTask);
   } catch (error) {
     res.status(500).json({ error: 'Erro ao atualizar status.' });
@@ -232,6 +257,11 @@ export const confirmTask = async (req: AuthRequest, res: Response) => {
       await deletePhysicalAttachments(task.requestId);
     }
 
+    try {
+      const io = getIO();
+      io.emit('taskUpdated', updatedTask);
+    } catch (socketError) {}
+
     res.json(updatedTask);
   } catch (error) {
     res.status(500).json({ error: 'Erro ao confirmar tarefa.' });
@@ -281,6 +311,11 @@ export const confirmRequestAll = async (req: AuthRequest, res: Response) => {
       // Delete physical files
       await deletePhysicalAttachments(requestId);
     }
+
+    try {
+      const io = getIO();
+      io.emit('taskUpdated', { requestId });
+    } catch (socketError) {}
 
     res.json({ success: true });
   } catch (error) {
@@ -424,6 +459,11 @@ export const editTask = async (req: AuthRequest, res: Response) => {
       });
     }
 
+    try {
+      const io = getIO();
+      io.emit('taskUpdated', { requestId: id });
+    } catch (socketError) {}
+
     res.json({ success: true });
   } catch (error) {
     console.error(error);
@@ -460,6 +500,12 @@ export const deleteTask = async (req: AuthRequest, res: Response) => {
     }
 
     await prisma.taskRequest.delete({ where: { id: id as string } });
+
+    try {
+      const io = getIO();
+      io.emit('taskUpdated', { requestId: id, deleted: true });
+    } catch (socketError) {}
+
     res.status(204).send();
   } catch (error) {
     console.error(error);

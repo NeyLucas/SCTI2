@@ -44,6 +44,31 @@ export class MessageController {
         }
       });
 
+      // Marcar como lidas as mensagens recebidas de otherUserId
+      const unreadCount = await prisma.message.count({
+        where: {
+          senderId: otherUserId,
+          receiverId: userId,
+          read: false
+        }
+      });
+
+      if (unreadCount > 0) {
+        await prisma.message.updateMany({
+          where: {
+            senderId: otherUserId,
+            receiverId: userId,
+            read: false
+          },
+          data: { read: true }
+        });
+
+        try {
+          const io = getIO();
+          io.to(userId).emit('messagesRead', { otherUserId });
+        } catch (socketError) {}
+      }
+
       return res.json(messages);
     } catch (error) {
       console.error('Error fetching messages:', error);
@@ -142,6 +167,79 @@ export class MessageController {
     } catch (error) {
       console.error('Error pinning message:', error);
       return res.status(500).json({ error: 'Erro ao fixar mensagem' });
+    }
+  }
+
+  async getUnreadCount(req: AuthRequest, res: Response) {
+    try {
+      const userId = req.user?.userId;
+      if (!userId) return res.status(401).json({ error: 'Não autorizado' });
+
+      const setting = await prisma.appSetting.findUnique({
+        where: { key: 'MESSAGE_RETENTION_HOURS' }
+      });
+      const retentionHours = setting ? parseInt(setting.value, 10) : 24;
+      const expirationThreshold = new Date();
+      expirationThreshold.setHours(expirationThreshold.getHours() - retentionHours);
+
+      const unreadMessages = await prisma.message.findMany({
+        where: {
+          receiverId: userId,
+          read: false,
+          NOT: {
+            createdAt: { lt: expirationThreshold },
+            pinnedBySender: false,
+            pinnedByReceiver: false
+          }
+        },
+        select: {
+          id: true,
+          senderId: true
+        }
+      });
+
+      const bySender: Record<string, number> = {};
+      for (const msg of unreadMessages) {
+        bySender[msg.senderId] = (bySender[msg.senderId] || 0) + 1;
+      }
+
+      return res.json({
+        total: unreadMessages.length,
+        bySender
+      });
+    } catch (error) {
+      console.error('Error getting unread count:', error);
+      return res.status(500).json({ error: 'Erro ao buscar contagem de recados não lidos' });
+    }
+  }
+
+  async markAsRead(req: AuthRequest, res: Response) {
+    try {
+      const userId = req.user?.userId;
+      const senderId = req.params.senderId as string;
+
+      if (!userId || !senderId) {
+        return res.status(400).json({ error: 'Parâmetros inválidos' });
+      }
+
+      await prisma.message.updateMany({
+        where: {
+          senderId,
+          receiverId: userId,
+          read: false
+        },
+        data: { read: true }
+      });
+
+      try {
+        const io = getIO();
+        io.to(userId).emit('messagesRead', { otherUserId: senderId });
+      } catch (socketError) {}
+
+      return res.json({ success: true });
+    } catch (error) {
+      console.error('Error marking messages as read:', error);
+      return res.status(500).json({ error: 'Erro ao marcar recados como lidos' });
     }
   }
 }
