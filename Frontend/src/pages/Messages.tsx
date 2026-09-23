@@ -324,14 +324,11 @@ export function Messages() {
                       unreadCount > 0 && selectedUserId !== u.id && "bg-rose-500/[0.04]"
                     )}
                   >
-                    <div className="w-10 h-10 shrink-0 relative">
+                    <div className="w-10 h-10 shrink-0">
                       <Avatar className="w-10 h-10">
                         <AvatarImage src={getAvatarUrl(u.avatar)} className="object-cover" />
                         <AvatarFallback className={`${getAvatarColor(u.name)} text-white`}>{u.name.charAt(0).toUpperCase()}</AvatarFallback>
                       </Avatar>
-                      {unreadCount > 0 && (
-                        <span className="absolute -top-0.5 -right-0.5 w-3 h-3 bg-rose-500 rounded-full ring-2 ring-card animate-pulse" />
-                      )}
                     </div>
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center justify-between gap-1">
