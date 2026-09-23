@@ -13,7 +13,7 @@ import { ptBR } from 'date-fns/locale';
 import { Paperclip, Calendar, Download, Copy, Check } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { getAvatarUrl, getAvatarColor } from '@/lib/utils';
+import { getAvatarUrl, getAvatarColor, getFileUrl } from '@/lib/utils';
 
 interface TaskDetailsModalProps {
   task: Task | null;
@@ -48,10 +48,6 @@ export default function TaskDetailsModal({ task, open, onOpenChange }: TaskDetai
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   };
-
-  // VITE_API_URL costuma ser http://localhost:3000/api
-  // A pasta /uploads fica na raiz (http://localhost:3000/uploads)
-  const apiBaseUrl = (import.meta.env.VITE_API_URL || 'http://localhost:3000/api').replace(/\/api\/?$/, '');
 
   const getPriorityColor = (priority?: TaskPrioritySla) => {
     return priority?.color || '#64748b';
@@ -163,7 +159,7 @@ export default function TaskDetailsModal({ task, open, onOpenChange }: TaskDetai
                   <div key={att.id} className="flex items-center justify-between p-3 border rounded-md bg-card">
                     <span className="text-xs truncate max-w-[200px]" title={att.fileName}>{att.fileName}</span>
                     {!request.groupCompletedAt && (
-                      <a href={`${apiBaseUrl}${att.fileUrl}?download=1&filename=${encodeURIComponent(att.fileName)}`} target="_blank" rel="noopener noreferrer">
+                      <a href={`${getFileUrl(att.fileUrl)}?download=1&filename=${encodeURIComponent(att.fileName)}`} target="_blank" rel="noopener noreferrer">
                         <Button variant="ghost" size="sm" className="h-8 w-8 p-0">
                           <Download className="w-4 h-4" />
                         </Button>

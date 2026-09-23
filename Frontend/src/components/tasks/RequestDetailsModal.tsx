@@ -12,7 +12,7 @@ import { ptBR } from 'date-fns/locale';
 import { Paperclip, Calendar, Download, Copy, Check, Users } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { getAvatarUrl, getAvatarColor } from '@/lib/utils';
+import { getAvatarUrl, getAvatarColor, getFileUrl } from '@/lib/utils';
 
 interface RequestDetailsModalProps {
   request: TaskRequest | null;
@@ -55,8 +55,6 @@ export default function RequestDetailsModal({ request, open, onOpenChange }: Req
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   };
-
-  const apiBaseUrl = (import.meta.env.VITE_API_URL || 'http://localhost:3000/api').replace(/\/api\/?$/, '');
 
   const uniqueAssignees = Array.from(
     new Map(
@@ -154,7 +152,7 @@ export default function RequestDetailsModal({ request, open, onOpenChange }: Req
                   <div key={att.id} className="flex items-center justify-between p-3 border rounded-md bg-card">
                     <span className="text-xs truncate max-w-[200px]" title={att.fileName}>{att.fileName}</span>
                     {!request.groupCompletedAt && (
-                      <a href={`${apiBaseUrl}${att.fileUrl}?download=1&filename=${encodeURIComponent(att.fileName)}`} target="_blank" rel="noopener noreferrer">
+                      <a href={`${getFileUrl(att.fileUrl)}?download=1&filename=${encodeURIComponent(att.fileName)}`} target="_blank" rel="noopener noreferrer">
                         <Button variant="ghost" size="sm" className="h-8 w-8 p-0">
                           <Download className="w-4 h-4" />
                         </Button>

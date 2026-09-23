@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Activity, Database, Users, HardDrive, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { api } from "@/lib/api";
 
 interface DiagnosticData {
   database: string;
@@ -20,18 +21,10 @@ export function DiagnosticSettings() {
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch('http://localhost:3000/api/settings/diagnostics', {
-        headers: { 'Authorization': `Bearer ${localStorage.getItem('token')}` }
-      });
-      if (res.ok) {
-        const d = await res.json();
-        setData(d);
-      } else {
-        const err = await res.json();
-        setError(err.error || 'Erro ao carregar diagnóstico');
-      }
-    } catch (e) {
-      setError('Erro de comunicação com o servidor.');
+      const res = await api.get('/settings/diagnostics');
+      setData(res.data);
+    } catch (e: any) {
+      setError(e.response?.data?.error || 'Erro de comunicação com o servidor.');
     } finally {
       setLoading(false);
     }

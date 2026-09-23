@@ -19,6 +19,7 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { toolService, InternalTool } from "@/services/toolService";
 import { useSettings } from "@/contexts/SettingsContext";
 import { isValidUrl } from "@/lib/masks";
+import { getFileUrl } from "@/lib/utils";
 
 export function Tools() {
   const queryClient = useQueryClient();
@@ -178,7 +179,7 @@ export function Tools() {
   };
 
   const handleDownload = (fileUrl: string, fileName?: string | null) => {
-    const fullUrl = fileUrl.startsWith('http') ? fileUrl : `http://localhost:3000${fileUrl}`;
+    const fullUrl = getFileUrl(fileUrl);
     const link = document.createElement('a');
     link.href = fullUrl;
     link.download = fileName || 'download';

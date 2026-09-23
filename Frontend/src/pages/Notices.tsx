@@ -21,7 +21,7 @@ import { ptBR } from 'date-fns/locale';
 import { toast } from 'sonner';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { getAvatarUrl, getAvatarColor } from '@/lib/utils';
+import { getAvatarUrl, getAvatarColor, getFileUrl } from '@/lib/utils';
 
 export function Notices() {
   const { user } = useAuth();
@@ -614,7 +614,7 @@ export function Notices() {
                       {selectedNotice.attachments.map(att => (
                         <div key={att.id} className="flex items-center justify-between p-3 border rounded-md bg-card">
                           <span className="text-xs truncate max-w-[200px]" title={att.fileName}>{att.fileName}</span>
-                          <a href={`http://localhost:3000${att.fileUrl}?download=1&filename=${encodeURIComponent(att.fileName)}`} target="_blank" rel="noopener noreferrer">
+                          <a href={`${getFileUrl(att.fileUrl)}?download=1&filename=${encodeURIComponent(att.fileName)}`} target="_blank" rel="noopener noreferrer">
                             <Button variant="ghost" size="sm" className="h-8 w-8 p-0">
                               <Download className="w-4 h-4" />
                             </Button>

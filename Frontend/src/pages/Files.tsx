@@ -20,6 +20,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { fileService, SharedFile } from "@/services/fileService";
 import { useSettings } from "@/contexts/SettingsContext";
+import { getFileUrl } from "@/lib/utils";
 
 function getFileIcon(fileType: string) {
   switch (fileType) {
@@ -189,7 +190,7 @@ export function Files() {
   };
 
   const handleDownload = (fileUrl: string, originalName: string) => {
-    const fullUrl = fileUrl.startsWith('http') ? fileUrl : `http://localhost:3000${fileUrl}`;
+    const fullUrl = getFileUrl(fileUrl);
     const link = document.createElement('a');
     link.href = fullUrl;
     link.download = originalName || 'download';

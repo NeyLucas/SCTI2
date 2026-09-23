@@ -6,6 +6,8 @@ import { Label } from "@/components/ui/label";
 import { Save, Image as ImageIcon } from "lucide-react";
 import { toast } from "sonner";
 import { isValidEmail, isValidPhoneOrRamal, maskPhone } from "@/lib/masks";
+import { api } from "@/lib/api";
+import { getFileUrl } from "@/lib/utils";
 
 export function IdentitySettings({ canEdit = true }: { canEdit?: boolean }) {
   const [companyName, setCompanyName] = useState('SCTI - Serrana');
@@ -21,11 +23,9 @@ export function IdentitySettings({ canEdit = true }: { canEdit?: boolean }) {
 
   const fetchSettings = async () => {
     try {
-      const res = await fetch('http://localhost:3000/api/settings?keys=COMPANY_NAME,SUPPORT_EMAIL,SUPPORT_PHONE,BRAND_LOGO,BRAND_FAVICON', {
-        headers: { 'Authorization': `Bearer ${localStorage.getItem('token')}` }
-      });
-      if (res.ok) {
-        const data = await res.json();
+      const res = await api.get('/settings?keys=COMPANY_NAME,SUPPORT_EMAIL,SUPPORT_PHONE,BRAND_LOGO,BRAND_FAVICON');
+      const data = res.data;
+      if (Array.isArray(data)) {
         data.forEach((s: any) => {
           if (s.key === 'COMPANY_NAME') setCompanyName(s.value);
           if (s.key === 'SUPPORT_EMAIL') setSupportEmail(s.value);
@@ -69,23 +69,10 @@ export function IdentitySettings({ canEdit = true }: { canEdit?: boolean }) {
         { key: 'SUPPORT_EMAIL', value: supportEmail.trim() },
         { key: 'SUPPORT_PHONE', value: phone.trim() }
       ];
-      const res = await fetch('http://localhost:3000/api/settings', {
-        method: 'POST',
-        headers: { 
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${localStorage.getItem('token')}`
-        },
-        body: JSON.stringify({ settings: settingsToSave })
-      });
-      
-      if (res.ok) {
-        toast.success("Identidade salva com sucesso!");
-      } else {
-        const data = await res.json().catch(() => ({}));
-        toast.error(data.error || "Erro ao salvar identidade.");
-      }
-    } catch (e) {
-      toast.error("Erro de comunicação com servidor.");
+      await api.post('/settings', { settings: settingsToSave });
+      toast.success("Identidade salva com sucesso!");
+    } catch (e: any) {
+      toast.error(e.response?.data?.error || "Erro ao salvar identidade.");
     } finally {
       setIsLoading(false);
     }
@@ -100,24 +87,13 @@ export function IdentitySettings({ canEdit = true }: { canEdit?: boolean }) {
     formData.append('key', key);
 
     try {
-      const res = await fetch('http://localhost:3000/api/settings/brand-upload', {
-        method: 'POST',
-        headers: {
-          'Authorization': `Bearer ${localStorage.getItem('token')}`
-        },
-        body: formData
-      });
-      
-      if (res.ok) {
-        const data = await res.json();
-        toast.success("Imagem atualizada com sucesso!");
-        if (key === 'BRAND_LOGO') setLogoUrl(data.url);
-        if (key === 'BRAND_FAVICON') setFaviconUrl(data.url);
-      } else {
-        toast.error("Erro no upload da imagem.");
-      }
-    } catch (err) {
-      toast.error("Erro de comunicação no upload.");
+      const res = await api.post('/settings/brand-upload', formData);
+      const data = res.data;
+      toast.success("Imagem atualizada com sucesso!");
+      if (key === 'BRAND_LOGO') setLogoUrl(data.url);
+      if (key === 'BRAND_FAVICON') setFaviconUrl(data.url);
+    } catch (err: any) {
+      toast.error(err.response?.data?.error || "Erro no upload da imagem.");
     }
   };
 
@@ -173,7 +149,7 @@ export function IdentitySettings({ canEdit = true }: { canEdit?: boolean }) {
             </div>
             {logoUrl ? (
               <div className="w-32 h-16 rounded-md bg-muted flex items-center justify-center p-2 border">
-                <img src={`http://localhost:3000${logoUrl}`} alt="Logo" className="max-h-full max-w-full object-contain" />
+                <img src={getFileUrl(logoUrl)} alt="Logo" className="max-h-full max-w-full object-contain" />
               </div>
             ) : (
               <div className="w-32 h-16 rounded-md bg-muted flex items-center justify-center border border-dashed">
@@ -190,7 +166,7 @@ export function IdentitySettings({ canEdit = true }: { canEdit?: boolean }) {
             </div>
             {faviconUrl ? (
               <div className="w-12 h-12 rounded-md bg-muted flex items-center justify-center p-2 border">
-                <img src={`http://localhost:3000${faviconUrl}`} alt="Favicon" className="max-h-full max-w-full object-contain" />
+                <img src={getFileUrl(faviconUrl)} alt="Favicon" className="max-h-full max-w-full object-contain" />
               </div>
             ) : (
               <div className="w-12 h-12 rounded-md bg-muted flex items-center justify-center border border-dashed">

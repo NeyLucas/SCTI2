@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { NavLink, useLocation } from "react-router-dom";
-import { cn } from "@/lib/utils";
+import { cn, getFileUrl } from "@/lib/utils";
 import { LayoutDashboard, MessageSquare, CheckSquare, Server, Library, Users, Settings, UserCircle, BellRing, PackageSearch, ChevronLeft, ChevronRight, Mountain, X, Smartphone, ScanLine, Package } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useAllPermissions } from "@/hooks/usePermissions";
@@ -102,7 +102,7 @@ export function Sidebar({ isMobileOpen = false, onMobileClose }: SidebarProps) {
 
       <div className={cn("p-4 flex flex-col items-center justify-center gap-2", isCollapsed ? "px-0" : "")}>
         {brandLogo ? (
-          <img src={`http://localhost:3000${brandLogo}`} alt="Logo" className={cn("shrink-0 object-contain drop-shadow-md transition-all duration-300", isCollapsed ? "w-10 h-10" : "w-full max-w-[10rem] h-16")} />
+          <img src={getFileUrl(brandLogo)} alt="Logo" className={cn("shrink-0 object-contain drop-shadow-md transition-all duration-300", isCollapsed ? "w-10 h-10" : "w-full max-w-[10rem] h-16")} />
         ) : (
           <div className={cn("rounded-xl bg-white/20 flex items-center justify-center shadow-lg shadow-black/10 shrink-0 transition-all duration-300", isCollapsed ? "w-10 h-10" : "w-16 h-16")}>
             <Mountain className={cn("text-white transition-all duration-300", isCollapsed ? "w-5 h-5" : "w-8 h-8")} />

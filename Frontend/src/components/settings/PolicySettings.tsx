@@ -7,6 +7,7 @@ import { Switch } from "@/components/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Save, Shield, MessageSquare, HardDrive } from "lucide-react";
 import { toast } from "sonner";
+import { api } from "@/lib/api";
 
 export function PolicySettings({ canEdit = true }: { canEdit?: boolean }) {
   const [minPasswordLength, setMinPasswordLength] = useState('6');
@@ -20,11 +21,9 @@ export function PolicySettings({ canEdit = true }: { canEdit?: boolean }) {
 
   const fetchSettings = async () => {
     try {
-      const res = await fetch('http://localhost:3000/api/settings?keys=MIN_PASSWORD_LENGTH,DEFAULT_PASSWORD,UPLOAD_LIMIT_MB', {
-        headers: { 'Authorization': `Bearer ${localStorage.getItem('token')}` }
-      });
-      if (res.ok) {
-        const data = await res.json();
+      const res = await api.get('/settings?keys=MIN_PASSWORD_LENGTH,DEFAULT_PASSWORD,UPLOAD_LIMIT_MB');
+      const data = res.data;
+      if (Array.isArray(data)) {
         data.forEach((s: any) => {
           if (s.key === 'MIN_PASSWORD_LENGTH') setMinPasswordLength(s.value);
           if (s.key === 'DEFAULT_PASSWORD') setDefaultPassword(s.value);
@@ -61,23 +60,10 @@ export function PolicySettings({ canEdit = true }: { canEdit?: boolean }) {
         { key: 'DEFAULT_PASSWORD', value: defaultPassword.trim() },
         { key: 'UPLOAD_LIMIT_MB', value: String(upMb) },
       ];
-      const res = await fetch('http://localhost:3000/api/settings', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${localStorage.getItem('token')}`
-        },
-        body: JSON.stringify({ settings: settingsToSave })
-      });
-
-      if (res.ok) {
-        toast.success("Políticas atualizadas com sucesso!");
-      } else {
-        const data = await res.json().catch(() => ({}));
-        toast.error(data.error || "Erro ao salvar políticas.");
-      }
-    } catch (e) {
-      toast.error("Erro de comunicação com servidor.");
+      await api.post('/settings', { settings: settingsToSave });
+      toast.success("Políticas atualizadas com sucesso!");
+    } catch (e: any) {
+      toast.error(e.response?.data?.error || "Erro ao salvar políticas.");
     } finally {
       setIsLoading(false);
     }

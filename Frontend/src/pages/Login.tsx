@@ -15,6 +15,7 @@ import { useTheme } from "@/components/theme-provider";
 import { toast } from "sonner";
 import { Loader2 } from "lucide-react";
 import { useSettings } from "@/contexts/SettingsContext";
+import { getFileUrl } from "@/lib/utils";
 
 const loginSchema = z.object({
   email: z.string().email("E-mail inválido"),
@@ -316,7 +317,7 @@ export function Login() {
           <div className="pt-5 px-8 pb-5 text-center bg-primary text-primary-foreground border-b border-border/50">
             {brandLogo ? (
               <div className="flex justify-center mb-1">
-                <img src={`${api.defaults.baseURL?.replace('/api', '') || 'http://localhost:3000'}${brandLogo}`} alt="Logo" className="w-64 h-32 object-contain drop-shadow-md" />
+                <img src={getFileUrl(brandLogo)} alt="Logo" className="w-64 h-32 object-contain drop-shadow-md" />
               </div>
             ) : (
               <div className="w-28 h-28 bg-primary-foreground/20 rounded-xl flex items-center justify-center mx-auto mb-2 shadow-lg shadow-primary/20">

@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
 import { api } from '@/lib/api';
+import { getFileUrl } from '@/lib/utils';
 
 interface SettingsContextData {
   companyName: string;
@@ -46,7 +47,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
               link.rel = 'icon';
               document.getElementsByTagName('head')[0].appendChild(link);
             }
-            link.href = `${api.defaults.baseURL?.replace('/api', '') || 'http://localhost:3000'}${s.value}`;
+            link.href = getFileUrl(s.value);
           }
         }
         if (s.key === 'MIN_PASSWORD_LENGTH') setMinPasswordLength(parseInt(s.value) || 6);

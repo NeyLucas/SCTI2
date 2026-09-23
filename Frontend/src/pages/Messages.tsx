@@ -15,7 +15,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { AudioPlayer } from '@/components/AudioPlayer';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { getAvatarUrl, getAvatarColor } from '@/lib/utils';
+import { getAvatarUrl, getAvatarColor, getFileUrl } from '@/lib/utils';
 import { Pin, Send, Search, Paperclip, X, FileText, Download, Mic, Square, ImageIcon, FileIcon, Maximize2, ArrowLeft } from 'lucide-react';
 import { format } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
@@ -389,7 +389,7 @@ export function Messages() {
                                 const isAudio = ['mp3', 'wav', 'ogg', 'm4a'].includes(ext) || att.fileName.startsWith('Audio_');
                                 const isImage = ['jpg', 'jpeg', 'png', 'gif', 'webp'].includes(ext);
                                 const isVideo = ['mp4', 'webm', 'ogg', 'mov'].includes(ext) && !isAudio;
-                                const url = `http://localhost:3000${att.fileUrl}`;
+                                const url = getFileUrl(att.fileUrl);
                                 
                                 if (isImage || isVideo) {
                                   return (

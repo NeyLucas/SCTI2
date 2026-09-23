@@ -28,6 +28,7 @@ import { Label } from "@/components/ui/label";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator, DropdownMenuLabel } from "@/components/ui/dropdown-menu";
 import { toast } from "sonner";
 import { knowledgeService } from "@/services/knowledgeService";
+import { getFileUrl } from "@/lib/utils";
 import { ResizableImage } from "./ResizableImage";
 import { CustomCodeBlock } from "./CustomCodeBlock";
 import "./knowledge-editor.css";
@@ -174,7 +175,7 @@ export function RichTextEditor({ content, onChange, placeholder = "Comece a redi
       const actualFile = file instanceof File ? file : new File([file], `imagem_${Date.now()}.png`, { type: 'image/png' });
       const res = await knowledgeService.uploadInlineImage(actualFile);
       
-      const fullUrl = res.url.startsWith('http') ? res.url : `http://localhost:3000${res.url}`;
+      const fullUrl = getFileUrl(res.url);
       editor.chain().focus().setImage({ src: fullUrl, alt: actualFile.name, width: '100%', alignment: 'center' } as any).run();
       toast.success('Imagem inserida com sucesso!');
     } catch (error) {
