@@ -74,9 +74,10 @@ app.use('/uploads', express.static(path.join(__dirname, '../uploads'), {
       const originalName = res.req.query.filename 
         ? String(res.req.query.filename) 
         : (filePath.split(/[/\\]/).pop() || 'download');
+      const safeName = originalName.replace(/["\r\n\/\\]/g, '_');
       const encodedName = encodeURIComponent(originalName);
-      // Suporta nomes acentuados com UTF-8
-      res.set('Content-Disposition', `attachment; filename="${encodedName}"; filename*=UTF-8''${encodedName}`);
+      // Suporta nomes acentuados com UTF-8 e preserva caracteres especiais
+      res.set('Content-Disposition', `attachment; filename="${safeName}"; filename*=UTF-8''${encodedName}`);
     }
   }
 }));

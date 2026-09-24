@@ -81,6 +81,9 @@ export class LinkController {
           description: data.description || null,
           isFavorite: data.isFavorite || false,
         },
+        include: {
+          category: true,
+        },
       });
 
       return res.status(201).json(link);
@@ -119,6 +122,9 @@ export class LinkController {
           description: data.description !== undefined ? data.description : existing.description,
           isFavorite: data.isFavorite !== undefined ? data.isFavorite : existing.isFavorite,
         },
+        include: {
+          category: true,
+        },
       });
 
       return res.json(updated);
@@ -143,6 +149,9 @@ export class LinkController {
       const updated = await prisma.quickLink.update({
         where: { id },
         data: { isFavorite: !existing.isFavorite },
+        include: {
+          category: true,
+        },
       });
 
       return res.json(updated);

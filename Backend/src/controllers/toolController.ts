@@ -91,6 +91,9 @@ export class ToolController {
           externalUrl: externalUrl || null,
           isFavorite: isFavorite === 'true' || isFavorite === true,
         },
+        include: {
+          category: true,
+        },
       });
 
       return res.status(201).json(tool);
@@ -157,6 +160,9 @@ export class ToolController {
           fileName,
           fileSize,
         },
+        include: {
+          category: true,
+        },
       });
 
       return res.json(updated);
@@ -179,6 +185,9 @@ export class ToolController {
         where: { id },
         data: {
           isFavorite: !existing.isFavorite,
+        },
+        include: {
+          category: true,
         },
       });
 

@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { atomicCache } from '@/lib/cacheUtils';
 import { 
   Search, ExternalLink, Star, Plus, Globe, 
   Trash2, Edit3, Copy, Check, X, Bookmark, Sparkles 
@@ -44,14 +45,10 @@ export function Links() {
   // Copied feedback
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
-  // Query: Links
+  // Query: Links (Chave estática para atomicCache e sincronização instantânea)
   const { data: links = [], isLoading } = useQuery({
-    queryKey: ['quick-links', search, selectedCategory, favoriteOnly],
-    queryFn: () => quickLinkService.getLinks({
-      search: search || undefined,
-      categoryId: selectedCategory !== 'ALL' ? selectedCategory : undefined,
-      favoriteOnly: favoriteOnly || undefined,
-    }),
+    queryKey: ['quick-links'],
+    queryFn: () => quickLinkService.getLinks(),
   });
 
   // Query: Categories
@@ -60,11 +57,25 @@ export function Links() {
     queryFn: () => quickLinkService.getCategories(),
   });
 
+  // Filtro no cliente para resposta instantânea na interface
+  const filteredLinks = useMemo(() => {
+    return links.filter((link) => {
+      const matchesSearch = !search ||
+        link.title.toLowerCase().includes(search.toLowerCase()) ||
+        link.url.toLowerCase().includes(search.toLowerCase()) ||
+        (link.description && link.description.toLowerCase().includes(search.toLowerCase())) ||
+        (link.category?.name && link.category.name.toLowerCase().includes(search.toLowerCase()));
+      const matchesCategory = selectedCategory === 'ALL' || link.categoryId === selectedCategory;
+      const matchesFavorite = !favoriteOnly || link.isFavorite;
+      return matchesSearch && matchesCategory && matchesFavorite;
+    });
+  }, [links, search, selectedCategory, favoriteOnly]);
+
   // Mutations
   const createMutation = useMutation({
     mutationFn: (data: Partial<QuickLink>) => quickLinkService.createLink(data),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['quick-links'] });
+    onSuccess: (newLink) => {
+      atomicCache.addItem(queryClient, ['quick-links'], newLink);
       queryClient.invalidateQueries({ queryKey: ['quick-links-categories'] });
       toast.success('Link adicionado com sucesso!');
       handleCloseDialog();
@@ -74,8 +85,8 @@ export function Links() {
 
   const updateMutation = useMutation({
     mutationFn: ({ id, data }: { id: string; data: Partial<QuickLink> }) => quickLinkService.updateLink(id, data),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['quick-links'] });
+    onSuccess: (updatedLink) => {
+      atomicCache.updateItem(queryClient, ['quick-links'], updatedLink);
       queryClient.invalidateQueries({ queryKey: ['quick-links-categories'] });
       toast.success('Link atualizado com sucesso!');
       handleCloseDialog();
@@ -85,8 +96,8 @@ export function Links() {
 
   const deleteMutation = useMutation({
     mutationFn: (id: string) => quickLinkService.deleteLink(id),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['quick-links'] });
+    onSuccess: (_, deletedId) => {
+      atomicCache.removeItem(queryClient, ['quick-links'], deletedId);
       queryClient.invalidateQueries({ queryKey: ['quick-links-categories'] });
       toast.success('Link excluído com sucesso!');
       setLinkToDelete(null);
@@ -96,8 +107,8 @@ export function Links() {
 
   const toggleFavoriteMutation = useMutation({
     mutationFn: (id: string) => quickLinkService.toggleFavorite(id),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['quick-links'] });
+    onSuccess: (favLink) => {
+      atomicCache.updateItem(queryClient, ['quick-links'], favLink);
     },
     onError: () => toast.error('Erro ao alternar favorito.'),
   });
@@ -267,7 +278,7 @@ export function Links() {
             <div key={i} className="h-[148px] rounded-2xl bg-card/60 animate-pulse border border-border" />
           ))}
         </div>
-      ) : links.length === 0 ? (
+      ) : filteredLinks.length === 0 ? (
         <div className="py-16 text-center bg-card/40 rounded-3xl border border-dashed border-border flex flex-col items-center justify-center p-6">
           <div className="w-12 h-12 rounded-2xl bg-primary/10 flex items-center justify-center text-primary mb-3">
             <Globe className="w-6 h-6" />
@@ -291,7 +302,7 @@ export function Links() {
         </div>
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-          {links.map((link) => (
+          {filteredLinks.map((link) => (
             <Card 
               key={link.id}
               className="group relative rounded-2xl border border-border/70 bg-card hover:border-primary/40 hover:shadow-md transition-all duration-200 p-3.5 flex flex-col justify-between gap-2.5 h-[148px]"

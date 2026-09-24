@@ -15,8 +15,8 @@ export const atomicCache = {
     queryKey: unknown[],
     newItem: T
   ) => {
-    // Normalização defensiva: desaninha se vier como { user: ... }, { item: ... } ou { data: ... }
-    const normalizedItem: any = (newItem as any)?.user || (newItem as any)?.item || (newItem as any)?.data || newItem;
+    // Normalização defensiva: desaninha se vier como { user: ... }, { item: ... }, { tool: ... }, etc.
+    const normalizedItem: any = (newItem as any)?.user || (newItem as any)?.item || (newItem as any)?.tool || (newItem as any)?.file || (newItem as any)?.link || (newItem as any)?.data || newItem;
 
     if (!normalizedItem || typeof normalizedItem !== 'object' || !normalizedItem.id) {
       queryClient.invalidateQueries({ queryKey, refetchType: 'active' });
@@ -43,7 +43,7 @@ export const atomicCache = {
     queryKey: unknown[],
     updatedItem: T
   ) => {
-    const normalizedItem: any = (updatedItem as any)?.user || (updatedItem as any)?.item || (updatedItem as any)?.data || updatedItem;
+    const normalizedItem: any = (updatedItem as any)?.user || (updatedItem as any)?.item || (updatedItem as any)?.tool || (updatedItem as any)?.file || (updatedItem as any)?.link || (updatedItem as any)?.data || updatedItem;
 
     if (!normalizedItem || typeof normalizedItem !== 'object' || !normalizedItem.id) {
       queryClient.invalidateQueries({ queryKey, refetchType: 'active' });

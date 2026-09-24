@@ -184,6 +184,7 @@ export class FileController {
           uploadedBy: {
             select: { id: true, name: true, role: true, avatar: true },
           },
+          category: true,
         },
       });
 

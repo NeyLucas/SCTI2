@@ -1,5 +1,6 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useMemo } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { atomicCache } from '@/lib/cacheUtils';
 import { 
   Plus, Search, FileText, Download, Trash2, Edit3, 
   UploadCloud, X, FolderOpen, FileCode, Image as ImageIcon, 
@@ -20,7 +21,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { fileService, SharedFile } from "@/services/fileService";
 import { useSettings } from "@/contexts/SettingsContext";
-import { getFileUrl } from "@/lib/utils";
+import { getFileUrl, downloadFile } from "@/lib/utils";
 
 function getFileIcon(fileType: string) {
   switch (fileType) {
@@ -65,15 +66,10 @@ export function Files() {
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [formIsFavorite, setFormIsFavorite] = useState(false);
 
-  // Query: Files
+  // Query: Files (Chave estática para sincronização atômica instantânea)
   const { data: files = [], isLoading } = useQuery({
-    queryKey: ['shared-files', search, selectedCategory, selectedType, favoriteOnly],
-    queryFn: () => fileService.getFiles({
-      search: search || undefined,
-      categoryId: selectedCategory !== 'ALL' ? selectedCategory : undefined,
-      type: selectedType !== 'ALL' ? selectedType : undefined,
-      favoriteOnly: favoriteOnly || undefined,
-    }),
+    queryKey: ['shared-files'],
+    queryFn: () => fileService.getFiles(),
   });
 
   // Query: Categories
@@ -82,11 +78,26 @@ export function Files() {
     queryFn: () => fileService.getCategories(),
   });
 
+  // Filtro no cliente para resposta instantânea na interface
+  const filteredFiles = useMemo(() => {
+    return files.filter((file) => {
+      const matchesSearch = !search ||
+        file.name.toLowerCase().includes(search.toLowerCase()) ||
+        (file.originalName && file.originalName.toLowerCase().includes(search.toLowerCase())) ||
+        (file.description && file.description.toLowerCase().includes(search.toLowerCase())) ||
+        (file.category?.name && file.category.name.toLowerCase().includes(search.toLowerCase()));
+      const matchesCategory = selectedCategory === 'ALL' || file.categoryId === selectedCategory;
+      const matchesType = selectedType === 'ALL' || file.fileType === selectedType;
+      const matchesFavorite = !favoriteOnly || file.isFavorite;
+      return matchesSearch && matchesCategory && matchesType && matchesFavorite;
+    });
+  }, [files, search, selectedCategory, selectedType, favoriteOnly]);
+
   // Mutations
   const uploadMutation = useMutation({
     mutationFn: fileService.createFile,
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['shared-files'] });
+    onSuccess: (newFile) => {
+      atomicCache.addItem(queryClient, ['shared-files'], newFile);
       queryClient.invalidateQueries({ queryKey: ['shared-files-categories'] });
       toast.success('Arquivo enviado com sucesso!');
       handleCloseUpload();
@@ -96,8 +107,8 @@ export function Files() {
 
   const updateMutation = useMutation({
     mutationFn: ({ id, data }: { id: string; data: any }) => fileService.updateFile(id, data),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['shared-files'] });
+    onSuccess: (updatedFile) => {
+      atomicCache.updateItem(queryClient, ['shared-files'], updatedFile);
       queryClient.invalidateQueries({ queryKey: ['shared-files-categories'] });
       toast.success('Arquivo atualizado com sucesso!');
       setFileToEdit(null);
@@ -107,8 +118,8 @@ export function Files() {
 
   const deleteMutation = useMutation({
     mutationFn: fileService.deleteFile,
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['shared-files'] });
+    onSuccess: (_, deletedId) => {
+      atomicCache.removeItem(queryClient, ['shared-files'], deletedId);
       queryClient.invalidateQueries({ queryKey: ['shared-files-categories'] });
       toast.success('Arquivo excluído com sucesso!');
       setFileToDelete(null);
@@ -118,8 +129,8 @@ export function Files() {
 
   const toggleFavoriteMutation = useMutation({
     mutationFn: fileService.toggleFavorite,
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['shared-files'] });
+    onSuccess: (favFile) => {
+      atomicCache.updateItem(queryClient, ['shared-files'], favFile);
     },
     onError: () => toast.error('Erro ao alternar favorito.'),
   });
@@ -189,15 +200,8 @@ export function Files() {
     });
   };
 
-  const handleDownload = (fileUrl: string, originalName: string) => {
-    const fullUrl = getFileUrl(fileUrl);
-    const link = document.createElement('a');
-    link.href = fullUrl;
-    link.download = originalName || 'download';
-    link.target = '_blank';
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+  const handleDownload = (fileUrl: string, originalName?: string | null) => {
+    downloadFile(fileUrl, originalName);
   };
 
   return (
@@ -290,7 +294,7 @@ export function Files() {
             <div key={i} className="h-[148px] rounded-2xl bg-card/60 animate-pulse border border-border" />
           ))}
         </div>
-      ) : files.length === 0 ? (
+      ) : filteredFiles.length === 0 ? (
         <div className="py-16 text-center bg-card/40 rounded-3xl border border-dashed border-border flex flex-col items-center justify-center p-6">
           <div className="w-12 h-12 rounded-2xl bg-primary/10 flex items-center justify-center text-primary mb-3">
             <FolderOpen className="w-6 h-6" />
@@ -314,7 +318,7 @@ export function Files() {
         </div>
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-          {files.map((file) => {
+          {filteredFiles.map((file) => {
             const formattedDate = file.createdAt 
               ? format(parseISO(file.createdAt), "dd/MM/yyyy", { locale: ptBR })
               : '';
@@ -369,7 +373,7 @@ export function Files() {
                   </div>
                   <div className="min-w-0 flex-1">
                     <h3 
-                      onClick={() => handleDownload(file.fileUrl, file.originalName)}
+                      onClick={() => handleDownload(file.fileUrl, file.originalName || file.name)}
                       className="font-semibold text-sm text-foreground hover:text-primary transition-colors cursor-pointer truncate leading-tight"
                       title={file.name}
                     >
@@ -385,7 +389,7 @@ export function Files() {
                 <Button
                   size="sm"
                   variant="outline"
-                  onClick={() => handleDownload(file.fileUrl, file.originalName)}
+                  onClick={() => handleDownload(file.fileUrl, file.originalName || file.name)}
                   className="w-full h-8 text-xs font-medium rounded-xl border-border hover:border-primary/40 bg-muted/30 hover:bg-primary/10 hover:text-primary flex items-center justify-center gap-1.5 transition-colors"
                 >
                   <Download className="w-3.5 h-3.5" />

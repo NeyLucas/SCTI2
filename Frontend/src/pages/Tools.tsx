@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useMemo } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { atomicCache } from '@/lib/cacheUtils';
 import { 
@@ -19,7 +19,7 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { toolService, InternalTool } from "@/services/toolService";
 import { useSettings } from "@/contexts/SettingsContext";
 import { isValidUrl } from "@/lib/masks";
-import { getFileUrl } from "@/lib/utils";
+import { getFileUrl, downloadFile } from "@/lib/utils";
 
 export function Tools() {
   const queryClient = useQueryClient();
@@ -49,15 +49,26 @@ export function Tools() {
   const [removeExistingFile, setRemoveExistingFile] = useState(false);
   const [formIsFavorite, setFormIsFavorite] = useState(false);
 
-  // Query: Tools
+  // Query: Tools (Chave estática para sincronização atômica instantânea)
   const { data: tools = [], isLoading } = useQuery({
-    queryKey: ['internal-tools', search, selectedCategory, favoriteOnly],
-    queryFn: () => toolService.getTools({
-      search: search || undefined,
-      categoryId: selectedCategory !== 'ALL' ? selectedCategory : undefined,
-      favoriteOnly: favoriteOnly || undefined,
-    }),
+    queryKey: ['internal-tools'],
+    queryFn: () => toolService.getTools(),
   });
+
+  // Filtro no cliente para resposta instantânea na interface
+  const filteredTools = useMemo(() => {
+    return tools.filter((tool) => {
+      const matchesSearch = !search || 
+        tool.name.toLowerCase().includes(search.toLowerCase()) ||
+        (tool.version && tool.version.toLowerCase().includes(search.toLowerCase())) ||
+        (tool.fileName && tool.fileName.toLowerCase().includes(search.toLowerCase())) ||
+        (tool.description && tool.description.toLowerCase().includes(search.toLowerCase())) ||
+        (tool.category?.name && tool.category.name.toLowerCase().includes(search.toLowerCase()));
+      const matchesCategory = selectedCategory === 'ALL' || tool.categoryId === selectedCategory;
+      const matchesFavorite = !favoriteOnly || tool.isFavorite;
+      return matchesSearch && matchesCategory && matchesFavorite;
+    });
+  }, [tools, search, selectedCategory, favoriteOnly]);
 
   // Query: Categories
   const { data: categories = [] } = useQuery({
@@ -179,14 +190,7 @@ export function Tools() {
   };
 
   const handleDownload = (fileUrl: string, fileName?: string | null) => {
-    const fullUrl = getFileUrl(fileUrl);
-    const link = document.createElement('a');
-    link.href = fullUrl;
-    link.download = fileName || 'download';
-    link.target = '_blank';
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+    downloadFile(fileUrl, fileName);
   };
 
   const handleOpenExternal = (url: string) => {
@@ -287,7 +291,7 @@ export function Tools() {
             <div key={i} className="h-[148px] rounded-2xl bg-card/60 animate-pulse border border-border" />
           ))}
         </div>
-      ) : tools.length === 0 ? (
+      ) : filteredTools.length === 0 ? (
         <div className="py-16 text-center bg-card/40 rounded-3xl border border-dashed border-border flex flex-col items-center justify-center p-6">
           <div className="w-12 h-12 rounded-2xl bg-primary/10 flex items-center justify-center text-primary mb-3">
             <Wrench className="w-6 h-6" />
@@ -311,7 +315,7 @@ export function Tools() {
         </div>
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-          {tools.map((tool) => {
+          {filteredTools.map((tool) => {
             const hasFile = !!tool.fileUrl;
             const hasExternal = !!tool.externalUrl;
             const subtitle = tool.version 
@@ -368,7 +372,7 @@ export function Tools() {
                   <div className="min-w-0 flex-1">
                     <h3 
                       onClick={() => {
-                        if (hasFile) handleDownload(tool.fileUrl!, tool.fileName);
+                        if (hasFile) handleDownload(tool.fileUrl!, tool.fileName || `${tool.name}.exe`);
                         else if (hasExternal) handleOpenExternal(tool.externalUrl!);
                       }}
                       className="font-semibold text-sm text-foreground hover:text-primary transition-colors cursor-pointer truncate leading-tight"
@@ -387,7 +391,7 @@ export function Tools() {
                   <Button
                     size="sm"
                     variant="outline"
-                    onClick={() => handleDownload(tool.fileUrl!, tool.fileName)}
+                    onClick={() => handleDownload(tool.fileUrl!, tool.fileName || `${tool.name}.exe`)}
                     className="w-full h-8 text-xs font-medium rounded-xl border-border hover:border-primary/40 bg-muted/30 hover:bg-primary/10 hover:text-primary flex items-center justify-center gap-1.5 transition-colors"
                   >
                     <Download className="w-3.5 h-3.5" />

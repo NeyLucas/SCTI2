@@ -213,3 +213,15 @@ Este arquivo contém todas as decisões-chave do projeto SCTI (Sistema de Contro
 - **Manutenção de Foco nos Recados (`Messages.tsx`):**
   - O campo de texto `<Textarea />` nunca é desabilitado durante o envio da mutação, prevenindo que o navegador remova o foco (`blur`). O foco é explicitamente restaurado via `ref.focus()` após o envio com `Enter` e no `onSettled`, permitindo o envio contínuo e rápido de mensagens consecutivas.
 
+### 11. Padronização de Cache Atômico (TanStack Query) e Download com Nome Original
+- **Eliminação da Dependência de F5 em Arquivos, Ferramentas e Links Úteis:**
+  - Telas como `Files.tsx`, `Tools.tsx` e `Links.tsx` foram padronizadas com chaves de query estáticas (`['shared-files']`, `['internal-tools']`, `['quick-links']`).
+  - Anteriormente, parâmetros dinâmicos de filtro (busca, categoria, favoritos) embutidos no `queryKey` geravam fragmentação no cache, impedindo que mutações atômicas atualizassem a listagem ativa.
+  - Com a filtragem transferida para memória no cliente (`useMemo`), qualquer adição, atualização ou exclusão via `atomicCache` (`addItem`, `updateItem`, `removeItem`) é refletida no exato milissegundo em que ocorre, eliminando totalmente a necessidade de F5 para visualizar itens cadastrados.
+- **Inclusão Consistente de Relações nos Controllers:**
+  - As operações de criação, atualização e alternância de favoritos em `toolController.ts`, `fileController.ts` e `linkController.ts` passam a incluir explicitamente `{ category: true }` (e `{ uploadedBy: true }` nos arquivos), garantindo que os objetos retornados para a UI contenham todos os metadados necessários para renderização instantânea de badges e categorias.
+- **Preservação de Nomes Originais nos Downloads (Cross-Origin Blob Handling):**
+  - Sob a especificação WHATWG/HTML5, navegadores modernos ignoram a propriedade `<a download="...">` quando a URL de download pertence a outra origem/porta (ex: Frontend em `:5173` e Backend em `:3000`), fazendo com que o download assumisse o nome do arquivo no disco (`file-1727...`).
+  - Implementado o helper utilitário centralizado `downloadFile(fileUrl, fileName)` em `Frontend/src/lib/utils.ts`, que busca o arquivo via `fetch(fullUrl)` -> `blob()` -> `window.URL.createObjectURL(blob)`, fornecendo uma URL na mesma origem da página e garantindo que o atributo de download com o nome original seja 100% respeitado pelo navegador.
+  - Fallback defensivo com URL parametrizada `?download=true&filename=...`, com o middleware estático do Express em `Backend/src/server.ts` configurado com sanitização segura de aspas e formatação de cabeçalho padrão RFC 6266 (`Content-Disposition: attachment; filename="${safeName}"; filename*=UTF-8''${encodedName}`).
+

@@ -34,3 +34,47 @@ export function getAvatarUrl(avatarPath?: string | null) {
   if (!avatarPath) return undefined;
   return getFileUrl(avatarPath);
 }
+
+/**
+ * Baixa um arquivo preservando o nome original de exibição,
+ * contornando a restrição de cross-origin dos navegadores via Blob URL.
+ */
+export async function downloadFile(fileUrl?: string | null, fileName?: string | null): Promise<void> {
+  if (!fileUrl) return;
+  const fullUrl = getFileUrl(fileUrl);
+  const targetName = fileName || fileUrl.split(/[/\\]/).pop() || 'download';
+
+  try {
+    const response = await fetch(fullUrl);
+    if (!response.ok) throw new Error(`Falha HTTP ${response.status} ao baixar arquivo`);
+    
+    const blob = await response.blob();
+    const blobUrl = window.URL.createObjectURL(blob);
+    
+    const link = document.createElement('a');
+    link.href = blobUrl;
+    link.download = targetName;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    
+    setTimeout(() => {
+      window.URL.revokeObjectURL(blobUrl);
+    }, 1000);
+  } catch (error) {
+    console.warn('Download via Blob falhou, acionando fallback com Content-Disposition:', error);
+    
+    // Fallback: anexa os parâmetros download e filename para o backend forçar Content-Disposition
+    const urlObj = new URL(fullUrl, window.location.origin);
+    urlObj.searchParams.set('download', 'true');
+    urlObj.searchParams.set('filename', targetName);
+
+    const link = document.createElement('a');
+    link.href = urlObj.toString();
+    link.download = targetName;
+    link.target = '_blank';
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  }
+}
