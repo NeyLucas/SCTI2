@@ -15,13 +15,21 @@ export const atomicCache = {
     queryKey: unknown[],
     newItem: T
   ) => {
+    // Normalização defensiva: desaninha se vier como { user: ... }, { item: ... } ou { data: ... }
+    const normalizedItem: any = (newItem as any)?.user || (newItem as any)?.item || (newItem as any)?.data || newItem;
+
+    if (!normalizedItem || typeof normalizedItem !== 'object' || !normalizedItem.id) {
+      queryClient.invalidateQueries({ queryKey, refetchType: 'active' });
+      return;
+    }
+
     queryClient.setQueriesData({ queryKey }, (oldData: unknown) => {
       if (!Array.isArray(oldData)) return oldData;
       // Evita duplicação caso já exista no cache
-      if (newItem.id && oldData.some((item) => item?.id === newItem.id)) {
-        return oldData.map((item) => (item?.id === newItem.id ? { ...item, ...newItem } : item));
+      if (normalizedItem.id && oldData.some((item) => item?.id === normalizedItem.id)) {
+        return oldData.map((item) => (item?.id === normalizedItem.id ? { ...item, ...normalizedItem } : item));
       }
-      return [newItem, ...oldData];
+      return [normalizedItem, ...oldData];
     });
     // Invalida em segundo plano para manter integridade com o backend
     queryClient.invalidateQueries({ queryKey, refetchType: 'active' });
@@ -35,10 +43,17 @@ export const atomicCache = {
     queryKey: unknown[],
     updatedItem: T
   ) => {
+    const normalizedItem: any = (updatedItem as any)?.user || (updatedItem as any)?.item || (updatedItem as any)?.data || updatedItem;
+
+    if (!normalizedItem || typeof normalizedItem !== 'object' || !normalizedItem.id) {
+      queryClient.invalidateQueries({ queryKey, refetchType: 'active' });
+      return;
+    }
+
     queryClient.setQueriesData({ queryKey }, (oldData: unknown) => {
       if (!Array.isArray(oldData)) return oldData;
       return oldData.map((item) =>
-        item?.id === updatedItem.id ? { ...item, ...updatedItem } : item
+        item?.id === normalizedItem.id ? { ...item, ...normalizedItem } : item
       );
     });
     queryClient.invalidateQueries({ queryKey, refetchType: 'active' });

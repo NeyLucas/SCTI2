@@ -74,13 +74,15 @@ export function UserModal({ isOpen, onClose, onSuccess, user }: UserModalProps) 
       if (user) {
         // Edit
         const res = await api.put(`/users/${user.id}`, data);
-        atomicCache.updateItem(queryClient, ['users'], res.data || { ...user, ...data });
+        const updatedUser = res.data?.user || res.data || { ...user, ...data };
+        atomicCache.updateItem(queryClient, ['users'], updatedUser);
         toast.success("Usuário atualizado com sucesso!");
       } else {
         // Create
         const res = await api.post('/users', data);
-        if (res.data) {
-          atomicCache.addItem(queryClient, ['users'], res.data);
+        const newUser = res.data?.user || res.data;
+        if (newUser && newUser.id) {
+          atomicCache.addItem(queryClient, ['users'], newUser);
         } else {
           queryClient.invalidateQueries({ queryKey: ['users'] });
         }

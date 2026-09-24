@@ -120,8 +120,11 @@ export function Users() {
   };
 
   const filteredUsers = (usersData || []).filter((user: any) => {
-    const matchesSearch = user.name.toLowerCase().includes(searchTerm.toLowerCase()) || 
-                          user.email.toLowerCase().includes(searchTerm.toLowerCase());
+    if (!user || typeof user !== 'object') return false;
+    const name = (user.name || "").toLowerCase();
+    const email = (user.email || "").toLowerCase();
+    const term = (searchTerm || "").toLowerCase();
+    const matchesSearch = name.includes(term) || email.includes(term);
     
     const matchesRole = filterRole === "ALL" || user.role === filterRole;
     const matchesStatus = filterStatus === "ALL" || user.status === filterStatus;
@@ -256,16 +259,18 @@ export function Users() {
                       <div className="flex items-center gap-3">
                         <Avatar>
                           <AvatarImage src={getAvatarUrl(user.avatar)} className="object-cover" />
-                          <AvatarFallback className={`${getAvatarColor(user.name)} text-white`}>{user.name.charAt(0).toUpperCase()}</AvatarFallback>
+                          <AvatarFallback className={`${getAvatarColor(user.name || '')} text-white`}>
+                            {(user.name || 'U').charAt(0).toUpperCase()}
+                          </AvatarFallback>
                         </Avatar>
                         <div>
                           <div className="font-semibold flex items-center gap-2">
-                            {user.name} {currentUser?.id === user.id && "(Você)"}
+                            {user.name || 'Sem nome'} {currentUser?.id === user.id && "(Você)"}
                             {user.isGlobalAdmin && (
                               <Badge variant="default" className="text-[10px] px-1.5 py-0 h-4 uppercase">Global</Badge>
                             )}
                           </div>
-                          <div className="text-xs text-muted-foreground">{user.email}</div>
+                          <div className="text-xs text-muted-foreground">{user.email || ''}</div>
                         </div>
                       </div>
                     </TableCell>
