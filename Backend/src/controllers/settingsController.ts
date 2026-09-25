@@ -4,6 +4,7 @@ import bcrypt from 'bcrypt';
 import { invalidateRbacCache, checkPermission } from '../middlewares/rbacMiddleware';
 import { globalCache } from '../lib/cache';
 import { isValidEmail, isValidPhone, isValidInteger } from '../utils/validators';
+import { getIO } from '../lib/socket';
 
 // Lista configurações pelo array de chaves
 export const getSettings = async (req: Request, res: Response) => {
@@ -149,6 +150,12 @@ export const saveSettings = async (req: Request, res: Response) => {
       }
     });
 
+    try {
+      getIO().emit('settings:updated');
+    } catch (e) {
+      // Ignora erro se socket não estiver conectado
+    }
+
     res.json({ success: true });
   } catch (error) {
     console.error('Error saving settings:', error);
@@ -193,6 +200,12 @@ export const uploadBrandImage = async (req: Request, res: Response) => {
         globalCache.del(k);
       }
     });
+
+    try {
+      getIO().emit('settings:updated');
+    } catch (e) {
+      // Ignora erro se socket não estiver conectado
+    }
 
     res.json({ success: true, url: fileUrl });
   } catch (error) {

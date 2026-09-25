@@ -225,3 +225,12 @@ Este arquivo contém todas as decisões-chave do projeto SCTI (Sistema de Contro
   - Implementado o helper utilitário centralizado `downloadFile(fileUrl, fileName)` em `Frontend/src/lib/utils.ts`, que busca o arquivo via `fetch(fullUrl)` -> `blob()` -> `window.URL.createObjectURL(blob)`, fornecendo uma URL na mesma origem da página e garantindo que o atributo de download com o nome original seja 100% respeitado pelo navegador.
   - Fallback defensivo com URL parametrizada `?download=true&filename=...`, com o middleware estático do Express em `Backend/src/server.ts` configurado com sanitização segura de aspas e formatação de cabeçalho padrão RFC 6266 (`Content-Disposition: attachment; filename="${safeName}"; filename*=UTF-8''${encodedName}`).
 
+### 12. Sincronização Dinâmica do Nome da Aba e Favicon
+- **Atualização Reativa do Título do Documento (`document.title`):**
+  - O valor configurado para `COMPANY_NAME` é dinamicamente atribuído a `document.title` através do `SettingsContext.tsx`, substituindo strings estáticas hardcoded.
+- **Cache-Busting e Suporte Multi-Formato para Favicon:**
+  - Devido ao cache agressivo de favicons por navegadores modernos (Chrome/Edge), a função `updateDynamicFavicon` em `SettingsContext.tsx` remove os links de favicon existentes e injeta um novo `<link rel="shortcut icon">` com o tipo MIME correto (`image/jpeg`, `image/png`, `image/svg+xml` ou `image/x-icon`) e parâmetro de consulta com timestamp (`?t=${Date.now()}`).
+- **Propagação em Tempo Real:**
+  - O formulário `IdentitySettings.tsx` aciona `refreshSettings()` imediatamente após salvar dados ou fazer upload de logo/favicon.
+  - O backend emite o evento WebSocket `settings:updated` através do `getIO().emit('settings:updated')` ao salvar configurações ou enviar imagens de marca, sincronizando instantaneamente todas as abas e sessões conectadas sem necessidade de reload.
+

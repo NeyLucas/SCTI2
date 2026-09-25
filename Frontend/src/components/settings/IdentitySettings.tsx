@@ -8,8 +8,10 @@ import { toast } from "sonner";
 import { isValidEmail, isValidPhoneOrRamal, maskPhone } from "@/lib/masks";
 import { api } from "@/lib/api";
 import { getFileUrl } from "@/lib/utils";
+import { useSettings } from "@/contexts/SettingsContext";
 
 export function IdentitySettings({ canEdit = true }: { canEdit?: boolean }) {
+  const { refreshSettings } = useSettings();
   const [companyName, setCompanyName] = useState('SCTI - Serrana');
   const [supportEmail, setSupportEmail] = useState('ti@serrana.com.br');
   const [phone, setPhone] = useState('');
@@ -70,6 +72,7 @@ export function IdentitySettings({ canEdit = true }: { canEdit?: boolean }) {
         { key: 'SUPPORT_PHONE', value: phone.trim() }
       ];
       await api.post('/settings', { settings: settingsToSave });
+      await refreshSettings();
       toast.success("Identidade salva com sucesso!");
     } catch (e: any) {
       toast.error(e.response?.data?.error || "Erro ao salvar identidade.");
@@ -89,9 +92,10 @@ export function IdentitySettings({ canEdit = true }: { canEdit?: boolean }) {
     try {
       const res = await api.post('/settings/brand-upload', formData);
       const data = res.data;
-      toast.success("Imagem atualizada com sucesso!");
       if (key === 'BRAND_LOGO') setLogoUrl(data.url);
       if (key === 'BRAND_FAVICON') setFaviconUrl(data.url);
+      await refreshSettings();
+      toast.success("Imagem atualizada com sucesso!");
     } catch (err: any) {
       toast.error(err.response?.data?.error || "Erro no upload da imagem.");
     }
