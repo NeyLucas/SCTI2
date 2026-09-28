@@ -2,6 +2,8 @@ import { Request, Response } from 'express';
 import { prisma } from '../server';
 import crypto from 'crypto';
 import { parseLocalDate } from '../utils/dateHelper';
+import path from 'path';
+import fs from 'fs';
 
 export const generateAuthCode = (prefix = 'SCTI-TR') => {
   const year = new Date().getFullYear();
@@ -11,12 +13,20 @@ export const generateAuthCode = (prefix = 'SCTI-TR') => {
 
 export const getTerms = async (req: Request, res: Response) => {
   try {
-    const { status, branchId, category, search } = req.query;
+    const { status, branchId, category, search, signatureStatus } = req.query;
 
     const andConditions: any[] = [];
 
     if (status && typeof status === 'string' && status !== 'ALL') {
       andConditions.push({ status }); // 'ACTIVE' | 'RETURNED' | 'CANCELED'
+    }
+
+    if (signatureStatus && typeof signatureStatus === 'string' && signatureStatus !== 'ALL') {
+      if (signatureStatus === 'SIGNED') {
+        andConditions.push({ signedFileUrl: { not: null } });
+      } else if (signatureStatus === 'PENDING') {
+        andConditions.push({ signedFileUrl: null });
+      }
     }
 
     if (branchId && typeof branchId === 'string' && branchId !== 'ALL') {
@@ -67,6 +77,9 @@ export const getTerms = async (req: Request, res: Response) => {
         technician: {
           select: { id: true, name: true, email: true, role: true }
         },
+        signedUploadedBy: {
+          select: { id: true, name: true, email: true, avatar: true }
+        },
         allocation: {
           include: { item: true }
         },
@@ -99,6 +112,9 @@ export const getTermById = async (req: Request, res: Response) => {
         branch: true,
         technician: {
           select: { id: true, name: true, email: true, role: true }
+        },
+        signedUploadedBy: {
+          select: { id: true, name: true, email: true, avatar: true }
         },
         allocation: {
           include: { item: true }
@@ -376,6 +392,129 @@ export const returnTerm = async (req: Request, res: Response) => {
   }
 };
 
+export const uploadSignedTerm = async (req: Request, res: Response) => {
+  try {
+    const id = String(req.params.id);
+    const userId = (req as any).user?.userId;
+    const file = req.file;
+
+    if (!file) {
+      return res.status(400).json({ error: 'Nenhum arquivo enviado' });
+    }
+
+    const term = await prisma.responsibilityTerm.findUnique({ where: { id } });
+    if (!term) {
+      if (file.path && fs.existsSync(file.path)) {
+        fs.unlinkSync(file.path);
+      }
+      return res.status(404).json({ error: 'Termo de responsabilidade não encontrado' });
+    }
+
+    // Se já havia um arquivo anexado anteriormente, remove o antigo do disco com segurança
+    if (term.signedFileUrl) {
+      try {
+        const oldFilePath = path.join(process.cwd(), 'uploads', 'terms', path.basename(term.signedFileUrl));
+        if (fs.existsSync(oldFilePath)) {
+          fs.unlinkSync(oldFilePath);
+        }
+      } catch (err) {
+        console.warn('Erro ao remover arquivo assinado antigo:', err);
+      }
+    }
+
+    const { notes } = req.body;
+    const relativeUrl = `/uploads/terms/${file.filename}`;
+
+    const updated = await prisma.responsibilityTerm.update({
+      where: { id },
+      data: {
+        signedFileUrl: relativeUrl,
+        signedFileName: file.originalname,
+        signedFileSize: file.size,
+        signedMimeType: file.mimetype,
+        signedUploadedAt: new Date(),
+        signedUploadedById: userId || null,
+        signedNotes: notes?.trim() || null,
+      },
+      include: {
+        branch: true,
+        technician: {
+          select: { id: true, name: true, email: true, role: true }
+        },
+        signedUploadedBy: {
+          select: { id: true, name: true, email: true, avatar: true }
+        },
+        allocation: {
+          include: { item: true }
+        },
+        mobileDevice: true,
+        notebook: true,
+        dataCollector: true,
+      }
+    });
+
+    res.json(updated);
+  } catch (error) {
+    console.error('Error uploading signed term:', error);
+    res.status(500).json({ error: 'Erro ao anexar termo assinado' });
+  }
+};
+
+export const removeSignedTerm = async (req: Request, res: Response) => {
+  try {
+    const id = String(req.params.id);
+
+    const term = await prisma.responsibilityTerm.findUnique({ where: { id } });
+    if (!term) {
+      return res.status(404).json({ error: 'Termo de responsabilidade não encontrado' });
+    }
+
+    if (term.signedFileUrl) {
+      try {
+        const filePath = path.join(process.cwd(), 'uploads', 'terms', path.basename(term.signedFileUrl));
+        if (fs.existsSync(filePath)) {
+          fs.unlinkSync(filePath);
+        }
+      } catch (err) {
+        console.warn('Erro ao remover arquivo assinado do disco:', err);
+      }
+    }
+
+    const updated = await prisma.responsibilityTerm.update({
+      where: { id },
+      data: {
+        signedFileUrl: null,
+        signedFileName: null,
+        signedFileSize: null,
+        signedMimeType: null,
+        signedUploadedAt: null,
+        signedUploadedById: null,
+        signedNotes: null,
+      },
+      include: {
+        branch: true,
+        technician: {
+          select: { id: true, name: true, email: true, role: true }
+        },
+        signedUploadedBy: {
+          select: { id: true, name: true, email: true, avatar: true }
+        },
+        allocation: {
+          include: { item: true }
+        },
+        mobileDevice: true,
+        notebook: true,
+        dataCollector: true,
+      }
+    });
+
+    res.json(updated);
+  } catch (error) {
+    console.error('Error removing signed term:', error);
+    res.status(500).json({ error: 'Erro ao remover anexo do termo assinado' });
+  }
+};
+
 export const deleteTerm = async (req: Request, res: Response) => {
   try {
     const id = String(req.params.id);
@@ -383,6 +522,18 @@ export const deleteTerm = async (req: Request, res: Response) => {
     const term = await prisma.responsibilityTerm.findUnique({ where: { id } });
     if (!term) {
       return res.status(404).json({ error: 'Termo não encontrado' });
+    }
+
+    // Limpa anexo do termo assinado se existir
+    if (term.signedFileUrl) {
+      try {
+        const filePath = path.join(process.cwd(), 'uploads', 'terms', path.basename(term.signedFileUrl));
+        if (fs.existsSync(filePath)) {
+          fs.unlinkSync(filePath);
+        }
+      } catch (err) {
+        console.warn('Erro ao remover arquivo assinado físico do termo excluído:', err);
+      }
     }
 
     await prisma.responsibilityTerm.delete({ where: { id } });

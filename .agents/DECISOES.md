@@ -233,3 +233,14 @@ Este arquivo contém todas as decisões-chave do projeto SCTI (Sistema de Contro
   - O favicon é hospedado estaticamente em `Frontend/public/` (local oficial e padrão do Vite para assets servidos na raiz), apontando para `/favicon-ti.svg` com fallback para `/favicon.ico`.
   - As configurações de identidade (`SettingsContext.tsx` e `IdentitySettings.tsx`) continuam gerindo os nomes e logos corporativos internos (cabeçalho, tela de login, relatórios), sem interferir nos metadados estáticos do navegador.
 
+### 13. Guarda Permanente e Gestão de Termos de Responsabilidade Assinados
+- **Armazenamento e Auditoria de Documentos Assinados:**
+  - O modelo `ResponsibilityTerm` passa a armazenar o comprovante formal assinado pelo colaborador através dos campos: `signedFileUrl` (salvo em disco em `uploads/terms/`), `signedFileName` (nome original), `signedFileSize`, `signedMimeType`, `signedUploadedAt`, `signedNotes` e `signedUploadedById` com relação direta ao usuário/técnico em `User.signedTermsUploaded`.
+  - O upload valida rigorosamente tipos MIME permitidos (`application/pdf`, `image/jpeg`, `image/png`, `image/webp`) e o limite configurado pela política do sistema (`UPLOAD_LIMIT_MB`).
+  - Ao substituir ou excluir um termo, o arquivo físico antigo é removido defensivamente do disco (`fs.unlinkSync`), evitando acúmulo de arquivos órfãos no servidor.
+- **Experiência Visual e Rastreabilidade Operacional (`TermsTab.tsx`):**
+  - **Status Duplo:** Cada linha da tabela de termos exibe de forma clara e independente o status do patrimônio (*Ativo / Em Posse* vs *Devolvido*) e o status do comprovante formal (*Assinado & Anexado* com badge esmeralda vs *Pendente* com badge âmbar).
+  - **Metadados de Auditoria:** O badge de termo assinado exibe data, hora e o nome do técnico responsável pelo anexo para fins de auditoria interna.
+  - **Filtro Rápido:** Adicionado filtro dropdown por situação da assinatura (*Todas Assinaturas*, *Assinado / Anexado*, *Pendente de Anexo*), permitindo aos gestores e técnicos auditar e localizar rapidamente termos que ainda não retornaram assinados.
+  - **Ações Contextuais:** Botão destacado *"Anexar Assinado"* para termos pendentes; botões *"Ver Assinado"* (download instantâneo com nome original limpo via `downloadFile`), *"Substituir"* e *"Excluir Anexo"* com diálogo de confirmação seguro para termos já assinados.
+

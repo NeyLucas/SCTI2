@@ -14,6 +14,11 @@ if (!fs.existsSync(brandUploadDir)) {
   fs.mkdirSync(brandUploadDir, { recursive: true });
 }
 
+const termsUploadDir = path.join(__dirname, '../../uploads/terms');
+if (!fs.existsSync(termsUploadDir)) {
+  fs.mkdirSync(termsUploadDir, { recursive: true });
+}
+
 const storage = multer.diskStorage({
   destination: (req, file, cb) => {
     cb(null, uploadDir);
@@ -89,3 +94,32 @@ export const brandUpload = multer({
     fileSize: 2 * 1024 * 1024, // 2MB max for logo/favicon
   },
 });
+
+const signedTermStorage = multer.diskStorage({
+  destination: (req, file, cb) => {
+    cb(null, termsUploadDir);
+  },
+  filename: (req, file, cb) => {
+    const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1e9);
+    const ext = path.extname(file.originalname);
+    cb(null, 'signed-term-' + uniqueSuffix + ext);
+  },
+});
+
+const signedTermFileFilter = (req: any, file: Express.Multer.File, cb: multer.FileFilterCallback) => {
+  const allowedMimes = ['application/pdf', 'image/jpeg', 'image/png', 'image/webp'];
+  if (allowedMimes.includes(file.mimetype.toLowerCase())) {
+    cb(null, true);
+  } else {
+    cb(new Error('Formato de arquivo inválido. Apenas arquivos PDF e imagens (JPEG, PNG, WEBP) são permitidos.'));
+  }
+};
+
+const baseSignedTermUpload = multer({
+  storage: signedTermStorage,
+  fileFilter: signedTermFileFilter,
+});
+
+export const signedTermUpload = {
+  single: (field: string) => withDynamicLimit(baseSignedTermUpload.single(field)),
+};

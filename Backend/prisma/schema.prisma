@@ -37,6 +37,7 @@ model User {
   allocatedInventory InventoryAllocation[] @relation("AllocatedByUser")
   returnedInventory  InventoryAllocation[] @relation("ReturnedToUser")
   issuedTerms        ResponsibilityTerm[]  @relation("TechnicianTerms")
+  signedTermsUploaded ResponsibilityTerm[] @relation("SignedTermUploads")
 }
 
 model AppSetting {
@@ -498,6 +499,16 @@ model ResponsibilityTerm {
   dataCollectorId     String?
   dataCollector       DataCollector?       @relation(fields: [dataCollectorId], references: [id], onDelete: SetNull)
 
+  // Anexo do Termo Assinado pelo Colaborador (Guarda Permanente)
+  signedFileUrl       String?
+  signedFileName      String?
+  signedFileSize      Int?
+  signedMimeType      String?
+  signedUploadedAt    DateTime?
+  signedNotes         String?
+  signedUploadedById  String?
+  signedUploadedBy    User?       @relation("SignedTermUploads", fields: [signedUploadedById], references: [id], onDelete: SetNull)
+
   createdAt           DateTime    @default(now())
   updatedAt           DateTime    @updatedAt
 
@@ -506,6 +517,7 @@ model ResponsibilityTerm {
   @@index([status])
   @@index([branchId])
   @@index([authCode])
+  @@index([signedUploadedAt])
 }
 
 // =========================================================================

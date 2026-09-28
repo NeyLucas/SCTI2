@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { FileText, Search, Filter, Download, RotateCcw, Edit, Trash2, CheckCircle2, Clock, Smartphone, Laptop, ScanBarcode, Box } from 'lucide-react';
+import { FileText, Search, Filter, Download, RotateCcw, Edit, Trash2, CheckCircle2, Clock, Smartphone, Laptop, ScanBarcode, Box, UploadCloud, FileCheck, X, Loader2 } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -15,6 +15,7 @@ import { generateResponsibilityTermPdf } from '@/services/reportService';
 import { isValidCpf, isValidEmail, isValidPhone } from '@/lib/masks';
 import { format } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
+import { downloadFile } from '@/lib/utils';
 
 import { usePermissions } from '@/hooks/usePermissions';
 
@@ -30,6 +31,7 @@ export function TermsTab({ branches = [], categories = [] }: TermsTabProps) {
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [branchFilter, setBranchFilter] = useState('ALL');
   const [categoryFilter, setCategoryFilter] = useState('ALL');
+  const [signatureFilter, setSignatureFilter] = useState('ALL');
 
   // Busca filiais da API caso não venham via props
   const { data: fetchedBranches = [] } = useQuery<any[]>({
@@ -71,15 +73,28 @@ export function TermsTab({ branches = [], categories = [] }: TermsTabProps) {
   const [editFormData, setEditFormData] = useState<any>({});
   const [isSubmittingEdit, setIsSubmittingEdit] = useState(false);
 
+  // Modal de upload do termo assinado
+  const [uploadModalOpen, setUploadModalOpen] = useState(false);
+  const [termToUpload, setTermToUpload] = useState<any | null>(null);
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [uploadNotes, setUploadNotes] = useState('');
+  const [isUploadingSigned, setIsUploadingSigned] = useState(false);
+
+  // Confirmação de remoção de termo assinado
+  const [removeSignedConfirmOpen, setRemoveSignedConfirmOpen] = useState(false);
+  const [termToRemoveSigned, setTermToRemoveSigned] = useState<any | null>(null);
+  const [isRemovingSigned, setIsRemovingSigned] = useState(false);
+
   // Busca termos
   const { data: terms = [], isLoading, refetch } = useQuery<any[]>({
-    queryKey: ['responsibilityTerms', statusFilter, branchFilter, categoryFilter, search],
+    queryKey: ['responsibilityTerms', statusFilter, branchFilter, categoryFilter, signatureFilter, search],
     queryFn: async () => {
       const res = await api.get('/terms', {
         params: {
           status: statusFilter,
           branchId: branchFilter,
           category: categoryFilter,
+          signatureStatus: signatureFilter,
           search: search.trim() || undefined,
         },
       });
@@ -95,6 +110,77 @@ export function TermsTab({ branches = [], categories = [] }: TermsTabProps) {
     } catch (error) {
       console.error(error);
       toast.error('Erro ao gerar PDF do termo.', { id: 'term-pdf' });
+    }
+  };
+
+  const handleOpenUploadModal = (term: any) => {
+    setTermToUpload(term);
+    setSelectedFile(null);
+    setUploadNotes(term.signedNotes || '');
+    setUploadModalOpen(true);
+  };
+
+  const handleUploadSignedTerm = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!termToUpload) return;
+    if (!selectedFile) {
+      toast.error('Por favor, selecione o arquivo do termo assinado.');
+      return;
+    }
+
+    try {
+      setIsUploadingSigned(true);
+      const formData = new FormData();
+      formData.append('file', selectedFile);
+      if (uploadNotes.trim()) {
+        formData.append('notes', uploadNotes.trim());
+      }
+
+      await api.post(`/terms/${termToUpload.id}/signed-term`, formData, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+      });
+
+      toast.success('Termo assinado anexado e arquivado com sucesso!');
+      queryClient.invalidateQueries({ queryKey: ['responsibilityTerms'] });
+      setUploadModalOpen(false);
+      setSelectedFile(null);
+      setUploadNotes('');
+      setTermToUpload(null);
+    } catch (error: any) {
+      console.error(error);
+      const msg = error.response?.data?.error || 'Erro ao anexar termo assinado.';
+      toast.error(msg);
+    } finally {
+      setIsUploadingSigned(false);
+    }
+  };
+
+  const handleDownloadSignedTerm = (term: any) => {
+    if (!term.signedFileUrl) return;
+    const cleanName = term.signedFileName || `Termo_Assinado_${term.authCode || term.id}.pdf`;
+    downloadFile(term.signedFileUrl, cleanName);
+  };
+
+  const handleOpenRemoveSignedModal = (term: any) => {
+    setTermToRemoveSigned(term);
+    setRemoveSignedConfirmOpen(true);
+  };
+
+  const handleConfirmRemoveSigned = async () => {
+    if (!termToRemoveSigned) return;
+    try {
+      setIsRemovingSigned(true);
+      await api.delete(`/terms/${termToRemoveSigned.id}/signed-term`);
+      toast.success('Anexo do termo assinado removido com sucesso!');
+      queryClient.invalidateQueries({ queryKey: ['responsibilityTerms'] });
+      setRemoveSignedConfirmOpen(false);
+      setTermToRemoveSigned(null);
+    } catch (error: any) {
+      console.error(error);
+      const msg = error.response?.data?.error || 'Erro ao remover anexo do termo assinado.';
+      toast.error(msg);
+    } finally {
+      setIsRemovingSigned(false);
     }
   };
 
@@ -253,6 +339,18 @@ export function TermsTab({ branches = [], categories = [] }: TermsTabProps) {
             </SelectContent>
           </Select>
 
+          {/* Filtro Assinatura */}
+          <Select value={signatureFilter} onValueChange={setSignatureFilter}>
+            <SelectTrigger className="w-[145px] h-9 text-xs">
+              <SelectValue placeholder="Assinatura" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="ALL">Todas Assinaturas</SelectItem>
+              <SelectItem value="SIGNED">Assinado / Anexado</SelectItem>
+              <SelectItem value="PENDING">Pendente de Anexo</SelectItem>
+            </SelectContent>
+          </Select>
+
           {/* Filtro Categoria */}
           <Select value={categoryFilter} onValueChange={setCategoryFilter}>
             <SelectTrigger className="w-[140px] sm:w-[160px] h-9 text-xs">
@@ -296,19 +394,20 @@ export function TermsTab({ branches = [], categories = [] }: TermsTabProps) {
               <TableHead className="text-xs font-bold">Filial</TableHead>
               <TableHead className="text-xs font-bold">Data Entrega</TableHead>
               <TableHead className="text-xs font-bold">Status</TableHead>
+              <TableHead className="text-xs font-bold">Assinatura</TableHead>
               <TableHead className="text-right text-xs font-bold pr-4">Ações</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {isLoading ? (
               <TableRow>
-                <TableCell colSpan={7} className="text-center py-8 text-muted-foreground text-xs">
+                <TableCell colSpan={8} className="text-center py-8 text-muted-foreground text-xs">
                   Carregando termos de responsabilidade...
                 </TableCell>
               </TableRow>
             ) : terms.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={7} className="text-center py-12 text-muted-foreground text-xs">
+                <TableCell colSpan={8} className="text-center py-12 text-muted-foreground text-xs">
                   Nenhum termo de responsabilidade encontrado.
                 </TableCell>
               </TableRow>
@@ -352,6 +451,7 @@ export function TermsTab({ branches = [], categories = [] }: TermsTabProps) {
                       {term.deliveryDate ? format(new Date(term.deliveryDate), 'dd/MM/yyyy', { locale: ptBR }) : '-'}
                     </TableCell>
 
+                    {/* Status Posse */}
                     <TableCell>
                       {isActive ? (
                         <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-300/50">
@@ -366,20 +466,88 @@ export function TermsTab({ branches = [], categories = [] }: TermsTabProps) {
                       )}
                     </TableCell>
 
+                    {/* Status Assinatura */}
+                    <TableCell>
+                      {term.signedFileUrl ? (
+                        <div className="flex flex-col gap-0.5">
+                          <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-300/50 w-fit">
+                            <FileCheck className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
+                            Assinado & Anexado
+                          </span>
+                          <span
+                            className="text-[10px] text-muted-foreground flex items-center gap-1 truncate max-w-[150px]"
+                            title={term.signedUploadedBy?.name ? `Anexado por ${term.signedUploadedBy.name}` : undefined}
+                          >
+                            {term.signedUploadedAt ? format(new Date(term.signedUploadedAt), 'dd/MM/yy HH:mm') : ''}
+                            {term.signedUploadedBy?.name && ` • ${term.signedUploadedBy.name.split(' ')[0]}`}
+                          </span>
+                        </div>
+                      ) : (
+                        <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-amber-50 text-amber-800 dark:bg-amber-950/50 dark:text-amber-300 border border-amber-300/50 w-fit">
+                          <Clock className="w-3 h-3 text-amber-600 dark:text-amber-400" />
+                          Pendente
+                        </span>
+                      )}
+                    </TableCell>
+
                     <TableCell className="text-right pr-4">
                       <div className="flex items-center justify-end gap-1.5" onClick={(e) => e.stopPropagation()}>
-                        {/* Baixar PDF */}
+                        {/* Baixar PDF Original */}
                         <Button
                           type="button"
                           variant="outline"
                           size="sm"
                           onClick={() => handleDownloadPdf(term)}
                           className="h-8 px-2.5 text-xs gap-1.5 rounded-lg border-primary/30 hover:bg-primary/5 hover:text-primary"
-                          title="Baixar Termo em PDF"
+                          title="Baixar Modelo Gerado em PDF"
                         >
                           <Download className="w-3.5 h-3.5" />
                           PDF
                         </Button>
+
+                        {/* Ações do Termo Assinado */}
+                        {term.signedFileUrl ? (
+                          <div className="flex items-center gap-1">
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              onClick={() => handleDownloadSignedTerm(term)}
+                              className="h-8 px-2.5 text-xs gap-1.5 rounded-lg border-emerald-500/40 text-emerald-700 bg-emerald-50/50 hover:bg-emerald-100 hover:text-emerald-800 dark:border-emerald-500/40 dark:bg-emerald-950/40 dark:text-emerald-300 dark:hover:bg-emerald-900/60"
+                              title={`Baixar ${term.signedFileName || 'Termo Assinado'}`}
+                            >
+                              <FileCheck className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                              Ver Assinado
+                            </Button>
+
+                            {canEdit && (
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon"
+                                onClick={() => handleOpenUploadModal(term)}
+                                className="h-8 w-8 text-muted-foreground hover:text-primary"
+                                title="Substituir Termo Assinado"
+                              >
+                                <UploadCloud className="w-3.5 h-3.5" />
+                              </Button>
+                            )}
+                          </div>
+                        ) : (
+                          canEdit && (
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              onClick={() => handleOpenUploadModal(term)}
+                              className="h-8 px-2.5 text-xs gap-1.5 rounded-lg border-dashed border-emerald-500/60 text-emerald-700 hover:bg-emerald-50 hover:text-emerald-800 dark:text-emerald-400 dark:hover:bg-emerald-950/40 font-medium"
+                              title="Anexar Comprovante do Termo Assinado pelo Colaborador"
+                            >
+                              <UploadCloud className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                              Anexar Assinado
+                            </Button>
+                          )
+                        )}
 
                         {/* Registrar Devolução / Baixa */}
                         {isActive && canEdit && (
@@ -664,6 +832,193 @@ export function TermsTab({ branches = [], categories = [] }: TermsTabProps) {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* Modal de Anexo do Termo Assinado */}
+      <Dialog open={uploadModalOpen} onOpenChange={setUploadModalOpen}>
+        <DialogContent className="max-w-md rounded-2xl">
+          <DialogHeader>
+            <DialogTitle className="text-base font-bold flex items-center gap-2">
+              <FileCheck className="w-4 h-4 text-emerald-600" />
+              Anexar Termo Assinado
+            </DialogTitle>
+          </DialogHeader>
+
+          {termToUpload && (
+            <form onSubmit={handleUploadSignedTerm} className="space-y-4 py-2">
+              {/* Card Resumo do Termo */}
+              <div className="p-3 bg-muted/40 rounded-xl border border-border/60 text-xs space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <span className="font-semibold text-muted-foreground">Autenticação:</span>
+                  <span className="font-mono font-bold text-primary">{termToUpload.authCode || `TR-${termToUpload.termNumber}`}</span>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="font-semibold text-muted-foreground">Colaborador:</span>
+                  <span className="font-medium text-foreground">{termToUpload.recipientName}</span>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="font-semibold text-muted-foreground">Dispositivo:</span>
+                  <span className="font-medium text-foreground">{termToUpload.deviceName}</span>
+                </div>
+                {termToUpload.signedFileName && (
+                  <div className="pt-1.5 border-t border-border/40 text-[11px] text-amber-700 dark:text-amber-400">
+                    Arquivo atual: <span className="font-medium">{termToUpload.signedFileName}</span> (será substituído)
+                  </div>
+                )}
+              </div>
+
+              {/* Área de Seleção de Arquivo / Drag and Drop */}
+              <div className="space-y-1.5">
+                <Label className="text-xs font-semibold">Documento Assinado (PDF ou Imagem) *</Label>
+                <div
+                  className={`border-2 border-dashed rounded-xl p-5 text-center transition-all cursor-pointer ${
+                    selectedFile
+                      ? 'border-emerald-500/60 bg-emerald-50/20 dark:bg-emerald-950/20'
+                      : 'border-muted-foreground/30 hover:border-primary/50 hover:bg-muted/30'
+                  }`}
+                  onClick={() => document.getElementById('signed-file-input')?.click()}
+                  onDragOver={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                  }}
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+                      const file = e.dataTransfer.files[0];
+                      const valid = ['application/pdf', 'image/jpeg', 'image/png', 'image/webp'].includes(file.type.toLowerCase()) ||
+                                    /\.(pdf|jpe?g|png|webp)$/i.test(file.name);
+                      if (!valid) {
+                        toast.error('Formato não suportado. Envie PDF ou Imagem (JPG, PNG, WEBP).');
+                        return;
+                      }
+                      setSelectedFile(file);
+                    }
+                  }}
+                >
+                  <input
+                    id="signed-file-input"
+                    type="file"
+                    className="hidden"
+                    accept=".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/*"
+                    onChange={(e) => {
+                      if (e.target.files && e.target.files[0]) {
+                        setSelectedFile(e.target.files[0]);
+                      }
+                    }}
+                  />
+                  {selectedFile ? (
+                    <div className="flex items-center justify-between gap-3 text-left">
+                      <div className="flex items-center gap-3 overflow-hidden">
+                        <div className="w-10 h-10 rounded-lg bg-emerald-100 dark:bg-emerald-950 flex items-center justify-center shrink-0">
+                          <FileCheck className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />
+                        </div>
+                        <div className="overflow-hidden">
+                          <p className="text-xs font-medium truncate text-foreground">{selectedFile.name}</p>
+                          <p className="text-[11px] text-muted-foreground">
+                            {(selectedFile.size / (1024 * 1024)).toFixed(2)} MB
+                          </p>
+                        </div>
+                      </div>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setSelectedFile(null);
+                        }}
+                        className="h-7 w-7 text-muted-foreground hover:text-destructive shrink-0"
+                      >
+                        <X className="w-4 h-4" />
+                      </Button>
+                    </div>
+                  ) : (
+                    <div className="flex flex-col items-center justify-center gap-1.5 py-2">
+                      <UploadCloud className="w-8 h-8 text-muted-foreground" />
+                      <div className="text-xs font-medium text-foreground">
+                        Clique para escolher ou arraste o arquivo aqui
+                      </div>
+                      <p className="text-[11px] text-muted-foreground">
+                        Suporta PDF, JPG, PNG e WEBP
+                      </p>
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* Observações */}
+              <div className="space-y-1.5">
+                <Label className="text-xs font-semibold">Observações (opcional)</Label>
+                <Textarea
+                  value={uploadNotes}
+                  onChange={(e) => setUploadNotes(e.target.value)}
+                  placeholder="Ex: Assinado fisicamente na recepção da filial Caxias..."
+                  rows={2}
+                  className="text-xs resize-none"
+                />
+              </div>
+
+              <DialogFooter className="pt-4 border-t mt-2 flex flex-row justify-end gap-2.5">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setUploadModalOpen(false)}
+                  disabled={isUploadingSigned}
+                  className="text-xs"
+                >
+                  Cancelar
+                </Button>
+                {termToUpload.signedFileUrl && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => {
+                      setUploadModalOpen(false);
+                      handleOpenRemoveSignedModal(termToUpload);
+                    }}
+                    disabled={isUploadingSigned}
+                    className="text-xs text-destructive hover:bg-destructive/10 hover:text-destructive"
+                  >
+                    Excluir Anexo
+                  </Button>
+                )}
+                <Button
+                  type="submit"
+                  size="sm"
+                  disabled={!selectedFile || isUploadingSigned}
+                  className="text-xs gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white"
+                >
+                  {isUploadingSigned ? (
+                    <>
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      Enviando...
+                    </>
+                  ) : (
+                    <>
+                      <FileCheck className="w-3.5 h-3.5" />
+                      Salvar e Arquivar
+                    </>
+                  )}
+                </Button>
+              </DialogFooter>
+            </form>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      {/* Confirmação de Remoção de Termo Assinado */}
+      <ConfirmDialog
+        open={removeSignedConfirmOpen}
+        onOpenChange={setRemoveSignedConfirmOpen}
+        title="Remover Termo Assinado"
+        description="Tem certeza que deseja remover o anexo assinado deste termo? O documento será excluído permanentemente do servidor."
+        confirmText={isRemovingSigned ? "Removendo..." : "Sim, Remover"}
+        cancelText="Cancelar"
+        variant="destructive"
+        onConfirm={handleConfirmRemoveSigned}
+      />
 
       {/* Diálogo de Confirmação de Exclusão */}
       <ConfirmDialog
