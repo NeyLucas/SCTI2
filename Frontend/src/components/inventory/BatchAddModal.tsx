@@ -37,7 +37,7 @@ interface BatchTransaction {
 export function BatchAddModal({ isOpen, onClose, onSuccess }: BatchAddModalProps) {
   const [type, setType] = useState<'IN' | 'OUT'>('IN');
   const [selectedItem, setSelectedItem] = useState<any | null>(null);
-  const [quantity, setQuantity] = useState<number>(1);
+  const [quantity, setQuantity] = useState<number | string>(1);
   const [isDefective, setIsDefective] = useState(false);
   const [isTransfer, setIsTransfer] = useState(false);
   
@@ -76,23 +76,31 @@ export function BatchAddModal({ isOpen, onClose, onSuccess }: BatchAddModalProps
   };
 
   const adjustQty = (amount: number) => {
-    setQuantity(prev => Math.max(1, prev + amount));
+    setQuantity(prev => {
+      const current = typeof prev === 'number' ? prev : parseInt(String(prev), 10) || 1;
+      return Math.max(1, current + amount);
+    });
   };
 
   const handleAddToCart = () => {
     if (!selectedItem) return;
+    const numericQty = typeof quantity === 'number' ? quantity : parseInt(String(quantity), 10) || 0;
+    if (numericQty <= 0) {
+      toast.error('Informe uma quantidade válida maior que zero!');
+      return;
+    }
     
     if (type === 'OUT') {
-      if (isDefective && selectedItem.qtyDefective < quantity) {
+      if (isDefective && selectedItem.qtyDefective < numericQty) {
         toast.error(`Avaria insuficiente de ${selectedItem.name}.`);
         return;
       }
-      if (!isDefective && selectedItem.qtyAvailable < quantity) {
+      if (!isDefective && selectedItem.qtyAvailable < numericQty) {
         toast.error(`Quantidade insuficiente de ${selectedItem.name} em estoque.`);
         return;
       }
     } else if (type === 'IN' && isTransfer) {
-      if (selectedItem.qtyInUse < quantity) {
+      if (selectedItem.qtyInUse < numericQty) {
         toast.error(`Quantidade em uso insuficiente de ${selectedItem.name}.`);
         return;
       }
@@ -108,7 +116,7 @@ export function BatchAddModal({ isOpen, onClose, onSuccess }: BatchAddModalProps
     
     if (existingIndex >= 0) {
       const newCart = [...cart];
-      newCart[existingIndex].quantity += quantity;
+      newCart[existingIndex].quantity += numericQty;
       
       // Re-valida
       const totalQty = newCart[existingIndex].quantity;
@@ -126,7 +134,7 @@ export function BatchAddModal({ isOpen, onClose, onSuccess }: BatchAddModalProps
       }
       setCart(newCart);
     } else {
-      setCart([...cart, { id: crypto.randomUUID(), item: selectedItem, type, quantity, isDefective, isTransfer }]);
+      setCart([...cart, { id: crypto.randomUUID(), item: selectedItem, type, quantity: numericQty, isDefective, isTransfer }]);
     }
 
     setSelectedItem(null);
@@ -238,14 +246,26 @@ export function BatchAddModal({ isOpen, onClose, onSuccess }: BatchAddModalProps
                     <Label className="text-sm font-medium">Quantidade</Label>
                     <div className="flex flex-col gap-2">
                       <div className="flex h-10 w-full">
-                        <Button variant="outline" className="h-10 w-12 px-0 rounded-r-none border-r-0 shrink-0" onClick={() => adjustQty(-1)} disabled={quantity <= 1}>
+                        <Button variant="outline" className="h-10 w-12 px-0 rounded-r-none border-r-0 shrink-0" onClick={() => adjustQty(-1)} disabled={Number(quantity) <= 1}>
                           <Minus className="w-4 h-4" />
                         </Button>
                         <Input 
                           mask="numeric"
                           className="h-10 flex-1 rounded-none border-x-0 text-center font-bold px-0 focus-visible:ring-0" 
                           value={quantity} 
-                          onChange={(e) => setQuantity(Math.max(1, parseInt(e.target.value) || 1))}
+                          onChange={(e) => {
+                            const raw = e.target.value.replace(/\D/g, '');
+                            if (raw === '') {
+                              setQuantity('');
+                              return;
+                            }
+                            setQuantity(parseInt(raw, 10));
+                          }}
+                          onBlur={() => {
+                            if (!quantity || Number(quantity) < 1) {
+                              setQuantity(1);
+                            }
+                          }}
                         />
                         <Button variant="outline" className="h-10 w-12 px-0 rounded-l-none border-l-0 shrink-0" onClick={() => adjustQty(1)}>
                           <Plus className="w-4 h-4" />

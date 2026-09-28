@@ -40,7 +40,7 @@ export function QuickAddModal({
 }: QuickAddModalProps) {
   const [type, setType] = useState<'IN' | 'OUT'>(defaultType);
   const [selectedItem, setSelectedItem] = useState<any | null>(initialItem);
-  const [quantity, setQuantity] = useState<number>(1);
+  const [quantity, setQuantity] = useState<number | string>(1);
   const [reason, setReason] = useState("");
   const [isDefective, setIsDefective] = useState(false);
   const [isTransfer, setIsTransfer] = useState(defaultIsTransfer);
@@ -129,7 +129,10 @@ export function QuickAddModal({
   };
 
   const adjustQty = (amount: number) => {
-    setQuantity(prev => Math.max(1, prev + amount));
+    setQuantity(prev => {
+      const current = typeof prev === 'number' ? prev : parseInt(String(prev), 10) || 1;
+      return Math.max(1, current + amount);
+    });
   };
 
   const handleSave = async () => {
@@ -137,17 +140,18 @@ export function QuickAddModal({
       toast.error("Selecione um item primeiro!");
       return;
     }
-    if (!Number.isInteger(quantity) || quantity <= 0) {
+    const numericQty = typeof quantity === 'number' ? quantity : parseInt(String(quantity), 10) || 0;
+    if (!Number.isInteger(numericQty) || numericQty <= 0) {
       toast.error("A quantidade deve ser um número inteiro positivo maior que zero!");
       return;
     }
     
     if (type === 'OUT') {
-      if (isDefective && selectedItem.qtyDefective < quantity) {
+      if (isDefective && selectedItem.qtyDefective < numericQty) {
         toast.error(`Avaria insuficiente. Disponível: ${selectedItem.qtyDefective}`);
         return;
       }
-      if (!isDefective && selectedItem.qtyAvailable < quantity) {
+      if (!isDefective && selectedItem.qtyAvailable < numericQty) {
         toast.error(`Quantidade insuficiente em estoque. Disponível: ${selectedItem.qtyAvailable}`);
         return;
       }
@@ -186,7 +190,7 @@ export function QuickAddModal({
         }
       }
     } else if (type === 'IN' && isTransfer) {
-      if (selectedItem.qtyInUse < quantity) {
+      if (selectedItem.qtyInUse < numericQty) {
         toast.error(`Quantidade em uso insuficiente para devolução. Em uso: ${selectedItem.qtyInUse}`);
         return;
       }
@@ -197,7 +201,7 @@ export function QuickAddModal({
       const res = await api.post('/inventory/transaction', {
         itemId: selectedItem.id,
         type,
-        quantity,
+        quantity: numericQty,
         reason,
         isDefective,
         isTransfer,
@@ -304,7 +308,7 @@ export function QuickAddModal({
               <Label>Quantidade</Label>
               
               <div className="flex items-center gap-3">
-                <Button variant="outline" size="icon" onClick={() => adjustQty(-1)} disabled={quantity <= 1} className="h-12 w-12 shrink-0">
+                <Button variant="outline" size="icon" onClick={() => adjustQty(-1)} disabled={Number(quantity) <= 1} className="h-12 w-12 shrink-0">
                   <Minus className="h-6 w-6" />
                 </Button>
                 
@@ -312,7 +316,19 @@ export function QuickAddModal({
                   <Input 
                     mask="numeric" 
                     value={quantity}
-                    onChange={(e) => setQuantity(Math.max(1, parseInt(e.target.value) || 1))}
+                    onChange={(e) => {
+                      const raw = e.target.value.replace(/\D/g, '');
+                      if (raw === '') {
+                        setQuantity('');
+                        return;
+                      }
+                      setQuantity(parseInt(raw, 10));
+                    }}
+                    onBlur={() => {
+                      if (!quantity || Number(quantity) < 1) {
+                        setQuantity(1);
+                      }
+                    }}
                     className="text-center text-xl font-bold h-12"
                   />
                 </div>
@@ -324,9 +340,9 @@ export function QuickAddModal({
 
               {/* Multiplicadores Rápidos */}
               <div className="flex gap-2 justify-center">
-                <Button variant="secondary" size="sm" onClick={() => adjustQty(4)} className="flex-1">+5</Button>
-                <Button variant="secondary" size="sm" onClick={() => adjustQty(9)} className="flex-1">+10</Button>
-                <Button variant="secondary" size="sm" onClick={() => adjustQty(49)} className="flex-1">+50</Button>
+                <Button variant="secondary" size="sm" onClick={() => adjustQty(5)} className="flex-1">+5</Button>
+                <Button variant="secondary" size="sm" onClick={() => adjustQty(10)} className="flex-1">+10</Button>
+                <Button variant="secondary" size="sm" onClick={() => adjustQty(50)} className="flex-1">+50</Button>
               </div>
 
               {/* Opções Avançadas */}

@@ -23,7 +23,7 @@ export function ReturnAllocationModal({
   onSuccess
 }: ReturnAllocationModalProps) {
   const queryClient = useQueryClient();
-  const [quantity, setQuantity] = useState<number>(1);
+  const [quantity, setQuantity] = useState<number | string>(1);
   const [condition, setCondition] = useState<'GOOD' | 'DEFECTIVE'>('GOOD');
   const [notes, setNotes] = useState("");
   const [isLoading, setIsLoading] = useState(false);
@@ -41,7 +41,8 @@ export function ReturnAllocationModal({
   if (!allocation) return null;
 
   const handleReturn = async () => {
-    if (quantity <= 0 || quantity > pendingQty) {
+    const numQty = typeof quantity === 'number' ? quantity : parseInt(String(quantity), 10) || 0;
+    if (numQty <= 0 || numQty > pendingQty) {
       toast.error(`Quantidade deve ser entre 1 e ${pendingQty}`);
       return;
     }
@@ -49,15 +50,15 @@ export function ReturnAllocationModal({
     try {
       setIsLoading(true);
       await api.post(`/inventory/allocations/${allocation.id}/return`, {
-        quantity,
+        quantity: numQty,
         condition,
         notes: notes.trim() || undefined
       });
 
       toast.success(
         condition === 'GOOD' 
-          ? `${quantity}x ${allocation.item?.name} devolvido(s) ao estoque disponível!`
-          : `${quantity}x ${allocation.item?.name} devolvido(s) como avariado/defeito.`
+          ? `${numQty}x ${allocation.item?.name} devolvido(s) ao estoque disponível!`
+          : `${numQty}x ${allocation.item?.name} devolvido(s) como avariado/defeito.`
       );
 
       queryClient.invalidateQueries({ queryKey: ['inventoryItems'] });
@@ -129,7 +130,26 @@ export function ReturnAllocationModal({
                 id="returnQty"
                 mask="numeric"
                 value={quantity}
-                onChange={(e) => setQuantity(Math.min(pendingQty, Math.max(1, parseInt(e.target.value) || 1)))}
+                onChange={(e) => {
+                  const raw = e.target.value.replace(/\D/g, '');
+                  if (raw === '') {
+                    setQuantity('');
+                    return;
+                  }
+                  const val = parseInt(raw, 10);
+                  if (val > pendingQty) {
+                    setQuantity(pendingQty);
+                  } else {
+                    setQuantity(val);
+                  }
+                }}
+                onBlur={() => {
+                  if (!quantity || Number(quantity) < 1) {
+                    setQuantity(1);
+                  } else if (Number(quantity) > pendingQty) {
+                    setQuantity(pendingQty);
+                  }
+                }}
                 className="w-28 text-center font-semibold"
               />
               {pendingQty > 1 && (
