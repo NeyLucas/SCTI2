@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { NavLink, useLocation } from "react-router-dom";
 import { cn, getFileUrl } from "@/lib/utils";
-import { LayoutDashboard, MessageSquare, CheckSquare, Server, Library, Users, Settings, UserCircle, BellRing, PackageSearch, ChevronLeft, ChevronRight, Mountain, X, Smartphone, ScanLine, Package } from "lucide-react";
+import { LayoutDashboard, MessageSquare, CheckSquare, Server, Library, Users, Settings, UserCircle, BellRing, PackageSearch, ChevronLeft, ChevronRight, Mountain, X, Smartphone, ScanLine, Package, FileSignature } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useAllPermissions } from "@/hooks/usePermissions";
 import { useSettings } from "@/contexts/SettingsContext";
@@ -48,6 +48,7 @@ const NAV_ITEMS = [
       { name: 'Base de Conhecimento', path: '/conhecimento', resource: 'knowledge' },
     ]
   },
+  { name: 'Contratos', path: '/contratos', icon: FileSignature, resource: 'contracts' },
   { name: 'Usuários', path: '/usuarios', icon: Users, resource: 'users' },
   { name: 'Configurações', path: '/configuracoes', icon: Settings, resources: ['settings', 'settings_identity', 'settings_policies', 'inventory_integration', 'base_registers', 'settings_diagnostic'] },
 ];

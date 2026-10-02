@@ -5,6 +5,7 @@ export interface DashboardStats {
   remindersCount: number;
   articlesCount: number;
   inventoryCount: number;
+  contractsCount?: number;
 }
 
 export const DashboardService = {

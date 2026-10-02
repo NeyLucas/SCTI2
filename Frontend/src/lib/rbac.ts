@@ -17,7 +17,8 @@ import {
   Flag, 
   Activity, 
   LayoutGrid,
-  ShieldAlert
+  ShieldAlert,
+  FileSignature
 } from "lucide-react";
 
 export const ROLES = [
@@ -42,6 +43,7 @@ export const MODULE_GROUPS = [
     modules: [
       { id: "users", label: "Usuários & Equipe", icon: Users, actions: ["view", "create", "edit", "delete"] },
       { id: "tasks", label: "Tarefas & Demandas", icon: LayoutList, actions: ["create", "edit", "delete"] },
+      { id: "contracts", label: "Contratos de TI", icon: FileSignature, actions: ["view", "create", "edit", "delete"] },
     ]
   },
   {
@@ -109,6 +111,9 @@ export function normalizeMatrix(rawMatrix: any) {
 
   ROLES.forEach(role => {
     if (!matrix[role.id]) matrix[role.id] = {};
+    if (!matrix[role.id].contracts) {
+      matrix[role.id].contracts = role.id === 'SUPERVISOR' ? ["view", "create", "edit", "delete"] : [];
+    }
     MODULE_GROUPS.forEach(group => {
       group.modules.forEach(mod => {
         if ((mod as any).subModules) {

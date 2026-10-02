@@ -38,6 +38,8 @@ model User {
   returnedInventory  InventoryAllocation[] @relation("ReturnedToUser")
   issuedTerms        ResponsibilityTerm[]  @relation("TechnicianTerms")
   signedTermsUploaded ResponsibilityTerm[] @relation("SignedTermUploads")
+  createdContracts   Contract[]            @relation("CreatedContracts")
+  auditLogs          AuditLog[]            @relation("UserAuditLogs")
 }
 
 model AppSetting {
@@ -626,6 +628,71 @@ model SharedFile {
   updatedAt    DateTime @updatedAt
 
   uploadedBy   User     @relation("UploadedFiles", fields: [uploadedById], references: [id])
+}
+
+// =========================================================================
+// FASE 7: CONTRATOS & AUDITORIA DA TI
+// =========================================================================
+
+enum BillingCycle {
+  MONTHLY
+  YEARLY
+}
+
+enum ContractStatus {
+  ACTIVE
+  EXPIRING
+  EXPIRED
+  CANCELED
+}
+
+model Contract {
+  id             String         @id @default(uuid())
+  title          String
+  provider       String
+  contractNumber String?
+  category       String?
+  billingCycle   BillingCycle   @default(MONTHLY)
+  amount         Float
+  monthlyAmount  Float
+  yearlyAmount   Float
+  startDate      DateTime
+  endDate        DateTime?
+  status         ContractStatus @default(ACTIVE)
+  notes          String?
+  fileUrl        String?
+  fileName       String?
+  fileSize       Int?
+  fileType       String?
+  createdById    String?
+  createdBy      User?          @relation("CreatedContracts", fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+
+  logs           AuditLog[]
+
+  @@index([status])
+  @@index([startDate])
+  @@index([endDate])
+  @@index([provider])
+}
+
+model AuditLog {
+  id          String    @id @default(uuid())
+  action      String
+  entity      String
+  entityId    String?
+  details     String?
+  contractId  String?
+  contract    Contract? @relation(fields: [contractId], references: [id], onDelete: SetNull)
+  userId      String?
+  user        User?     @relation("UserAuditLogs", fields: [userId], references: [id], onDelete: SetNull)
+  ipAddress   String?
+  createdAt   DateTime  @default(now())
+
+  @@index([entity])
+  @@index([entityId])
+  @@index([createdAt])
 }
 
 

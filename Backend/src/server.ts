@@ -36,6 +36,7 @@ import auxiliaryRoutes from './routes/auxiliaryRoutes';
 import notificationRoutes from './routes/notificationRoutes';
 import searchRoutes from './routes/searchRoutes';
 import termRoutes from './routes/termRoutes';
+import contractRoutes from './routes/contractRoutes';
 
 dotenv.config();
 
@@ -105,12 +106,13 @@ app.use('/api/links', linkRoutes);
 app.use('/api/tools', toolRoutes);
 app.use('/api/files', fileRoutes);
 app.use('/api/notifications', notificationRoutes);
+app.use('/api/contracts', contractRoutes);
 app.use('/api/search', searchRoutes);
-app.use('/api', auxiliaryRoutes);
-
 app.get('/api/health', (req, res) => {
   res.json({ status: 'ok', timestamp: new Date() });
 });
+
+app.use('/api', auxiliaryRoutes);
 
 // Serve frontend estático em produção
 const frontendDistPath = path.join(__dirname, '../../Frontend/dist');

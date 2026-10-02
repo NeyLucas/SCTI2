@@ -1,5 +1,5 @@
 import { useNavigate } from 'react-router-dom';
-import { CheckSquare, BellRing, FileText, PackageSearch } from 'lucide-react';
+import { CheckSquare, BellRing, FileText, PackageSearch, FileSignature } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useAllPermissions } from '@/hooks/usePermissions';
 import { cn } from '@/lib/utils';
@@ -9,14 +9,15 @@ interface StatsCardsProps {
   remindersCount: number;
   articlesCount: number;
   inventoryCount: number;
+  contractsCount?: number;
 }
 
-export function StatsCards({ tasksCount, remindersCount, articlesCount, inventoryCount }: StatsCardsProps) {
+export function StatsCards({ tasksCount, remindersCount, articlesCount, inventoryCount, contractsCount = 0 }: StatsCardsProps) {
   const navigate = useNavigate();
   const { checkPermission } = useAllPermissions();
 
   return (
-    <div className="col-span-12 xl:col-span-2 grid grid-cols-4 xl:grid-cols-1 xl:grid-rows-4 gap-2 xl:gap-5 xl:h-full xl:min-h-0 order-2 xl:order-3">
+    <div className="col-span-12 xl:col-span-2 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 xl:grid-cols-1 xl:auto-rows-fr gap-2 xl:gap-3 xl:h-full xl:min-h-0 order-2 xl:order-3">
       {checkPermission('inventory', 'view') && (
         <Card className="relative overflow-hidden flex flex-col justify-center cursor-pointer hover:border-blue-500 transition-colors p-2 xl:p-0" onClick={() => navigate('/inventario')}>
           <div className="absolute top-0 right-0 w-32 h-32 bg-blue-500/10 blur-3xl -mr-10 -mt-10"></div>
@@ -148,6 +149,32 @@ export function StatsCards({ tasksCount, remindersCount, articlesCount, inventor
           <div className="flex xl:hidden flex-col items-center justify-center gap-1 relative z-10">
             <FileText className="h-5 w-5 text-success" />
             <div className="text-lg sm:text-xl font-black tracking-tighter">{articlesCount}</div>
+          </div>
+        </Card>
+      )}
+
+      {checkPermission('contracts', 'view') && (
+        <Card className="relative overflow-hidden flex flex-col justify-center cursor-pointer hover:border-purple-500 transition-colors p-2 xl:p-0" onClick={() => navigate('/contratos')}>
+          <div className="absolute top-0 right-0 w-32 h-32 bg-purple-500/10 blur-3xl -mr-10 -mt-10"></div>
+          
+          {/* Desktop Layout */}
+          <div className="hidden xl:block">
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-1 relative z-10 gap-1">
+              <CardTitle className="text-[10px] uppercase tracking-widest text-muted-foreground font-bold truncate">Contratos</CardTitle>
+              <div className="w-7 h-7 rounded-lg bg-purple-500/20 flex items-center justify-center text-purple-500 shrink-0">
+                <FileSignature className="h-3.5 w-3.5" />
+              </div>
+            </CardHeader>
+            <CardContent className="relative z-10 pb-4">
+              <div className="text-3xl font-black tracking-tighter">{contractsCount}</div>
+              <p className="text-[10px] text-muted-foreground mt-0.5 truncate">Contratos vigentes</p>
+            </CardContent>
+          </div>
+
+          {/* Mobile Layout */}
+          <div className="flex xl:hidden flex-col items-center justify-center gap-1 relative z-10">
+            <FileSignature className="h-5 w-5 text-purple-500" />
+            <div className="text-lg sm:text-xl font-black tracking-tighter">{contractsCount}</div>
           </div>
         </Card>
       )}

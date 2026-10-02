@@ -244,3 +244,28 @@ Este arquivo contém todas as decisões-chave do projeto SCTI (Sistema de Contro
   - **Filtro Rápido:** Adicionado filtro dropdown por situação da assinatura (*Todas Assinaturas*, *Assinado / Anexado*, *Pendente de Anexo*), permitindo aos gestores e técnicos auditar e localizar rapidamente termos que ainda não retornaram assinados.
   - **Ações Contextuais:** Botão destacado *"Anexar Assinado"* para termos pendentes; botões *"Ver Assinado"* (download instantâneo com nome original limpo via `downloadFile`), *"Substituir"* e *"Excluir Anexo"* com diálogo de confirmação seguro para termos já assinados.
 
+### 14. Gestão Estratégica de Contratos de TI, Normalização Financeira e Trilha de Auditoria
+- **Objetivo do Módulo:**
+  - Centralizar a gestão de fornecedores, documentos contratuais digitalizados, periodicidades de pagamento e controle orçamentário dos custos de TI.
+- **Modelagem Relacional e Preservação de Auditoria (`Contract` & `AuditLog`):**
+  - Modelos Prisma `Contract` e `AuditLog`.
+  - A relação `AuditLog.contract` foi estruturada estritamente com `onDelete: SetNull`. Dessa forma, mesmo que um contrato venha a ser excluído do sistema, a trilha de auditoria completa daquela exclusão (com todos os dados do contrato serializados no campo `details`) é preservada permanentemente no banco de dados para conformidade e segurança da informação.
+  - Ações registradas no banco: `CREATE`, `UPDATE`, `DELETE` e `DOWNLOAD`, capturando `userId`, `ipAddress` (IPv4/IPv6 do cliente), data/hora e o diferencial de dados alterados.
+- **Normalização Matemática de Custos (Mensal ↔ Anual):**
+  - Contratos cadastrados com periodicidade Anual (`YEARLY`) calculam automaticamente `monthlyAmount = amount / 12` e `yearlyAmount = amount`.
+  - Contratos cadastrados com periodicidade Mensal (`MONTHLY`) calculam automaticamente `monthlyAmount = amount` e `yearlyAmount = amount * 12`.
+  - No formulário (`ContractModal.tsx`), um banner de conversão reativo calcula instantaneamente a equivalência mensal e anual conforme o usuário digita o valor e alterna a periodicidade.
+  - Nos cards de KPI do módulo (`Contracts.tsx`), o somatório de custo mensal e custo anual reflete de forma fidedigna e sem arredondamentos distorcidos a carga orçamentária de todos os contratos com status vigente.
+- **Integração com Dashboard Principal:**
+  - O endpoint `GET /api/dashboard/stats` contabiliza contratos em vigência ativa (`status: 'ACTIVE'` e `endDate >= hoje` ou nulo), retornando o contador `contractsCount`.
+  - O componente `StatsCards.tsx` exibe o card interativo "Contratos", com navegação direta para `/contratos`, visível condicionalmente para usuários com permissão de visualização.
+- **Controle Rigoroso de Permissões (RBAC):**
+  - Recurso `'contracts'` integrado à matriz RBAC com ações `'view'`, `'create'`, `'edit'` e `'delete'`.
+  - Por padrão de segurança (least privilege), o acesso é restrito e concedido por padrão apenas a Administradores e Supervisores de TI, devendo outros perfis (Assistente, Auxiliar, Estagiário, Aprendiz) serem configurados expressamente pelo gestor nas Configurações de Acesso caso necessário.
+  - Rotas backend protegidas com `requireAuth` e `requirePermission('contracts', ...)`.
+  - Rotas frontend protegidas com `<ProtectedRoute resource="contracts">` e renderização condicional dos botões de ação e do menu lateral na Sidebar.
+- **Armazenamento Seguro de Anexos:**
+  - Upload armazenado em disco em `uploads/contracts/` utilizando `contractUpload.single('file')`.
+  - Suporte a extensões corporativas (`.pdf`, `.docx`, `.xlsx`, imagens) com limite dinâmico de tamanho validado pela configuração `UPLOAD_LIMIT_MB`.
+  - Download através do utilitário `downloadFile` (Blob cross-origin com nome original preservado) acompanhado de registro de auditoria automática no banco de dados.
+

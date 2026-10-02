@@ -19,6 +19,11 @@ if (!fs.existsSync(termsUploadDir)) {
   fs.mkdirSync(termsUploadDir, { recursive: true });
 }
 
+const contractsUploadDir = path.join(__dirname, '../../uploads/contracts');
+if (!fs.existsSync(contractsUploadDir)) {
+  fs.mkdirSync(contractsUploadDir, { recursive: true });
+}
+
 const storage = multer.diskStorage({
   destination: (req, file, cb) => {
     cb(null, uploadDir);
@@ -122,4 +127,34 @@ const baseSignedTermUpload = multer({
 
 export const signedTermUpload = {
   single: (field: string) => withDynamicLimit(baseSignedTermUpload.single(field)),
+};
+
+const contractStorage = multer.diskStorage({
+  destination: (req, file, cb) => {
+    cb(null, contractsUploadDir);
+  },
+  filename: (req, file, cb) => {
+    const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1e9);
+    const ext = path.extname(file.originalname);
+    cb(null, 'contract-' + uniqueSuffix + ext);
+  },
+});
+
+const contractFileFilter = (req: any, file: Express.Multer.File, cb: multer.FileFilterCallback) => {
+  const allowedExts = ['.pdf', '.doc', '.docx', '.xls', '.xlsx', '.jpg', '.jpeg', '.png', '.webp'];
+  const ext = path.extname(file.originalname).toLowerCase();
+  if (allowedExts.includes(ext)) {
+    cb(null, true);
+  } else {
+    cb(new Error('Formato inválido. São permitidos arquivos PDF, Word, Excel e imagens (JPEG, PNG, WEBP).'));
+  }
+};
+
+const baseContractUpload = multer({
+  storage: contractStorage,
+  fileFilter: contractFileFilter,
+});
+
+export const contractUpload = {
+  single: (field: string) => withDynamicLimit(baseContractUpload.single(field)),
 };

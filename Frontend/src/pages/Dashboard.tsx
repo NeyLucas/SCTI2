@@ -66,6 +66,7 @@ export function Dashboard() {
             remindersCount={stats?.remindersCount || 0}
             articlesCount={stats?.articlesCount || 0}
             inventoryCount={stats?.inventoryCount || 0}
+            contractsCount={stats?.contractsCount || 0}
           />
         )}
       </div>

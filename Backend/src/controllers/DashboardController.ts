@@ -10,7 +10,10 @@ export class DashboardController {
         return res.status(401).json({ error: 'Não autorizado' });
       }
 
-      const [tasksCount, remindersCount, articlesCount, inventoryCount] = await Promise.all([
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+
+      const [tasksCount, remindersCount, articlesCount, inventoryCount, contractsCount] = await Promise.all([
         prisma.task.count({
           where: {
             assigneeId: userId,
@@ -30,6 +33,15 @@ export class DashboardController {
           _sum: {
             qtyTotal: true
           }
+        }),
+        prisma.contract.count({
+          where: {
+            status: 'ACTIVE',
+            OR: [
+              { endDate: null },
+              { endDate: { gte: today } }
+            ]
+          }
         })
       ]);
 
@@ -39,7 +51,8 @@ export class DashboardController {
         tasksCount,
         remindersCount,
         articlesCount,
-        inventoryCount: totalInventory
+        inventoryCount: totalInventory,
+        contractsCount
       });
     } catch (error) {
       console.error('Error fetching dashboard stats:', error);

@@ -25,6 +25,7 @@ import { Users } from './pages/Users';
 import { Settings } from './pages/Settings';
 import { Profile } from './pages/Profile';
 import { Reminders } from './pages/Reminders';
+import { Contracts } from './pages/Contracts';
 
 import { SettingsProvider } from './contexts/SettingsContext';
 import { NotificationProvider } from './contexts/NotificationContext';
@@ -80,6 +81,7 @@ export default function App() {
             <Route path="/ferramentas" element={<ProtectedRoute resource="tools"><Tools /></ProtectedRoute>} />
             <Route path="/conhecimento" element={<ProtectedRoute resource="knowledge"><Knowledge /></ProtectedRoute>} />
 
+            <Route path="/contratos" element={<ProtectedRoute resource="contracts"><Contracts /></ProtectedRoute>} />
             <Route path="/usuarios" element={<ProtectedRoute resource="users"><Users /></ProtectedRoute>} />
             <Route path="/configuracoes" element={<ProtectedRoute resources={['settings', 'settings_identity', 'settings_policies', 'inventory_integration', 'base_registers', 'settings_diagnostic']}><Settings /></ProtectedRoute>} />
             <Route path="/perfil" element={<Profile />} />
