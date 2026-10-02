@@ -270,3 +270,14 @@ Este arquivo contém todas as decisões-chave do projeto SCTI (Sistema de Contro
   - Suporte a extensões corporativas (`.pdf`, `.docx`, `.xlsx`, imagens) com limite dinâmico de tamanho validado pela configuração `UPLOAD_LIMIT_MB`.
   - Download através do utilitário `downloadFile` (Blob cross-origin com nome original preservado) acompanhado de registro de auditoria automática no banco de dados.
 
+### 15. Purificação do Seed de Produção e Zeramento de Dados Mockados
+- **Escopo e Diretriz de Negócio:**
+  - O sistema foi preparado para implantação limpa e operação real de produção.
+  - O arquivo `Backend/prisma/seed.ts` foi completamente despojado de qualquer dado mockado ou de teste. Ao rodar `prisma db seed`, são inseridas estritamente as diretrizes fundamentais do sistema: a matriz RBAC base (`RBAC_MATRIX`), nome da empresa (`COMPANY_NAME`), tamanho mínimo de senhas e limites de upload em megabytes.
+  - Foram removidas do seed todas as criações prévias de filiais fictícias, categorias de inventário de exemplo, links mockados (Zabbix, GLPI, Proxmox, etc.), ferramentas simuladas (AnyDesk, PuTTY, Wireshark, etc.), categorias da base de conhecimento e prioridades duplicadas de tarefas e avisos.
+- **Higienização do Banco de Dados Atual:**
+  - O banco de dados PostgreSQL foi limpo de forma cirúrgica: os registros de teste criados pelo seed foram excluídos, enquanto todos os cadastros legítimos realizados manualmente pelo usuário (ex: Filial "Filial 7 Matriz", categoria "Cabos" do inventário, ferramenta "teste" com categoria "Redes") foram rigorosamente preservados.
+  - Vínculos e chaves estrangeiras que apontavam para filiais mockadas foram reatribuídos para as filiais reais do usuário, assegurando a integridade relacional absoluta.
+  - As tabelas de prioridades de tarefas (`TaskPrioritySla`) e de avisos (`NoticePriority`) foram 100% zeradas conforme solicitado, permitindo que a equipe cadastre as prioridades e SLAs que atendam às necessidades reais da operação.
+
+
