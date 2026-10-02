@@ -1480,8 +1480,8 @@ export async function exportContractsReport(params: ExportContractsParams) {
         fillColor: [241, 245, 249],
         textColor: [15, 23, 42],
         fontStyle: "bold",
-        fontSize: 7.5,
-        cellPadding: 2,
+        fontSize: 8.5,
+        cellPadding: { top: 2.6, bottom: 2.6, left: 1.8, right: 1.8 },
       },
       columnStyles: {
         0: { cellWidth: 45 },
@@ -1490,10 +1490,30 @@ export async function exportContractsReport(params: ExportContractsParams) {
         3: { cellWidth: 28 },
         4: { halign: "center", cellWidth: 16 },
         5: { halign: "right", cellWidth: 23 },
-        6: { halign: "right", fontStyle: "bold", cellWidth: 23 },
-        7: { halign: "right", fontStyle: "bold", cellWidth: 24 },
-        8: { halign: "center", cellWidth: 37 },
+        6: { halign: "right", fontStyle: "bold", cellWidth: 24 },
+        7: { halign: "right", fontStyle: "bold", cellWidth: 25 },
+        8: { halign: "center", cellWidth: 35 },
         9: { halign: "center", cellWidth: 21 },
+      },
+      didParseCell: (data) => {
+        if (data.section === "head") {
+          if (data.column.index === 5 || data.column.index === 6 || data.column.index === 7) {
+            data.cell.styles.halign = "right";
+          }
+        }
+        if (data.section === "foot") {
+          data.cell.styles.fontSize = 8.5;
+          data.cell.styles.fontStyle = "bold";
+          data.cell.styles.cellPadding = { top: 2.6, bottom: 2.6, left: 1.8, right: 1.8 };
+          if (data.column.index === 6 || data.column.index === 7) {
+            data.cell.styles.halign = "right";
+            data.cell.styles.textColor = [30, 58, 138];
+          }
+          if (data.column.index === 0) {
+            data.cell.styles.halign = "left";
+            data.cell.styles.textColor = [15, 23, 42];
+          }
+        }
       },
       margin: { left: 14, right: 14 },
       tableWidth: 269,
