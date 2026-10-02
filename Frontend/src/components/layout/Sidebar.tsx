@@ -20,6 +20,7 @@ const NAV_ITEMS = [
     ]
   },
   { name: 'Tarefas', path: '/tarefas', icon: CheckSquare },
+  { name: 'Contratos', path: '/contratos', icon: FileSignature, resource: 'contracts' },
   { name: 'Lembretes', path: '/lembretes', icon: BellRing },
   {
     name: 'Recursos', path: '/recursos', icon: Server,
@@ -48,7 +49,6 @@ const NAV_ITEMS = [
       { name: 'Base de Conhecimento', path: '/conhecimento', resource: 'knowledge' },
     ]
   },
-  { name: 'Contratos', path: '/contratos', icon: FileSignature, resource: 'contracts' },
   { name: 'Usuários', path: '/usuarios', icon: Users, resource: 'users' },
   { name: 'Configurações', path: '/configuracoes', icon: Settings, resources: ['settings', 'settings_identity', 'settings_policies', 'inventory_integration', 'base_registers', 'settings_diagnostic'] },
 ];

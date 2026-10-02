@@ -103,6 +103,32 @@ export function StatsCards({ tasksCount, remindersCount, articlesCount, inventor
         </div>
       </Card>
 
+      {checkPermission('contracts', 'view') && (
+        <Card className="relative overflow-hidden flex flex-col justify-center cursor-pointer hover:border-purple-500 transition-colors p-2 xl:p-0" onClick={() => navigate('/contratos')}>
+          <div className="absolute top-0 right-0 w-32 h-32 bg-purple-500/10 blur-3xl -mr-10 -mt-10"></div>
+          
+          {/* Desktop Layout */}
+          <div className="hidden xl:block">
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-1 relative z-10 gap-1">
+              <CardTitle className="text-[10px] uppercase tracking-widest text-muted-foreground font-bold truncate">Contratos</CardTitle>
+              <div className="w-7 h-7 rounded-lg bg-purple-500/20 flex items-center justify-center text-purple-500 shrink-0">
+                <FileSignature className="h-3.5 w-3.5" />
+              </div>
+            </CardHeader>
+            <CardContent className="relative z-10 pb-4">
+              <div className="text-3xl font-black tracking-tighter">{contractsCount}</div>
+              <p className="text-[10px] text-muted-foreground mt-0.5 truncate">Contratos vigentes</p>
+            </CardContent>
+          </div>
+
+          {/* Mobile Layout */}
+          <div className="flex xl:hidden flex-col items-center justify-center gap-1 relative z-10">
+            <FileSignature className="h-5 w-5 text-purple-500" />
+            <div className="text-lg sm:text-xl font-black tracking-tighter">{contractsCount}</div>
+          </div>
+        </Card>
+      )}
+
       <Card className="relative overflow-hidden flex flex-col justify-center cursor-pointer hover:border-warning transition-colors p-2 xl:p-0" onClick={() => navigate('/lembretes')}>
         <div className="absolute top-0 right-0 w-32 h-32 bg-warning/10 blur-3xl -mr-10 -mt-10"></div>
         
@@ -149,32 +175,6 @@ export function StatsCards({ tasksCount, remindersCount, articlesCount, inventor
           <div className="flex xl:hidden flex-col items-center justify-center gap-1 relative z-10">
             <FileText className="h-5 w-5 text-success" />
             <div className="text-lg sm:text-xl font-black tracking-tighter">{articlesCount}</div>
-          </div>
-        </Card>
-      )}
-
-      {checkPermission('contracts', 'view') && (
-        <Card className="relative overflow-hidden flex flex-col justify-center cursor-pointer hover:border-purple-500 transition-colors p-2 xl:p-0" onClick={() => navigate('/contratos')}>
-          <div className="absolute top-0 right-0 w-32 h-32 bg-purple-500/10 blur-3xl -mr-10 -mt-10"></div>
-          
-          {/* Desktop Layout */}
-          <div className="hidden xl:block">
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-1 relative z-10 gap-1">
-              <CardTitle className="text-[10px] uppercase tracking-widest text-muted-foreground font-bold truncate">Contratos</CardTitle>
-              <div className="w-7 h-7 rounded-lg bg-purple-500/20 flex items-center justify-center text-purple-500 shrink-0">
-                <FileSignature className="h-3.5 w-3.5" />
-              </div>
-            </CardHeader>
-            <CardContent className="relative z-10 pb-4">
-              <div className="text-3xl font-black tracking-tighter">{contractsCount}</div>
-              <p className="text-[10px] text-muted-foreground mt-0.5 truncate">Contratos vigentes</p>
-            </CardContent>
-          </div>
-
-          {/* Mobile Layout */}
-          <div className="flex xl:hidden flex-col items-center justify-center gap-1 relative z-10">
-            <FileSignature className="h-5 w-5 text-purple-500" />
-            <div className="text-lg sm:text-xl font-black tracking-tighter">{contractsCount}</div>
           </div>
         </Card>
       )}
