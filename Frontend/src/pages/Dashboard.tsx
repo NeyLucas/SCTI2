@@ -34,30 +34,30 @@ export function Dashboard() {
   }, [queryClient]);
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-500 xl:h-full flex flex-col min-h-0">
+    <div className="space-y-6 animate-in fade-in duration-500 flex flex-col pb-8">
       <div className="shrink-0">
         <h1 className="text-3xl font-bold tracking-tight text-foreground">Dashboard</h1>
         <p className="text-muted-foreground mt-2">Visão geral da infraestrutura e atividades.</p>
       </div>
       
-      <div className="grid grid-cols-12 gap-6 flex-1 min-h-0">
+      <div className="grid grid-cols-12 gap-6 items-start">
         
         {/* Painel Esquerdo: Avisos */}
-        <div className="col-span-12 xl:col-span-7 flex flex-col min-h-0 h-[500px] xl:h-auto order-1">
+        <div className="col-span-12 xl:col-span-7 flex flex-col order-1">
           <NoticeBoard />
         </div>
 
-        {/* Painel Central: Recursos (3 cards) e Recado (2 cards) - Total 5 rows no XL */}
-        <div className="col-span-12 xl:col-span-3 grid grid-cols-1 xl:grid-rows-5 gap-6 xl:h-full min-h-0 order-3 xl:order-2">
+        {/* Painel Central: Recursos e Recado */}
+        <div className="col-span-12 xl:col-span-3 flex flex-col gap-6 order-3 xl:order-2">
           <QuickResources />
           <QuickMessage />
         </div>
 
-        {/* Painel Direito: Estatísticas (4 rows) */}
+        {/* Painel Direito: Estatísticas */}
         {isLoading ? (
-          <div className="col-span-12 xl:col-span-2 grid grid-cols-4 xl:grid-cols-1 xl:grid-rows-4 gap-2 xl:gap-5 xl:h-full xl:min-h-0 order-2 xl:order-3">
-             {[1, 2, 3, 4].map(i => (
-               <div key={i} className="animate-pulse bg-card border rounded-xl h-20 xl:h-auto w-full"></div>
+          <div className="col-span-12 xl:col-span-2 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 xl:flex xl:flex-col gap-3 order-2 xl:order-3">
+             {[1, 2, 3, 4, 5].map(i => (
+               <div key={i} className="animate-pulse bg-card border rounded-xl h-[106px] w-full shrink-0"></div>
              ))}
           </div>
         ) : (

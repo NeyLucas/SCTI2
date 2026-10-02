@@ -280,4 +280,18 @@ Este arquivo contém todas as decisões-chave do projeto SCTI (Sistema de Contro
   - Vínculos e chaves estrangeiras que apontavam para filiais mockadas foram reatribuídos para as filiais reais do usuário, assegurando a integridade relacional absoluta.
   - As tabelas de prioridades de tarefas (`TaskPrioritySla`) e de avisos (`NoticePriority`) foram 100% zeradas conforme solicitado, permitindo que a equipe cadastre as prioridades e SLAs que atendam às necessidades reais da operação.
 
+### 16. Estabilidade de Layout e Responsividade Vertical no Dashboard (F12 / DevTools)
+- **Problema Identificado:**
+  - Quando o usuário abria o DevTools (F12) acoplado na parte inferior do navegador em telas desktop (>= 1280px / breakpoint `xl:`), a altura visível do viewport caía bruscamente (de ~900px para ~350px), enquanto a largura permanecia desktop (ex: 1920px).
+  - O uso de classes rígidas de altura total (`xl:h-full`, `min-h-0`, `xl:grid-rows-5` e `xl:auto-rows-fr`) forçava os componentes internos (Mural de Avisos, Recursos Úteis, Recado Rápido e os 5 Cards de Estatísticas) a se espremerem proporcionalmente no espaço vertical restante. Isso colapsava os cards em faixas horizontais achatadas onde números atropelavam títulos e textos eram cortados.
+- **Solução Arquitetural Implementada:**
+  - **Remoção de Restrições Verticais Rígidas:** No container raiz de `Dashboard.tsx`, foram removidas as classes `xl:h-full` e `min-h-0`. O grid principal de 12 colunas agora opera com `items-start`, permitindo que os blocos mantenham suas dimensões naturais confortáveis.
+  - **Alturas Fixadas e Alinhamento Visual Harmônico:**
+    - Coluna Esquerda (`NoticeBoard.tsx`): Altura estável de `580px`.
+    - Coluna Central: `QuickResources.tsx` (`340px`) + `gap-6` (`24px`) + `QuickMessage.tsx` (`216px`) = total de `580px`, perfeitamente alinhada com a coluna esquerda.
+    - Coluna Direita (`StatsCards.tsx`): 5 cards com altura fixa de `106px` e `gap-3` (`12px`) = total de `578px`, mantendo simetria com as demais colunas.
+  - **Unificação dos Cards de Métricas:** Eliminada a bifurcação de layouts (`hidden xl:block` vs `flex xl:hidden`) que ocultava títulos/legendas em determinadas larguras. Cada card agora possui layout limpo e padronizado: cabeçalho com título e ícone estilizado, seguido por valor numérico (`text-2xl font-bold`) e legenda descritiva.
+  - **Rolagem Vertical Natural (`overflow-y-auto`):** Quando a altura da janela diminui (seja por telas menores ou pela abertura do F12), o conteúdo não se deforma nem encolhe; a área de conteúdo principal do sistema (`<main className="flex-1 overflow-y-auto">`) simplesmente ganha barra de rolagem vertical suave, preservando a legibilidade e as proporções intactas.
+
+
 

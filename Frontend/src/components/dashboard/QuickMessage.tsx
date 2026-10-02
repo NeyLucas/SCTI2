@@ -27,7 +27,7 @@ export function QuickMessage() {
   });
 
   return (
-    <Card className="xl:row-span-2 relative overflow-hidden flex flex-col h-[350px] md:h-[400px] xl:h-auto xl:min-h-0">
+    <Card className="relative overflow-hidden flex flex-col h-[216px] w-full">
       <div className="absolute top-0 right-0 w-32 h-32 bg-primary/5 blur-3xl -mr-10 -mt-10"></div>
       <CardHeader className="pb-3 relative z-10 border-b border-border bg-primary text-primary-foreground shrink-0">
         <CardTitle className="text-base">Recado Rápido</CardTitle>
