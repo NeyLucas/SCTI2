@@ -23,11 +23,8 @@ import {
   Hash,
   Clock,
   User,
-  ShieldCheck,
-  History
+  ShieldCheck
 } from 'lucide-react';
-import { format } from 'date-fns';
-import { ptBR } from 'date-fns/locale';
 
 interface ContractDetailsModalProps {
   isOpen: boolean;
@@ -266,32 +263,6 @@ export function ContractDetailsModal({
               </div>
             )}
           </div>
-
-          {/* Histórico Recente de Auditoria do Contrato */}
-          {contract.logs && contract.logs.length > 0 && (
-            <div className="space-y-2 pt-2 border-t">
-              <div className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground">
-                <History className="w-3.5 h-3.5" />
-                <span>Histórico de Auditoria Deste Contrato</span>
-              </div>
-              <div className="space-y-1.5 max-h-36 overflow-y-auto">
-                {contract.logs.map(log => (
-                  <div
-                    key={log.id}
-                    className="flex items-center justify-between text-[11px] p-2 rounded bg-muted/30 border border-border/50"
-                  >
-                    <div className="flex items-center gap-2">
-                      <span className="font-bold text-primary">{log.action}</span>
-                      <span className="text-muted-foreground">por {log.user?.name || 'Sistema'}</span>
-                    </div>
-                    <span className="text-[10px] text-muted-foreground font-mono">
-                      {format(new Date(log.createdAt), 'dd/MM/yyyy HH:mm', { locale: ptBR })}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
         </div>
 
         <DialogFooter className="px-6 py-3 border-t bg-muted/20 gap-2.5">

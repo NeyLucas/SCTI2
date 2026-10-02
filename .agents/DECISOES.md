@@ -251,6 +251,7 @@ Este arquivo contém todas as decisões-chave do projeto SCTI (Sistema de Contro
   - Modelos Prisma `Contract` e `AuditLog`.
   - A relação `AuditLog.contract` foi estruturada estritamente com `onDelete: SetNull`. Dessa forma, mesmo que um contrato venha a ser excluído do sistema, a trilha de auditoria completa daquela exclusão (com todos os dados do contrato serializados no campo `details`) é preservada permanentemente no banco de dados para conformidade e segurança da informação.
   - Ações registradas no banco: `CREATE`, `UPDATE`, `DELETE` e `DOWNLOAD`, capturando `userId`, `ipAddress` (IPv4/IPv6 do cliente), data/hora e o diferencial de dados alterados.
+  - **Confidencialidade da Auditoria (Exclusiva no Banco):** Conforme diretriz de negócio, os registros de auditoria são mantidos de forma estritamente interna no banco de dados PostgreSQL. Não há telas, botões ou modais de logs na interface visual do sistema, preservando a discrição e a segurança da trilha de conformidade corporativa.
 - **Normalização Matemática de Custos (Mensal ↔ Anual):**
   - Contratos cadastrados com periodicidade Anual (`YEARLY`) calculam automaticamente `monthlyAmount = amount / 12` e `yearlyAmount = amount`.
   - Contratos cadastrados com periodicidade Mensal (`MONTHLY`) calculam automaticamente `monthlyAmount = amount` e `yearlyAmount = amount * 12`.

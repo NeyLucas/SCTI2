@@ -9,7 +9,6 @@ import {
 } from '@/services/contractService';
 import { ContractModal } from '@/components/contracts/ContractModal';
 import { ContractDetailsModal } from '@/components/contracts/ContractDetailsModal';
-import { ContractAuditLogsModal } from '@/components/contracts/ContractAuditLogsModal';
 import { ExportContractsModal } from '@/components/contracts/ExportContractsModal';
 import { exportContractsReport } from '@/services/reportService';
 import { useAuth } from '@/store/useAuth';
@@ -57,7 +56,6 @@ import {
   Trash2,
   Download,
   FileText,
-  History,
   RotateCcw,
   Building2,
   Calendar,
@@ -96,8 +94,6 @@ export function Contracts() {
 
   const [detailsModalOpen, setDetailsModalOpen] = useState(false);
   const [selectedContract, setSelectedContract] = useState<Contract | null>(null);
-
-  const [logsModalOpen, setLogsModalOpen] = useState(false);
   const [exportModalOpen, setExportModalOpen] = useState(false);
 
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
@@ -112,12 +108,6 @@ export function Contracts() {
   const { data: stats, isLoading: isLoadingStats } = useQuery<ContractStats>({
     queryKey: ['contracts-stats'],
     queryFn: () => contractService.getStats(),
-  });
-
-  const { data: auditLogs = [], isLoading: isLoadingLogs, refetch: refetchLogs } = useQuery({
-    queryKey: ['contracts-logs'],
-    queryFn: () => contractService.getLogs(),
-    enabled: logsModalOpen,
   });
 
   // Mutações
@@ -297,19 +287,6 @@ export function Contracts() {
           >
             <Download className="w-4 h-4 text-muted-foreground" />
             Exportar
-          </Button>
-
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => {
-              refetchLogs();
-              setLogsModalOpen(true);
-            }}
-            className="gap-2 text-xs font-semibold"
-          >
-            <History className="w-4 h-4 text-muted-foreground" />
-            Logs de Auditoria
           </Button>
 
           {canCreate && (
@@ -719,14 +696,6 @@ export function Contracts() {
           setEditingContract(c);
           setIsModalOpen(true);
         } : undefined}
-      />
-
-      {/* Modal de Logs de Auditoria */}
-      <ContractAuditLogsModal
-        isOpen={logsModalOpen}
-        onClose={() => setLogsModalOpen(false)}
-        logs={auditLogs}
-        isLoading={isLoadingLogs}
       />
 
       {/* Modal de Exportação (PDF / Excel) */}
