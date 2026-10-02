@@ -283,15 +283,17 @@ Este arquivo contém todas as decisões-chave do projeto SCTI (Sistema de Contro
 ### 16. Estabilidade de Layout e Responsividade Vertical no Dashboard (F12 / DevTools)
 - **Problema Identificado:**
   - Quando o usuário abria o DevTools (F12) acoplado na parte inferior do navegador em telas desktop (>= 1280px / breakpoint `xl:`), a altura visível do viewport caía bruscamente (de ~900px para ~350px), enquanto a largura permanecia desktop (ex: 1920px).
-  - O uso de classes rígidas de altura total (`xl:h-full`, `min-h-0`, `xl:grid-rows-5` e `xl:auto-rows-fr`) forçava os componentes internos (Mural de Avisos, Recursos Úteis, Recado Rápido e os 5 Cards de Estatísticas) a se espremerem proporcionalmente no espaço vertical restante. Isso colapsava os cards em faixas horizontais achatadas onde números atropelavam títulos e textos eram cortados.
-- **Solução Arquitetural Implementada:**
-  - **Remoção de Restrições Verticais Rígidas:** No container raiz de `Dashboard.tsx`, foram removidas as classes `xl:h-full` e `min-h-0`. O grid principal de 12 colunas agora opera com `items-start`, permitindo que os blocos mantenham suas dimensões naturais confortáveis.
-  - **Alturas Fixadas e Alinhamento Visual Harmônico:**
-    - Coluna Esquerda (`NoticeBoard.tsx`): Altura estável de `580px`.
-    - Coluna Central: `QuickResources.tsx` (`340px`) + `gap-6` (`24px`) + `QuickMessage.tsx` (`216px`) = total de `580px`, perfeitamente alinhada com a coluna esquerda.
-    - Coluna Direita (`StatsCards.tsx`): 5 cards com altura fixa de `106px` e `gap-3` (`12px`) = total de `578px`, mantendo simetria com as demais colunas.
-  - **Unificação dos Cards de Métricas:** Eliminada a bifurcação de layouts (`hidden xl:block` vs `flex xl:hidden`) que ocultava títulos/legendas em determinadas larguras. Cada card agora possui layout limpo e padronizado: cabeçalho com título e ícone estilizado, seguido por valor numérico (`text-2xl font-bold`) e legenda descritiva.
-  - **Rolagem Vertical Natural (`overflow-y-auto`):** Quando a altura da janela diminui (seja por telas menores ou pela abertura do F12), o conteúdo não se deforma nem encolhe; a área de conteúdo principal do sistema (`<main className="flex-1 overflow-y-auto">`) simplesmente ganha barra de rolagem vertical suave, preservando a legibilidade e as proporções intactas.
+  - Anteriormente, o dashboard utilizava classes rígidas de altura total (`xl:h-full` sem limite mínimo) combinadas com `min-h-0`. Quando a altura caía para 350px, o grid forçava os 5 cards a espremerem-se em 35px cada, sobrepondo números e títulos.
+  - Ao mesmo tempo, se a altura fosse fixada em um valor baixo estático (ex: 580px), o dashboard em tela normal (sem F12) ficava curto verticalmente, deixando um grande vazio branco na parte inferior da tela.
+- **Solução Arquitetural Definitiva:**
+  - **Preenchimento Total em Tela Cheia (`xl:h-full`) + Trava de Segurança Mínima (`xl:min-h-[700px]`):**
+    - Em monitores desktop normais (F12 fechado), o dashboard se expande verticalmente para ocupar 100% da altura útil da tela (`xl:h-full`), preenchendo o espaço de forma elegante e harmoniosa, sem qualquer vazio inferior.
+    - Quando o F12 é aberto ou em janelas com altura reduzida (< 700px), a regra `xl:min-h-[700px]` no container do Dashboard e `min-h-[96px]` em cada card impedem fisicamente que os componentes sejam espremidos.
+    - O container principal do sistema (`<main className="flex-1 overflow-y-auto">`) assume a rolagem vertical suave do navegador, mantendo exatamente o mesmo tamanho, proporção e legibilidade dos cards ("continua como estava").
+  - **Harmonia entre as 3 Colunas:**
+    - **Coluna Esquerda (Avisos):** `xl:h-full xl:min-h-[500px]`, com o `<NoticeBoard>` expandindo e mantendo o rodapé no fundo.
+    - **Coluna Central (Recursos + Recados):** `xl:grid-rows-5 xl:h-full xl:min-h-[500px]`, onde Recursos Úteis ocupa 3 linhas (`xl:row-span-3`) e Recado Rápido ocupa 2 linhas (`xl:row-span-2`).
+    - **Coluna Direita (Métricas):** `xl:grid-rows-5 xl:h-full xl:min-h-[500px]`, distribuindo os 5 cards uniformemente com `text-2xl 2xl:text-3xl`, título e ícone alinhados no topo e valor numérico na base.
 
 
 

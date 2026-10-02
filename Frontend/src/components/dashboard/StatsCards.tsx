@@ -17,10 +17,10 @@ export function StatsCards({ tasksCount, remindersCount, articlesCount, inventor
   const { checkPermission } = useAllPermissions();
 
   return (
-    <div className="col-span-12 xl:col-span-2 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 xl:flex xl:flex-col gap-3 order-2 xl:order-3">
+    <div className="col-span-12 xl:col-span-2 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 xl:grid-cols-1 xl:grid-rows-5 gap-3 xl:h-full xl:min-h-[500px] order-2 xl:order-3">
       {checkPermission('inventory', 'view') && (
         <Card 
-          className="relative overflow-hidden flex flex-col justify-between cursor-pointer hover:border-blue-500 hover:shadow-sm transition-all p-3.5 h-[106px] shrink-0" 
+          className="relative overflow-hidden flex flex-col justify-between cursor-pointer hover:border-blue-500 hover:shadow-sm transition-all p-3.5 xl:p-3 2xl:p-3.5 h-[106px] xl:h-full min-h-[96px]" 
           onClick={() => navigate('/inventario')}
         >
           <div className="absolute top-0 right-0 w-28 h-28 bg-blue-500/10 blur-2xl -mr-8 -mt-8 pointer-events-none"></div>
@@ -33,7 +33,7 @@ export function StatsCards({ tasksCount, remindersCount, articlesCount, inventor
           </div>
           
           <div className="relative z-10">
-            <div className="text-2xl font-black tracking-tight text-foreground leading-none">{inventoryCount}</div>
+            <div className="text-2xl 2xl:text-3xl font-black tracking-tight text-foreground leading-none">{inventoryCount}</div>
             <p className="text-[10px] text-muted-foreground mt-1 truncate">Equipamentos</p>
           </div>
         </Card>
@@ -41,7 +41,7 @@ export function StatsCards({ tasksCount, remindersCount, articlesCount, inventor
 
       <Card 
         className={cn(
-          "relative overflow-hidden flex flex-col justify-between cursor-pointer transition-all p-3.5 h-[106px] shrink-0",
+          "relative overflow-hidden flex flex-col justify-between cursor-pointer transition-all p-3.5 xl:p-3 2xl:p-3.5 h-[106px] xl:h-full min-h-[96px]",
           tasksCount > 0 ? "border-primary/60 ring-1 ring-primary/40 shadow-sm bg-primary/[0.02]" : "hover:border-primary hover:shadow-sm"
         )} 
         onClick={() => navigate('/tarefas')}
@@ -73,7 +73,7 @@ export function StatsCards({ tasksCount, remindersCount, articlesCount, inventor
 
         <div className="relative z-10">
           <div className="flex items-baseline gap-2 leading-none">
-            <div className="text-2xl font-black tracking-tight text-foreground">{tasksCount}</div>
+            <div className="text-2xl 2xl:text-3xl font-black tracking-tight text-foreground">{tasksCount}</div>
             {tasksCount > 0 && (
               <span className="text-[10px] font-semibold text-primary">para você</span>
             )}
@@ -84,7 +84,7 @@ export function StatsCards({ tasksCount, remindersCount, articlesCount, inventor
 
       {checkPermission('contracts', 'view') && (
         <Card 
-          className="relative overflow-hidden flex flex-col justify-between cursor-pointer hover:border-purple-500 hover:shadow-sm transition-all p-3.5 h-[106px] shrink-0" 
+          className="relative overflow-hidden flex flex-col justify-between cursor-pointer hover:border-purple-500 hover:shadow-sm transition-all p-3.5 xl:p-3 2xl:p-3.5 h-[106px] xl:h-full min-h-[96px]" 
           onClick={() => navigate('/contratos')}
         >
           <div className="absolute top-0 right-0 w-28 h-28 bg-purple-500/10 blur-2xl -mr-8 -mt-8 pointer-events-none"></div>
@@ -97,14 +97,14 @@ export function StatsCards({ tasksCount, remindersCount, articlesCount, inventor
           </div>
 
           <div className="relative z-10">
-            <div className="text-2xl font-black tracking-tight text-foreground leading-none">{contractsCount}</div>
+            <div className="text-2xl 2xl:text-3xl font-black tracking-tight text-foreground leading-none">{contractsCount}</div>
             <p className="text-[10px] text-muted-foreground mt-1 truncate">Contratos vigentes</p>
           </div>
         </Card>
       )}
 
       <Card 
-        className="relative overflow-hidden flex flex-col justify-between cursor-pointer hover:border-amber-500 hover:shadow-sm transition-all p-3.5 h-[106px] shrink-0" 
+        className="relative overflow-hidden flex flex-col justify-between cursor-pointer hover:border-amber-500 hover:shadow-sm transition-all p-3.5 xl:p-3 2xl:p-3.5 h-[106px] xl:h-full min-h-[96px]" 
         onClick={() => navigate('/lembretes')}
       >
         <div className="absolute top-0 right-0 w-28 h-28 bg-amber-500/10 blur-2xl -mr-8 -mt-8 pointer-events-none"></div>
@@ -117,14 +117,14 @@ export function StatsCards({ tasksCount, remindersCount, articlesCount, inventor
         </div>
 
         <div className="relative z-10">
-          <div className="text-2xl font-black tracking-tight text-foreground leading-none">{remindersCount}</div>
+          <div className="text-2xl 2xl:text-3xl font-black tracking-tight text-foreground leading-none">{remindersCount}</div>
           <p className="text-[10px] text-muted-foreground mt-1 truncate">Lembretes ativos</p>
         </div>
       </Card>
 
       {checkPermission('knowledge', 'view') && (
         <Card 
-          className="relative overflow-hidden flex flex-col justify-between cursor-pointer hover:border-emerald-500 hover:shadow-sm transition-all p-3.5 h-[106px] shrink-0" 
+          className="relative overflow-hidden flex flex-col justify-between cursor-pointer hover:border-emerald-500 hover:shadow-sm transition-all p-3.5 xl:p-3 2xl:p-3.5 h-[106px] xl:h-full min-h-[96px]" 
           onClick={() => navigate('/conhecimento')}
         >
           <div className="absolute top-0 right-0 w-28 h-28 bg-emerald-500/10 blur-2xl -mr-8 -mt-8 pointer-events-none"></div>
@@ -137,7 +137,7 @@ export function StatsCards({ tasksCount, remindersCount, articlesCount, inventor
           </div>
 
           <div className="relative z-10">
-            <div className="text-2xl font-black tracking-tight text-foreground leading-none">{articlesCount}</div>
+            <div className="text-2xl 2xl:text-3xl font-black tracking-tight text-foreground leading-none">{articlesCount}</div>
             <p className="text-[10px] text-muted-foreground mt-1 truncate">Base de conhecimento</p>
           </div>
         </Card>

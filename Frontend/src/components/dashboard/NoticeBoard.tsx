@@ -53,7 +53,7 @@ export function NoticeBoard() {
   };
 
   return (
-    <Card className="flex flex-col overflow-hidden h-[580px] w-full">
+    <Card className="flex flex-col overflow-hidden h-full w-full border-border bg-card">
       <CardHeader className="pb-4 border-b border-border bg-primary text-primary-foreground shrink-0">
         <div className="flex items-center justify-between gap-4">
           <CardTitle>Mural de Avisos</CardTitle>
