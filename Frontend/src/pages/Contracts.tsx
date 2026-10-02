@@ -10,6 +10,9 @@ import {
 import { ContractModal } from '@/components/contracts/ContractModal';
 import { ContractDetailsModal } from '@/components/contracts/ContractDetailsModal';
 import { ContractAuditLogsModal } from '@/components/contracts/ContractAuditLogsModal';
+import { ExportContractsModal } from '@/components/contracts/ExportContractsModal';
+import { exportContractsReport } from '@/services/reportService';
+import { useAuth } from '@/store/useAuth';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -85,6 +88,8 @@ export function Contracts() {
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [cycleFilter, setCycleFilter] = useState('ALL');
 
+  const { user } = useAuth();
+
   // Estados dos Modais
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingContract, setEditingContract] = useState<Contract | null>(null);
@@ -93,6 +98,7 @@ export function Contracts() {
   const [selectedContract, setSelectedContract] = useState<Contract | null>(null);
 
   const [logsModalOpen, setLogsModalOpen] = useState(false);
+  const [exportModalOpen, setExportModalOpen] = useState(false);
 
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
   const [contractToDelete, setContractToDelete] = useState<Contract | null>(null);
@@ -204,6 +210,32 @@ export function Contracts() {
     setCycleFilter('ALL');
   };
 
+  const currentFiltersSummary = useMemo(() => {
+    const parts = [];
+    if (cycleFilter !== 'ALL') {
+      parts.push(`Periodicidade: ${cycleFilter === 'YEARLY' ? 'Anual' : 'Mensal'}`);
+    }
+    if (statusFilter !== 'ALL') {
+      const label = statusFilter === 'ACTIVE' ? 'Vigentes' : statusFilter === 'EXPIRING' ? 'Vencem em 30d' : statusFilter === 'EXPIRED' ? 'Expirados' : 'Cancelados';
+      parts.push(`Situação: ${label}`);
+    }
+    if (search.trim()) {
+      parts.push(`Busca: "${search.trim()}"`);
+    }
+    return parts.length > 0 ? parts.join(' | ') : 'Todos os contratos';
+  }, [cycleFilter, statusFilter, search]);
+
+  const handleExport = async (format: 'pdf' | 'excel') => {
+    await exportContractsReport({
+      contracts: filteredContracts,
+      filtersSummary: currentFiltersSummary,
+      currentUser: user ? { name: user.name, email: user.email } : null,
+      format,
+      totalMonthlyAmount: stats?.totalMonthlyAmount,
+      totalYearlyAmount: stats?.totalYearlyAmount,
+    });
+  };
+
   const getStatusBadge = (contract: Contract) => {
     const effStatus = contract.effectiveStatus || contract.status;
     switch (effStatus) {
@@ -257,6 +289,16 @@ export function Contracts() {
         </div>
 
         <div className="flex items-center gap-2.5 shrink-0">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => setExportModalOpen(true)}
+            className="gap-2 text-xs font-semibold"
+          >
+            <Download className="w-4 h-4 text-muted-foreground" />
+            Exportar
+          </Button>
+
           <Button
             variant="outline"
             size="sm"
@@ -685,6 +727,15 @@ export function Contracts() {
         onClose={() => setLogsModalOpen(false)}
         logs={auditLogs}
         isLoading={isLoadingLogs}
+      />
+
+      {/* Modal de Exportação (PDF / Excel) */}
+      <ExportContractsModal
+        isOpen={exportModalOpen}
+        onClose={() => setExportModalOpen(false)}
+        onExport={handleExport}
+        filteredCount={filteredContracts.length}
+        currentFiltersSummary={currentFiltersSummary}
       />
 
       {/* Confirmação de Exclusão */}

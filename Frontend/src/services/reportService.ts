@@ -4,6 +4,8 @@ import ExcelJS from "exceljs";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { api } from "@/lib/api";
+import { Contract } from "./contractService";
+import { maskCurrency } from "@/lib/masks";
 
 // Cache em memória para o nome do sistema configurado na aba 'Identidade'
 let cachedSystemName: string | null = null;
@@ -1327,5 +1329,317 @@ export async function generateResponsibilityTermPdf(term: any) {
   const cleanName = (term.recipientName || "Colaborador").replace(/\s+/g, "_");
   const filename = `Termo_${cleanName}_${authCodeStr.replace(/[^A-Za-z0-9_-]/g, "")}.pdf`;
   doc.save(filename);
+}
+
+// ==========================================
+// 6. RELATÓRIO DE CONTRATOS DE TI
+// ==========================================
+
+export interface ExportContractsParams {
+  contracts: Contract[];
+  filtersSummary?: string;
+  currentUser?: { name: string; email?: string } | null;
+  format: "pdf" | "excel";
+  totalMonthlyAmount?: number;
+  totalYearlyAmount?: number;
+}
+
+export async function exportContractsReport(params: ExportContractsParams) {
+  const {
+    contracts,
+    filtersSummary,
+    currentUser,
+    format: exportFormat,
+    totalMonthlyAmount,
+    totalYearlyAmount,
+  } = params;
+
+  const filenameDate = format(new Date(), "yyyyMMdd_HHmm");
+  const systemName = await getSystemName();
+  const title = "Relatório de Contratos de TI";
+  const now = new Date();
+
+  const formatDateSafe = (dStr: string | null | undefined) => {
+    if (!dStr) return "-";
+    const clean = dStr.split("T")[0];
+    const [y, m, d] = clean.split("-");
+    if (y && m && d) return `${d}/${m}/${y}`;
+    return dStr;
+  };
+
+  const getStatusLabel = (c: Contract) => {
+    const s = c.effectiveStatus || c.status;
+    if (s === "ACTIVE") return "Vigente";
+    if (s === "EXPIRING") return "Vence em 30d";
+    if (s === "EXPIRED") return "Expirado";
+    if (s === "CANCELLED") return "Cancelado";
+    return s;
+  };
+
+  if (exportFormat === "pdf") {
+    const doc = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
+    const logos = await getGroupLogosBase64();
+    const startY = renderPdfHeader(
+      doc,
+      {
+        title,
+        currentUser,
+        filtersSummary,
+        totalRecords: contracts.length,
+      },
+      logos
+    );
+
+    const head = [
+      [
+        "Objeto / Contrato",
+        "Fornecedor",
+        "N° Contrato",
+        "Categoria",
+        "Período",
+        "Valor Base",
+        "Custo Mensal",
+        "Custo Anual",
+        "Vigência",
+        "Situação",
+      ],
+    ];
+
+    const body = contracts.map((c) => {
+      const vigencia = `${formatDateSafe(c.startDate)} a ${c.endDate ? formatDateSafe(c.endDate) : "Indeterminado"}`;
+      return [
+        c.title,
+        c.provider,
+        c.contractNumber || "-",
+        c.category || "Geral",
+        c.billingCycle === "YEARLY" ? "Anual" : "Mensal",
+        maskCurrency(c.amount),
+        maskCurrency(c.monthlyAmount),
+        maskCurrency(c.yearlyAmount),
+        vigencia,
+        getStatusLabel(c),
+      ];
+    });
+
+    let monthlySum = totalMonthlyAmount;
+    let yearlySum = totalYearlyAmount;
+    if (monthlySum === undefined || yearlySum === undefined) {
+      monthlySum = 0;
+      yearlySum = 0;
+      contracts.forEach((c) => {
+        const s = c.effectiveStatus || c.status;
+        if (s === "ACTIVE" || s === "EXPIRING") {
+          monthlySum! += c.monthlyAmount;
+          yearlySum! += c.yearlyAmount;
+        }
+      });
+    }
+
+    const foot = [
+      [
+        "TOTAIS VIGENTES:",
+        "",
+        "",
+        "",
+        "",
+        "",
+        maskCurrency(monthlySum),
+        maskCurrency(yearlySum),
+        "",
+        "",
+      ],
+    ];
+
+    autoTable(doc, {
+      startY,
+      head,
+      body,
+      foot,
+      theme: "striped",
+      headStyles: {
+        fillColor: [30, 41, 59],
+        textColor: 255,
+        fontStyle: "bold",
+        fontSize: 8,
+      },
+      bodyStyles: {
+        fontSize: 7.5,
+        textColor: [51, 65, 85],
+      },
+      alternateRowStyles: {
+        fillColor: [248, 250, 252],
+      },
+      footStyles: {
+        fillColor: [241, 245, 249],
+        textColor: [15, 23, 42],
+        fontStyle: "bold",
+        fontSize: 8,
+      },
+      columnStyles: {
+        0: { cellWidth: 48 },
+        1: { cellWidth: 42 },
+        2: { cellWidth: 24 },
+        3: { cellWidth: 28 },
+        4: { halign: "center", cellWidth: 18 },
+        5: { halign: "right", cellWidth: 24 },
+        6: { halign: "right", fontStyle: "bold", cellWidth: 26 },
+        7: { halign: "right", fontStyle: "bold", cellWidth: 26 },
+        8: { halign: "center", cellWidth: 35 },
+        9: { halign: "center", cellWidth: 20 },
+      },
+      margin: { left: 14, right: 14 },
+    });
+
+    setupPdfFooter(doc, systemName);
+    doc.save(`Relatorio_Contratos_TI_${filenameDate}.pdf`);
+    return;
+  }
+
+  // EXCEL (.xlsx)
+  const workbook = new ExcelJS.Workbook();
+  workbook.creator = currentUser?.name || systemName;
+  workbook.created = new Date();
+
+  const sheet = workbook.addWorksheet("Contratos de TI", {
+    views: [{ showGridLines: true }],
+  });
+
+  // Banner Corporativo
+  sheet.mergeCells("A1:K1");
+  const titleCell = sheet.getCell("A1");
+  titleCell.value = "GRUPO SERRANA - DEPARTAMENTO DE TECNOLOGIA DA INFORMAÇÃO";
+  titleCell.font = { name: "Arial", size: 12, bold: true, color: { argb: "FFFFFFFF" } };
+  titleCell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF1E3A8A" } };
+  titleCell.alignment = { vertical: "middle", horizontal: "center" };
+  sheet.getRow(1).height = 28;
+
+  sheet.mergeCells("A2:K2");
+  const subCell = sheet.getCell("A2");
+  subCell.value = `RELATÓRIO DE CONTRATOS DE TI (Emissão: ${format(now, "dd/MM/yyyy HH:mm")})`;
+  subCell.font = { name: "Arial", size: 10, bold: true, color: { argb: "FF334155" } };
+  subCell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFF1F5F9" } };
+  subCell.alignment = { vertical: "middle", horizontal: "center" };
+  sheet.getRow(2).height = 22;
+
+  if (filtersSummary) {
+    sheet.mergeCells("A3:K3");
+    const filterCell = sheet.getCell("A3");
+    filterCell.value = `Filtros Aplicados: ${filtersSummary} | Emitido por: ${currentUser?.name || "Operador"}`;
+    filterCell.font = { name: "Arial", size: 9, italic: true, color: { argb: "FF64748B" } };
+    sheet.getRow(3).height = 18;
+  }
+
+  const startHeaderRow = filtersSummary ? 5 : 4;
+  const headerRow = sheet.getRow(startHeaderRow);
+  headerRow.values = [
+    "Objeto / Título",
+    "Fornecedor / Razão Social",
+    "N° Contrato",
+    "Categoria",
+    "Periodicidade",
+    "Valor Base (R$)",
+    "Custo Mensal Real (R$)",
+    "Custo Anual Real (R$)",
+    "Início da Vigência",
+    "Término da Vigência",
+    "Situação",
+  ];
+  headerRow.height = 24;
+
+  headerRow.eachCell((cell) => {
+    cell.font = { name: "Arial", size: 9.5, bold: true, color: { argb: "FFFFFFFF" } };
+    cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF1E293B" } };
+    cell.alignment = { vertical: "middle", horizontal: "center" };
+    cell.border = {
+      top: { style: "thin", color: { argb: "FFCBD5E1" } },
+      bottom: { style: "medium", color: { argb: "FF0F172A" } },
+      left: { style: "thin", color: { argb: "FFCBD5E1" } },
+      right: { style: "thin", color: { argb: "FFCBD5E1" } },
+    };
+  });
+
+  let currentRow = startHeaderRow + 1;
+  const dataStartRow = currentRow;
+
+  contracts.forEach((c) => {
+    const row = sheet.getRow(currentRow);
+    row.values = [
+      c.title,
+      c.provider,
+      c.contractNumber || "-",
+      c.category || "Geral",
+      c.billingCycle === "YEARLY" ? "Anual" : "Mensal",
+      c.amount,
+      c.monthlyAmount,
+      c.yearlyAmount,
+      formatDateSafe(c.startDate),
+      c.endDate ? formatDateSafe(c.endDate) : "Indeterminado",
+      getStatusLabel(c),
+    ];
+
+    row.getCell(6).numFmt = '"R$" #,##0.00';
+    row.getCell(7).numFmt = '"R$" #,##0.00';
+    row.getCell(8).numFmt = '"R$" #,##0.00';
+
+    row.getCell(5).alignment = { horizontal: "center" };
+    row.getCell(9).alignment = { horizontal: "center" };
+    row.getCell(10).alignment = { horizontal: "center" };
+    row.getCell(11).alignment = { horizontal: "center" };
+
+    row.eachCell((cell) => {
+      cell.font = { name: "Arial", size: 9 };
+      cell.border = {
+        top: { style: "thin", color: { argb: "FFE2E8F0" } },
+        bottom: { style: "thin", color: { argb: "FFE2E8F0" } },
+        left: { style: "thin", color: { argb: "FFE2E8F0" } },
+        right: { style: "thin", color: { argb: "FFE2E8F0" } },
+      };
+    });
+
+    currentRow++;
+  });
+
+  if (contracts.length > 0) {
+    const totalRow = sheet.getRow(currentRow);
+    totalRow.getCell(1).value = "TOTAL VIGENTE:";
+    totalRow.getCell(7).value = {
+      formula: `SUM(G${dataStartRow}:G${currentRow - 1})`,
+    };
+    totalRow.getCell(8).value = {
+      formula: `SUM(H${dataStartRow}:H${currentRow - 1})`,
+    };
+
+    totalRow.getCell(7).numFmt = '"R$" #,##0.00';
+    totalRow.getCell(8).numFmt = '"R$" #,##0.00';
+
+    totalRow.eachCell((cell) => {
+      cell.font = { name: "Arial", size: 10, bold: true, color: { argb: "FF0F172A" } };
+      cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFF1F5F9" } };
+      cell.border = {
+        top: { style: "thin", color: { argb: "FF94A3B8" } },
+        bottom: { style: "double", color: { argb: "FF0F172A" } },
+      };
+    });
+  }
+
+  sheet.columns = [
+    { width: 34 },
+    { width: 28 },
+    { width: 16 },
+    { width: 20 },
+    { width: 14 },
+    { width: 18 },
+    { width: 20 },
+    { width: 20 },
+    { width: 16 },
+    { width: 18 },
+    { width: 16 },
+  ];
+
+  const buffer = await workbook.xlsx.writeBuffer();
+  triggerDownload(
+    new Blob([buffer], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }),
+    `Relatorio_Contratos_TI_${filenameDate}.xlsx`
+  );
 }
 
