@@ -280,19 +280,20 @@ Este arquivo contém todas as decisões-chave do projeto SCTI (Sistema de Contro
   - Vínculos e chaves estrangeiras que apontavam para filiais mockadas foram reatribuídos para as filiais reais do usuário, assegurando a integridade relacional absoluta.
   - As tabelas de prioridades de tarefas (`TaskPrioritySla`) e de avisos (`NoticePriority`) foram 100% zeradas conforme solicitado, permitindo que a equipe cadastre as prioridades e SLAs que atendam às necessidades reais da operação.
 
-### 16. Estabilidade de Layout e Imutabilidade Vertical no Dashboard (F12 / DevTools)
+### 16. Estabilidade de Layout, Imutabilidade Vertical e Proporções do Dashboard
 - **Problema Identificado:**
-  - Quando o usuário abria o DevTools (F12) acoplado na parte inferior do navegador, o uso de `xl:h-full` ou cálculos baseados na altura da janela fazia com que o dashboard se comportasse como uma sanfona: ao abrir o F12 a altura diminuía visivelmente para se ajustar à nova janela, e ao fechar o F12 ele se expandia.
-  - Em contrapartida, quando fixado em um valor arbitrário baixo (ex: 580px), o dashboard em tela cheia ficava muito curto e com grande vazio branco embaixo.
-- **Solução Arquitetural Definitiva (Padrão de Sites de Alta Estabilidade):**
-  - **Remoção Completa de Altura Dinâmica (`xl:h-full`):** Os componentes do dashboard não sofrem qualquer redimensionamento ou recálculo quando a altura do navegador muda.
-  - **Alturas Fixadas, Generosas e Perfeitamente Harmonizadas:**
-    - **Coluna Esquerda (Avisos):** Altura fixa e estável de `660px` em `NoticeBoard.tsx`, oferecendo amplo espaço para comunicados, avatares e rodapé fixado.
-    - **Coluna Central (Recursos + Recados):** Totaliza exatamente `660px` (`QuickResources` com `396px` + `gap-6` com `24px` + `QuickMessage` com `240px`). No bloco de recursos, todos os botões de infraestrutura/controle cabem com conforto sem rolagem interna forçada.
-    - **Coluna Direita (Métricas):** Os 5 cards de estatísticas possuem altura fixa de `122px` cada, separados por `gap-3` (`12px`), somando `658px` (~`660px`). Exibem tipografia grande (`text-3xl font-black`), título e ícones bem destacados.
-  - **Experiência ao Abrir o F12:**
-    - Ao abrir ou fechar o F12, os componentes **NÃO diminuem nem 1 pixel**. Permanecem 100% estáticos e idênticos.
-    - Caso a altura da janela se torne menor que o dashboard, a área de conteúdo do sistema (`<main className="flex-1 overflow-y-auto">`) simplesmente ganha barra de rolagem vertical suave padrão, exatamente como ocorre em grandes portais e aplicações web.
+  - Quando o usuário abria o DevTools (F12) acoplado na parte inferior do navegador, o uso de `xl:h-full` ou cálculos baseados na altura da janela fazia com que o dashboard se comportasse como uma sanfona (diminuindo de tamanho para se ajustar à nova janela).
+  - Além disso, a largura total dos cards de métricas gerava um espaço em branco ocioso desnecessário entre o texto e o ícone, e o dashboard precisava de centralização e extensão vertical para preencher o monitor harmoniosamente.
+- **Solução Arquitetural Definitiva:**
+  - **Centralização Lateral:** Container do Dashboard envolvido em `max-w-[1420px] 2xl:max-w-[1480px] mx-auto`, achatando as laterais e conferindo um alinhamento perfeitamente centralizado e enquadrado no monitor.
+  - **Diminuição Horizontal dos Cards de Métricas (Remoção do Vazio Interno):**
+    - A coluna de métricas adota largura compacta de `185px` (`xl:grid-cols-[minmax(0,1fr)_370px_185px]`), eliminando completamente o vazio horizontal ocioso entre título/número e o ícone.
+  - **Extensão Vertical Harmoniosa (`730px`):**
+    - **Coluna Esquerda (Avisos):** Altura fixa de `730px` em `NoticeBoard.tsx`, aproveitando a verticalidade do monitor.
+    - **Coluna Central (Recursos + Recados):** Totaliza `730px` (`QuickResources` com `440px` + `gap-6` de `24px` + `QuickMessage` com `266px`), eliminando o excesso de espaço em branco inferior.
+    - **Coluna Direita (Métricas):** Os 5 cards de estatísticas possuem altura confortável de `136px` cada, separados por `gap-3` (12px), totalizando `728px` (~`730px`).
+  - **Imutabilidade Visual ao Abrir o F12:**
+    - Ao abrir ou fechar o F12, os componentes **NÃO diminuem absolutamente nada**. Permanecem 100% estáticos e idênticos, e qualquer redução de tela é atendida pela rolagem vertical suave do navegador em `<main>`.
 
 
 

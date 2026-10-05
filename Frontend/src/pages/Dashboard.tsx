@@ -34,30 +34,30 @@ export function Dashboard() {
   }, [queryClient]);
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-500 flex flex-col pb-6">
+    <div className="space-y-6 animate-in fade-in duration-500 flex flex-col pb-8 max-w-[1420px] 2xl:max-w-[1480px] mx-auto w-full">
       <div className="shrink-0">
         <h1 className="text-3xl font-bold tracking-tight text-foreground">Dashboard</h1>
         <p className="text-muted-foreground mt-2">Visão geral da infraestrutura e atividades.</p>
       </div>
       
-      <div className="grid grid-cols-12 gap-6 items-start">
+      <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_370px_185px] gap-6 items-start">
         
         {/* Painel Esquerdo: Avisos */}
-        <div className="col-span-12 xl:col-span-7 flex flex-col order-1">
+        <div className="flex flex-col order-1">
           <NoticeBoard />
         </div>
 
         {/* Painel Central: Recursos e Recado */}
-        <div className="col-span-12 xl:col-span-3 flex flex-col gap-6 order-3 xl:order-2">
+        <div className="flex flex-col gap-6 order-3 xl:order-2 w-full xl:w-[370px]">
           <QuickResources />
           <QuickMessage />
         </div>
 
         {/* Painel Direito: Estatísticas */}
         {isLoading ? (
-          <div className="col-span-12 xl:col-span-2 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 xl:flex xl:flex-col gap-3 order-2 xl:order-3">
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 xl:flex xl:flex-col gap-3 order-2 xl:order-3 w-full xl:w-[185px]">
              {[1, 2, 3, 4, 5].map(i => (
-               <div key={i} className="animate-pulse bg-card border rounded-xl h-[122px] w-full shrink-0"></div>
+               <div key={i} className="animate-pulse bg-card border rounded-xl h-[110px] xl:h-[136px] w-full shrink-0"></div>
              ))}
           </div>
         ) : (

@@ -17,10 +17,10 @@ export function StatsCards({ tasksCount, remindersCount, articlesCount, inventor
   const { checkPermission } = useAllPermissions();
 
   return (
-    <div className="col-span-12 xl:col-span-2 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 xl:flex xl:flex-col gap-3 order-2 xl:order-3">
+    <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 xl:flex xl:flex-col gap-3 order-2 xl:order-3 w-full xl:w-[185px]">
       {checkPermission('inventory', 'view') && (
         <Card 
-          className="relative overflow-hidden flex flex-col justify-between cursor-pointer hover:border-blue-500 hover:shadow-sm transition-all p-3.5 h-[110px] xl:h-[122px] shrink-0" 
+          className="relative overflow-hidden flex flex-col justify-between cursor-pointer hover:border-blue-500 hover:shadow-sm transition-all p-3.5 h-[110px] xl:h-[136px] shrink-0 w-full" 
           onClick={() => navigate('/inventario')}
         >
           <div className="absolute top-0 right-0 w-28 h-28 bg-blue-500/10 blur-2xl -mr-8 -mt-8 pointer-events-none"></div>
@@ -41,7 +41,7 @@ export function StatsCards({ tasksCount, remindersCount, articlesCount, inventor
 
       <Card 
         className={cn(
-          "relative overflow-hidden flex flex-col justify-between cursor-pointer transition-all p-3.5 h-[110px] xl:h-[122px] shrink-0",
+          "relative overflow-hidden flex flex-col justify-between cursor-pointer transition-all p-3.5 h-[110px] xl:h-[136px] shrink-0 w-full",
           tasksCount > 0 ? "border-primary/60 ring-1 ring-primary/40 shadow-sm bg-primary/[0.02]" : "hover:border-primary hover:shadow-sm"
         )} 
         onClick={() => navigate('/tarefas')}
@@ -84,7 +84,7 @@ export function StatsCards({ tasksCount, remindersCount, articlesCount, inventor
 
       {checkPermission('contracts', 'view') && (
         <Card 
-          className="relative overflow-hidden flex flex-col justify-between cursor-pointer hover:border-purple-500 hover:shadow-sm transition-all p-3.5 h-[110px] xl:h-[122px] shrink-0" 
+          className="relative overflow-hidden flex flex-col justify-between cursor-pointer hover:border-purple-500 hover:shadow-sm transition-all p-3.5 h-[110px] xl:h-[136px] shrink-0 w-full" 
           onClick={() => navigate('/contratos')}
         >
           <div className="absolute top-0 right-0 w-28 h-28 bg-purple-500/10 blur-2xl -mr-8 -mt-8 pointer-events-none"></div>
@@ -104,7 +104,7 @@ export function StatsCards({ tasksCount, remindersCount, articlesCount, inventor
       )}
 
       <Card 
-        className="relative overflow-hidden flex flex-col justify-between cursor-pointer hover:border-amber-500 hover:shadow-sm transition-all p-3.5 h-[110px] xl:h-[122px] shrink-0" 
+        className="relative overflow-hidden flex flex-col justify-between cursor-pointer hover:border-amber-500 hover:shadow-sm transition-all p-3.5 h-[110px] xl:h-[136px] shrink-0 w-full" 
         onClick={() => navigate('/lembretes')}
       >
         <div className="absolute top-0 right-0 w-28 h-28 bg-amber-500/10 blur-2xl -mr-8 -mt-8 pointer-events-none"></div>
@@ -124,7 +124,7 @@ export function StatsCards({ tasksCount, remindersCount, articlesCount, inventor
 
       {checkPermission('knowledge', 'view') && (
         <Card 
-          className="relative overflow-hidden flex flex-col justify-between cursor-pointer hover:border-emerald-500 hover:shadow-sm transition-all p-3.5 h-[110px] xl:h-[122px] shrink-0" 
+          className="relative overflow-hidden flex flex-col justify-between cursor-pointer hover:border-emerald-500 hover:shadow-sm transition-all p-3.5 h-[110px] xl:h-[136px] shrink-0 w-full" 
           onClick={() => navigate('/conhecimento')}
         >
           <div className="absolute top-0 right-0 w-28 h-28 bg-emerald-500/10 blur-2xl -mr-8 -mt-8 pointer-events-none"></div>
