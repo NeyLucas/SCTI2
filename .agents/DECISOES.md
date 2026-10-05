@@ -296,5 +296,22 @@ Este arquivo contém todas as decisões-chave do projeto SCTI (Sistema de Contro
   - **Imutabilidade Visual ao Abrir o F12:**
     - Ao abrir ou fechar o F12, os componentes **NÃO diminuem absolutamente nada**. Permanecem 100% estáticos e idênticos, e qualquer redução de tela por DevTools é atendida pela rolagem vertical suave do navegador em `<main>`.
 
+### 17. Estabilidade e Imutabilidade Vertical nas Telas de Recados e Tarefas (Kanban)
+- **Problema Identificado:**
+  - Nas telas de Recados (`/recados`) e Demandas/Tarefas (`/tarefas`), o layout ainda utilizava classes dependentes da altura dinâmica da janela (`h-full`, `min-h-0` e `h-[calc(100vh-280px)]`).
+  - Ao abrir o DevTools (F12) acoplado na parte inferior, o viewport diminuía e os painéis (lista de contatos, histórico de chat e colunas do Kanban) encolhiam e ficavam espremidos/pressionados verticalmente.
+- **Solução Arquitetural Definitiva:**
+  - **Recados (`Frontend/src/pages/Messages.tsx`):**
+    - Remoção do `h-full` do container raiz, aplicando `space-y-6 flex flex-col w-full pb-2`.
+    - Altura fixa e estável de `h-[690px]` no grid e nos cards de Contatos e Chat, em perfeita harmonia com o padrão da Dashboard.
+    - Cabeçalhos e barras de input configurados com `shrink-0` e histórico com `flex-1 overflow-y-auto min-h-[220px]`.
+  - **Tarefas / Quadro Kanban (`Frontend/src/pages/Tasks.tsx`, `KanbanBoard.tsx`, `KanbanColumn.tsx`):**
+    - Remoção do `h-full` e `min-h-0` no container da página e no componente `Tabs`.
+    - `KanbanBoard.tsx` agora utiliza altura fixa e estável `h-[670px]` (ao invés de `calc(100vh - 280px)`), garantindo que as colunas do Kanban mantenham o espaço confortável para os cards de demandas.
+    - `KanbanColumn.tsx` fixado em `h-full` com cabeçalho `shrink-0`.
+  - **Resultado:**
+    - Ao abrir ou fechar o F12 em `/recados` ou `/tarefas`, os componentes **não sofrem nenhuma redução vertical**. O tamanho permanece estável e imutável, e o contêiner `<main>` do `AppLayout` provê rolagem vertical suave se a altura do navegador for reduzida.
+
+
 
 
