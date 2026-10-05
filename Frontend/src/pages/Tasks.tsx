@@ -155,8 +155,8 @@ export function Tasks() {
   };
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-500 h-full flex flex-col w-full max-w-[1250px] mx-auto">
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+    <div className="space-y-6 animate-in fade-in duration-500 flex flex-col w-full max-w-[1250px] mx-auto pb-2">
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 shrink-0">
         <div>
           <h1 className="text-3xl font-bold tracking-tight text-foreground">Gestão de Demandas</h1>
           <p className="text-muted-foreground mt-1">Quadro Kanban e solicitações da equipe SCTI.</p>
@@ -169,8 +169,8 @@ export function Tasks() {
         )}
       </div>
 
-      <Tabs value={activeTab} onValueChange={setActiveTab} className="flex-1 flex flex-col">
-        <TabsList className="grid w-full sm:w-[600px] grid-cols-1 sm:grid-cols-3 bg-card shadow-sm border p-1 rounded-lg h-auto">
+      <Tabs value={activeTab} onValueChange={setActiveTab} className="flex flex-col">
+        <TabsList className="grid w-full sm:w-[600px] grid-cols-1 sm:grid-cols-3 bg-card shadow-sm border p-1 rounded-lg h-auto shrink-0">
           <TabsTrigger value="board" className="gap-2 py-2.5 data-[state=active]:bg-primary/10 data-[state=active]:text-primary data-[state=active]:shadow-none rounded-md">
             <LayoutDashboard className="w-4 h-4" />
             Meu Quadro
@@ -191,9 +191,9 @@ export function Tasks() {
           </TabsTrigger>
         </TabsList>
 
-        <div className="mt-4 flex-1">
-          <TabsContent value="board" className="m-0 h-full">
-            <div className="w-full h-full">
+        <div className="mt-4">
+          <TabsContent value="board" className="m-0">
+            <div className="w-full">
               <KanbanBoard tasks={boardTasks} onTaskMove={handleTaskMove} />
             </div>
           </TabsContent>

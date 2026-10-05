@@ -412,15 +412,15 @@ export function Messages() {
   const pinnedMessages = messages.filter(m => isPinnedByMe(m));
 
   return (
-    <div className="h-full flex flex-col min-h-0 animate-in fade-in duration-500">
-      <div className="shrink-0 mb-6">
+    <div className="space-y-6 animate-in fade-in duration-500 flex flex-col w-full pb-2">
+      <div className="shrink-0">
         <h1 className="text-3xl font-bold tracking-tight text-foreground">Recados</h1>
         <p className="text-muted-foreground mt-2">Chat temporário e mensagens fixadas.</p>
       </div>
 
-      <div className="flex-1 min-h-0 grid grid-cols-1 md:grid-cols-12 gap-6">
+      <div className="grid grid-cols-1 md:grid-cols-12 gap-6 h-[690px]">
         {/* Contatos */}
-        <Card className={`md:col-span-4 lg:col-span-3 h-full min-h-0 flex-col ${selectedUserId ? 'hidden md:flex' : 'flex'}`}>
+        <Card className={`md:col-span-4 lg:col-span-3 h-[690px] flex-col ${selectedUserId ? 'hidden md:flex' : 'flex'}`}>
           <CardHeader className="shrink-0 pb-3 border-b border-border bg-primary text-primary-foreground">
             <CardTitle className="text-lg">Contatos</CardTitle>
             <div className="relative mt-2">
@@ -433,7 +433,7 @@ export function Messages() {
               />
             </div>
           </CardHeader>
-          <CardContent className="p-0 flex-1 overflow-y-auto">
+          <CardContent className="p-0 flex-1 overflow-y-auto min-h-[200px]">
             <div className="divide-y divide-border">
               {filteredUsers.map(u => {
                 const unreadCount = unreadBySender[u.id] || 0;
@@ -484,7 +484,7 @@ export function Messages() {
         </Card>
 
         {/* Chat */}
-        <Card className={`md:col-span-8 lg:col-span-9 h-full min-h-0 flex-col ${!selectedUserId ? 'hidden md:flex' : 'flex'}`}>
+        <Card className={`md:col-span-8 lg:col-span-9 h-[690px] flex-col ${!selectedUserId ? 'hidden md:flex' : 'flex'}`}>
           {selectedUser ? (
             <>
               <CardHeader className="shrink-0 border-b border-border bg-primary text-primary-foreground flex flex-col py-3 px-4">
@@ -527,7 +527,7 @@ export function Messages() {
                 </div>
               </CardHeader>
               <CardContent 
-                className={`flex-1 overflow-y-auto p-4 flex flex-col gap-1.5 bg-muted/20 relative transition-colors ${isDragging ? 'bg-primary/5 border-2 border-dashed border-primary/50' : ''}`} 
+                className={`flex-1 overflow-y-auto p-4 flex flex-col gap-1.5 bg-muted/20 relative transition-colors min-h-[220px] ${isDragging ? 'bg-primary/5 border-2 border-dashed border-primary/50' : ''}`} 
                 ref={scrollRef}
                 onDragOver={handleDragOver}
                 onDragLeave={handleDragLeave}
@@ -658,7 +658,7 @@ export function Messages() {
 
               {/* Draft Attachments Preview */}
               {attachments.length > 0 && (
-                <div className="p-4 bg-muted/30 border-t border-border flex gap-4 overflow-x-auto">
+                <div className="p-4 bg-muted/30 border-t border-border flex gap-4 overflow-x-auto shrink-0">
                   {attachments.map((file, i) => {
                     const isImg = file.type.startsWith('image/');
                     const isAud = file.type.startsWith('audio/') || file.name.startsWith('Audio_');
@@ -695,7 +695,7 @@ export function Messages() {
               )}
 
               {/* Message Input */}
-              <div className="p-4 border-t border-border bg-card">
+              <div className="p-4 border-t border-border bg-card shrink-0">
                 {isRecording ? (
                   <div className="flex items-center gap-2">
                     <div className="flex-1 min-h-[44px] flex items-center justify-between gap-3 px-3 py-1.5 bg-muted/60 border border-border rounded-lg animate-in fade-in duration-200">

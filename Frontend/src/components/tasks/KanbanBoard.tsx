@@ -88,7 +88,7 @@ export default function KanbanBoard({ tasks, onTaskMove }: KanbanBoardProps) {
         onDragStart={handleDragStart}
         onDragEnd={handleDragEnd}
       >
-        <div className="flex gap-4 overflow-x-auto pb-4 h-[calc(100vh-280px)]">
+        <div className="flex gap-4 overflow-x-auto pb-4 h-[670px]">
           {COLUMNS.map((col) => (
             <KanbanColumn 
               key={col.id}
