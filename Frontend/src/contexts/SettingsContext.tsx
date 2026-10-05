@@ -7,7 +7,6 @@ interface SettingsContextData {
   supportEmail: string;
   supportPhone: string;
   brandLogo: string | null;
-  brandFavicon: string | null;
   minPasswordLength: number;
   uploadLimitMb: number;
   refreshSettings: () => Promise<void>;
@@ -20,7 +19,6 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
   const [supportEmail, setSupportEmail] = useState('');
   const [supportPhone, setSupportPhone] = useState('');
   const [brandLogo, setBrandLogo] = useState<string | null>(null);
-  const [brandFavicon, setBrandFavicon] = useState<string | null>(null);
   const [minPasswordLength, setMinPasswordLength] = useState(6);
   const [uploadLimitMb, setUploadLimitMb] = useState(5);
 
@@ -34,7 +32,6 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
         if (s.key === 'SUPPORT_EMAIL') setSupportEmail(s.value);
         if (s.key === 'SUPPORT_PHONE') setSupportPhone(s.value);
         if (s.key === 'BRAND_LOGO') setBrandLogo(s.value);
-        if (s.key === 'BRAND_FAVICON') setBrandFavicon(s.value);
         if (s.key === 'MIN_PASSWORD_LENGTH') setMinPasswordLength(parseInt(s.value) || 6);
         if (s.key === 'UPLOAD_LIMIT_MB') setUploadLimitMb(parseInt(s.value) || 5);
       });
@@ -68,7 +65,6 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
       supportEmail,
       supportPhone,
       brandLogo,
-      brandFavicon,
       minPasswordLength,
       uploadLimitMb,
       refreshSettings: fetchSettings

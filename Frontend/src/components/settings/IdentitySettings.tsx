@@ -16,7 +16,6 @@ export function IdentitySettings({ canEdit = true }: { canEdit?: boolean }) {
   const [supportEmail, setSupportEmail] = useState('ti@serrana.com.br');
   const [phone, setPhone] = useState('');
   const [logoUrl, setLogoUrl] = useState('');
-  const [faviconUrl, setFaviconUrl] = useState('');
   const [isLoading, setIsLoading] = useState(false);
 
   useEffect(() => {
@@ -25,7 +24,7 @@ export function IdentitySettings({ canEdit = true }: { canEdit?: boolean }) {
 
   const fetchSettings = async () => {
     try {
-      const res = await api.get('/settings?keys=COMPANY_NAME,SUPPORT_EMAIL,SUPPORT_PHONE,BRAND_LOGO,BRAND_FAVICON');
+      const res = await api.get('/settings?keys=COMPANY_NAME,SUPPORT_EMAIL,SUPPORT_PHONE,BRAND_LOGO');
       const data = res.data;
       if (Array.isArray(data)) {
         data.forEach((s: any) => {
@@ -33,7 +32,6 @@ export function IdentitySettings({ canEdit = true }: { canEdit?: boolean }) {
           if (s.key === 'SUPPORT_EMAIL') setSupportEmail(s.value);
           if (s.key === 'SUPPORT_PHONE') setPhone(s.value);
           if (s.key === 'BRAND_LOGO') setLogoUrl(s.value);
-          if (s.key === 'BRAND_FAVICON') setFaviconUrl(s.value);
         });
       }
     } catch (e) {
@@ -93,7 +91,6 @@ export function IdentitySettings({ canEdit = true }: { canEdit?: boolean }) {
       const res = await api.post('/settings/brand-upload', formData);
       const data = res.data;
       if (key === 'BRAND_LOGO') setLogoUrl(data.url);
-      if (key === 'BRAND_FAVICON') setFaviconUrl(data.url);
       await refreshSettings();
       toast.success("Imagem atualizada com sucesso!");
     } catch (err: any) {
@@ -142,9 +139,9 @@ export function IdentitySettings({ canEdit = true }: { canEdit?: boolean }) {
       <Card>
         <CardHeader>
           <CardTitle>Recursos Visuais</CardTitle>
-          <CardDescription>Logotipo principal e Favicon (ícone da aba do navegador).</CardDescription>
+          <CardDescription>Logotipo principal do sistema.</CardDescription>
         </CardHeader>
-        <CardContent className="space-y-6">
+        <CardContent>
           <div className="flex items-start gap-6">
             <div className="flex-1 space-y-2">
               <Label>Logo Principal</Label>
@@ -158,23 +155,6 @@ export function IdentitySettings({ canEdit = true }: { canEdit?: boolean }) {
             ) : (
               <div className="w-32 h-16 rounded-md bg-muted flex items-center justify-center border border-dashed">
                 <ImageIcon className="w-6 h-6 text-muted-foreground/50" />
-              </div>
-            )}
-          </div>
-
-          <div className="flex items-start gap-6 pt-4 border-t">
-            <div className="flex-1 space-y-2">
-              <Label>Favicon</Label>
-              <p className="text-sm text-muted-foreground">Ícone pequeno exibido na aba do navegador. (Recomendado: ICO ou PNG 32x32).</p>
-              {canEdit && <Input type="file" accept="image/*" onChange={(e) => handleFileUpload(e, 'BRAND_FAVICON')} />}
-            </div>
-            {faviconUrl ? (
-              <div className="w-12 h-12 rounded-md bg-muted flex items-center justify-center p-2 border">
-                <img src={getFileUrl(faviconUrl)} alt="Favicon" className="max-h-full max-w-full object-contain" />
-              </div>
-            ) : (
-              <div className="w-12 h-12 rounded-md bg-muted flex items-center justify-center border border-dashed">
-                <ImageIcon className="w-5 h-5 text-muted-foreground/50" />
               </div>
             )}
           </div>
