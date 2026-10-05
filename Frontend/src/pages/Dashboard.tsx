@@ -34,7 +34,7 @@ export function Dashboard() {
   }, [queryClient]);
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-500 flex flex-col pb-8 max-w-[1420px] 2xl:max-w-[1480px] mx-auto w-full">
+    <div className="space-y-6 animate-in fade-in duration-500 flex flex-col pb-2 max-w-[1420px] 2xl:max-w-[1480px] mx-auto w-full">
       <div className="shrink-0">
         <h1 className="text-3xl font-bold tracking-tight text-foreground">Dashboard</h1>
         <p className="text-muted-foreground mt-2">Visão geral da infraestrutura e atividades.</p>
@@ -57,7 +57,7 @@ export function Dashboard() {
         {isLoading ? (
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 xl:flex xl:flex-col gap-3 order-2 xl:order-3 w-full xl:w-[185px]">
              {[1, 2, 3, 4, 5].map(i => (
-               <div key={i} className="animate-pulse bg-card border rounded-xl h-[110px] xl:h-[136px] w-full shrink-0"></div>
+               <div key={i} className="animate-pulse bg-card border rounded-xl h-[110px] xl:h-[128px] w-full shrink-0"></div>
              ))}
           </div>
         ) : (

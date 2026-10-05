@@ -283,17 +283,18 @@ Este arquivo contém todas as decisões-chave do projeto SCTI (Sistema de Contro
 ### 16. Estabilidade de Layout, Imutabilidade Vertical e Proporções do Dashboard
 - **Problema Identificado:**
   - Quando o usuário abria o DevTools (F12) acoplado na parte inferior do navegador, o uso de `xl:h-full` ou cálculos baseados na altura da janela fazia com que o dashboard se comportasse como uma sanfona (diminuindo de tamanho para se ajustar à nova janela).
-  - Além disso, a largura total dos cards de métricas gerava um espaço em branco ocioso desnecessário entre o texto e o ícone, e o dashboard precisava de centralização e extensão vertical para preencher o monitor harmoniosamente.
+  - Além disso, a largura total dos cards de métricas gerava um espaço em branco ocioso desnecessário entre o texto e o ícone, e o dashboard precisava de centralização e ajuste de altura para preencher o monitor sem ativar a barra de rolagem vertical em tela cheia.
 - **Solução Arquitetural Definitiva:**
-  - **Centralização Lateral:** Container do Dashboard envolvido em `max-w-[1420px] 2xl:max-w-[1480px] mx-auto`, achatando as laterais e conferindo um alinhamento perfeitamente centralizado e enquadrado no monitor.
+  - **Centralização Lateral:** Container do Dashboard envolvido em `max-w-[1420px] 2xl:max-w-[1480px] mx-auto` com `pb-2`, achatando as laterais e conferindo um alinhamento perfeitamente centralizado e enquadrado no monitor.
   - **Diminuição Horizontal dos Cards de Métricas (Remoção do Vazio Interno):**
     - A coluna de métricas adota largura compacta de `185px` (`xl:grid-cols-[minmax(0,1fr)_370px_185px]`), eliminando completamente o vazio horizontal ocioso entre título/número e o ícone.
-  - **Extensão Vertical Harmoniosa (`730px`):**
-    - **Coluna Esquerda (Avisos):** Altura fixa de `730px` em `NoticeBoard.tsx`, aproveitando a verticalidade do monitor.
-    - **Coluna Central (Recursos + Recados):** Totaliza `730px` (`QuickResources` com `440px` + `gap-6` de `24px` + `QuickMessage` com `266px`), eliminando o excesso de espaço em branco inferior.
-    - **Coluna Direita (Métricas):** Os 5 cards de estatísticas possuem altura confortável de `136px` cada, separados por `gap-3` (12px), totalizando `728px` (~`730px`).
+  - **Altura Calibrada sem Rolagem (`690px`):**
+    - **Coluna Esquerda (Avisos):** Altura fixa de `690px` em `NoticeBoard.tsx`.
+    - **Coluna Central (Recursos + Recados):** Totaliza `690px` (`QuickResources` com `416px` + `gap-6` de `24px` + `QuickMessage` com `250px`).
+    - **Coluna Direita (Métricas):** Os 5 cards de estatísticas possuem altura calibrada de `128px` cada, separados por `gap-3` (12px), totalizando `688px` (~`690px`).
+    - O conjunto preenche o monitor de ponta a ponta sem ativar o scroll vertical nativo em tela cheia desktop.
   - **Imutabilidade Visual ao Abrir o F12:**
-    - Ao abrir ou fechar o F12, os componentes **NÃO diminuem absolutamente nada**. Permanecem 100% estáticos e idênticos, e qualquer redução de tela é atendida pela rolagem vertical suave do navegador em `<main>`.
+    - Ao abrir ou fechar o F12, os componentes **NÃO diminuem absolutamente nada**. Permanecem 100% estáticos e idênticos, e qualquer redução de tela por DevTools é atendida pela rolagem vertical suave do navegador em `<main>`.
 
 
 
