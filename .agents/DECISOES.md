@@ -280,20 +280,19 @@ Este arquivo contém todas as decisões-chave do projeto SCTI (Sistema de Contro
   - Vínculos e chaves estrangeiras que apontavam para filiais mockadas foram reatribuídos para as filiais reais do usuário, assegurando a integridade relacional absoluta.
   - As tabelas de prioridades de tarefas (`TaskPrioritySla`) e de avisos (`NoticePriority`) foram 100% zeradas conforme solicitado, permitindo que a equipe cadastre as prioridades e SLAs que atendam às necessidades reais da operação.
 
-### 16. Estabilidade de Layout e Responsividade Vertical no Dashboard (F12 / DevTools)
+### 16. Estabilidade de Layout e Imutabilidade Vertical no Dashboard (F12 / DevTools)
 - **Problema Identificado:**
-  - Quando o usuário abria o DevTools (F12) acoplado na parte inferior do navegador em telas desktop (>= 1280px / breakpoint `xl:`), a altura visível do viewport caía bruscamente (de ~900px para ~350px), enquanto a largura permanecia desktop (ex: 1920px).
-  - Anteriormente, o dashboard utilizava classes rígidas de altura total (`xl:h-full` sem limite mínimo) combinadas com `min-h-0`. Quando a altura caía para 350px, o grid forçava os 5 cards a espremerem-se em 35px cada, sobrepondo números e títulos.
-  - Ao mesmo tempo, se a altura fosse fixada em um valor baixo estático (ex: 580px), o dashboard em tela normal (sem F12) ficava curto verticalmente, deixando um grande vazio branco na parte inferior da tela.
-- **Solução Arquitetural Definitiva:**
-  - **Preenchimento Total em Tela Cheia (`xl:h-full`) + Trava de Segurança Mínima (`xl:min-h-[700px]`):**
-    - Em monitores desktop normais (F12 fechado), o dashboard se expande verticalmente para ocupar 100% da altura útil da tela (`xl:h-full`), preenchendo o espaço de forma elegante e harmoniosa, sem qualquer vazio inferior.
-    - Quando o F12 é aberto ou em janelas com altura reduzida (< 700px), a regra `xl:min-h-[700px]` no container do Dashboard e `min-h-[96px]` em cada card impedem fisicamente que os componentes sejam espremidos.
-    - O container principal do sistema (`<main className="flex-1 overflow-y-auto">`) assume a rolagem vertical suave do navegador, mantendo exatamente o mesmo tamanho, proporção e legibilidade dos cards ("continua como estava").
-  - **Harmonia entre as 3 Colunas:**
-    - **Coluna Esquerda (Avisos):** `xl:h-full xl:min-h-[500px]`, com o `<NoticeBoard>` expandindo e mantendo o rodapé no fundo.
-    - **Coluna Central (Recursos + Recados):** `xl:grid-rows-5 xl:h-full xl:min-h-[500px]`, onde Recursos Úteis ocupa 3 linhas (`xl:row-span-3`) e Recado Rápido ocupa 2 linhas (`xl:row-span-2`).
-    - **Coluna Direita (Métricas):** `xl:grid-rows-5 xl:h-full xl:min-h-[500px]`, distribuindo os 5 cards uniformemente com `text-2xl 2xl:text-3xl`, título e ícone alinhados no topo e valor numérico na base.
+  - Quando o usuário abria o DevTools (F12) acoplado na parte inferior do navegador, o uso de `xl:h-full` ou cálculos baseados na altura da janela fazia com que o dashboard se comportasse como uma sanfona: ao abrir o F12 a altura diminuía visivelmente para se ajustar à nova janela, e ao fechar o F12 ele se expandia.
+  - Em contrapartida, quando fixado em um valor arbitrário baixo (ex: 580px), o dashboard em tela cheia ficava muito curto e com grande vazio branco embaixo.
+- **Solução Arquitetural Definitiva (Padrão de Sites de Alta Estabilidade):**
+  - **Remoção Completa de Altura Dinâmica (`xl:h-full`):** Os componentes do dashboard não sofrem qualquer redimensionamento ou recálculo quando a altura do navegador muda.
+  - **Alturas Fixadas, Generosas e Perfeitamente Harmonizadas:**
+    - **Coluna Esquerda (Avisos):** Altura fixa e estável de `660px` em `NoticeBoard.tsx`, oferecendo amplo espaço para comunicados, avatares e rodapé fixado.
+    - **Coluna Central (Recursos + Recados):** Totaliza exatamente `660px` (`QuickResources` com `396px` + `gap-6` com `24px` + `QuickMessage` com `240px`). No bloco de recursos, todos os botões de infraestrutura/controle cabem com conforto sem rolagem interna forçada.
+    - **Coluna Direita (Métricas):** Os 5 cards de estatísticas possuem altura fixa de `122px` cada, separados por `gap-3` (`12px`), somando `658px` (~`660px`). Exibem tipografia grande (`text-3xl font-black`), título e ícones bem destacados.
+  - **Experiência ao Abrir o F12:**
+    - Ao abrir ou fechar o F12, os componentes **NÃO diminuem nem 1 pixel**. Permanecem 100% estáticos e idênticos.
+    - Caso a altura da janela se torne menor que o dashboard, a área de conteúdo do sistema (`<main className="flex-1 overflow-y-auto">`) simplesmente ganha barra de rolagem vertical suave padrão, exatamente como ocorre em grandes portais e aplicações web.
 
 
 

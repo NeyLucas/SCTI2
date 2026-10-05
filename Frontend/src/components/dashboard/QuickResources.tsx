@@ -28,7 +28,7 @@ export function QuickResources() {
   }
 
   return (
-    <Card className="col-span-12 xl:row-span-3 flex flex-col overflow-hidden h-[380px] xl:h-full w-full border-border bg-card">
+    <Card className="flex flex-col overflow-hidden h-[380px] xl:h-[396px] w-full border-border bg-card">
       <CardHeader className="pb-0 border-b border-border bg-primary text-primary-foreground shrink-0">
         <div className="flex items-center justify-between mb-4">
           <CardTitle className="text-base">Recursos Úteis</CardTitle>
