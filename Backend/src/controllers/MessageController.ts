@@ -120,11 +120,13 @@ export class MessageController {
       io.to(senderId).emit('newMessage', message); // send back to sender's other devices
 
       const sender = await prisma.user.findUnique({ where: { id: senderId } });
+      const lastMessageContent = content || (files && files.length > 0 ? '📎 Enviou um anexo' : undefined);
       // Gera ou atualiza a notificação agregada para o destinatário (apenas 1 notificação por remetente)
       await NotificationController.createOrUpdateMessageNotification({
         receiverId,
         senderId,
-        senderName: sender?.name || 'um usuário'
+        senderName: sender?.name || 'um usuário',
+        lastMessageContent
       });
 
       return res.status(201).json(message);

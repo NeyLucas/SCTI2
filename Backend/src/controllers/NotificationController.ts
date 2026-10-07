@@ -85,11 +85,13 @@ export class NotificationController {
   static async createOrUpdateMessageNotification({
     receiverId,
     senderId,
-    senderName
+    senderName,
+    lastMessageContent
   }: {
     receiverId: string;
     senderId: string;
     senderName: string;
+    lastMessageContent?: string;
   }) {
     try {
       // Contagem de mensagens não lidas deste remetente
@@ -98,10 +100,14 @@ export class NotificationController {
       });
 
       const displayCount = Math.max(1, unreadCount);
-      const title = displayCount > 1 ? `${displayCount} Novos Recados` : 'Novo Recado Recebido';
-      const content = displayCount > 1 
-        ? `Você tem ${displayCount} novos recados de ${senderName}.` 
-        : `Você recebeu um recado de ${senderName}.`;
+      const title = displayCount > 1 
+        ? `💬 ${displayCount} Novos Recados de ${senderName}` 
+        : `💬 Recado de ${senderName}`;
+      const content = lastMessageContent || (
+        displayCount > 1 
+          ? `Você tem ${displayCount} novos recados de ${senderName}.` 
+          : `Você recebeu um recado de ${senderName}.`
+      );
 
       // Verifica se já existe uma notificação não lida para este remetente
       const existing = await prisma.notification.findFirst({
