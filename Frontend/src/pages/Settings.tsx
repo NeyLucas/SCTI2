@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from "react";
-import { Save, Settings as SettingsIcon, Shield, Package, LayoutGrid, ShieldAlert, KeyRound, Activity, Bell } from "lucide-react";
+import { Save, Settings as SettingsIcon, Shield, Package, LayoutGrid, ShieldAlert, KeyRound, Activity } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -87,19 +87,7 @@ export function Settings() {
     }
   };
 
-  const defaultTab = canViewIdentity 
-    ? "geral" 
-    : canViewPolicies 
-    ? "politicas" 
-    : canViewInventoryIntegration 
-    ? "inventario" 
-    : canViewRBAC 
-    ? "permissions" 
-    : (canViewBaseRegisters || canViewBranches || canViewPriority) 
-    ? "base_registers" 
-    : canViewDiagnostic 
-    ? "diagnostic" 
-    : "notificacoes";
+  const defaultTab = "geral";
 
   return (
     <div className="space-y-8 animate-in fade-in duration-500 max-w-4xl mx-auto">
@@ -110,15 +98,13 @@ export function Settings() {
 
       <Tabs defaultValue={defaultTab} className="w-full">
         <TabsList className="mb-6 bg-transparent h-auto p-0 gap-6 border-b rounded-none w-full justify-start overflow-x-auto">
-          {canViewIdentity && (
-            <TabsTrigger 
-              value="geral" 
-              className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:shadow-none px-2 py-3"
-            >
-              <SettingsIcon className="w-4 h-4 mr-2" />
-              Identidade
-            </TabsTrigger>
-          )}
+          <TabsTrigger 
+            value="geral" 
+            className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:shadow-none px-2 py-3"
+          >
+            <SettingsIcon className="w-4 h-4 mr-2" />
+            Geral
+          </TabsTrigger>
           
           {canViewPolicies && (
             <TabsTrigger 
@@ -169,25 +155,14 @@ export function Settings() {
               Diagnóstico
             </TabsTrigger>
           )}
-
-          <TabsTrigger 
-            value="notificacoes" 
-            className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:shadow-none px-2 py-3"
-          >
-            <Bell className="w-4 h-4 mr-2" />
-            Notificações
-          </TabsTrigger>
         </TabsList>
 
-        <TabsContent value="notificacoes" className="animate-in fade-in duration-300">
+        <TabsContent value="geral" className="space-y-6 animate-in fade-in duration-300">
+          {canViewIdentity && (
+            <IdentitySettings canEdit={canEditIdentity} />
+          )}
           <NotificationSettings />
         </TabsContent>
-
-        {canViewIdentity && (
-          <TabsContent value="geral" className="animate-in fade-in duration-300">
-            <IdentitySettings canEdit={canEditIdentity} />
-          </TabsContent>
-        )}
 
         {canViewPolicies && (
           <TabsContent value="politicas" className="animate-in fade-in duration-300">

@@ -3,6 +3,7 @@ import { StatsCards } from '@/components/dashboard/StatsCards';
 import { NoticeBoard } from '@/components/dashboard/NoticeBoard';
 import { QuickResources } from '@/components/dashboard/QuickResources';
 import { QuickMessage } from '@/components/dashboard/QuickMessage';
+import { NotificationPromptBanner } from '@/components/dashboard/NotificationPromptBanner';
 import { DashboardService, DashboardStats } from '@/services/dashboardService';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAllPermissions } from '@/hooks/usePermissions';
@@ -40,6 +41,8 @@ export function Dashboard() {
         <p className="text-muted-foreground mt-2">Visão geral da infraestrutura e atividades.</p>
       </div>
       
+      <NotificationPromptBanner />
+
       <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_370px_185px] gap-6 items-start">
         
         {/* Painel Esquerdo: Avisos */}
