@@ -100,7 +100,7 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
             sendBrowserNotification({
               title: newNotif.title,
               body: newNotif.content,
-              tag: newNotif.entityId ? `entity-${newNotif.entityId}` : `notif-${newNotif.id}`,
+              tag: newNotif.entityId ? `entity-${newNotif.entityId}-${Date.now()}` : `notif-${newNotif.id}-${Date.now()}`,
               onClick: () => {
                 if (newNotif.link) {
                   if (newNotif.type === 'MESSAGE' && newNotif.entityId) {

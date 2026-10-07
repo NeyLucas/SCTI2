@@ -40,17 +40,27 @@ export function getNotificationPermission(): NotificationPermission {
  * Carrega as preferências salvas no localStorage.
  */
 export function getNotificationPreferences(): BrowserNotificationPreferences {
-  if (typeof window === 'undefined') return DEFAULT_NOTIFICATION_PREFERENCES;
+  const perm = getNotificationPermission();
+  const defaultEnabled = perm === 'granted';
+
+  const defaults: BrowserNotificationPreferences = {
+    ...DEFAULT_NOTIFICATION_PREFERENCES,
+    enabled: defaultEnabled,
+  };
+
+  if (typeof window === 'undefined') return defaults;
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return DEFAULT_NOTIFICATION_PREFERENCES;
+    if (!raw) return defaults;
     const parsed = JSON.parse(raw);
     return {
-      ...DEFAULT_NOTIFICATION_PREFERENCES,
+      ...defaults,
       ...parsed,
+      // Se a permissão estiver concedida e não houver desligamento explícito, mantém true
+      enabled: perm === 'granted' ? (parsed.enabled ?? true) : false,
     };
   } catch {
-    return DEFAULT_NOTIFICATION_PREFERENCES;
+    return defaults;
   }
 }
 
@@ -142,13 +152,20 @@ export interface SendBrowserNotificationOptions {
  * Emite uma notificação nativa no navegador se habilitado e com permissão concedida.
  */
 export function sendBrowserNotification(options: SendBrowserNotificationOptions): Notification | null {
-  if (!isNotificationSupported()) return null;
+  if (!isNotificationSupported()) {
+    console.warn('[BrowserNotification] API de notificação não suportada neste ambiente.');
+    return null;
+  }
 
   const permission = Notification.permission;
   const prefs = getNotificationPreferences();
 
   // Verifica se o usuário permitiu no navegador e ativou nas preferências
   if (permission !== 'granted' || !prefs.enabled) {
+    console.warn('[BrowserNotification] Notificação não disparada:', {
+      permissaoNavegador: permission,
+      ativoNasPreferencias: prefs.enabled
+    });
     return null;
   }
 
@@ -158,12 +175,15 @@ export function sendBrowserNotification(options: SendBrowserNotificationOptions)
   }
 
   try {
+    const baseUrl = typeof window !== 'undefined' ? window.location.origin : '';
+    const iconUrl = options.icon || (baseUrl ? `${baseUrl}/Logo-serrana.png` : '/Logo-serrana.png');
+
+    console.log('[BrowserNotification] Disparando notificação:', options.title);
+
     const notification = new Notification(options.title, {
       body: options.body,
-      icon: options.icon || '/favicon-ti.svg',
-      badge: '/favicon-ti.svg',
-      tag: options.tag || 'scti-general',
-      silent: true, // Já controlamos o som via Web Audio API para consistência
+      icon: iconUrl,
+      tag: options.tag || `scti-${Date.now()}`,
     });
 
     notification.onclick = (event) => {
