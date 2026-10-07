@@ -48,106 +48,148 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
   };
 
   useEffect(() => {
-    if (user) {
-      fetchNotifications();
+    if (!user) {
+      setNotifications([]);
+      setUnreadCount(0);
+      return;
+    }
 
-      const socket = getSocket();
-      if (socket) {
-        socket.on('new_notification', (newNotif: AppNotification) => {
-          setNotifications(prev => {
-            const existingIndex = prev.findIndex(n => 
-              n.id === newNotif.id || 
-              (n.type === newNotif.type && n.entityId && newNotif.entityId && n.entityId === newNotif.entityId)
-            );
-            if (existingIndex >= 0) {
-              const copy = [...prev];
-              copy[existingIndex] = newNotif;
-              return copy;
-            }
-            return [newNotif, ...prev];
-          });
-          
-          setUnreadCount(prev => prev + 1);
+    fetchNotifications();
 
-          // Pop a toast based on type
-          const action = newNotif.link ? {
-            label: 'Ver',
-            onClick: () => navigate(newNotif.link as string)
-          } : undefined;
+    let lastNotifiedMsgTime = 0;
+    let lastNotifiedSenderId = '';
 
-          if (newNotif.type === 'ERROR') {
-            toast.error(newNotif.title, { description: newNotif.content, action });
-          } else if (newNotif.type === 'SUCCESS') {
-            toast.success(newNotif.title, { description: newNotif.content, action });
-          } else if (newNotif.type === 'MESSAGE') {
-            toast(newNotif.title, { description: newNotif.content, action, icon: '💬' });
-          } else if (newNotif.type === 'WARNING') {
-            toast.warning(newNotif.title, { description: newNotif.content, action });
-          } else {
-            toast.info(newNotif.title, { description: newNotif.content, action });
+    const setupSocket = (socketInstance: any) => {
+      if (!socketInstance) return null;
+
+      const handleNewNotification = (newNotif: AppNotification) => {
+        console.log('[NotificationContext] new_notification recebida:', newNotif);
+        setNotifications(prev => {
+          const existingIndex = prev.findIndex(n => 
+            n.id === newNotif.id || 
+            (n.type === newNotif.type && n.entityId && newNotif.entityId && n.entityId === newNotif.entityId)
+          );
+          if (existingIndex >= 0) {
+            const copy = [...prev];
+            copy[existingIndex] = newNotif;
+            return copy;
           }
+          return [newNotif, ...prev];
+        });
+        
+        setUnreadCount(prev => prev + 1);
 
-          // Dispara notificação nativa do navegador (se habilitada nas configurações pelo usuário)
+        // Pop a toast based on type
+        const action = newNotif.link ? {
+          label: 'Ver',
+          onClick: () => navigate(newNotif.link as string)
+        } : undefined;
+
+        if (newNotif.type === 'ERROR') {
+          toast.error(newNotif.title, { description: newNotif.content, action });
+        } else if (newNotif.type === 'SUCCESS') {
+          toast.success(newNotif.title, { description: newNotif.content, action });
+        } else if (newNotif.type === 'MESSAGE') {
+          toast(newNotif.title, { description: newNotif.content, action, icon: '💬' });
+        } else if (newNotif.type === 'WARNING') {
+          toast.warning(newNotif.title, { description: newNotif.content, action });
+        } else {
+          toast.info(newNotif.title, { description: newNotif.content, action });
+        }
+
+        // Dispara notificação nativa para alertas de tarefas e comunicados (recados são tratados pelo newMessage)
+        if (newNotif.type !== 'MESSAGE') {
           const prefs = getNotificationPreferences();
-          let shouldTriggerBrowser = false;
-          if (newNotif.type === 'MESSAGE' && prefs.messages) {
-            shouldTriggerBrowser = true;
-          } else if (prefs.tasks && (newNotif.type === 'INFO' || newNotif.type === 'SUCCESS' || newNotif.type === 'WARNING' || newNotif.type === 'ERROR')) {
-            shouldTriggerBrowser = true;
-          }
-
-          if (shouldTriggerBrowser) {
+          if (prefs.tasks && (newNotif.type === 'INFO' || newNotif.type === 'SUCCESS' || newNotif.type === 'WARNING' || newNotif.type === 'ERROR')) {
             sendBrowserNotification({
               title: newNotif.title,
               body: newNotif.content,
               tag: newNotif.entityId ? `entity-${newNotif.entityId}-${Date.now()}` : `notif-${newNotif.id}-${Date.now()}`,
               onClick: () => {
                 if (newNotif.link) {
-                  if (newNotif.type === 'MESSAGE' && newNotif.entityId) {
-                    navigate('/recados', { state: { userId: newNotif.entityId } });
-                  } else {
-                    navigate(newNotif.link);
-                  }
+                  navigate(newNotif.link);
                 }
               }
             });
           }
-        });
-
-        socket.on('notification_removed', ({ id }: { id: string }) => {
-          setNotifications(prev => prev.filter(n => n.id !== id));
-          setUnreadCount(prev => Math.max(0, prev - 1));
-        });
-
-        socket.on('all_notifications_removed', () => {
-          setNotifications([]);
-          setUnreadCount(0);
-        });
-
-        socket.on('notifications_cleared_by_entity', ({ type, entityId }: { type?: string, entityId: string }) => {
-          setNotifications(prev => prev.filter(n => !(n.entityId === entityId && (!type || n.type === type))));
-          fetchNotifications();
-        });
-
-        socket.on('notifications_cleared_by_entities', ({ entityIds }: { entityIds: string[] }) => {
-          setNotifications(prev => prev.filter(n => !entityIds.includes(n.entityId || '')));
-          fetchNotifications();
-        });
-      }
-
-      return () => {
-        if (socket) {
-          socket.off('new_notification');
-          socket.off('notification_removed');
-          socket.off('all_notifications_removed');
-          socket.off('notifications_cleared_by_entity');
-          socket.off('notifications_cleared_by_entities');
         }
       };
-    } else {
-      setNotifications([]);
-      setUnreadCount(0);
-    }
+
+      const handleNewMessage = (msg: any) => {
+        if (!msg || msg.senderId === user.id) return;
+        console.log('[NotificationContext] newMessage recebida:', msg);
+
+        const now = Date.now();
+        if (msg.senderId === lastNotifiedSenderId && now - lastNotifiedMsgTime < 2000) {
+          return; // Previne duplicidade em rajada
+        }
+        lastNotifiedSenderId = msg.senderId;
+        lastNotifiedMsgTime = now;
+
+        const prefs = getNotificationPreferences();
+        if (prefs.messages) {
+          sendBrowserNotification({
+            title: `💬 Recado de ${msg.sender?.name || 'Novo Recado'}`,
+            body: msg.content || (msg.attachments?.length ? 'Enviou um anexo' : 'Novo recado recebido'),
+            tag: `scti-msg-${msg.senderId}-${now}`,
+            onClick: () => {
+              navigate('/recados', { state: { userId: msg.senderId } });
+            }
+          });
+        }
+      };
+
+      const handleNotificationRemoved = ({ id }: { id: string }) => {
+        setNotifications(prev => prev.filter(n => n.id !== id));
+        setUnreadCount(prev => Math.max(0, prev - 1));
+      };
+
+      const handleAllNotificationsRemoved = () => {
+        setNotifications([]);
+        setUnreadCount(0);
+      };
+
+      const handleClearedByEntity = ({ type, entityId }: { type?: string, entityId: string }) => {
+        setNotifications(prev => prev.filter(n => !(n.entityId === entityId && (!type || n.type === type))));
+        fetchNotifications();
+      };
+
+      const handleClearedByEntities = ({ entityIds }: { entityIds: string[] }) => {
+        setNotifications(prev => prev.filter(n => !entityIds.includes(n.entityId || '')));
+        fetchNotifications();
+      };
+
+      socketInstance.on('new_notification', handleNewNotification);
+      socketInstance.on('newMessage', handleNewMessage);
+      socketInstance.on('notification_removed', handleNotificationRemoved);
+      socketInstance.on('all_notifications_removed', handleAllNotificationsRemoved);
+      socketInstance.on('notifications_cleared_by_entity', handleClearedByEntity);
+      socketInstance.on('notifications_cleared_by_entities', handleClearedByEntities);
+
+      return () => {
+        socketInstance.off('new_notification', handleNewNotification);
+        socketInstance.off('newMessage', handleNewMessage);
+        socketInstance.off('notification_removed', handleNotificationRemoved);
+        socketInstance.off('all_notifications_removed', handleAllNotificationsRemoved);
+        socketInstance.off('notifications_cleared_by_entity', handleClearedByEntity);
+        socketInstance.off('notifications_cleared_by_entities', handleClearedByEntities);
+      };
+    };
+
+    let cleanup = setupSocket(getSocket());
+
+    const handleSocketConnected = (e: any) => {
+      console.log('[NotificationContext] Socket conectado/reativado, vinculando listeners...');
+      if (cleanup) cleanup();
+      cleanup = setupSocket(e.detail || getSocket());
+    };
+
+    window.addEventListener('scti:socket-connected', handleSocketConnected);
+
+    return () => {
+      window.removeEventListener('scti:socket-connected', handleSocketConnected);
+      if (cleanup) cleanup();
+    };
   }, [user]);
 
   // Ao clicar em uma notificação individual, apaga ela automaticamente

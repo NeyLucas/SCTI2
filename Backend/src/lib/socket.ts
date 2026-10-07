@@ -14,7 +14,11 @@ let io: SocketIOServer;
 export const initSocket = (server: HttpServer) => {
   io = new SocketIOServer(server, {
     cors: {
-      origin: '*', // Permitir todas as origens temporariamente
+      origin: (origin, callback) => {
+        // Permite qualquer origem refletindo o header, fundamental para o Firefox não bloquear CORS no localhost
+        callback(null, true);
+      },
+      credentials: true,
       methods: ['GET', 'POST']
     }
   });

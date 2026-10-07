@@ -16,11 +16,18 @@ export const connectSocket = (token: string): Socket => {
   socket = io(getSocketUrl(), {
     auth: {
       token
-    }
+    },
+    transports: ['websocket', 'polling'],
+    reconnection: true,
+    reconnectionAttempts: Infinity,
+    reconnectionDelay: 1000,
   });
 
   socket.on('connect', () => {
     console.log('✅ Connected to WebSocket server');
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('scti:socket-connected', { detail: socket }));
+    }
   });
 
   socket.on('connect_error', (error) => {
