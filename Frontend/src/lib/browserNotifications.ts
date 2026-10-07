@@ -176,7 +176,7 @@ export function sendBrowserNotification(options: SendBrowserNotificationOptions)
 
   try {
     const baseUrl = typeof window !== 'undefined' ? window.location.origin : '';
-    const iconUrl = options.icon || (baseUrl ? `${baseUrl}/Logo-serrana.png` : '/Logo-serrana.png');
+    const iconUrl = options.icon || (baseUrl ? `${baseUrl}/sys-icon.png` : '/sys-icon.png');
 
     console.log('[BrowserNotification] Disparando notificação:', options.title);
 
