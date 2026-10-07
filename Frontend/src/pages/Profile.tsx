@@ -10,6 +10,7 @@ import { useNavigate } from "react-router-dom";
 import { api } from "@/lib/api";
 import { getAvatarColor, getAvatarUrl } from "@/lib/utils";
 import { toast } from "sonner";
+import { NotificationSettings } from "@/components/settings/NotificationSettings";
 
 export function Profile() {
   const { user, logout, login } = useAuth();
@@ -130,6 +131,8 @@ export function Profile() {
           </div>
         </CardContent>
       </Card>
+
+      <NotificationSettings />
     </div>
   );
 }

@@ -310,8 +310,11 @@ Este arquivo contém todas as decisões-chave do projeto SCTI (Sistema de Contro
     - `KanbanBoard.tsx` agora utiliza altura fixa e estável `h-[670px]` (ao invés de `calc(100vh - 280px)`), garantindo que as colunas do Kanban mantenham o espaço confortável para os cards de demandas.
     - `KanbanColumn.tsx` fixado em `h-full` com cabeçalho `shrink-0`.
   - **Resultado:**
-    - Ao abrir ou fechar o F12 em `/recados` ou `/tarefas`, os componentes **não sofrem nenhuma redução vertical**. O tamanho permanece estável e imutável, e o contêiner `<main>` do `AppLayout` provê rolagem vertical suave se a altura do navegador for reduzida.
-
-
-
-
+### 18. Notificações Nativas do Navegador (Web Notifications API)
+- **Escopo e Necessidade:**
+  - Permitir que os usuários recebam alertas nativos no desktop/sistema operacional sempre que chegar um novo recado/mensagem ou notificação importante, mesmo quando o SCTI estiver em segundo plano ou com a aba minimizada.
+- **Implementação Arquitetural:**
+  - Utilitário dedicado `Frontend/src/lib/browserNotifications.ts` encapsulando `window.Notification`, verificação de suporte, solicitação de permissão (`requestNotificationPermission`), persistência no `localStorage` (`scti_browser_notification_prefs_v1`) e síntese sonora moderna via Web Audio API (`AudioContext`).
+  - Painel de controle visual `<NotificationSettings />` com badge de status da permissão (Concedida, Aguardando, Bloqueado), switch geral de ativação, switches granulares (Recados, Demandas, Comunicados, Som) e botão de teste imediato com feedback sonoro e visual.
+  - Acessível em **Configurações Gerais (`/configuracoes` -> Aba Notificações)**, em **Meu Perfil (`/perfil`)** e atalho no popover de notificações do cabeçalho (`Header.tsx`).
+  - Disparo em tempo real integrado no `NotificationContext.tsx` via WebSockets (`new_notification`), abrindo a conversa do remetente ao clicar no balão nativo.

@@ -1,4 +1,4 @@
-import { Bell, Search, Menu, Moon, Sun, LogOut } from "lucide-react";
+import { Bell, Search, Menu, Moon, Sun, LogOut, Settings as SettingsIcon } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { useAuth } from "@/store/useAuth";
@@ -17,8 +17,10 @@ import {
   DropdownMenuTrigger 
 } from "@/components/ui/dropdown-menu";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { Check, Info, AlertTriangle, CheckCircle, MessageSquare, XCircle, X } from "lucide-react";
+import { Check, Info, AlertTriangle, CheckCircle, MessageSquare, XCircle, X, Sparkles } from "lucide-react";
 import { GlobalSearch } from "./GlobalSearch";
+import { isNotificationSupported, getNotificationPermission, requestNotificationPermission } from "@/lib/browserNotifications";
+import { toast } from "sonner";
 
 interface HeaderProps {
   onMenuClick?: () => void;
@@ -90,13 +92,47 @@ export function Header({ onMenuClick }: HeaderProps) {
           <DropdownMenuContent align="end" className="w-80 p-0">
             <div className="flex items-center justify-between p-4 border-b">
               <p className="font-semibold">Notificações</p>
-              {unreadCount > 0 && (
-                <Button variant="ghost" size="sm" className="h-auto p-0 text-xs text-muted-foreground hover:text-primary" onClick={markAllAsRead}>
-                  <Check className="h-3 w-3 mr-1" />
-                  Marcar todas como lidas
+              <div className="flex items-center gap-1.5">
+                {unreadCount > 0 && (
+                  <Button variant="ghost" size="sm" className="h-auto p-0 text-xs text-muted-foreground hover:text-primary mr-1" onClick={markAllAsRead}>
+                    <Check className="h-3 w-3 mr-1" />
+                    Limpar
+                  </Button>
+                )}
+                <Button 
+                  variant="ghost" 
+                  size="icon" 
+                  className="h-6 w-6 text-muted-foreground hover:text-primary cursor-pointer" 
+                  title="Configurações de Notificações" 
+                  onClick={() => navigate('/configuracoes')}
+                >
+                  <SettingsIcon className="h-3.5 w-3.5" />
                 </Button>
-              )}
+              </div>
             </div>
+
+            {isNotificationSupported() && getNotificationPermission() === 'default' && (
+              <div className="p-3 bg-primary/10 border-b flex items-center justify-between gap-2 text-xs">
+                <div className="flex items-center gap-1.5 text-foreground font-medium">
+                  <Bell className="w-3.5 h-3.5 text-primary shrink-0" />
+                  <span>Alertas no navegador?</span>
+                </div>
+                <Button 
+                  size="sm" 
+                  variant="default" 
+                  className="h-6 text-[11px] px-2.5 font-semibold cursor-pointer"
+                  onClick={async (e) => {
+                    e.stopPropagation();
+                    const res = await requestNotificationPermission();
+                    if (res.granted) {
+                      toast.success("Notificações do navegador ativadas com sucesso!");
+                    }
+                  }}
+                >
+                  Ativar
+                </Button>
+              </div>
+            )}
             <ScrollArea className="h-[300px]">
               {notifications.length === 0 ? (
                 <div className="p-4 text-center text-sm text-muted-foreground flex flex-col items-center justify-center h-full">

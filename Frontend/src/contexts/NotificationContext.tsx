@@ -4,6 +4,7 @@ import { useAuth } from '@/store/useAuth';
 import { getSocket } from '@/lib/socket';
 import { toast } from 'sonner';
 import { useNavigate } from 'react-router-dom';
+import { sendBrowserNotification, getNotificationPreferences } from '@/lib/browserNotifications';
 
 export type NotificationType = 'INFO' | 'SUCCESS' | 'WARNING' | 'ERROR' | 'MESSAGE';
 
@@ -84,6 +85,32 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
             toast.warning(newNotif.title, { description: newNotif.content, action });
           } else {
             toast.info(newNotif.title, { description: newNotif.content, action });
+          }
+
+          // Dispara notificação nativa do navegador (se habilitada nas configurações pelo usuário)
+          const prefs = getNotificationPreferences();
+          let shouldTriggerBrowser = false;
+          if (newNotif.type === 'MESSAGE' && prefs.messages) {
+            shouldTriggerBrowser = true;
+          } else if (prefs.tasks && (newNotif.type === 'INFO' || newNotif.type === 'SUCCESS' || newNotif.type === 'WARNING' || newNotif.type === 'ERROR')) {
+            shouldTriggerBrowser = true;
+          }
+
+          if (shouldTriggerBrowser) {
+            sendBrowserNotification({
+              title: newNotif.title,
+              body: newNotif.content,
+              tag: newNotif.entityId ? `entity-${newNotif.entityId}` : `notif-${newNotif.id}`,
+              onClick: () => {
+                if (newNotif.link) {
+                  if (newNotif.type === 'MESSAGE' && newNotif.entityId) {
+                    navigate('/recados', { state: { userId: newNotif.entityId } });
+                  } else {
+                    navigate(newNotif.link);
+                  }
+                }
+              }
+            });
           }
         });
 

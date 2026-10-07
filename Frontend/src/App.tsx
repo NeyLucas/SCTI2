@@ -83,7 +83,7 @@ export default function App() {
 
             <Route path="/contratos" element={<ProtectedRoute resource="contracts"><Contracts /></ProtectedRoute>} />
             <Route path="/usuarios" element={<ProtectedRoute resource="users"><Users /></ProtectedRoute>} />
-            <Route path="/configuracoes" element={<ProtectedRoute resources={['settings', 'settings_identity', 'settings_policies', 'inventory_integration', 'base_registers', 'settings_diagnostic']}><Settings /></ProtectedRoute>} />
+            <Route path="/configuracoes" element={<ProtectedRoute><Settings /></ProtectedRoute>} />
             <Route path="/perfil" element={<Profile />} />
             
             <Route path="*" element={<div className="p-8 text-center text-muted-foreground mt-20"><h2>Página em construção</h2></div>} />

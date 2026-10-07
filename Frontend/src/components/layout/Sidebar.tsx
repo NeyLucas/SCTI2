@@ -50,7 +50,7 @@ const NAV_ITEMS = [
     ]
   },
   { name: 'Usuários', path: '/usuarios', icon: Users, resource: 'users' },
-  { name: 'Configurações', path: '/configuracoes', icon: Settings, resources: ['settings', 'settings_identity', 'settings_policies', 'inventory_integration', 'base_registers', 'settings_diagnostic'] },
+  { name: 'Configurações', path: '/configuracoes', icon: Settings },
 ];
 
 interface SidebarProps {

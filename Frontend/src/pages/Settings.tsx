@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from "react";
-import { Save, Settings as SettingsIcon, Shield, Package, LayoutGrid, ShieldAlert, KeyRound, Activity } from "lucide-react";
+import { Save, Settings as SettingsIcon, Shield, Package, LayoutGrid, ShieldAlert, KeyRound, Activity, Bell } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -12,6 +12,7 @@ import { BaseRegisters } from "@/components/settings/BaseRegisters";
 import { IdentitySettings } from "@/components/settings/IdentitySettings";
 import { PolicySettings } from "@/components/settings/PolicySettings";
 import { DiagnosticSettings } from "@/components/settings/DiagnosticSettings";
+import { NotificationSettings } from "@/components/settings/NotificationSettings";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useAuth } from "@/store/useAuth";
 import { api } from "@/lib/api";
@@ -86,6 +87,20 @@ export function Settings() {
     }
   };
 
+  const defaultTab = canViewIdentity 
+    ? "geral" 
+    : canViewPolicies 
+    ? "politicas" 
+    : canViewInventoryIntegration 
+    ? "inventario" 
+    : canViewRBAC 
+    ? "permissions" 
+    : (canViewBaseRegisters || canViewBranches || canViewPriority) 
+    ? "base_registers" 
+    : canViewDiagnostic 
+    ? "diagnostic" 
+    : "notificacoes";
+
   return (
     <div className="space-y-8 animate-in fade-in duration-500 max-w-4xl mx-auto">
       <div>
@@ -93,7 +108,7 @@ export function Settings() {
         <p className="text-muted-foreground mt-2">Parametrização do sistema SCTI - Serrana.</p>
       </div>
 
-      <Tabs defaultValue="geral" className="w-full">
+      <Tabs defaultValue={defaultTab} className="w-full">
         <TabsList className="mb-6 bg-transparent h-auto p-0 gap-6 border-b rounded-none w-full justify-start overflow-x-auto">
           {canViewIdentity && (
             <TabsTrigger 
@@ -154,7 +169,19 @@ export function Settings() {
               Diagnóstico
             </TabsTrigger>
           )}
+
+          <TabsTrigger 
+            value="notificacoes" 
+            className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:shadow-none px-2 py-3"
+          >
+            <Bell className="w-4 h-4 mr-2" />
+            Notificações
+          </TabsTrigger>
         </TabsList>
+
+        <TabsContent value="notificacoes" className="animate-in fade-in duration-300">
+          <NotificationSettings />
+        </TabsContent>
 
         {canViewIdentity && (
           <TabsContent value="geral" className="animate-in fade-in duration-300">
