@@ -56,7 +56,14 @@ app.use(helmet({
   crossOriginResourcePolicy: { policy: "cross-origin" },
   contentSecurityPolicy: false, // Necessário para não bloquear os scripts do React (Vite)
 }));
-app.use(morgan('dev'));
+if (process.env.NODE_ENV === 'production') {
+  // Em produção, ignora requisições de sucesso (2xx/3xx) para evitar acúmulo em disco com polling
+  app.use(morgan('combined', {
+    skip: (req, res) => res.statusCode < 400
+  }));
+} else {
+  app.use(morgan('dev'));
+}
 app.use(express.json());
 
 // Prevenir cache HTTP estático do navegador para endpoints de API

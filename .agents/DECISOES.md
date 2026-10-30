@@ -320,3 +320,13 @@ Este arquivo contém todas as decisões-chave do projeto SCTI (Sistema de Contro
   - **Prompt Inicial no Dashboard:** Componente `<NotificationPromptBanner />` exibe um convite conciso com botões "Ativar" e "Agora não". Caso o usuário opte por "Agora não", o banner é substituído por uma notificação com temporizador regressivo de 5 segundos que fecha automaticamente, informando que a ativação ainda pode ser feita pela aba Geral de Configurações.
   - Disparo em tempo real integrado no `NotificationContext.tsx` via WebSockets (`newMessage` e `new_notification`), abrindo a conversa do remetente ao clicar no balão nativo.
   - **Compatibilidade e Ícone Padrão:** O Windows Toast e o Firefox exigem formato rasterizado e rejeitam SVGs. Foi padronizado o uso de `sys-icon.png` (`Frontend/public/sys-icon.png`) com URL absoluta (`window.location.origin + '/sys-icon.png'`), remoção da flag `silent: true` para garantir que o banner visual do sistema operacional salte na tela, e tags com timestamp dinâmico para evitar supressão de mensagens consecutivas.
+
+### 19. Infraestrutura, Limite de Uploads (IIS) e Gestão de Logs (PM2)
+- **Limite de Uploads no IIS (500 MB):**
+  - O código do SCTI (`Backend/src/middlewares/uploadMiddleware.ts`) obtém o limite dinamicamente do banco de dados (`UPLOAD_LIMIT_MB`).
+  - No Windows Server com IIS atuando como Proxy Reverso, o módulo nativo de *Request Filtering* (`maxAllowedContentLength`) bloqueia por padrão requisições maiores que ~30 MB.
+  - Para o limite de 500 MB, a tag `<requestLimits maxAllowedContentLength="524288000" />` (500 * 1024 * 1024 bytes) deve constar no `web.config`.
+  - Nas configurações do sistema na interface do SCTI (`/configuracoes`), o valor é informado diretamente em MB (`500`).
+- **Mitigação de Acúmulo de Logs (`SCTI-Backend-out-0.log`):**
+  - O middleware de log `morgan` em `Backend/src/server.ts` foi configurado para ignorar requisições de sucesso (`skip: (req, res) => res.statusCode < 400`) quando em ambiente de produção (`NODE_ENV === 'production'`), eliminando o registro contínuo de polling e heartbeats.
+  - No script de instalação de serviço `Backend/install-service.bat`, adicionada a instalação e configuração do módulo oficial `pm2-logrotate` com tamanho máximo de 10 MB por arquivo (`max_size: 10M`), retenção dos últimos 5 arquivos (`retain: 5`) e compactação gzip (`compress: true`).

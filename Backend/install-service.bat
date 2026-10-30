@@ -19,6 +19,13 @@ echo 1. Instalando dependencias globais (PM2 e pm2-windows-service)...
 call npm install -g pm2 pm2-windows-service
 
 echo.
+echo 1.1 Configurando rotacao automatica de logs (evita arquivos gigantes)...
+call pm2 install pm2-logrotate
+call pm2 set pm2-logrotate:max_size 10M
+call pm2 set pm2-logrotate:retain 5
+call pm2 set pm2-logrotate:compress true
+
+echo.
 echo 2. Configurando o PM2...
 call pm2 start ecosystem.config.js
 call pm2 save
