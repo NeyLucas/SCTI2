@@ -147,7 +147,7 @@ export function PermissionMatrix() {
         {isSubModule && (
           <div className="absolute -left-[2px] top-6 w-4 h-[2px] bg-primary/20" />
         )}
-        <Card className={`overflow-hidden ${isSubModule ? 'shadow-sm border-muted/60' : ''}`}>
+        <Card className={`overflow-hidden ${isSubModule ? ' border-muted/60' : ''}`}>
           <CardHeader className={`pb-3 py-3 px-4 border-b ${isSubModule ? 'bg-muted/10' : 'bg-muted/30'}`}>
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
@@ -245,7 +245,7 @@ export function PermissionMatrix() {
             <TabsTrigger
               key={role.id}
               value={role.id}
-              className="w-full justify-start text-left px-4 py-3 transition-all duration-200 rounded-md hover:bg-muted text-muted-foreground hover:text-foreground data-[state=active]:text-primary data-[state=active]:bg-primary/10 data-[state=active]:font-medium border border-transparent data-[state=active]:border-primary/20"
+              className="w-full justify-start text-left px-4 py-3 transition-colors duration-200 rounded-md hover:bg-muted text-muted-foreground hover:text-foreground data-[state=active]:text-primary data-[state=active]:bg-primary/10 data-[state=active]:font-medium border border-transparent data-[state=active]:border-primary/20"
             >
               {role.label}
             </TabsTrigger>

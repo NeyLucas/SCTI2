@@ -184,7 +184,7 @@ export function ReturnAllocationModal({
               <button
                 type="button"
                 onClick={() => setCondition('GOOD')}
-                className={`p-3 rounded-lg border text-left flex flex-col gap-1 transition-all ${
+                className={`p-3 rounded-lg border text-left flex flex-col gap-1 transition-colors ${
                   condition === 'GOOD'
                     ? 'border-emerald-500 bg-emerald-500/10 text-emerald-950 dark:text-emerald-100 ring-1 ring-emerald-500'
                     : 'border-border/70 hover:bg-muted/50 text-muted-foreground'
@@ -202,7 +202,7 @@ export function ReturnAllocationModal({
               <button
                 type="button"
                 onClick={() => setCondition('DEFECTIVE')}
-                className={`p-3 rounded-lg border text-left flex flex-col gap-1 transition-all ${
+                className={`p-3 rounded-lg border text-left flex flex-col gap-1 transition-colors ${
                   condition === 'DEFECTIVE'
                     ? 'border-amber-500 bg-amber-500/10 text-amber-950 dark:text-amber-100 ring-1 ring-amber-500'
                     : 'border-border/70 hover:bg-muted/50 text-muted-foreground'

@@ -414,14 +414,14 @@ export function Messages() {
   return (
     <div className="space-y-6 animate-in fade-in duration-500 flex flex-col w-full pb-2">
       <div className="shrink-0">
-        <h1 className="text-3xl font-bold tracking-tight text-foreground">Recados</h1>
-        <p className="text-muted-foreground mt-2">Chat temporário e mensagens fixadas.</p>
+        <h1 className="text-2xl font-semibold tracking-tight text-foreground">Recados</h1>
+        <p className="text-sm text-muted-foreground mt-1">Chat temporário e mensagens fixadas.</p>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-12 gap-6 h-[690px]">
         {/* Contatos */}
         <Card className={`md:col-span-4 lg:col-span-3 h-[690px] flex-col ${selectedUserId ? 'hidden md:flex' : 'flex'}`}>
-          <CardHeader className="shrink-0 pb-3 border-b border-border bg-primary text-primary-foreground">
+          <CardHeader className="shrink-0 pb-3 border-b border-border bg-card">
             <CardTitle className="text-lg">Contatos</CardTitle>
             <div className="relative mt-2">
               <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
@@ -487,7 +487,7 @@ export function Messages() {
         <Card className={`md:col-span-8 lg:col-span-9 h-[690px] flex-col ${!selectedUserId ? 'hidden md:flex' : 'flex'}`}>
           {selectedUser ? (
             <>
-              <CardHeader className="shrink-0 border-b border-border bg-primary text-primary-foreground flex flex-col py-3 px-4">
+              <CardHeader className="shrink-0 border-b border-border bg-card text-foreground flex flex-col py-3 px-4">
                 <div className="flex flex-row items-center gap-4">
                   <button 
                     onClick={() => {
@@ -496,7 +496,7 @@ export function Messages() {
                       }
                       setSelectedUserId(null);
                     }} 
-                    className="md:hidden p-2 -ml-2 rounded-full hover:bg-primary-foreground/20 text-primary-foreground shrink-0"
+                    className="md:hidden p-2 -ml-2 rounded-full hover:bg-muted text-foreground shrink-0"
                   >
                     <ArrowLeft className="w-5 h-5" />
                   </button>
@@ -508,18 +508,18 @@ export function Messages() {
                   </div>
                   <div className="flex-1">
                     <CardTitle className="text-lg">{selectedUser.name}</CardTitle>
-                    <CardDescription className="text-primary-foreground/80">{selectedUser.role}</CardDescription>
+                    <CardDescription className="text-xs text-muted-foreground">{selectedUser.role}</CardDescription>
                   </div>
-                  <div className="w-[300px] flex p-1 bg-primary-foreground/10 rounded-lg shadow-sm border border-primary-foreground/20">
+                  <div className="w-[240px] flex p-1 bg-muted rounded-lg border border-border">
                     <button 
                       onClick={() => setActiveTab('all')} 
-                      className={`flex-1 py-1.5 text-sm font-medium rounded-md transition-colors ${activeTab === 'all' ? 'bg-background text-foreground shadow-sm' : 'text-primary-foreground hover:bg-primary-foreground/20'}`}
+                      className={`flex-1 py-1.5 text-sm font-medium rounded-md transition-colors ${activeTab === 'all' ? 'bg-card text-foreground border border-border/60' : 'text-muted-foreground hover:text-foreground'}`}
                     >
                       Todos
                     </button>
                     <button 
                       onClick={() => setActiveTab('pinned')} 
-                      className={`flex-1 py-1.5 text-sm font-medium rounded-md transition-colors ${activeTab === 'pinned' ? 'bg-background text-foreground shadow-sm' : 'text-primary-foreground hover:bg-primary-foreground/20'}`}
+                      className={`flex-1 py-1.5 text-sm font-medium rounded-md transition-colors ${activeTab === 'pinned' ? 'bg-card text-foreground border border-border/60' : 'text-muted-foreground hover:text-foreground'}`}
                     >
                       Fixados
                     </button>
@@ -598,7 +598,7 @@ export function Messages() {
                                           )}
                                         </div>
                                         <div className="absolute bottom-4 right-4 flex gap-2">
-                                          <a href={`${url}?download=1&filename=${encodeURIComponent(att.fileName)}`} target="_blank" rel="noopener noreferrer" className="bg-background/80 hover:bg-background p-2 rounded-full text-foreground shadow-sm transition-colors backdrop-blur-sm">
+                                          <a href={`${url}?download=1&filename=${encodeURIComponent(att.fileName)}`} target="_blank" rel="noopener noreferrer" className="bg-background/80 hover:bg-background p-2 rounded-full text-foreground transition-colors">
                                             <Download className="w-5 h-5" />
                                           </a>
                                         </div>
@@ -612,7 +612,7 @@ export function Messages() {
                                 }
 
                                 return (
-                                  <div key={att.id || idx} className="flex items-center gap-2 bg-background/50 p-2 rounded-lg border border-border shadow-sm">
+                                  <div key={att.id || idx} className="flex items-center gap-2 bg-background/50 p-2 rounded-lg border border-border">
                                     <FileText className="w-5 h-5 text-muted-foreground shrink-0" />
                                     <a href={url} target="_blank" rel="noopener noreferrer" className="text-sm hover:underline flex-1 truncate font-medium">
                                       {att.fileName}
@@ -634,7 +634,7 @@ export function Messages() {
                             <Pin className={`w-4 h-4 ${pinned ? 'fill-current' : ''}`} />
                           </button>
                         </div>
-                        <div className="grid grid-rows-[0fr] group-hover:grid-rows-[1fr] transition-all duration-200 opacity-0 group-hover:opacity-100">
+                        <div className="grid grid-rows-[0fr] group-hover:grid-rows-[1fr] transition-colors duration-200 opacity-0 group-hover:opacity-100">
                           <div className="overflow-hidden">
                             <div className="flex items-center gap-2 pt-1 px-1">
                               <span className="text-[10px] text-muted-foreground">
@@ -666,7 +666,7 @@ export function Messages() {
                     const previewUrl = (isImg || isVid) ? URL.createObjectURL(file) : null;
                     
                     return (
-                      <div key={i} className="relative bg-card p-3 rounded-lg border border-border shadow-sm min-w-48 flex items-center justify-between group">
+                      <div key={i} className="relative bg-card p-3 rounded-lg border border-border min-w-48 flex items-center justify-between group">
                         <div className="flex items-center gap-3 overflow-hidden">
                           {isImg ? (
                             <img src={previewUrl!} alt="Preview" className="w-10 h-10 object-cover rounded shrink-0" onLoad={() => URL.revokeObjectURL(previewUrl!)} />
@@ -715,7 +715,7 @@ export function Messages() {
                       <div className="flex items-center gap-2.5 flex-1 min-w-0">
                         <span className={cn(
                           "w-2.5 h-2.5 rounded-full shrink-0",
-                          isPaused ? "bg-amber-500" : "bg-destructive animate-pulse"
+                          isPaused ? "bg-amber-500" : "bg-destructive"
                         )} />
                         <span className="text-sm font-semibold tracking-wider tabular-nums text-foreground">
                           {format(new Date(recordingTime * 1000), "mm:ss")}
@@ -746,7 +746,7 @@ export function Messages() {
                       type="button"
                       size="icon"
                       onClick={sendRecording}
-                      className="h-11 w-11 shrink-0 bg-primary hover:bg-primary/90 text-primary-foreground shadow-sm cursor-pointer"
+                      className="h-11 w-11 shrink-0 bg-primary hover:bg-primary/90 text-primary-foreground cursor-pointer"
                       title="Enviar áudio"
                       disabled={sendMessageMutation.isPending}
                     >

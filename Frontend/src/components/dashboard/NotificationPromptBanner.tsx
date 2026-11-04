@@ -19,7 +19,6 @@ export function NotificationPromptBanner() {
   const [isActivating, setIsActivating] = useState<boolean>(false);
 
   useEffect(() => {
-    // Verifica se o navegador suporta e se deve exibir o prompt
     if (!isNotificationSupported()) return;
 
     const isDismissed = sessionStorage.getItem(SESSION_DISMISSED_KEY) === 'true';
@@ -28,21 +27,17 @@ export function NotificationPromptBanner() {
     const permission = getNotificationPermission();
     const prefs = getNotificationPreferences();
 
-    // Se a permissão já foi concedida e está ativado, não precisa pedir
     if (permission === 'granted' && prefs.enabled) {
       return;
     }
 
-    // Se estiver explicitamente bloqueado nas configurações do navegador, não exibe
     if (permission === 'denied') {
       return;
     }
 
-    // Caso padrão (default) ou permissão concedida mas desativada nas preferências locais
     setMode('prompt');
   }, []);
 
-  // Timer regressivo de 5 segundos quando o usuário clica em 'Agora não'
   useEffect(() => {
     if (mode !== 'dismissed_countdown') return;
 
@@ -98,13 +93,12 @@ export function NotificationPromptBanner() {
 
   if (mode === 'hidden') return null;
 
-  // Estado 2: Mensagem temporária após clicar em "Agora não", com contador de 5 segundos
   if (mode === 'dismissed_countdown') {
     return (
-      <div className="w-full rounded-xl border border-blue-500/25 bg-blue-50/70 dark:bg-blue-950/25 p-4 shadow-sm animate-in fade-in duration-300 flex items-center justify-between gap-4">
+      <div className="w-full rounded-xl border border-border bg-card p-4 flex items-center justify-between gap-4">
         <div className="flex items-center gap-3 min-w-0">
-          <div className="w-9 h-9 rounded-lg bg-blue-500/15 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
-            <Info className="w-5 h-5" />
+          <div className="w-8 h-8 rounded-lg bg-primary/10 text-primary flex items-center justify-center shrink-0">
+            <Info className="w-4 h-4" />
           </div>
           <p className="text-sm text-foreground">
             Tudo bem! Você ainda poderá ativar as notificações a qualquer momento pelo menu de{' '}
@@ -121,7 +115,7 @@ export function NotificationPromptBanner() {
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
-          <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-background/80 border border-border text-muted-foreground shadow-xs">
+          <span className="text-xs font-medium px-2.5 py-1 rounded-md bg-muted border border-border text-muted-foreground tabular-nums">
             Fechando em {countdown}s
           </span>
           <Button
@@ -138,19 +132,18 @@ export function NotificationPromptBanner() {
     );
   }
 
-  // Estado 1: Notificaçãozinha com explicação rápida e botões "Agora não" e "Ativar"
   return (
-    <div className="w-full rounded-xl border border-primary/25 bg-gradient-to-r from-primary/10 via-primary/5 to-transparent p-4 sm:p-5 shadow-sm animate-in fade-in slide-in-from-top-2 duration-300 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+    <div className="w-full rounded-xl border border-primary/20 bg-primary/5 p-4 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
       <div className="flex items-start sm:items-center gap-3.5 min-w-0">
-        <div className="w-10 h-10 rounded-xl bg-primary/20 text-primary flex items-center justify-center shrink-0 shadow-xs">
-          <Bell className="w-5 h-5 animate-pulse" />
+        <div className="w-9 h-9 rounded-lg bg-primary/15 text-primary flex items-center justify-center shrink-0">
+          <Bell className="w-4 h-4" />
         </div>
         <div className="space-y-0.5">
-          <h4 className="text-sm font-semibold text-foreground flex items-center gap-2">
+          <h4 className="text-sm font-semibold text-foreground">
             Ativar notificações no navegador?
           </h4>
           <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">
-            Receba avisos instantâneos de novos recados da equipe e demandas importantes na sua área de trabalho, mesmo com o SCTI em segundo plano ou minimizado.
+            Receba avisos instantâneos de novos recados da equipe e demandas importantes na sua área de trabalho, mesmo com o SCTI em segundo plano.
           </p>
         </div>
       </div>
@@ -159,7 +152,7 @@ export function NotificationPromptBanner() {
         <Button
           variant="ghost"
           size="sm"
-          className="text-xs sm:text-sm h-9 px-3.5 text-muted-foreground hover:text-foreground cursor-pointer"
+          className="text-xs h-9 px-3.5 text-muted-foreground hover:text-foreground cursor-pointer"
           onClick={handleDismiss}
         >
           Agora não
@@ -167,7 +160,7 @@ export function NotificationPromptBanner() {
         <Button
           variant="default"
           size="sm"
-          className="text-xs sm:text-sm h-9 px-4 font-semibold gap-1.5 shadow-sm cursor-pointer"
+          className="text-xs h-9 px-4 font-semibold gap-1.5 cursor-pointer"
           onClick={handleActivate}
           disabled={isActivating}
         >

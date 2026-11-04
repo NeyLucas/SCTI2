@@ -69,7 +69,7 @@ function getFileIcon(fileType: string) {
     case 'image':
       return <ImageIcon className="w-4 h-4 text-blue-500" />;
     case 'archive':
-      return <FileArchive className="w-4 h-4 text-purple-500" />;
+      return <FileArchive className="w-4 h-4 text-primary" />;
     case 'diagram':
       return <FileCheck className="w-4 h-4 text-emerald-500" />;
     default:
@@ -313,10 +313,10 @@ export function Files() {
       {/* Top Header Padrão SCTI */}
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight text-foreground">
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground">
             Repositório de Arquivos
           </h1>
-          <p className="text-muted-foreground mt-2">
+          <p className="text-sm text-muted-foreground mt-1">
             Armazenamento compartilhado para drivers, diagramas, scripts, ISOs e documentações operacionais.
           </p>
         </div>
@@ -341,7 +341,7 @@ export function Files() {
               </Button>
             </>
           ) : (
-            <div className="flex items-center gap-2 w-full sm:w-auto bg-card p-1.5 rounded-lg border shadow-sm">
+            <div className="flex items-center gap-2 w-full sm:w-auto bg-card p-1.5 rounded-lg border">
               <Button
                 variant="ghost"
                 size="sm"
@@ -376,7 +376,7 @@ export function Files() {
       </div>
 
       {/* Barra de Busca e Categorias Padrão SCTI */}
-      <div className="flex flex-col gap-3 bg-card shadow-sm p-3 rounded-lg border">
+      <div className="flex flex-col gap-3 bg-card p-3 rounded-lg border">
         <div className="flex items-center gap-2 sm:gap-3">
           <div className="relative flex-1">
             <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
@@ -529,7 +529,7 @@ export function Files() {
                 key={file.id}
                 onClick={(e) => handleCardClick(file, e)}
                 className={cn(
-                  'group relative rounded-lg border bg-card hover:border-primary/40 hover:shadow-md transition-all duration-200 p-4 flex flex-col justify-between gap-3 h-[160px] cursor-pointer',
+                  'group relative rounded-lg border bg-card hover:border-primary/40 transition-colors duration-200 p-4 flex flex-col justify-between gap-3 h-[160px] cursor-pointer',
                   file.isFavorite && !isSelected && 'border-amber-500/30',
                   isSelected && 'ring-2 ring-primary border-primary bg-primary/[0.02]'
                 )}
@@ -641,9 +641,9 @@ export function Files() {
                     <div
                       onClick={() => handleToggleSelectFile(file.id)}
                       className={cn(
-                        'w-full h-8 px-3 rounded-md border flex items-center justify-between cursor-pointer transition-all',
+                        'w-full h-8 px-3 rounded-md border flex items-center justify-between cursor-pointer transition-colors',
                         isSelected
-                          ? 'bg-primary/10 border-primary text-primary font-medium shadow-sm'
+                          ? 'bg-primary/10 border-primary text-primary font-medium'
                           : 'bg-muted/30 border-border hover:border-primary/40 text-muted-foreground hover:text-foreground'
                       )}
                     >

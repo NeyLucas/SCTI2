@@ -59,14 +59,14 @@ export function Reminders() {
   return (
     <div className="space-y-8 animate-in fade-in duration-500 max-w-4xl mx-auto">
       <div>
-        <h1 className="text-3xl font-bold tracking-tight text-foreground">Meus Lembretes</h1>
-        <p className="text-muted-foreground mt-2">Seu espaço pessoal para anotações e tarefas rápidas.</p>
+        <h1 className="text-2xl font-semibold tracking-tight text-foreground">Meus Lembretes</h1>
+        <p className="text-sm text-muted-foreground mt-1">Seu espaço pessoal para anotações e tarefas rápidas.</p>
       </div>
 
       <Card className="bg-card">
-        <CardHeader className="border-b border-border bg-primary text-primary-foreground">
-          <CardTitle>Adicionar Lembrete</CardTitle>
-          <CardDescription className="text-primary-foreground/80">Estes lembretes são visíveis apenas para você.</CardDescription>
+        <CardHeader className="border-b border-border pb-4">
+          <CardTitle className="text-base font-semibold text-foreground">Adicionar Lembrete</CardTitle>
+          <CardDescription className="text-xs text-muted-foreground">Estes lembretes são visíveis apenas para você.</CardDescription>
         </CardHeader>
         <CardContent className="p-6">
           <div className="flex flex-col gap-3">
@@ -81,7 +81,7 @@ export function Reminders() {
                 }
               }}
               rows={3}
-              className="min-h-[85px] text-base shadow-sm py-3 resize-y"
+              className="min-h-[85px] text-base py-3 resize-y"
               disabled={createMutation.isPending}
             />
             <div className="flex justify-end">
@@ -119,7 +119,7 @@ export function Reminders() {
             {reminders.map((reminder) => (
               <div 
                 key={reminder.id} 
-                className={`flex items-start justify-between p-4 rounded-xl border transition-all ${reminder.done ? 'bg-muted/50 border-transparent opacity-70' : 'bg-card border-border shadow-sm hover:border-primary/50'}`}
+                className={`flex items-start justify-between p-4 rounded-xl border transition-colors ${reminder.done ? 'bg-muted/50 border-transparent opacity-70' : 'bg-card border-border hover:border-primary/40'}`}
               >
                 <div className="flex items-start gap-4 flex-1 min-w-0">
                   <button onClick={() => toggleReminder(reminder.id, reminder.done)} className="shrink-0 text-muted-foreground hover:text-primary transition-colors mt-0.5">

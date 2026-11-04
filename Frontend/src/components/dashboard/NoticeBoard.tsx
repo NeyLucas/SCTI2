@@ -54,75 +54,78 @@ export function NoticeBoard() {
 
   return (
     <Card className="flex flex-col overflow-hidden h-[500px] xl:h-[690px] w-full border-border bg-card">
-      <CardHeader className="pb-4 border-b border-border bg-primary text-primary-foreground shrink-0">
+      <CardHeader className="pb-4 border-b border-border bg-card shrink-0">
         <div className="flex items-center justify-between gap-4">
-          <CardTitle>Mural de Avisos</CardTitle>
-          <Badge variant="secondary" className="bg-primary-foreground/20 text-primary-foreground hover:bg-primary-foreground/30 border-none">
-            {notices.length} {notices.length === 1 ? 'Aviso' : 'Avisos'}
+          <CardTitle className="text-base font-semibold text-foreground">Mural de Avisos</CardTitle>
+          <Badge variant="secondary" className="bg-primary/10 text-primary border-none font-medium tabular-nums">
+            {notices.length} {notices.length === 1 ? 'aviso' : 'avisos'}
           </Badge>
         </div>
-        <CardDescription className="text-primary-foreground/80 mt-1">Comunicados recentes da equipe de TI.</CardDescription>
+        <CardDescription className="text-muted-foreground text-xs mt-1">Comunicados recentes da equipe de TI.</CardDescription>
       </CardHeader>
-      <CardContent className="p-0 flex-1 overflow-y-auto relative bg-background">
+      <CardContent className="p-0 flex-1 overflow-y-auto relative bg-card">
         {isLoading && (
-           <div className="absolute inset-0 bg-background/50 flex items-center justify-center backdrop-blur-sm z-10">
-             <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
-           </div>
+          <div className="absolute inset-0 bg-card/80 flex items-center justify-center z-10">
+            <div className="animate-spin rounded-full h-7 w-7 border-b-2 border-primary" />
+          </div>
         )}
         <div className="divide-y divide-border">
           {notices.slice(0, 4).map(notice => (
-            <div key={notice.id} className={`p-4 sm:p-5 hover:bg-muted/50 transition-colors relative ${notice.pinned ? 'bg-primary/5' : ''}`}>
+            <div key={notice.id} className={`p-4 sm:p-5 hover:bg-muted/40 transition-colors relative ${notice.pinned ? 'bg-primary/[0.03]' : ''}`}>
               {notice.pinned && (
-                <div className="absolute left-0 top-0 bottom-0 w-1 bg-primary"></div>
+                <div className="absolute left-0 top-0 bottom-0 w-1 bg-primary" />
               )}
-              <div className="flex justify-between items-start gap-4 mb-2">
-                <h4 className="font-semibold text-foreground text-sm sm:text-base leading-tight flex items-center gap-2">
-                  {notice.pinned && <Pin className="w-3.5 h-3.5 text-primary fill-primary" />}
+              <div className="flex justify-between items-start gap-4 mb-1.5">
+                <h4 className="font-semibold text-foreground text-sm leading-tight flex items-center gap-2">
+                  {notice.pinned && <Pin className="w-3.5 h-3.5 text-primary fill-primary shrink-0" />}
                   {notice.title}
                 </h4>
-                <div className="flex gap-2 shrink-0 items-center">
-                   {notice.attachments && notice.attachments.length > 0 && (
-                     <Badge variant="outline" className="px-1.5 py-0.5 rounded text-[10px] bg-background text-muted-foreground flex items-center gap-1 border-border">
-                        <Paperclip className="w-3 h-3" />
-                        {notice.attachments.length}
-                     </Badge>
-                   )}
-                   <span className="px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider shrink-0 border" style={{ color: getPriorityColor(notice.priority), borderColor: getPriorityColor(notice.priority) }}>
-                     {getPriorityLabel(notice.priority)}
-                   </span>
+                <div className="flex gap-1.5 shrink-0 items-center">
+                  {notice.attachments && notice.attachments.length > 0 && (
+                    <Badge variant="outline" className="px-1.5 py-0.5 rounded text-[10px] bg-background text-muted-foreground flex items-center gap-1 border-border">
+                      <Paperclip className="w-3 h-3" />
+                      {notice.attachments.length}
+                    </Badge>
+                  )}
+                  <span
+                    className="px-2 py-0.5 rounded-md text-[11px] font-medium shrink-0 border"
+                    style={{ color: getPriorityColor(notice.priority), borderColor: getPriorityColor(notice.priority) }}
+                  >
+                    {getPriorityLabel(notice.priority)}
+                  </span>
                 </div>
               </div>
               <p className="text-xs sm:text-sm text-muted-foreground mb-3 leading-relaxed line-clamp-2">{notice.content}</p>
-              <div className="flex items-center gap-2 text-[10px] text-muted-foreground">
+              <div className="flex items-center gap-2 text-xs text-muted-foreground">
                 <Avatar className="w-4 h-4 shrink-0">
                   <AvatarImage src={getAvatarUrl(notice.author?.avatar)} className="object-cover" />
                   <AvatarFallback className={`${getAvatarColor(notice.author?.name || '')} text-white text-[8px]`}>
                     {notice.author?.name?.charAt(0).toUpperCase() || 'U'}
                   </AvatarFallback>
                 </Avatar>
-                <span className="font-medium text-foreground/80">{notice.author?.name || 'Autor'}</span>
+                <span className="font-medium text-foreground/85">{notice.author?.name || 'Autor'}</span>
                 <span>•</span>
-                <span className="font-mono">{format(new Date(notice.createdAt), "dd MMM, HH:mm", { locale: ptBR })}</span>
+                <span className="tabular-nums">{format(new Date(notice.createdAt), "dd MMM, HH:mm", { locale: ptBR })}</span>
               </div>
             </div>
           ))}
           {!isLoading && notices.length === 0 && (
             <div className="p-8 text-center text-muted-foreground text-sm">
-              Nenhum aviso no momento.
+              Nenhum aviso publicado no momento.
             </div>
           )}
         </div>
       </CardContent>
       {notices.length > 4 && (
-        <div className="py-2.5 text-center border-t border-border bg-muted/30 shrink-0">
-           <span className="text-[10px] text-muted-foreground font-bold uppercase tracking-wider">
-             + {notices.length - 4} {notices.length - 4 === 1 ? 'Aviso Oculto' : 'Avisos Ocultos'}
-           </span>
+        <div className="py-2 text-center border-t border-border bg-muted/30 shrink-0">
+          <span className="text-xs text-muted-foreground font-medium">
+            + {notices.length - 4} {notices.length - 4 === 1 ? 'aviso adicional' : 'avisos adicionais'}
+          </span>
         </div>
       )}
       <div className="p-4 border-t border-border bg-card shrink-0 mt-auto">
         <Button variant="outline" className="w-full text-xs" onClick={() => navigate('/avisos')}>
-          Ver Todos os Avisos
+          Ver todos os avisos
         </Button>
       </div>
     </Card>

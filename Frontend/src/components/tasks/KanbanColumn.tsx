@@ -16,7 +16,7 @@ export default function KanbanColumn({ column, tasks, onTaskClick }: KanbanColum
   });
 
   return (
-    <div className="flex flex-col flex-shrink-0 w-80 bg-card rounded-xl overflow-hidden border shadow-sm h-full">
+    <div className="flex flex-col flex-shrink-0 w-80 bg-card rounded-xl overflow-hidden border h-full">
       <div className="p-4 bg-muted/50 border-b flex items-center justify-between shrink-0">
         <h3 className="font-semibold text-sm text-foreground">{column.title}</h3>
         <span className="text-xs text-muted-foreground bg-background px-2 py-0.5 rounded-full border">

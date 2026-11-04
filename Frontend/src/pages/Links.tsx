@@ -247,10 +247,10 @@ export function Links() {
       {/* Top Header Padrão SCTI */}
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight text-foreground">
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground">
             Links Úteis
           </h1>
-          <p className="text-muted-foreground mt-2">
+          <p className="text-sm text-muted-foreground mt-1">
             Acesso rápido aos painéis administrativos, roteadores, sistemas e ferramentas web.
           </p>
         </div>
@@ -261,7 +261,7 @@ export function Links() {
       </div>
 
       {/* Barra de Busca e Categorias Padrão SCTI */}
-      <div className="flex flex-col gap-3 bg-card shadow-sm p-3 rounded-lg border">
+      <div className="flex flex-col gap-3 bg-card p-3 rounded-lg border">
         <div className="flex items-center gap-2 sm:gap-3">
           <div className="relative flex-1">
             <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
@@ -408,7 +408,7 @@ export function Links() {
               key={link.id}
               onClick={(e) => handleCardClick(link, e)}
               className={cn(
-                'group relative rounded-lg border bg-card hover:border-primary/40 hover:shadow-md transition-all duration-200 p-4 flex flex-col justify-between gap-3 h-[160px] cursor-pointer',
+                'group relative rounded-lg border bg-card hover:border-primary/40 transition-colors duration-200 p-4 flex flex-col justify-between gap-3 h-[160px] cursor-pointer',
                 link.isFavorite && 'border-amber-500/30'
               )}
             >

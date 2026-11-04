@@ -1,6 +1,6 @@
 import { useNavigate } from 'react-router-dom';
 import { CheckSquare, BellRing, FileText, PackageSearch, FileSignature } from 'lucide-react';
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card } from "@/components/ui/card";
 import { useAllPermissions } from '@/hooks/usePermissions';
 import { cn } from '@/lib/utils';
 
@@ -20,125 +20,101 @@ export function StatsCards({ tasksCount, remindersCount, articlesCount, inventor
     <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 xl:flex xl:flex-col gap-3 order-2 xl:order-3 w-full xl:w-[185px]">
       {checkPermission('inventory', 'view') && (
         <Card 
-          className="relative overflow-hidden flex flex-col justify-between cursor-pointer hover:border-blue-500 hover:shadow-sm transition-all p-3.5 h-[110px] xl:h-[128px] shrink-0 w-full" 
+          className="flex flex-col justify-between cursor-pointer hover:border-primary/50 hover:bg-muted/20 transition-colors p-4 h-[110px] xl:h-[128px] shrink-0 w-full" 
           onClick={() => navigate('/inventario')}
         >
-          <div className="absolute top-0 right-0 w-28 h-28 bg-blue-500/10 blur-2xl -mr-8 -mt-8 pointer-events-none"></div>
-          
-          <div className="flex items-center justify-between space-y-0 relative z-10 gap-1">
-            <span className="text-[10px] uppercase tracking-wider text-muted-foreground font-bold truncate">Inventário</span>
-            <div className="w-7 h-7 rounded-lg bg-blue-500/15 flex items-center justify-center text-blue-500 shrink-0">
-              <PackageSearch className="h-3.5 w-3.5" />
-            </div>
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-medium text-muted-foreground truncate">Inventário</span>
+            <PackageSearch className="h-4 w-4 text-muted-foreground shrink-0" />
           </div>
           
-          <div className="relative z-10">
-            <div className="text-2xl 2xl:text-3xl font-black tracking-tight text-foreground leading-none">{inventoryCount}</div>
-            <p className="text-[10px] text-muted-foreground mt-1 truncate">Equipamentos</p>
+          <div>
+            <div className="text-2xl font-semibold tracking-tight text-foreground leading-none tabular-nums">{inventoryCount}</div>
+            <p className="text-[11px] text-muted-foreground mt-1.5 truncate">Equipamentos ativos</p>
           </div>
         </Card>
       )}
 
       <Card 
         className={cn(
-          "relative overflow-hidden flex flex-col justify-between cursor-pointer transition-all p-3.5 h-[110px] xl:h-[128px] shrink-0 w-full",
-          tasksCount > 0 ? "border-primary/60 ring-1 ring-primary/40 shadow-sm bg-primary/[0.02]" : "hover:border-primary hover:shadow-sm"
+          "flex flex-col justify-between cursor-pointer transition-colors p-4 h-[110px] xl:h-[128px] shrink-0 w-full",
+          tasksCount > 0 ? "border-primary/50 bg-primary/[0.03] hover:bg-primary/[0.06]" : "hover:border-primary/50 hover:bg-muted/20"
         )} 
         onClick={() => navigate('/tarefas')}
       >
-        <div className="absolute top-0 right-0 w-28 h-28 bg-primary/10 blur-2xl -mr-8 -mt-8 pointer-events-none"></div>
-        
-        <div className="flex items-center justify-between space-y-0 relative z-10 gap-1">
+        <div className="flex items-center justify-between gap-1.5">
           <div className="flex items-center gap-1.5 min-w-0">
-            <span className="text-[10px] uppercase tracking-wider text-muted-foreground font-bold truncate">Tarefas</span>
+            <span className="text-xs font-medium text-muted-foreground truncate">Tarefas</span>
             {tasksCount > 0 && (
-              <span className="inline-flex items-center px-1.5 py-0.5 rounded-full text-[8.5px] font-bold bg-primary text-primary-foreground shadow-xs animate-pulse shrink-0">
+              <span className="inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-semibold bg-primary/15 text-primary shrink-0">
                 Atribuídas
               </span>
             )}
           </div>
-          <div className={cn(
-            "w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-colors relative",
-            tasksCount > 0 ? "bg-primary text-white shadow-sm shadow-primary/30" : "bg-primary/20 text-primary"
-          )}>
-            <CheckSquare className="h-3.5 w-3.5" />
+          <div className="relative flex items-center justify-center shrink-0">
+            <CheckSquare className={cn("h-4 w-4", tasksCount > 0 ? "text-primary" : "text-muted-foreground")} />
             {tasksCount > 0 && (
-              <span className="absolute -top-1 -right-1 flex h-2 w-2">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-primary opacity-75"></span>
-                <span className="relative inline-flex rounded-full h-2 w-2 bg-rose-500"></span>
-              </span>
+              <span className="absolute -top-1 -right-1 h-2 w-2 rounded-full bg-rose-500" />
             )}
           </div>
         </div>
 
-        <div className="relative z-10">
-          <div className="flex items-baseline gap-2 leading-none">
-            <div className="text-2xl 2xl:text-3xl font-black tracking-tight text-foreground">{tasksCount}</div>
+        <div>
+          <div className="flex items-baseline gap-1.5 leading-none">
+            <div className="text-2xl font-semibold tracking-tight text-foreground tabular-nums">{tasksCount}</div>
             {tasksCount > 0 && (
-              <span className="text-[10px] font-semibold text-primary">para você</span>
+              <span className="text-[11px] font-medium text-primary">para você</span>
             )}
           </div>
-          <p className="text-[10px] text-muted-foreground mt-1 truncate">Na fila de atendimento</p>
+          <p className="text-[11px] text-muted-foreground mt-1.5 truncate">Na fila de atendimento</p>
         </div>
       </Card>
 
       {checkPermission('contracts', 'view') && (
         <Card 
-          className="relative overflow-hidden flex flex-col justify-between cursor-pointer hover:border-purple-500 hover:shadow-sm transition-all p-3.5 h-[110px] xl:h-[128px] shrink-0 w-full" 
+          className="flex flex-col justify-between cursor-pointer hover:border-primary/50 hover:bg-muted/20 transition-colors p-4 h-[110px] xl:h-[128px] shrink-0 w-full" 
           onClick={() => navigate('/contratos')}
         >
-          <div className="absolute top-0 right-0 w-28 h-28 bg-purple-500/10 blur-2xl -mr-8 -mt-8 pointer-events-none"></div>
-          
-          <div className="flex items-center justify-between space-y-0 relative z-10 gap-1">
-            <span className="text-[10px] uppercase tracking-wider text-muted-foreground font-bold truncate">Contratos</span>
-            <div className="w-7 h-7 rounded-lg bg-purple-500/15 flex items-center justify-center text-purple-500 shrink-0">
-              <FileSignature className="h-3.5 w-3.5" />
-            </div>
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-medium text-muted-foreground truncate">Contratos</span>
+            <FileSignature className="h-4 w-4 text-muted-foreground shrink-0" />
           </div>
 
-          <div className="relative z-10">
-            <div className="text-2xl 2xl:text-3xl font-black tracking-tight text-foreground leading-none">{contractsCount}</div>
-            <p className="text-[10px] text-muted-foreground mt-1 truncate">Contratos vigentes</p>
+          <div>
+            <div className="text-2xl font-semibold tracking-tight text-foreground leading-none tabular-nums">{contractsCount}</div>
+            <p className="text-[11px] text-muted-foreground mt-1.5 truncate">Contratos vigentes</p>
           </div>
         </Card>
       )}
 
       <Card 
-        className="relative overflow-hidden flex flex-col justify-between cursor-pointer hover:border-amber-500 hover:shadow-sm transition-all p-3.5 h-[110px] xl:h-[128px] shrink-0 w-full" 
+        className="flex flex-col justify-between cursor-pointer hover:border-primary/50 hover:bg-muted/20 transition-colors p-4 h-[110px] xl:h-[128px] shrink-0 w-full" 
         onClick={() => navigate('/lembretes')}
       >
-        <div className="absolute top-0 right-0 w-28 h-28 bg-amber-500/10 blur-2xl -mr-8 -mt-8 pointer-events-none"></div>
-        
-        <div className="flex items-center justify-between space-y-0 relative z-10 gap-1">
-          <span className="text-[10px] uppercase tracking-wider text-muted-foreground font-bold truncate">Lembretes</span>
-          <div className="w-7 h-7 rounded-lg bg-amber-500/15 flex items-center justify-center text-amber-500 shrink-0">
-            <BellRing className="h-3.5 w-3.5" />
-          </div>
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-xs font-medium text-muted-foreground truncate">Lembretes</span>
+          <BellRing className="h-4 w-4 text-muted-foreground shrink-0" />
         </div>
 
-        <div className="relative z-10">
-          <div className="text-2xl 2xl:text-3xl font-black tracking-tight text-foreground leading-none">{remindersCount}</div>
-          <p className="text-[10px] text-muted-foreground mt-1 truncate">Lembretes ativos</p>
+        <div>
+          <div className="text-2xl font-semibold tracking-tight text-foreground leading-none tabular-nums">{remindersCount}</div>
+          <p className="text-[11px] text-muted-foreground mt-1.5 truncate">Lembretes ativos</p>
         </div>
       </Card>
 
       {checkPermission('knowledge', 'view') && (
         <Card 
-          className="relative overflow-hidden flex flex-col justify-between cursor-pointer hover:border-emerald-500 hover:shadow-sm transition-all p-3.5 h-[110px] xl:h-[128px] shrink-0 w-full" 
+          className="flex flex-col justify-between cursor-pointer hover:border-primary/50 hover:bg-muted/20 transition-colors p-4 h-[110px] xl:h-[128px] shrink-0 w-full" 
           onClick={() => navigate('/conhecimento')}
         >
-          <div className="absolute top-0 right-0 w-28 h-28 bg-emerald-500/10 blur-2xl -mr-8 -mt-8 pointer-events-none"></div>
-          
-          <div className="flex items-center justify-between space-y-0 relative z-10 gap-1">
-            <span className="text-[10px] uppercase tracking-wider text-muted-foreground font-bold truncate">Artigos</span>
-            <div className="w-7 h-7 rounded-lg bg-emerald-500/15 flex items-center justify-center text-emerald-500 shrink-0">
-              <FileText className="h-3.5 w-3.5" />
-            </div>
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-medium text-muted-foreground truncate">Artigos</span>
+            <FileText className="h-4 w-4 text-muted-foreground shrink-0" />
           </div>
 
-          <div className="relative z-10">
-            <div className="text-2xl 2xl:text-3xl font-black tracking-tight text-foreground leading-none">{articlesCount}</div>
-            <p className="text-[10px] text-muted-foreground mt-1 truncate">Base de conhecimento</p>
+          <div>
+            <div className="text-2xl font-semibold tracking-tight text-foreground leading-none tabular-nums">{articlesCount}</div>
+            <p className="text-[11px] text-muted-foreground mt-1.5 truncate">Base de conhecimento</p>
           </div>
         </Card>
       )}

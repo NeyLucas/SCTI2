@@ -263,8 +263,8 @@ export function QuickAddModal({
             <button
               onClick={() => setType('IN')}
               className={cn(
-                "flex items-center justify-center gap-2 py-2 px-3 rounded-md text-sm font-medium transition-all",
-                type === 'IN' ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"
+                "flex items-center justify-center gap-2 py-2 px-3 rounded-md text-sm font-medium transition-colors",
+                type === 'IN' ? "bg-background text-foreground" : "text-muted-foreground hover:text-foreground"
               )}
             >
               <ArrowDownToLine className="w-4 h-4 text-emerald-500" />
@@ -273,8 +273,8 @@ export function QuickAddModal({
             <button
               onClick={() => setType('OUT')}
               className={cn(
-                "flex items-center justify-center gap-2 py-2 px-3 rounded-md text-sm font-medium transition-all",
-                type === 'OUT' ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"
+                "flex items-center justify-center gap-2 py-2 px-3 rounded-md text-sm font-medium transition-colors",
+                type === 'OUT' ? "bg-background text-foreground" : "text-muted-foreground hover:text-foreground"
               )}
             >
               <ArrowUpFromLine className="w-4 h-4 text-rose-500" />
@@ -586,7 +586,7 @@ export function QuickAddModal({
                                           }
                                         }}
                                         className={cn(
-                                          "px-2.5 py-1 rounded-lg text-[11px] font-medium border transition-all flex items-center gap-1",
+                                          "px-2.5 py-1 rounded-lg text-[11px] font-medium border transition-colors flex items-center gap-1",
                                           isSelected
                                             ? "bg-primary text-primary-foreground border-primary"
                                             : "bg-muted/40 text-muted-foreground border-border hover:border-primary/40"

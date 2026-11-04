@@ -132,7 +132,7 @@ export function AllocationsTable({ initialItemId }: AllocationsTableProps) {
       </div>
 
       {/* Tabela de Alocações */}
-      <div className="border rounded-lg bg-card overflow-hidden shadow-sm">
+      <div className="border rounded-lg bg-card overflow-hidden">
         <Table>
           <TableHeader>
             <TableRow className="bg-muted/30">
@@ -261,7 +261,7 @@ export function AllocationsTable({ initialItemId }: AllocationsTableProps) {
                           <CheckCircle2 className="w-3 h-3 mr-1" /> Devolvido
                         </Badge>
                       ) : alloc.returnedQuantity > 0 ? (
-                        <Badge className="bg-purple-500/15 text-purple-700 dark:text-purple-300 border-purple-500/30 hover:bg-purple-500/20">
+                        <Badge className="bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30 hover:bg-amber-500/20">
                           <Clock className="w-3 h-3 mr-1" /> Parcial ({pendingQty} rest.)
                         </Badge>
                       ) : (

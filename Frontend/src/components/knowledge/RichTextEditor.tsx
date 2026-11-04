@@ -257,7 +257,7 @@ export function RichTextEditor({ content, onChange, placeholder = "Comece a redi
   const isLinkDisabled = !hasSelection && !isLinkActive;
 
   return (
-    <div className="flex flex-col rounded-2xl border border-border bg-card shadow-sm overflow-hidden h-full flex-1">
+    <div className="flex flex-col rounded-2xl border border-border bg-card overflow-hidden h-full flex-1">
       {/* Sticky Rich Toolbar */}
       <div className="sticky top-0 z-20 flex flex-wrap items-center gap-1.5 p-2 bg-muted/70 backdrop-blur-md border-b border-border/80 text-foreground select-none">
         
@@ -652,7 +652,7 @@ export function RichTextEditor({ content, onChange, placeholder = "Comece a redi
 
       {/* Editor Main Canvas (Document Sheet) */}
       <div className="flex-1 overflow-y-auto bg-background/50 cursor-text p-2 md:p-4">
-        <div className="max-w-4xl mx-auto min-h-full bg-card rounded-2xl border border-border/80 shadow-sm transition-all focus-within:ring-1 focus-within:ring-primary/40">
+        <div className="max-w-4xl mx-auto min-h-full bg-card rounded-2xl border border-border/80 transition-colors focus-within:ring-1 focus-within:ring-primary/40">
           <EditorContent editor={editor} />
         </div>
       </div>

@@ -206,8 +206,8 @@ export function BatchAddModal({ isOpen, onClose, onSuccess }: BatchAddModalProps
               <button
                 onClick={() => setType('IN')}
                 className={cn(
-                  "flex items-center justify-center gap-2 py-1.5 px-3 rounded-md text-sm font-medium transition-all",
-                  type === 'IN' ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"
+                  "flex items-center justify-center gap-2 py-1.5 px-3 rounded-md text-sm font-medium transition-colors",
+                  type === 'IN' ? "bg-background text-foreground" : "text-muted-foreground hover:text-foreground"
                 )}
               >
                 <ArrowDownToLine className="w-4 h-4 text-emerald-500" />
@@ -216,8 +216,8 @@ export function BatchAddModal({ isOpen, onClose, onSuccess }: BatchAddModalProps
               <button
                 onClick={() => setType('OUT')}
                 className={cn(
-                  "flex items-center justify-center gap-2 py-1.5 px-3 rounded-md text-sm font-medium transition-all",
-                  type === 'OUT' ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"
+                  "flex items-center justify-center gap-2 py-1.5 px-3 rounded-md text-sm font-medium transition-colors",
+                  type === 'OUT' ? "bg-background text-foreground" : "text-muted-foreground hover:text-foreground"
                 )}
               >
                 <ArrowUpFromLine className="w-4 h-4 text-rose-500" />

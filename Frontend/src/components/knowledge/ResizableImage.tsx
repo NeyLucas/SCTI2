@@ -24,7 +24,7 @@ export const ResizableImageComponent = (props: any) => {
       onMouseLeave={() => setIsHovered(false)}
     >
       <div
-        className="relative transition-all duration-200"
+        className="relative transition-colors duration-200"
         style={{
           width: width,
           ...getAlignmentStyle(),
@@ -34,7 +34,7 @@ export const ResizableImageComponent = (props: any) => {
         <img
           src={node.attrs.src}
           alt={node.attrs.alt || 'Imagem'}
-          className={`rounded-xl border border-border shadow-sm max-w-full h-auto object-contain transition-all ${
+          className={`rounded-xl border border-border max-w-full h-auto object-contain transition-colors ${
             selected ? 'ring-2 ring-primary ring-offset-2' : ''
           }`}
           style={{ width: '100%', height: 'auto' }}

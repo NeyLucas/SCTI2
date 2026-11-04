@@ -86,7 +86,6 @@ export function NotificationSettings() {
         return;
       }
 
-      // Se já estava granted
       const updated = { ...preferences, enabled: true };
       setPreferences(updated);
       saveNotificationPreferences(updated);
@@ -122,7 +121,7 @@ export function NotificationSettings() {
     }
 
     const testNotif = sendBrowserNotification({
-      title: "💬 SCTI - Notificação de Teste",
+      title: "SCTI - Notificação de Teste",
       body: "Excelente! As notificações do navegador estão configuradas e funcionando corretamente.",
       tag: "test-notification-" + Date.now(),
       onClick: () => {
@@ -150,7 +149,7 @@ export function NotificationSettings() {
     switch (permission) {
       case 'granted':
         return (
-          <Badge variant="outline" className="bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20 gap-1.5 py-1 px-3">
+          <Badge variant="outline" className="bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/20 gap-1.5 py-1 px-3">
             <CheckCircle2 className="w-3.5 h-3.5" />
             Permissão Concedida
           </Badge>
@@ -164,7 +163,7 @@ export function NotificationSettings() {
         );
       default:
         return (
-          <Badge variant="outline" className="bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20 gap-1.5 py-1 px-3">
+          <Badge variant="outline" className="bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/20 gap-1.5 py-1 px-3">
             <AlertTriangle className="w-3.5 h-3.5" />
             Aguardando Autorização
           </Badge>
@@ -173,7 +172,7 @@ export function NotificationSettings() {
   };
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-300">
+    <div className="space-y-6">
       <Card>
         <CardHeader>
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
@@ -193,7 +192,6 @@ export function NotificationSettings() {
         </CardHeader>
 
         <CardContent className="space-y-6">
-          {/* Instrução em caso de permissão bloqueada */}
           {permission === 'denied' && (
             <div className="p-4 rounded-lg bg-destructive/10 border border-destructive/20 flex items-start gap-3 text-destructive">
               <AlertTriangle className="w-5 h-5 shrink-0 mt-0.5" />
@@ -206,7 +204,6 @@ export function NotificationSettings() {
             </div>
           )}
 
-          {/* Banner de permissão pendente */}
           {permission === 'default' && (
             <div className="p-4 rounded-lg bg-primary/5 border border-primary/20 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
               <div className="flex items-start gap-3">
@@ -238,14 +235,13 @@ export function NotificationSettings() {
             </div>
           )}
 
-          {/* Ativação Geral */}
-          <div className="flex items-center justify-between p-4 rounded-xl border bg-muted/30">
+          <div className="flex items-center justify-between p-4 rounded-xl border border-border bg-muted/30">
             <div className="space-y-0.5 pr-4">
               <div className="flex items-center gap-2">
                 <Laptop className="w-4 h-4 text-primary" />
-                <span className="text-base font-semibold text-foreground">Ativar Notificações no Navegador</span>
+                <span className="text-sm font-semibold text-foreground">Ativar Notificações no Navegador</span>
               </div>
-              <p className="text-sm text-muted-foreground">
+              <p className="text-xs text-muted-foreground">
                 Habilita o envio de notificações push nativas na sua área de trabalho.
               </p>
             </div>
@@ -256,17 +252,15 @@ export function NotificationSettings() {
             />
           </div>
 
-          {/* Configurações Granulares */}
-          <div className="space-y-4 pt-2">
-            <h4 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
-              Tipos de Alerta do Navegador
+          <div className="space-y-3 pt-1">
+            <h4 className="text-xs font-semibold text-muted-foreground">
+              Tipos de alerta do navegador
             </h4>
 
-            <div className="divide-y divide-border rounded-xl border bg-card">
-              {/* Recados e Mensagens */}
+            <div className="divide-y divide-border rounded-xl border border-border bg-card">
               <div className="flex items-center justify-between p-4">
                 <div className="flex items-start gap-3 pr-4">
-                  <div className="p-2 rounded-lg bg-blue-500/10 text-blue-500 shrink-0 mt-0.5">
+                  <div className="p-2 rounded-lg bg-primary/10 text-primary shrink-0 mt-0.5">
                     <MessageSquare className="w-4 h-4" />
                   </div>
                   <div className="space-y-0.5">
@@ -283,10 +277,9 @@ export function NotificationSettings() {
                 />
               </div>
 
-              {/* Demandas e Tarefas */}
               <div className="flex items-center justify-between p-4">
                 <div className="flex items-start gap-3 pr-4">
-                  <div className="p-2 rounded-lg bg-amber-500/10 text-amber-500 shrink-0 mt-0.5">
+                  <div className="p-2 rounded-lg bg-amber-500/10 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5">
                     <LayoutList className="w-4 h-4" />
                   </div>
                   <div className="space-y-0.5">
@@ -303,7 +296,6 @@ export function NotificationSettings() {
                 />
               </div>
 
-              {/* Comunicados e Avisos */}
               <div className="flex items-center justify-between p-4">
                 <div className="flex items-start gap-3 pr-4">
                   <div className="p-2 rounded-lg bg-primary/10 text-primary shrink-0 mt-0.5">
@@ -323,10 +315,9 @@ export function NotificationSettings() {
                 />
               </div>
 
-              {/* Alerta Sonoro */}
               <div className="flex items-center justify-between p-4">
                 <div className="flex items-start gap-3 pr-4">
-                  <div className="p-2 rounded-lg bg-purple-500/10 text-purple-500 shrink-0 mt-0.5">
+                  <div className="p-2 rounded-lg bg-primary/10 text-primary shrink-0 mt-0.5">
                     <Volume2 className="w-4 h-4" />
                   </div>
                   <div className="space-y-0.5">
@@ -345,7 +336,6 @@ export function NotificationSettings() {
             </div>
           </div>
 
-          {/* Botão de Teste */}
           <div className="pt-2 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 border-t border-border">
             <p className="text-xs text-muted-foreground">
               Quer testar como o alerta aparece no seu sistema operacional? Clique no botão ao lado.

@@ -67,19 +67,18 @@ export function ExportContractsModal({
         </DialogHeader>
 
         <div className="space-y-4 py-2">
-          {/* Seletor de Formato */}
           <div className="space-y-2">
-            <Label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-              Formato do Documento
+            <Label className="text-xs font-medium text-muted-foreground">
+              Formato do documento
             </Label>
             <div className="grid grid-cols-2 gap-3">
               <button
                 type="button"
                 onClick={() => setSelectedFormat('pdf')}
                 className={cn(
-                  'p-3 rounded-lg border text-left flex items-center justify-between transition-all relative',
+                  'p-3 rounded-lg border text-left flex items-center justify-between transition-colors relative cursor-pointer',
                   selectedFormat === 'pdf'
-                    ? 'border-primary bg-primary/5 ring-2 ring-primary/20 text-foreground font-semibold'
+                    ? 'border-primary bg-primary/5 text-foreground font-semibold'
                     : 'border-border hover:bg-muted/50 text-muted-foreground font-medium'
                 )}
               >
@@ -94,9 +93,9 @@ export function ExportContractsModal({
                 type="button"
                 onClick={() => setSelectedFormat('excel')}
                 className={cn(
-                  'p-3 rounded-lg border text-left flex items-center justify-between transition-all relative',
+                  'p-3 rounded-lg border text-left flex items-center justify-between transition-colors relative cursor-pointer',
                   selectedFormat === 'excel'
-                    ? 'border-emerald-600 bg-emerald-500/5 ring-2 ring-emerald-600/20 text-foreground font-semibold'
+                    ? 'border-emerald-600 bg-emerald-500/5 text-foreground font-semibold'
                     : 'border-border hover:bg-muted/50 text-muted-foreground font-medium'
                 )}
               >
@@ -109,20 +108,19 @@ export function ExportContractsModal({
             </div>
           </div>
 
-          {/* Resumo da Exportação */}
-          <div className="p-3 bg-muted/40 rounded-lg border border-border/60 space-y-2 text-xs">
+          <div className="p-3 bg-muted/40 rounded-lg border border-border space-y-2 text-xs">
             <div className="flex items-center justify-between">
               <span className="text-muted-foreground">Contratos a exportar:</span>
-              <span className="font-bold text-foreground">{filteredCount} registros</span>
+              <span className="font-semibold text-foreground tabular-nums">{filteredCount} registros</span>
             </div>
-            <div className="flex items-start justify-between gap-2 pt-1 border-t border-border/40">
+            <div className="flex items-start justify-between gap-2 pt-1.5 border-t border-border">
               <span className="text-muted-foreground shrink-0">Filtros ativos:</span>
               <span className="font-medium text-foreground text-right">{currentFiltersSummary}</span>
             </div>
           </div>
         </div>
 
-        <DialogFooter className="gap-2 sm:gap-0 pt-2">
+        <DialogFooter className="gap-2.5 pt-3 border-t border-border">
           <Button
             type="button"
             variant="outline"

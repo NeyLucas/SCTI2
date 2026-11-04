@@ -303,7 +303,7 @@ export function TermsTab({ branches = [], categories = [] }: TermsTabProps) {
         return <Smartphone className="w-4 h-4 text-sky-600 dark:text-sky-400" />;
       case 'NOTEBOOK':
       case 'PC':
-        return <Laptop className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />;
+        return <Laptop className="w-4 h-4 text-primary" />;
       case 'COLLECTOR':
       case 'COLETOR':
         return <ScanBarcode className="w-4 h-4 text-amber-600 dark:text-amber-400" />;
@@ -870,7 +870,7 @@ export function TermsTab({ branches = [], categories = [] }: TermsTabProps) {
               <div className="space-y-1.5">
                 <Label className="text-xs font-semibold">Documento Assinado (PDF ou Imagem) *</Label>
                 <div
-                  className={`border-2 border-dashed rounded-xl p-5 text-center transition-all cursor-pointer ${
+                  className={`border-2 border-dashed rounded-xl p-5 text-center transition-colors cursor-pointer ${
                     selectedFile
                       ? 'border-emerald-500/60 bg-emerald-50/20 dark:bg-emerald-950/20'
                       : 'border-muted-foreground/30 hover:border-primary/50 hover:bg-muted/30'

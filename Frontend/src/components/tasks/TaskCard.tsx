@@ -48,8 +48,8 @@ export default function TaskCard({ task, isOverlay, onClick }: TaskCardProps) {
       {...(isOverlay ? {} : attributes)}
       {...(isOverlay ? {} : listeners)}
       onClick={onClick}
-      className={`group relative p-4 rounded-xl border bg-card text-card-foreground shadow-sm transition-all ${
-        isOverlay ? 'cursor-grabbing ring-2 ring-primary scale-105 shadow-xl rotate-2' : 'cursor-grab hover:shadow-md active:cursor-grabbing'
+      className={`group relative p-4 rounded-xl border bg-card text-card-foreground transition-colors ${
+        isOverlay ? 'cursor-grabbing ring-2 ring-primary scale-105 shadow-xl rotate-2' : 'cursor-grab active:cursor-grabbing'
       } ${!isOverlay && isDragging ? 'opacity-30' : 'opacity-100'}`}
     >
       <div className="flex justify-between items-start mb-2">

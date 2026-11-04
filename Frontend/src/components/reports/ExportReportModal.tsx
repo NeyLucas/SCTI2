@@ -12,10 +12,9 @@ import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Checkbox } from "@/components/ui/checkbox";
-import { FileText, Sheet, Download, Loader2, Check, Info } from "lucide-react";
+import { FileText, Sheet, Download, Loader2, Check } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
-import { useAuth } from "@/store/useAuth";
 
 export type ReportModule = "inventory" | "mobiles" | "collectors" | "notebooks";
 
@@ -58,7 +57,6 @@ export function ExportReportModal({
   const [includeCustody, setIncludeCustody] = useState<boolean>(initialFilters.includeCustody || false);
   const [isExporting, setIsExporting] = useState(false);
 
-  // Sincroniza os filtros ao abrir
   React.useEffect(() => {
     if (isOpen) {
       setBranchId(initialFilters.branchId || "ALL");
@@ -111,19 +109,18 @@ export function ExportReportModal({
         </DialogHeader>
 
         <div className="space-y-4 py-2">
-          {/* Seletor de Formato (Cards) */}
           <div className="space-y-2">
-            <Label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-              Formato do Documento
+            <Label className="text-xs font-medium text-muted-foreground">
+              Formato do documento
             </Label>
             <div className="grid grid-cols-2 gap-3">
               <button
                 type="button"
                 onClick={() => setSelectedFormat("pdf")}
                 className={cn(
-                  "p-3 rounded-lg border text-left flex items-center justify-between transition-all relative",
+                  "p-3 rounded-lg border text-left flex items-center justify-between transition-colors relative cursor-pointer",
                   selectedFormat === "pdf"
-                    ? "border-primary bg-primary/5 ring-2 ring-primary/20 text-foreground font-semibold"
+                    ? "border-primary bg-primary/5 text-foreground font-semibold"
                     : "border-border hover:bg-muted/50 text-muted-foreground font-medium"
                 )}
               >
@@ -138,9 +135,9 @@ export function ExportReportModal({
                 type="button"
                 onClick={() => setSelectedFormat("excel")}
                 className={cn(
-                  "p-3 rounded-lg border text-left flex items-center justify-between transition-all relative",
+                  "p-3 rounded-lg border text-left flex items-center justify-between transition-colors relative cursor-pointer",
                   selectedFormat === "excel"
-                    ? "border-emerald-600 bg-emerald-500/5 ring-2 ring-emerald-600/20 text-foreground font-semibold"
+                    ? "border-emerald-600 bg-emerald-500/5 text-foreground font-semibold"
                     : "border-border hover:bg-muted/50 text-muted-foreground font-medium"
                 )}
               >
@@ -153,18 +150,16 @@ export function ExportReportModal({
             </div>
           </div>
 
-          {/* Filtros da Geração */}
-          <div className="p-3 bg-muted/40 rounded-lg border border-border/60 space-y-3">
-            <div className="flex items-center justify-between pb-1 border-b border-border/40">
+          <div className="p-3 bg-muted/40 rounded-lg border border-border space-y-3">
+            <div className="flex items-center justify-between pb-1.5 border-b border-border">
               <span className="text-xs font-semibold text-foreground">Filtros da Exportação</span>
               {typeof filteredCount === "number" && (
-                <span className="text-[11px] text-muted-foreground">
+                <span className="text-xs text-muted-foreground tabular-nums">
                   Registros na tela: <strong className="text-foreground">{filteredCount}</strong>
                 </span>
               )}
             </div>
 
-            {/* Filtro por Filial (presente em quase todos) */}
             {branches.length > 0 && (
               <div className="space-y-1">
                 <Label className="text-xs">Filial</Label>
@@ -184,7 +179,6 @@ export function ExportReportModal({
               </div>
             )}
 
-            {/* Filtro por Categoria (Inventário) ou Tipo (Celulares/Notebooks) */}
             {module === "inventory" && categories.length > 0 && (
               <div className="space-y-1">
                 <Label className="text-xs">Categoria</Label>
@@ -236,7 +230,6 @@ export function ExportReportModal({
               </div>
             )}
 
-            {/* Situação / Avaria */}
             {module !== "inventory" && (
               <div className="space-y-1">
                 <Label className="text-xs">Situação do Item</Label>
@@ -271,7 +264,6 @@ export function ExportReportModal({
               </div>
             )}
 
-            {/* Busca textual livre */}
             <div className="space-y-1">
               <Label className="text-xs">Buscar no Relatório (Opcional)</Label>
               <Input
@@ -283,10 +275,9 @@ export function ExportReportModal({
             </div>
           </div>
 
-          {/* Opção Especial de Inventário: Detalhamento de Custódia */}
           {module === "inventory" && (
             <div
-              className="px-3 py-2.5 bg-muted/40 hover:bg-muted/60 dark:bg-muted/20 border border-border rounded-lg flex items-center gap-2.5 transition-colors cursor-pointer"
+              className="px-3 py-2.5 bg-muted/40 hover:bg-muted/60 border border-border rounded-lg flex items-center gap-2.5 transition-colors cursor-pointer"
               onClick={() => setIncludeCustody(!includeCustody)}
             >
               <Checkbox
@@ -307,7 +298,7 @@ export function ExportReportModal({
           )}
         </div>
 
-        <DialogFooter className="pt-4 border-t mt-2 flex flex-row justify-end gap-3">
+        <DialogFooter className="pt-4 border-t border-border mt-2 flex flex-row justify-end gap-3">
           <Button variant="outline" onClick={onClose} disabled={isExporting} className="px-4">
             Cancelar
           </Button>
@@ -316,8 +307,8 @@ export function ExportReportModal({
             disabled={isExporting}
             className={
               selectedFormat === "excel"
-                ? "bg-emerald-600 hover:bg-emerald-700 text-white px-4 shadow-sm"
-                : "bg-primary hover:bg-primary/90 text-primary-foreground px-4 shadow-sm"
+                ? "bg-emerald-600 hover:bg-emerald-700 text-white px-4"
+                : "bg-primary hover:bg-primary/90 text-primary-foreground px-4"
             }
           >
             {isExporting ? (

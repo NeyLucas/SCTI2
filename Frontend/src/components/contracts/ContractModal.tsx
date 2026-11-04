@@ -26,11 +26,8 @@ import {
   X,
   Calculator,
   Loader2,
-  Calendar,
   Building2,
-  Tag,
   Hash,
-  AlertCircle
 } from 'lucide-react';
 import { toast } from 'sonner';
 
@@ -111,7 +108,6 @@ export function ContractModal({ isOpen, onClose, onSave, contract }: ContractMod
     }
   }, [contract, isOpen]);
 
-  // Conversões em tempo real
   const numericAmount = parseCurrency(amountInput);
   const calculatedMonthly = billingCycle === 'YEARLY'
     ? (numericAmount > 0 ? numericAmount / 12 : 0)
@@ -191,18 +187,17 @@ export function ContractModal({ isOpen, onClose, onSave, contract }: ContractMod
   return (
     <Dialog open={isOpen} onOpenChange={open => !open && !isSubmitting && onClose()}>
       <DialogContent className="max-w-2xl max-h-[92vh] flex flex-col p-0 overflow-hidden">
-        <DialogHeader className="px-6 pt-6 pb-3 border-b bg-muted/20">
-          <DialogTitle className="text-xl font-bold flex items-center gap-2">
+        <DialogHeader className="px-6 pt-6 pb-3.5 border-b border-border bg-muted/20">
+          <DialogTitle className="text-lg font-semibold flex items-center gap-2">
             <Building2 className="w-5 h-5 text-primary" />
             {isEditing ? 'Editar Contrato de TI' : 'Novo Contrato de TI'}
           </DialogTitle>
         </DialogHeader>
 
         <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto px-6 py-4 space-y-4">
-          {/* Objeto e Fornecedor */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="space-y-1.5">
-              <Label className="text-xs font-semibold text-foreground">
+              <Label className="text-xs font-medium text-foreground">
                 Objeto / Título do Contrato <span className="text-destructive">*</span>
               </Label>
               <Input
@@ -215,7 +210,7 @@ export function ContractModal({ isOpen, onClose, onSave, contract }: ContractMod
             </div>
 
             <div className="space-y-1.5">
-              <Label className="text-xs font-semibold text-foreground">
+              <Label className="text-xs font-medium text-foreground">
                 Fornecedor / Razão Social <span className="text-destructive">*</span>
               </Label>
               <Input
@@ -228,10 +223,9 @@ export function ContractModal({ isOpen, onClose, onSave, contract }: ContractMod
             </div>
           </div>
 
-          {/* Número do Contrato e Categoria */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="space-y-1.5">
-              <Label className="text-xs font-semibold text-foreground">
+              <Label className="text-xs font-medium text-foreground">
                 N° do Contrato / Proposta
               </Label>
               <div className="relative">
@@ -247,7 +241,7 @@ export function ContractModal({ isOpen, onClose, onSave, contract }: ContractMod
             </div>
 
             <div className="space-y-1.5">
-              <Label className="text-xs font-semibold text-foreground">
+              <Label className="text-xs font-medium text-foreground">
                 Categoria
               </Label>
               <Select value={category} onValueChange={setCategory} disabled={isSubmitting}>
@@ -265,20 +259,19 @@ export function ContractModal({ isOpen, onClose, onSave, contract }: ContractMod
             </div>
           </div>
 
-          {/* Periodicidade e Valor com Banner de Conversão em Tempo Real */}
-          <div className="p-3.5 bg-muted/40 rounded-xl border border-border space-y-3">
+          <div className="p-3.5 bg-muted/30 rounded-xl border border-border space-y-3">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-center">
               <div className="space-y-1.5">
-                <Label className="text-xs font-semibold text-foreground">
+                <Label className="text-xs font-medium text-foreground">
                   Periodicidade da Cobrança <span className="text-destructive">*</span>
                 </Label>
-                <div className="grid grid-cols-2 gap-2 bg-background p-1 rounded-lg border">
+                <div className="grid grid-cols-2 gap-1.5 bg-background p-1 rounded-lg border border-border">
                   <button
                     type="button"
                     onClick={() => setBillingCycle('MONTHLY')}
-                    className={`py-1.5 text-xs font-bold rounded-md transition-all ${
+                    className={`py-1.5 text-xs font-semibold rounded-md transition-colors cursor-pointer ${
                       billingCycle === 'MONTHLY'
-                        ? 'bg-primary text-primary-foreground shadow-xs'
+                        ? 'bg-primary text-primary-foreground'
                         : 'text-muted-foreground hover:text-foreground'
                     }`}
                   >
@@ -287,9 +280,9 @@ export function ContractModal({ isOpen, onClose, onSave, contract }: ContractMod
                   <button
                     type="button"
                     onClick={() => setBillingCycle('YEARLY')}
-                    className={`py-1.5 text-xs font-bold rounded-md transition-all ${
+                    className={`py-1.5 text-xs font-semibold rounded-md transition-colors cursor-pointer ${
                       billingCycle === 'YEARLY'
-                        ? 'bg-primary text-primary-foreground shadow-xs'
+                        ? 'bg-primary text-primary-foreground'
                         : 'text-muted-foreground hover:text-foreground'
                     }`}
                   >
@@ -299,7 +292,7 @@ export function ContractModal({ isOpen, onClose, onSave, contract }: ContractMod
               </div>
 
               <div className="space-y-1.5">
-                <Label className="text-xs font-semibold text-foreground">
+                <Label className="text-xs font-medium text-foreground">
                   Valor Contratado ({billingCycle === 'MONTHLY' ? 'por Mês' : 'por Ano'}) <span className="text-destructive">*</span>
                 </Label>
                 <Input
@@ -308,14 +301,13 @@ export function ContractModal({ isOpen, onClose, onSave, contract }: ContractMod
                   value={amountInput}
                   onChange={e => setAmountInput(e.target.value)}
                   disabled={isSubmitting}
-                  className="font-bold text-base"
+                  className="font-semibold text-base tabular-nums"
                   required
                 />
               </div>
             </div>
 
-            {/* Banner Informativo de Conversão Matemática Instantânea */}
-            <div className="flex items-center justify-between p-2.5 bg-background/80 rounded-lg border border-primary/20 text-xs">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-2.5 bg-background rounded-lg border border-primary/20 text-xs">
               <div className="flex items-center gap-2 text-primary font-medium">
                 <Calculator className="w-4 h-4 shrink-0" />
                 <span>
@@ -324,23 +316,22 @@ export function ContractModal({ isOpen, onClose, onSave, contract }: ContractMod
                     : 'Valor mensal multiplicado por 12 para cálculo anual'}
                 </span>
               </div>
-              <div className="flex items-center gap-3 font-mono font-bold shrink-0">
+              <div className="flex items-center gap-3 font-semibold tabular-nums shrink-0">
                 <div className="text-foreground">
-                  <span className="text-muted-foreground font-normal text-[10px] mr-1">Mensal:</span>
+                  <span className="text-muted-foreground font-normal text-[11px] mr-1">Mensal:</span>
                   {maskCurrency(calculatedMonthly)}
                 </div>
                 <div className="text-foreground">
-                  <span className="text-muted-foreground font-normal text-[10px] mr-1">Anual:</span>
+                  <span className="text-muted-foreground font-normal text-[11px] mr-1">Anual:</span>
                   {maskCurrency(calculatedYearly)}
                 </div>
               </div>
             </div>
           </div>
 
-          {/* Vigência */}
           <div className="space-y-2">
             <div className="flex items-center justify-between">
-              <Label className="text-xs font-semibold text-foreground">
+              <Label className="text-xs font-medium text-foreground">
                 Período de Vigência
               </Label>
               <div className="flex items-center gap-2">
@@ -361,7 +352,7 @@ export function ContractModal({ isOpen, onClose, onSave, contract }: ContractMod
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="space-y-1">
-                <span className="text-[11px] text-muted-foreground">Data de Início *</span>
+                <span className="text-xs text-muted-foreground">Data de Início *</span>
                 <Input
                   type="date"
                   value={startDate}
@@ -372,7 +363,7 @@ export function ContractModal({ isOpen, onClose, onSave, contract }: ContractMod
               </div>
 
               <div className="space-y-1">
-                <span className="text-[11px] text-muted-foreground">
+                <span className="text-xs text-muted-foreground">
                   Data de Término {isIndeterminate && '(Indeterminado)'}
                 </span>
                 <Input
@@ -386,10 +377,9 @@ export function ContractModal({ isOpen, onClose, onSave, contract }: ContractMod
             </div>
           </div>
 
-          {/* Status e Observações */}
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div className="space-y-1.5 md:col-span-1">
-              <Label className="text-xs font-semibold text-foreground">
+              <Label className="text-xs font-medium text-foreground">
                 Situação Cadastral
               </Label>
               <Select
@@ -408,7 +398,7 @@ export function ContractModal({ isOpen, onClose, onSave, contract }: ContractMod
             </div>
 
             <div className="space-y-1.5 md:col-span-2">
-              <Label className="text-xs font-semibold text-foreground">
+              <Label className="text-xs font-medium text-foreground">
                 Observações / Cláusulas Chave
               </Label>
               <Textarea
@@ -421,14 +411,12 @@ export function ContractModal({ isOpen, onClose, onSave, contract }: ContractMod
             </div>
           </div>
 
-          {/* Upload do Documento / Anexo */}
-          <div className="space-y-2 pt-2 border-t">
-            <Label className="text-xs font-semibold text-foreground flex items-center justify-between">
+          <div className="space-y-2 pt-2 border-t border-border">
+            <Label className="text-xs font-medium text-foreground flex items-center justify-between">
               <span>Anexo do Contrato (Documento Digitalizado)</span>
-              <span className="text-[10px] text-muted-foreground">PDF, Word, Excel ou Imagem</span>
+              <span className="text-[11px] text-muted-foreground">PDF, Word, Excel ou Imagem</span>
             </Label>
 
-            {/* Se já existe arquivo no contrato e não marcou para remover */}
             {isEditing && contract?.fileName && !removeFile && !selectedFile && (
               <div className="flex items-center justify-between p-2.5 bg-muted/50 rounded-lg border border-border">
                 <div className="flex items-center gap-2 min-w-0">
@@ -437,7 +425,7 @@ export function ContractModal({ isOpen, onClose, onSave, contract }: ContractMod
                     {contract.fileName}
                   </span>
                   {contract.fileSize && (
-                    <span className="text-[10px] text-muted-foreground shrink-0">
+                    <span className="text-xs text-muted-foreground shrink-0 tabular-nums">
                       ({(contract.fileSize / (1024 * 1024)).toFixed(2)} MB)
                     </span>
                   )}
@@ -457,7 +445,6 @@ export function ContractModal({ isOpen, onClose, onSave, contract }: ContractMod
               </div>
             )}
 
-            {/* Novo arquivo selecionado */}
             {selectedFile && (
               <div className="flex items-center justify-between p-2.5 bg-primary/10 rounded-lg border border-primary/30">
                 <div className="flex items-center gap-2 min-w-0">
@@ -465,7 +452,7 @@ export function ContractModal({ isOpen, onClose, onSave, contract }: ContractMod
                   <span className="text-xs font-medium truncate text-primary">
                     {selectedFile.name}
                   </span>
-                  <span className="text-[10px] text-muted-foreground shrink-0">
+                  <span className="text-xs text-muted-foreground shrink-0 tabular-nums">
                     ({(selectedFile.size / (1024 * 1024)).toFixed(2)} MB)
                   </span>
                 </div>
@@ -481,14 +468,13 @@ export function ContractModal({ isOpen, onClose, onSave, contract }: ContractMod
               </div>
             )}
 
-            {/* Botão de seleção */}
             {!selectedFile && (!contract?.fileName || removeFile) && (
-              <label className="flex flex-col items-center justify-center border-2 border-dashed border-border hover:border-primary/50 rounded-xl p-4 cursor-pointer transition-colors bg-muted/20 hover:bg-muted/40">
-                <Upload className="w-6 h-6 text-muted-foreground mb-1" />
+              <label className="flex flex-col items-center justify-center border border-dashed border-border hover:border-primary/50 rounded-xl p-4 cursor-pointer transition-colors bg-muted/20 hover:bg-muted/40">
+                <Upload className="w-5 h-5 text-muted-foreground mb-1" />
                 <span className="text-xs font-medium text-foreground">
                   Clique para selecionar o contrato
                 </span>
-                <span className="text-[10px] text-muted-foreground">
+                <span className="text-[11px] text-muted-foreground">
                   Suporta arquivos .pdf, .docx, .xlsx, .png, .jpg
                 </span>
                 <input
@@ -508,7 +494,7 @@ export function ContractModal({ isOpen, onClose, onSave, contract }: ContractMod
           </div>
         </form>
 
-        <DialogFooter className="px-6 py-3 border-t bg-muted/20 gap-2.5">
+        <DialogFooter className="px-6 py-3.5 border-t border-border bg-muted/20 gap-2.5">
           <Button
             type="button"
             variant="outline"

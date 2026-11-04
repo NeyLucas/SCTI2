@@ -74,7 +74,7 @@ export function ItemDetailsModal({
   return (
     <>
       <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
-        <DialogContent className="w-[95vw] sm:max-w-2xl p-0 gap-0 overflow-hidden rounded-xl border border-border/50 shadow-2xl">
+        <DialogContent className="w-[95vw] sm:max-w-2xl p-0 gap-0 overflow-hidden rounded-xl border border-border">
           <DialogHeader className="p-4 sm:p-6 pb-3 border-b border-border/50 bg-muted/20 flex flex-row items-center gap-3">
             <div className="p-2.5 rounded-lg bg-primary/10 text-primary shrink-0">
               <Package className="w-6 h-6" />
@@ -101,37 +101,37 @@ export function ItemDetailsModal({
               {/* Grid de Saldos */}
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                 <div className="p-3 rounded-lg bg-muted/20 border border-border/40 text-center">
-                  <span className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider block">
+                  <span className="text-xs font-medium text-muted-foreground block">
                     Total Geral
                   </span>
-                  <span className="text-xl font-extrabold text-foreground mt-1 block">
+                  <span className="text-xl font-semibold tabular-nums text-foreground mt-1 block">
                     {item.qtyTotal}
                   </span>
                 </div>
 
                 <div className="p-3 rounded-lg bg-emerald-500/10 border border-emerald-500/20 text-center">
-                  <span className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 uppercase tracking-wider block">
+                  <span className="text-xs font-medium text-emerald-700 dark:text-emerald-400 block">
                     Disponível
                   </span>
-                  <span className="text-xl font-extrabold text-emerald-600 dark:text-emerald-400 mt-1 block">
+                  <span className="text-xl font-semibold tabular-nums text-emerald-600 dark:text-emerald-400 mt-1 block">
                     {item.qtyAvailable}
                   </span>
                 </div>
 
                 <div className="p-3 rounded-lg bg-amber-500/10 border border-amber-500/20 text-center">
-                  <span className="text-[11px] font-semibold text-amber-700 dark:text-amber-400 uppercase tracking-wider block">
+                  <span className="text-xs font-medium text-amber-700 dark:text-amber-400 block">
                     C/ Avaria
                   </span>
-                  <span className="text-xl font-extrabold text-amber-600 dark:text-amber-400 mt-1 block">
+                  <span className="text-xl font-semibold tabular-nums text-amber-600 dark:text-amber-400 mt-1 block">
                     {item.qtyDefective}
                   </span>
                 </div>
 
                 <div className="p-3 rounded-lg bg-blue-500/10 border border-blue-500/20 text-center">
-                  <span className="text-[11px] font-semibold text-blue-700 dark:text-blue-400 uppercase tracking-wider block">
+                  <span className="text-xs font-medium text-blue-700 dark:text-blue-400 block">
                     Em Uso
                   </span>
-                  <span className="text-xl font-extrabold text-blue-600 dark:text-blue-400 mt-1 block">
+                  <span className="text-xl font-semibold tabular-nums text-blue-600 dark:text-blue-400 mt-1 block">
                     {item.qtyInUse}
                   </span>
                 </div>
@@ -140,7 +140,7 @@ export function ItemDetailsModal({
               {/* Descrição do Item */}
               {item.description && (
                 <div className="p-3 rounded-lg bg-muted/10 border border-border/30">
-                  <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider block mb-1">
+                  <span className="text-xs font-medium text-muted-foreground block mb-1">
                     Descrição
                   </span>
                   <p className="text-sm text-foreground/90 leading-relaxed">

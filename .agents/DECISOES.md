@@ -341,3 +341,20 @@ Este arquivo contém todas as decisões-chave do projeto SCTI (Sistema de Contro
   - **Auto-Sincronização no Startup (`Backend/src/lib/dbInit.ts`):** Ao iniciar o servidor (`Backend/src/server.ts`), a função `ensureDatabaseSchema(prisma)` executa automaticamente o bloco DDL idempotente antes de abrir a porta HTTP. Assim, basta atualizar a build e reiniciar o serviço PM2 em produção para que qualquer tabela ou coluna faltante seja criada instantaneamente sem perda de dados.
   - **Configuração de Proxy Reverso e Rate Limit:** Adicionado `app.set('trust proxy', 1)` em `Backend/src/server.ts` e configurado `validate: { xForwardedForHeader: false, trustProxy: false }` no `loginLimiter` em `Backend/src/routes/authRoutes.ts`.
   - **Resiliência no Dashboard (`DashboardController.ts`):** Cada contador do `Promise.all` em `getStats` possui fallback individual (`.catch(() => 0)`), impedindo que falhas isoladas derrubem o carregamento dos demais indicadores do painel principal.
+
+
+### 21. Redesign Completo de Interface (Design System `accent-ladder` / `design-taste-frontend`)
+- **Direção de Arte e Arquitetura Visual:**
+  - Adotada a direção **`accent-ladder`** (`kind: smb-admin`, registrada em `.taste-skill/direction.json`) para todas as telas da aplicação, seguindo as diretrizes anti-slop da skill `design-taste-frontend`.
+  - **Cores Primárias Obrigatórias Preservadas:**
+    - Modo Claro (Light Mode): `--color-primary: #2F2B8C`
+    - Modo Escuro (Dark Mode): `--color-primary: #047857`
+  - **Tokens de Superfície e Contraste (`Frontend/src/index.css`):**
+    - Fundo principal (`background`): `#f8f9fb` (Light) / `#090d16` (Dark).
+    - Superfície de cards/painéis (`card`): `#ffffff` (Light) / `#111827` (Dark) com bordas estruturais de `1px solid` (`#e2e8f0` Light / `#1f2937` Dark), sem sombras em repouso (`shadow-none`) e sem blobs decorativos ou gradientes.
+    - Texto secundário (`muted-foreground`): `#475569` (Light) e `#94a3b8` (Dark), garantindo contraste WCAG AA ($\ge 4.5:1$).
+  - **Tipografia, Tabelas e KPIs:**
+    - Títulos de página padronizados em `text-2xl font-semibold tracking-tight text-foreground` (`24px`) e subtítulos em `text-sm text-muted-foreground mt-1`.
+    - Eliminadas micro-labels em caixa alta com espaçamento expandido (`uppercase tracking-wider`), substituídas por *sentence case* (`text-xs font-medium text-muted-foreground`).
+    - Aplicado `font-variant-numeric: tabular-nums` (`tabular-nums`) em todos os KPIs, contadores, badges numéricos, valores financeiros e células de tabelas.
+    - Mantido o formato em blocos/cards nas páginas `/ferramentas`, `/arquivos`, `/links` e `/conhecimento`, e preservada a estabilidade vertical (`690px` / `670px`) no Dashboard, Recados e Kanban de Demandas.

@@ -153,7 +153,7 @@ export const ShareModal: React.FC<ShareModalProps> = ({
 
             {/* QR Code Container */}
             <div className="flex flex-col items-center justify-center p-4 bg-muted/20 rounded-lg border space-y-2.5">
-              <div className="p-2.5 bg-white rounded-md shadow-sm border">
+              <div className="p-2.5 bg-white rounded-md border">
                 <QRCodeSVG
                   value={result.webfolderUrl}
                   size={156}

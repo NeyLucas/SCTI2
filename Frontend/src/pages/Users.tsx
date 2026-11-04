@@ -139,8 +139,8 @@ export function Users() {
     <div className="space-y-8 animate-in fade-in duration-500 max-w-5xl mx-auto">
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight text-foreground">Usuários do Sistema</h1>
-          <p className="text-muted-foreground mt-2">Gerencie os acessos, cargos e permissões da equipe.</p>
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground">Usuários do Sistema</h1>
+          <p className="text-sm text-muted-foreground mt-1">Gerencie os acessos, cargos e permissões da equipe.</p>
         </div>
         {canCreate && (
           <Button className="w-full sm:w-auto shrink-0" onClick={handleCreate}>
@@ -403,7 +403,7 @@ export function Users() {
           isOpen={detailsModalOpen}
           onClose={() => setDetailsModalOpen(false)}
           headerPrefix={
-            <Avatar className="w-12 h-12 shadow-sm border border-border shrink-0">
+            <Avatar className="w-12 h-12 border border-border shrink-0">
               <AvatarImage src={getAvatarUrl(selectedUserDetails.avatar)} className="object-cover" />
               <AvatarFallback className={`${getAvatarColor(selectedUserDetails.name)} text-white font-bold text-lg`}>
                 {selectedUserDetails.name.charAt(0).toUpperCase()}

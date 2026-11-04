@@ -213,7 +213,7 @@ export function Notices() {
   const renderNoticeCard = (notice: Notice, isHistory = false) => (
     <Card 
       key={notice.id} 
-      className={`flex flex-col relative overflow-hidden transition-all hover:shadow-md cursor-pointer ${notice.pinned ? 'bg-primary/5 ring-1 ring-primary/20' : ''}`}
+      className={`flex flex-col relative overflow-hidden transition-colors hover:border-primary/40 cursor-pointer ${notice.pinned ? 'bg-primary/5 ring-1 ring-primary/20' : ''}`}
       onClick={() => setSelectedNotice(notice)}
     >
       <div className="absolute top-0 left-0 w-1 h-full" style={{ backgroundColor: getPriorityColor(notice.priority) }} />
@@ -222,15 +222,15 @@ export function Notices() {
         <div className="flex justify-between items-start gap-4 mb-2">
           <div className="flex flex-wrap gap-2 items-center">
             {notice.pinned && (
-              <Badge variant="default" className="px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-primary flex gap-1">
+              <Badge variant="default" className="px-2 py-0.5 rounded text-xs font-medium bg-primary flex gap-1">
                 <Pin className="w-3 h-3" /> Fixado
               </Badge>
             )}
-            <Badge variant="outline" className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider border`} style={{ color: getPriorityColor(notice.priority), borderColor: getPriorityColor(notice.priority) }}>
+            <Badge variant="outline" className={`px-2 py-0.5 rounded text-xs font-medium border`} style={{ color: getPriorityColor(notice.priority), borderColor: getPriorityColor(notice.priority) }}>
               {getPriorityLabel(notice.priority)}
             </Badge>
             {isHistory && (
-              <Badge variant="secondary" className="px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider">
+              <Badge variant="secondary" className="px-2 py-0.5 rounded text-xs font-medium">
                 Expirado
               </Badge>
             )}
@@ -306,11 +306,11 @@ export function Notices() {
     <div className="space-y-6 animate-in fade-in duration-500">
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight text-foreground flex items-center gap-2">
-            <Bell className="w-8 h-8 text-primary" />
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground flex items-center gap-2">
+            <Bell className="w-6 h-6 text-primary" />
             Mural de Avisos
           </h1>
-          <p className="text-muted-foreground mt-2">Comunicados gerais da infraestrutura de TI.</p>
+          <p className="text-sm text-muted-foreground mt-1">Comunicados gerais da infraestrutura de TI.</p>
         </div>
         
         {(user?.role === 'ADMIN' || user?.role === 'SUPERVISOR') && (
@@ -462,7 +462,7 @@ export function Notices() {
         )}
       </div>
 
-      <div className="flex flex-col sm:flex-row gap-4 bg-card p-4 border rounded-lg shadow-sm">
+      <div className="flex flex-col sm:flex-row gap-4 bg-card p-4 border rounded-lg">
         <div className="flex-1">
           <Input 
             placeholder="Buscar avisos por título ou conteúdo..." 
@@ -488,7 +488,7 @@ export function Notices() {
       </div>
 
       <Tabs defaultValue="active" className="w-full">
-        <TabsList className="grid w-full sm:w-[400px] grid-cols-1 sm:grid-cols-2 bg-card shadow-sm border p-1 rounded-lg h-auto mb-4">
+        <TabsList className="grid w-full sm:w-[400px] grid-cols-1 sm:grid-cols-2 bg-card border p-1 rounded-lg h-auto mb-4">
           <TabsTrigger value="active" className="gap-2 py-2.5 data-[state=active]:bg-primary/10 data-[state=active]:text-primary data-[state=active]:shadow-none rounded-md">
             <Bell className="w-4 h-4" /> Avisos Ativos
           </TabsTrigger>

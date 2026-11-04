@@ -158,8 +158,8 @@ export function Tasks() {
     <div className="space-y-6 animate-in fade-in duration-500 flex flex-col w-full max-w-[1250px] mx-auto pb-2">
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 shrink-0">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight text-foreground">Gestão de Demandas</h1>
-          <p className="text-muted-foreground mt-1">Quadro Kanban e solicitações da equipe SCTI.</p>
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground">Gestão de Demandas</h1>
+          <p className="text-sm text-muted-foreground mt-1">Quadro Kanban e solicitações da equipe SCTI.</p>
         </div>
         {canCreate && (
           <Button className="w-full sm:w-auto shrink-0 gap-2" onClick={() => setIsCreateModalOpen(true)}>
@@ -170,7 +170,7 @@ export function Tasks() {
       </div>
 
       <Tabs value={activeTab} onValueChange={setActiveTab} className="flex flex-col">
-        <TabsList className="grid w-full sm:w-[600px] grid-cols-1 sm:grid-cols-3 bg-card shadow-sm border p-1 rounded-lg h-auto shrink-0">
+        <TabsList className="grid w-full sm:w-[600px] grid-cols-1 sm:grid-cols-3 bg-card border p-1 rounded-lg h-auto shrink-0">
           <TabsTrigger value="board" className="gap-2 py-2.5 data-[state=active]:bg-primary/10 data-[state=active]:text-primary data-[state=active]:shadow-none rounded-md">
             <LayoutDashboard className="w-4 h-4" />
             Meu Quadro

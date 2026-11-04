@@ -28,7 +28,7 @@ export const CustomCodeBlockComponent = (props: any) => {
           tabIndex={-1}
           contentEditable={false}
           onClick={handleCopy}
-          className="p-1.5 rounded-md text-slate-400 hover:text-slate-700 dark:text-slate-500 dark:hover:text-slate-200 hover:bg-slate-200/60 dark:hover:bg-slate-800/60 transition-all cursor-pointer"
+          className="p-1.5 rounded-md text-slate-400 hover:text-slate-700 dark:text-slate-500 dark:hover:text-slate-200 hover:bg-slate-200/60 dark:hover:bg-slate-800/60 transition-colors cursor-pointer"
           title="Copiar código"
         >
           {copied ? (

@@ -67,14 +67,14 @@ export function Profile() {
   return (
     <div className="space-y-8 animate-in fade-in duration-500 max-w-3xl mx-auto">
       <div>
-        <h1 className="text-3xl font-bold tracking-tight text-foreground">Meu Perfil</h1>
-        <p className="text-muted-foreground mt-2">Gerencie suas informações e credenciais.</p>
+        <h1 className="text-2xl font-semibold tracking-tight text-foreground">Meu Perfil</h1>
+        <p className="text-sm text-muted-foreground mt-1">Gerencie suas informações e credenciais.</p>
       </div>
 
       <Card>
         <CardHeader className="flex flex-row items-start gap-6 pb-6">
           <div className="flex flex-col items-center gap-3">
-            <Avatar className="w-24 h-24 shadow-md border-4 border-background">
+            <Avatar className="w-20 h-20 border border-border">
               <AvatarImage src={getAvatarUrl(user?.avatar)} className="object-cover" />
               <AvatarFallback className={`${getAvatarColor(user?.name || '')} text-white font-bold text-4xl`}>
                 {user?.name?.charAt(0).toUpperCase()}
@@ -100,7 +100,7 @@ export function Profile() {
         
         <CardContent className="space-y-6 pt-6 border-t border-border">
           <div className="space-y-4">
-            <h3 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">Informações Básicas</h3>
+            <h3 className="text-sm font-semibold text-foreground">Informações Básicas</h3>
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="grid gap-2">
                 <Label htmlFor="name">Nome Completo</Label>

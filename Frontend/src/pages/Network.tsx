@@ -113,8 +113,8 @@ export function Network() {
     <div className="space-y-8 animate-in fade-in duration-500 max-w-6xl mx-auto">
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight text-foreground">Recursos de Rede</h1>
-          <p className="text-muted-foreground mt-2">Mapeamento de servidores, pastas compartilhadas e diretórios.</p>
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground">Recursos de Rede</h1>
+          <p className="text-sm text-muted-foreground mt-1">Mapeamento de servidores, pastas compartilhadas e diretórios.</p>
         </div>
         <Button onClick={openNewModal} className="w-full sm:w-auto shrink-0">
           <Plus className="w-4 h-4 mr-2" />
@@ -123,7 +123,7 @@ export function Network() {
       </div>
 
       {/* Barra de Filtros Avançados */}
-      <div className="flex flex-col gap-3 bg-card shadow-sm p-3 rounded-lg border">
+      <div className="flex flex-col gap-3 bg-card p-3 rounded-lg border">
         <div className="flex items-center gap-3">
           <div className="relative flex-1">
             <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />

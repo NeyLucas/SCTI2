@@ -148,7 +148,7 @@ const ArticleReaderContent = React.memo(({ content }: ArticleReaderContentProps)
         const copyBtn = document.createElement('button');
         copyBtn.type = 'button';
         copyBtn.className =
-          'code-block-copy-btn absolute top-3 right-3 z-10 p-1.5 rounded-md text-slate-400 hover:text-slate-700 dark:text-slate-500 dark:hover:text-slate-200 hover:bg-slate-200/60 dark:hover:bg-slate-800/60 transition-all cursor-pointer select-none';
+          'code-block-copy-btn absolute top-3 right-3 z-10 p-1.5 rounded-md text-slate-400 hover:text-slate-700 dark:text-slate-500 dark:hover:text-slate-200 hover:bg-slate-200/60 dark:hover:bg-slate-800/60 transition-colors cursor-pointer select-none';
         copyBtn.title = 'Copiar código';
 
         const copyIcon = `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>`;
@@ -505,10 +505,10 @@ export function Knowledge() {
       {/* Top Header Padrão SCTI */}
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight text-foreground">
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground">
             Base de Conhecimento
           </h1>
-          <p className="text-muted-foreground mt-2">
+          <p className="text-sm text-muted-foreground mt-1">
             Documentação técnica, manuais de sistemas, procedimentos operacionais padrão (SOP) e soluções.
           </p>
         </div>
@@ -519,7 +519,7 @@ export function Knowledge() {
       </div>
 
       {/* Barra de Busca e Categorias Padrão SCTI */}
-      <div className="flex flex-col gap-3 bg-card shadow-sm p-3 rounded-lg border">
+      <div className="flex flex-col gap-3 bg-card p-3 rounded-lg border">
         <div className="relative flex-1">
           <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
           <Input
@@ -677,7 +677,7 @@ export function Knowledge() {
             <Card
               key={article.id}
               onClick={(e) => handleCardClick(article, e)}
-              className="group relative rounded-lg border bg-card hover:border-primary/40 hover:shadow-md transition-all duration-200 cursor-pointer flex flex-col justify-between overflow-hidden"
+              className="group relative rounded-lg border bg-card hover:border-primary/40 transition-colors duration-200 cursor-pointer flex flex-col justify-between overflow-hidden"
             >
               <CardHeader className="p-4 pb-2 space-y-2.5">
                 <div className="flex items-center justify-between gap-2">
@@ -865,7 +865,7 @@ export function Knowledge() {
                 {/* Attachments Section */}
                 {articleToRead.attachments && articleToRead.attachments.length > 0 && (
                   <div className="pt-6 border-t border-border space-y-3">
-                    <h4 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-2">
+                    <h4 className="text-xs font-medium text-muted-foreground flex items-center gap-2">
                       <Paperclip className="w-3.5 h-3.5 text-primary" />
                       Arquivos e Documentos Anexos ({articleToRead.attachments.length})
                     </h4>

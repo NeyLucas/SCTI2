@@ -17,13 +17,7 @@ import {
   DollarSign,
   Download,
   FileText,
-  FileSpreadsheet,
-  FileCode,
-  Tag,
-  Hash,
   Clock,
-  User,
-  ShieldCheck
 } from 'lucide-react';
 
 interface ContractDetailsModalProps {
@@ -61,19 +55,19 @@ export function ContractDetailsModal({
     switch (effStatus) {
       case 'ACTIVE':
         return (
-          <Badge className="bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30">
+          <Badge className="bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border-emerald-500/30">
             Vigente
           </Badge>
         );
       case 'EXPIRING':
         return (
-          <Badge className="bg-amber-500/15 text-amber-600 dark:text-amber-400 border-amber-500/30 animate-pulse">
+          <Badge className="bg-amber-500/15 text-amber-700 dark:text-amber-400 border-amber-500/30">
             Vence em breve
           </Badge>
         );
       case 'EXPIRED':
         return (
-          <Badge className="bg-rose-500/15 text-rose-600 dark:text-rose-400 border-rose-500/30">
+          <Badge className="bg-rose-500/15 text-rose-700 dark:text-rose-400 border-rose-500/30">
             Expirado
           </Badge>
         );
@@ -91,48 +85,46 @@ export function ContractDetailsModal({
   return (
     <Dialog open={isOpen} onOpenChange={open => !open && onClose()}>
       <DialogContent className="max-w-2xl max-h-[90vh] flex flex-col p-0 overflow-hidden">
-        {/* Cabeçalho do Modal */}
-        <DialogHeader className="px-6 pt-6 pb-4 border-b bg-muted/20">
-          <div className="flex items-center justify-between gap-2 mb-2">
+        <DialogHeader className="px-6 pt-6 pb-4 border-b border-border bg-muted/20">
+          <div className="flex items-center justify-between gap-2 mb-2 pr-6">
             <div className="flex items-center gap-2">
               {getStatusBadge()}
-              <Badge variant="secondary" className="font-semibold">
+              <Badge variant="secondary" className="font-medium">
                 {contract.billingCycle === 'YEARLY' ? 'Faturamento Anual' : 'Faturamento Mensal'}
               </Badge>
             </div>
             {contract.contractNumber && (
-              <span className="text-xs font-mono font-bold text-muted-foreground bg-muted px-2 py-0.5 rounded">
+              <span className="text-xs font-medium text-muted-foreground bg-muted px-2 py-0.5 rounded tabular-nums">
                 N° {contract.contractNumber}
               </span>
             )}
           </div>
-          <DialogTitle className="text-xl font-bold tracking-tight text-foreground flex items-center gap-2">
+          <DialogTitle className="text-lg font-semibold tracking-tight text-foreground flex items-center gap-2">
             <Building2 className="w-5 h-5 text-primary shrink-0" />
             <span>{contract.title}</span>
           </DialogTitle>
         </DialogHeader>
 
-        {/* Conteúdo com Scroll */}
-        <div className="flex-1 overflow-y-auto px-6 py-4 space-y-5">
+        <div className="flex-1 overflow-y-auto px-6 py-5 space-y-5">
           {/* Metadados Básicos */}
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 p-4 rounded-xl bg-muted/30 border border-border">
             <div>
-              <span className="text-[11px] font-medium text-muted-foreground block">Fornecedor</span>
-              <span className="text-sm font-bold text-foreground block truncate" title={contract.provider}>
+              <span className="text-xs font-medium text-muted-foreground block">Fornecedor</span>
+              <span className="text-sm font-semibold text-foreground block truncate mt-0.5" title={contract.provider}>
                 {contract.provider}
               </span>
             </div>
 
             <div>
-              <span className="text-[11px] font-medium text-muted-foreground block">Categoria</span>
-              <span className="text-sm font-semibold text-foreground block">
+              <span className="text-xs font-medium text-muted-foreground block">Categoria</span>
+              <span className="text-sm font-semibold text-foreground block mt-0.5">
                 {contract.category || 'Geral'}
               </span>
             </div>
 
             <div>
-              <span className="text-[11px] font-medium text-muted-foreground block">Cadastrado por</span>
-              <div className="flex items-center gap-1.5 mt-0.5">
+              <span className="text-xs font-medium text-muted-foreground block">Cadastrado por</span>
+              <div className="flex items-center gap-1.5 mt-1">
                 {contract.createdBy ? (
                   <>
                     <Avatar className="w-5 h-5">
@@ -155,39 +147,39 @@ export function ContractDetailsModal({
           </div>
 
           {/* Seção Financeira e Conversões Matemáticas */}
-          <div className="p-4 rounded-xl border border-primary/20 bg-primary/[0.02] space-y-3">
-            <div className="text-xs font-bold text-primary uppercase tracking-wider flex items-center gap-1.5">
+          <div className="p-4 rounded-xl border border-primary/20 bg-primary/[0.03] space-y-3">
+            <div className="text-xs font-semibold text-primary flex items-center gap-1.5">
               <DollarSign className="w-4 h-4" />
-              <span>Demonstrativo de Custos & Conversão</span>
+              <span>Demonstrativo de Custos e Conversão</span>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div className="bg-background p-3 rounded-lg border border-border">
-                <span className="text-[10px] uppercase font-bold text-muted-foreground block">
-                  Valor Base ({contract.billingCycle === 'YEARLY' ? 'Anual' : 'Mensal'})
+                <span className="text-xs font-medium text-muted-foreground block">
+                  Valor base ({contract.billingCycle === 'YEARLY' ? 'anual' : 'mensal'})
                 </span>
-                <span className="text-lg font-black text-foreground">
+                <span className="text-lg font-semibold text-foreground tabular-nums mt-0.5 block">
                   {maskCurrency(contract.amount)}
                 </span>
               </div>
 
               <div className="bg-background p-3 rounded-lg border border-border">
-                <span className="text-[10px] uppercase font-bold text-muted-foreground block">
-                  Custo Mensal Real
+                <span className="text-xs font-medium text-muted-foreground block">
+                  Custo mensal real
                 </span>
-                <span className="text-lg font-black text-emerald-600 dark:text-emerald-400">
+                <span className="text-lg font-semibold text-emerald-600 dark:text-emerald-400 tabular-nums mt-0.5 block">
                   {maskCurrency(contract.monthlyAmount)}
-                  <span className="text-[10px] font-normal text-muted-foreground ml-1">/mês</span>
+                  <span className="text-xs font-normal text-muted-foreground ml-1">/mês</span>
                 </span>
               </div>
 
               <div className="bg-background p-3 rounded-lg border border-border">
-                <span className="text-[10px] uppercase font-bold text-muted-foreground block">
-                  Custo Anual Real
+                <span className="text-xs font-medium text-muted-foreground block">
+                  Custo anual real
                 </span>
-                <span className="text-lg font-black text-primary">
+                <span className="text-lg font-semibold text-primary tabular-nums mt-0.5 block">
                   {maskCurrency(contract.yearlyAmount)}
-                  <span className="text-[10px] font-normal text-muted-foreground ml-1">/ano</span>
+                  <span className="text-xs font-normal text-muted-foreground ml-1">/ano</span>
                 </span>
               </div>
             </div>
@@ -198,8 +190,8 @@ export function ContractDetailsModal({
             <div className="flex items-start gap-2.5">
               <Calendar className="w-4 h-4 text-muted-foreground mt-0.5" />
               <div>
-                <span className="text-[11px] font-medium text-muted-foreground block">Início da Vigência</span>
-                <span className="text-sm font-semibold text-foreground">
+                <span className="text-xs font-medium text-muted-foreground block">Início da vigência</span>
+                <span className="text-sm font-semibold text-foreground tabular-nums">
                   {formatSafeDate(contract.startDate)}
                 </span>
               </div>
@@ -208,8 +200,8 @@ export function ContractDetailsModal({
             <div className="flex items-start gap-2.5">
               <Clock className="w-4 h-4 text-muted-foreground mt-0.5" />
               <div>
-                <span className="text-[11px] font-medium text-muted-foreground block">Término da Vigência</span>
-                <span className="text-sm font-semibold text-foreground">
+                <span className="text-xs font-medium text-muted-foreground block">Término da vigência</span>
+                <span className="text-sm font-semibold text-foreground tabular-nums">
                   {contract.endDate ? formatSafeDate(contract.endDate) : 'Tempo Indeterminado'}
                 </span>
               </div>
@@ -219,7 +211,7 @@ export function ContractDetailsModal({
           {/* Observações */}
           {contract.notes && (
             <div className="space-y-1.5">
-              <span className="text-xs font-semibold text-foreground">Observações / Detalhes</span>
+              <span className="text-xs font-semibold text-foreground">Observações</span>
               <div className="p-3 rounded-lg border border-border bg-background text-xs text-muted-foreground leading-relaxed whitespace-pre-wrap">
                 {contract.notes}
               </div>
@@ -230,17 +222,17 @@ export function ContractDetailsModal({
           <div className="space-y-2">
             <span className="text-xs font-semibold text-foreground">Documento do Contrato</span>
             {contract.fileUrl && contract.fileName ? (
-              <div className="flex items-center justify-between p-3 rounded-xl border border-border bg-muted/40 hover:bg-muted/60 transition-colors">
+              <div className="flex items-center justify-between p-3 rounded-xl border border-border bg-muted/30 hover:bg-muted/50 transition-colors">
                 <div className="flex items-center gap-3 min-w-0">
                   <div className="w-9 h-9 rounded-lg bg-primary/10 flex items-center justify-center text-primary shrink-0">
                     <FileText className="w-5 h-5" />
                   </div>
                   <div className="min-w-0">
-                    <p className="text-xs font-bold text-foreground truncate" title={contract.fileName}>
+                    <p className="text-xs font-semibold text-foreground truncate" title={contract.fileName}>
                       {contract.fileName}
                     </p>
                     {contract.fileSize && (
-                      <p className="text-[10px] text-muted-foreground">
+                      <p className="text-xs text-muted-foreground tabular-nums">
                         {(contract.fileSize / (1024 * 1024)).toFixed(2)} MB • {contract.fileType || 'Documento'}
                       </p>
                     )}
@@ -251,7 +243,7 @@ export function ContractDetailsModal({
                   size="sm"
                   variant="outline"
                   onClick={handleDownload}
-                  className="gap-1.5 shrink-0 text-xs font-semibold"
+                  className="gap-1.5 shrink-0 text-xs font-medium"
                 >
                   <Download className="w-3.5 h-3.5" />
                   Baixar Anexo
@@ -265,7 +257,7 @@ export function ContractDetailsModal({
           </div>
         </div>
 
-        <DialogFooter className="px-6 py-3 border-t bg-muted/20 gap-2.5">
+        <DialogFooter className="px-6 py-3.5 border-t border-border bg-muted/20 gap-2.5">
           {onEdit && (
             <Button
               variant="outline"

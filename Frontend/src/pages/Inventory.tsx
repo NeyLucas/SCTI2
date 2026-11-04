@@ -308,11 +308,11 @@ export function Inventory() {
     <div className="space-y-6 animate-in fade-in duration-500 max-w-7xl mx-auto">
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight flex items-center gap-2">
+          <h1 className="text-2xl font-semibold tracking-tight flex items-center gap-2">
             <Package className="w-8 h-8 text-primary" />
             Inventário
           </h1>
-          <p className="text-muted-foreground mt-1">
+          <p className="text-sm text-muted-foreground mt-1">
             Gerenciamento do patrimônio e equipamentos da TI.
           </p>
         </div>
@@ -365,7 +365,7 @@ export function Inventory() {
 
         <TabsContent value="inventory" className="space-y-4 m-0">
           {/* Filtros */}
-          <div className="flex flex-col gap-3 bg-card shadow-sm p-3 rounded-lg border">
+          <div className="flex flex-col gap-3 bg-card p-3 rounded-lg border">
         <div className="flex items-center gap-3">
           <div className="relative flex-1">
             <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />

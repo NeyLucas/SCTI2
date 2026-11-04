@@ -345,11 +345,11 @@ export function Notebooks() {
     <div className="space-y-6 animate-in fade-in duration-500 max-w-7xl mx-auto">
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight flex items-center gap-2">
+          <h1 className="text-2xl font-semibold tracking-tight flex items-center gap-2">
             <Laptop className="w-8 h-8 text-primary" />
             Controle de Computadores
           </h1>
-          <p className="text-muted-foreground mt-1">
+          <p className="text-sm text-muted-foreground mt-1">
             Gerenciamento de notebooks e PCs corporativos alocados com colaboradores.
           </p>
         </div>
@@ -368,7 +368,7 @@ export function Notebooks() {
       </div>
 
       {/* Barra de Filtros Avançados */}
-      <div className="flex flex-col gap-3 bg-card shadow-sm p-3 rounded-lg border">
+      <div className="flex flex-col gap-3 bg-card p-3 rounded-lg border">
         <div className="flex items-center gap-3">
           <div className="relative flex-1">
             <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
@@ -828,7 +828,7 @@ export function Notebooks() {
                                   }
                                 }}
                                 className={cn(
-                                  "px-2.5 py-1 rounded-lg text-[11px] font-medium border transition-all flex items-center gap-1",
+                                  "px-2.5 py-1 rounded-lg text-[11px] font-medium border transition-colors flex items-center gap-1",
                                   isSelected
                                     ? "bg-primary text-primary-foreground border-primary"
                                     : "bg-muted/40 text-muted-foreground border-border hover:border-primary/40"
