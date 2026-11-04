@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { NavLink, useLocation } from "react-router-dom";
 import { cn, getFileUrl } from "@/lib/utils";
-import { LayoutDashboard, MessageSquare, CheckSquare, Server, Library, Users, Settings, UserCircle, BellRing, PackageSearch, ChevronLeft, ChevronRight, Mountain, X, Smartphone, ScanLine, Package, FileSignature } from "lucide-react";
+import { LayoutDashboard, MessageSquare, CheckSquare, Server, Library, Users, Settings, UserCircle, BellRing, PackageSearch, ChevronLeft, ChevronRight, Mountain, X, FileSignature } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useAllPermissions } from "@/hooks/usePermissions";
 import { useSettings } from "@/contexts/SettingsContext";
@@ -62,11 +62,10 @@ export function Sidebar({ isMobileOpen = false, onMobileClose }: SidebarProps) {
   const [isCollapsed, setIsCollapsed] = useState(false);
   const [expandedMenus, setExpandedMenus] = useState<string[]>(NAV_ITEMS.map(i => i.name));
   const location = useLocation();
-  const { checkPermission, isLoading } = useAllPermissions();
-  const { companyName, brandLogo } = useSettings();
+  const { checkPermission } = useAllPermissions();
+  const { brandLogo } = useSettings();
   const queryClient = useQueryClient();
 
-  // Queries para notificações visuais em tempo real
   const { data: unreadData } = useQuery({
     queryKey: ['unreadMessagesCount'],
     queryFn: messageService.getUnreadCount,
@@ -83,7 +82,6 @@ export function Sidebar({ isMobileOpen = false, onMobileClose }: SidebarProps) {
   const myTasksCount = (myTasksData?.count || 0) + (myTasksData?.awaitingApprovalCount || 0);
   const awaitingApprovalCount = myTasksData?.awaitingApprovalCount || 0;
 
-  // Ouvintes de WebSockets para atualizar os badges em tempo real
   useEffect(() => {
     const socket = getSocket();
     if (!socket) return;
@@ -124,7 +122,6 @@ export function Sidebar({ isMobileOpen = false, onMobileClose }: SidebarProps) {
     return 0;
   };
 
-  // Close mobile menu on route change
   useEffect(() => {
     if (onMobileClose) {
       onMobileClose();
@@ -150,33 +147,33 @@ export function Sidebar({ isMobileOpen = false, onMobileClose }: SidebarProps) {
     <>
       <button
         onClick={() => setIsCollapsed(!isCollapsed)}
-        className="absolute -right-3 top-8 w-6 h-6 rounded-full bg-white text-primary hidden md:flex items-center justify-center shadow-md z-30 border border-border cursor-pointer hover:bg-muted transition-colors"
+        className="absolute -right-3 top-7 w-6 h-6 rounded-full bg-card text-primary hidden md:flex items-center justify-center z-30 border border-border cursor-pointer hover:bg-muted transition-colors"
+        title={isCollapsed ? "Expandir menu" : "Recolher menu"}
       >
-        {isCollapsed ? <ChevronRight className="w-4 h-4" /> : <ChevronLeft className="w-4 h-4" />}
+        {isCollapsed ? <ChevronRight className="w-3.5 h-3.5" /> : <ChevronLeft className="w-3.5 h-3.5" />}
       </button>
 
       {isMobileOpen && onMobileClose && (
         <button
           onClick={onMobileClose}
-          className="absolute right-4 top-6 md:hidden w-8 h-8 flex items-center justify-center text-white/70 hover:text-white"
+          className="absolute right-3 top-5 md:hidden w-8 h-8 flex items-center justify-center text-white/80 hover:text-white"
         >
           <X className="w-5 h-5" />
         </button>
       )}
 
-      <div className={cn("p-4 flex flex-col items-center justify-center gap-2", isCollapsed ? "px-0" : "")}>
+      <div className={cn("p-4 border-b border-white/10 flex flex-col items-center justify-center gap-2 shrink-0", isCollapsed ? "px-2" : "")}>
         {brandLogo ? (
-          <img src={getFileUrl(brandLogo)} alt="Logo" className={cn("shrink-0 object-contain drop-shadow-md transition-all duration-300", isCollapsed ? "w-10 h-10" : "w-full max-w-[10rem] h-16")} />
+          <img src={getFileUrl(brandLogo)} alt="Logo" className={cn("shrink-0 object-contain transition-opacity duration-200", isCollapsed ? "w-9 h-9" : "w-full max-w-[9.5rem] h-12")} />
         ) : (
-          <div className={cn("rounded-xl bg-white/20 flex items-center justify-center shadow-lg shadow-black/10 shrink-0 transition-all duration-300", isCollapsed ? "w-10 h-10" : "w-16 h-16")}>
-            <Mountain className={cn("text-white transition-all duration-300", isCollapsed ? "w-5 h-5" : "w-8 h-8")} />
+          <div className={cn("rounded-lg bg-white/15 flex items-center justify-center shrink-0", isCollapsed ? "w-9 h-9" : "w-12 h-12")}>
+            <Mountain className={cn("text-white", isCollapsed ? "w-5 h-5" : "w-6 h-6")} />
           </div>
         )}
       </div>
 
-      <div className="flex-1 overflow-y-auto overflow-x-hidden py-4 px-3 space-y-1 sidebar-scroll">
+      <div className="flex-1 overflow-y-auto overflow-x-hidden py-3 px-2.5 space-y-0.5 sidebar-scroll">
         {NAV_ITEMS.map((item) => {
-          // Filtrar items e sub-items baseados na permissão
           let canViewItem = true;
           let allowedSubItems = item.subItems;
 
@@ -196,7 +193,6 @@ export function Sidebar({ isMobileOpen = false, onMobileClose }: SidebarProps) {
               if ((sub as any).resource && !checkPermission((sub as any).resource, 'view')) return false;
               return true;
             });
-            // Se o item pai for um agrupador e todos os filhos sumirem, esconde o pai também
             if (allowedSubItems.length === 0) {
               canViewItem = false;
             }
@@ -215,17 +211,17 @@ export function Sidebar({ isMobileOpen = false, onMobileClose }: SidebarProps) {
                 <button
                   onClick={() => handleMenuClick(item.name, hasSubItems)}
                   className={cn(
-                    "w-full flex items-center justify-between px-3 py-2.5 rounded-lg text-sm font-medium transition-colors mb-1",
-                    "text-white/70 hover:bg-white/5 hover:text-white cursor-pointer"
+                    "w-full flex items-center justify-between px-3 py-2 rounded-lg text-sm font-medium transition-colors mb-0.5",
+                    "text-white/75 hover:bg-white/10 hover:text-white cursor-pointer"
                   )}
                   title={isCollapsed ? item.name : undefined}
                 >
                   <div className={cn("flex items-center gap-3", isCollapsed && "w-full justify-center")}>
                     <div className="relative flex items-center justify-center shrink-0">
-                      <item.icon className="w-5 h-5 shrink-0" />
+                      <item.icon className="w-4 h-4 shrink-0" />
                       {isCollapsed && badgeCount > 0 && (
                         <span className={cn(
-                          "absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full ring-2 ring-primary animate-pulse",
+                          "absolute -top-1 -right-1 w-2 h-2 rounded-full ring-2 ring-primary",
                           isAwaitingItem ? "bg-amber-500" : "bg-rose-500"
                         )} />
                       )}
@@ -236,13 +232,13 @@ export function Sidebar({ isMobileOpen = false, onMobileClose }: SidebarProps) {
                     <div className="flex items-center gap-1.5 shrink-0">
                       {badgeCount > 0 && (
                         <span className={cn(
-                          "px-1.5 py-0.2 text-[10px] font-bold text-white rounded-full min-w-[18px] text-center shadow-xs",
-                          isAwaitingItem ? "bg-amber-500 animate-pulse" : "bg-rose-500"
+                          "px-1.5 py-0.5 text-[10px] font-semibold text-white rounded-full min-w-[18px] text-center tabular-nums",
+                          isAwaitingItem ? "bg-amber-500" : "bg-rose-500"
                         )}>
                           {badgeCount}
                         </span>
                       )}
-                      <ChevronRight className={cn("w-4 h-4 transition-transform shrink-0", isExpanded && "rotate-90")} />
+                      <ChevronRight className={cn("w-3.5 h-3.5 transition-transform shrink-0 opacity-70", isExpanded && "rotate-90")} />
                     </div>
                   )}
                 </button>
@@ -252,8 +248,8 @@ export function Sidebar({ isMobileOpen = false, onMobileClose }: SidebarProps) {
                   end={item.path === '/'}
                   title={isCollapsed ? item.name : undefined}
                   className={({ isActive }) => cn(
-                    "flex items-center px-3 py-2.5 rounded-lg text-sm font-medium transition-colors mb-1",
-                    isActive ? "bg-white/10 text-white shadow-sm" : "text-white/70 hover:bg-white/5 hover:text-white",
+                    "flex items-center px-3 py-2 rounded-lg text-sm font-medium transition-colors mb-0.5",
+                    isActive ? "bg-white/15 text-white font-semibold" : "text-white/75 hover:bg-white/10 hover:text-white",
                     isCollapsed ? "justify-center" : "gap-3"
                   )}
                   onClick={() => {
@@ -261,10 +257,10 @@ export function Sidebar({ isMobileOpen = false, onMobileClose }: SidebarProps) {
                   }}
                 >
                   <div className="relative flex items-center justify-center shrink-0">
-                    <item.icon className="w-5 h-5 shrink-0" />
+                    <item.icon className="w-4 h-4 shrink-0" />
                     {isCollapsed && badgeCount > 0 && (
                       <span className={cn(
-                        "absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full ring-2 ring-primary animate-pulse",
+                        "absolute -top-1 -right-1 w-2 h-2 rounded-full ring-2 ring-primary",
                         isAwaitingItem ? "bg-amber-500" : "bg-rose-500"
                       )} />
                     )}
@@ -274,8 +270,8 @@ export function Sidebar({ isMobileOpen = false, onMobileClose }: SidebarProps) {
                       <span className="whitespace-nowrap">{item.name}</span>
                       {badgeCount > 0 && (
                         <span className={cn(
-                          "ml-auto px-1.5 py-0.2 text-[10px] font-bold text-white rounded-full min-w-[18px] text-center shadow-xs",
-                          isAwaitingItem ? "bg-amber-500 animate-pulse" : "bg-rose-500"
+                          "ml-auto px-1.5 py-0.5 text-[10px] font-semibold text-white rounded-full min-w-[18px] text-center tabular-nums",
+                          isAwaitingItem ? "bg-amber-500" : "bg-rose-500"
                         )}>
                           {badgeCount}
                         </span>
@@ -291,10 +287,10 @@ export function Sidebar({ isMobileOpen = false, onMobileClose }: SidebarProps) {
                     initial={{ height: 0, opacity: 0 }}
                     animate={{ height: "auto", opacity: 1 }}
                     exit={{ height: 0, opacity: 0 }}
-                    transition={{ duration: 0.2 }}
+                    transition={{ duration: 0.18 }}
                     className="overflow-hidden"
                   >
-                    <div className="ml-9 mt-1 mb-2 space-y-1 border-l border-white/10 pl-2">
+                    <div className="ml-6 mt-0.5 mb-1.5 space-y-0.5 border-l border-white/15 pl-2.5">
                       {allowedSubItems!.map((subItem) => {
                         const subBadge = getSubItemBadgeCount(subItem.name);
                         return (
@@ -302,13 +298,13 @@ export function Sidebar({ isMobileOpen = false, onMobileClose }: SidebarProps) {
                             key={subItem.name}
                             to={subItem.path}
                             className={({ isActive }) => cn(
-                              "flex items-center justify-between gap-2 px-3 py-1.5 rounded-md text-sm transition-colors whitespace-nowrap",
-                              isActive ? "bg-white/10 text-white font-medium" : "text-white/60 hover:bg-white/5 hover:text-white"
+                              "flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-md text-xs transition-colors whitespace-nowrap",
+                              isActive ? "bg-white/15 text-white font-semibold" : "text-white/65 hover:bg-white/10 hover:text-white"
                             )}
                           >
                             <span className="truncate">{subItem.name}</span>
                             {subBadge > 0 && (
-                              <span className="ml-auto px-1.5 py-0.2 text-[10px] font-bold bg-rose-500 text-white rounded-full min-w-[18px] text-center shadow-xs">
+                              <span className="ml-auto px-1.5 py-0.5 text-[10px] font-semibold bg-rose-500 text-white rounded-full min-w-[18px] text-center tabular-nums">
                                 {subBadge}
                               </span>
                             )}
@@ -324,7 +320,7 @@ export function Sidebar({ isMobileOpen = false, onMobileClose }: SidebarProps) {
         })}
       </div>
 
-      <div className="p-4 border-t border-white/10 bg-black/10 mt-auto shrink-0">
+      <div className="p-3 border-t border-white/10 bg-black/10 mt-auto shrink-0">
         <NavLink
           to="/perfil"
           title={isCollapsed ? "Meu Perfil" : undefined}
@@ -332,12 +328,12 @@ export function Sidebar({ isMobileOpen = false, onMobileClose }: SidebarProps) {
             if (isCollapsed) setIsCollapsed(false);
           }}
           className={({ isActive }) => cn(
-            "flex items-center px-3 py-2.5 rounded-lg text-sm font-medium transition-colors",
-            isActive ? "bg-white/10 text-white" : "text-white/70 hover:bg-white/5 hover:text-white",
+            "flex items-center px-3 py-2 rounded-lg text-sm font-medium transition-colors",
+            isActive ? "bg-white/15 text-white font-semibold" : "text-white/75 hover:bg-white/10 hover:text-white",
             isCollapsed ? "justify-center" : "gap-3"
           )}
         >
-          <UserCircle className="w-5 h-5 shrink-0" />
+          <UserCircle className="w-4 h-4 shrink-0" />
           {!isCollapsed && <span className="whitespace-nowrap">Meu Perfil</span>}
         </NavLink>
       </div>
@@ -346,7 +342,6 @@ export function Sidebar({ isMobileOpen = false, onMobileClose }: SidebarProps) {
 
   return (
     <>
-      {/* Mobile Backdrop */}
       <AnimatePresence>
         {isMobileOpen && (
           <motion.div
@@ -354,21 +349,20 @@ export function Sidebar({ isMobileOpen = false, onMobileClose }: SidebarProps) {
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             onClick={onMobileClose}
-            className="fixed inset-0 bg-background/80 backdrop-blur-sm z-40 md:hidden"
+            className="fixed inset-0 bg-black/50 z-40 md:hidden"
           />
         )}
       </AnimatePresence>
 
-      {/* Sidebar */}
       <motion.aside
         initial={false}
         animate={{
-          width: isCollapsed ? 80 : 256,
-          x: isMobileOpen ? 0 : (window.innerWidth < 768 ? -256 : 0) // Hide off-screen on mobile when closed
+          width: isCollapsed ? 72 : 240,
+          x: isMobileOpen ? 0 : (typeof window !== 'undefined' && window.innerWidth < 768 ? -240 : 0)
         }}
-        transition={{ type: "spring", bounce: 0, duration: 0.3 }}
+        transition={{ type: "spring", bounce: 0, duration: 0.25 }}
         className={cn(
-          "bg-primary border-r border-primary-hover h-full flex-col shadow-xl z-50 fixed md:relative md:translate-x-0 flex",
+          "bg-primary border-r border-primary-hover h-full flex-col z-50 fixed md:relative md:translate-x-0 flex",
           isMobileOpen ? "translate-x-0" : "-translate-x-full md:translate-x-0"
         )}
       >

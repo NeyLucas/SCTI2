@@ -63,7 +63,6 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
       if (!socketInstance) return null;
 
       const handleNewNotification = (newNotif: AppNotification) => {
-        console.log('[NotificationContext] new_notification recebida:', newNotif);
         setNotifications(prev => {
           const existingIndex = prev.findIndex(n => 
             n.id === newNotif.id || 
@@ -90,7 +89,7 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
         } else if (newNotif.type === 'SUCCESS') {
           toast.success(newNotif.title, { description: newNotif.content, action });
         } else if (newNotif.type === 'MESSAGE') {
-          toast(newNotif.title, { description: newNotif.content, action, icon: '💬' });
+          toast(newNotif.title, { description: newNotif.content, action });
         } else if (newNotif.type === 'WARNING') {
           toast.warning(newNotif.title, { description: newNotif.content, action });
         } else {
@@ -117,7 +116,6 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
 
       const handleNewMessage = (msg: any) => {
         if (!msg || msg.senderId === user.id) return;
-        console.log('[NotificationContext] newMessage recebida:', msg);
 
         const now = Date.now();
         if (msg.senderId === lastNotifiedSenderId && now - lastNotifiedMsgTime < 2000) {
@@ -129,7 +127,7 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
         const prefs = getNotificationPreferences();
         if (prefs.messages) {
           sendBrowserNotification({
-            title: `💬 Recado de ${msg.sender?.name || 'Novo Recado'}`,
+            title: `Recado de ${msg.sender?.name || 'Novo Recado'}`,
             body: msg.content || (msg.attachments?.length ? 'Enviou um anexo' : 'Novo recado recebido'),
             tag: `scti-msg-${msg.senderId}-${now}`,
             onClick: () => {
@@ -179,7 +177,6 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
     let cleanup = setupSocket(getSocket());
 
     const handleSocketConnected = (e: any) => {
-      console.log('[NotificationContext] Socket conectado/reativado, vinculando listeners...');
       if (cleanup) cleanup();
       cleanup = setupSocket(e.detail || getSocket());
     };
@@ -192,9 +189,7 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
     };
   }, [user]);
 
-  // Ao clicar em uma notificação individual, apaga ela automaticamente
   const markAsRead = async (id: string) => {
-    // Remoção otimista imediata da interface
     setNotifications(prev => prev.filter(n => n.id !== id));
     setUnreadCount(prev => Math.max(0, prev - 1));
     try {
@@ -205,7 +200,6 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
     }
   };
 
-  // Ao clicar em 'Marcar todas como lidas', apaga todas as notificações
   const markAllAsRead = async () => {
     setNotifications([]);
     setUnreadCount(0);
@@ -217,7 +211,6 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
     }
   };
 
-  // Limpa notificações por entidade localmente (ex: ao abrir um chat ou aprovar tarefa)
   const clearEntityNotifications = (entityId: string, type?: NotificationType) => {
     setNotifications(prev => prev.filter(n => !(n.entityId === entityId && (!type || n.type === type))));
     setUnreadCount(prev => {

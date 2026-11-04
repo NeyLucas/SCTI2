@@ -24,14 +24,14 @@ export const connectSocket = (token: string): Socket => {
   });
 
   socket.on('connect', () => {
-    console.log('✅ Connected to WebSocket server');
+    console.log('[WS] Connected to WebSocket server');
     if (typeof window !== 'undefined') {
       window.dispatchEvent(new CustomEvent('scti:socket-connected', { detail: socket }));
     }
   });
 
   socket.on('connect_error', (error) => {
-    console.error('❌ WebSocket connection error:', error);
+    console.error('[WS] WebSocket connection error:', error);
   });
 
   return socket;

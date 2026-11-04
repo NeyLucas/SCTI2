@@ -1,11 +1,10 @@
 import { useState, useEffect, useRef } from "react";
-import { Search, Loader2, FileText, CheckSquare, Bell, User, Key, Wifi, Smartphone } from "lucide-react";
+import { Search, Loader2, FileText, CheckSquare, Bell, User, Key, Wifi, Smartphone, LayoutTemplate } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import { useNavigate } from "react-router-dom";
 import { useAllPermissions } from "@/hooks/usePermissions";
-import { LayoutTemplate } from "lucide-react";
 
 interface SearchResult {
   id: string;
@@ -47,13 +46,11 @@ export function GlobalSearch() {
   const navigate = useNavigate();
   const { checkPermission } = useAllPermissions();
 
-  // Debounce logic
   useEffect(() => {
     const timer = setTimeout(() => setDebouncedTerm(searchTerm), 500);
     return () => clearTimeout(timer);
   }, [searchTerm]);
 
-  // Click outside listener
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
       if (wrapperRef.current && !wrapperRef.current.contains(event.target as Node)) {
@@ -71,16 +68,13 @@ export function GlobalSearch() {
       
       const term = debouncedTerm.toLowerCase();
       
-      // Filtra as rotas estáticas baseando-se no título, caminho e palavras-chave, e checa as permissões
       const staticResults = STATIC_ROUTES.filter(route => {
-        // Checar permissões primeiro
         if (route.resource && !checkPermission(route.resource, 'view')) return false;
         if (route.resources) {
           const hasAny = route.resources.some(res => checkPermission(res, 'view'));
           if (!hasAny) return false;
         }
         
-        // Fazer match com o termo
         const titleMatch = route.title.toLowerCase().includes(term);
         const pathMatch = route.path.toLowerCase().includes(term);
         const keywordMatch = route.keywords.some(k => k.toLowerCase().includes(term));
@@ -95,7 +89,6 @@ export function GlobalSearch() {
         link: route.link
       }));
 
-      // Busca no banco de dados
       const res = await api.get(`/search?q=${encodeURIComponent(debouncedTerm)}`);
       
       return [...staticResults, ...res.data];
@@ -106,14 +99,14 @@ export function GlobalSearch() {
 
   const getIconForType = (type: string) => {
     switch (type) {
-      case 'knowledge': return <FileText className="w-4 h-4 text-blue-500" />;
-      case 'task': return <CheckSquare className="w-4 h-4 text-purple-500" />;
-      case 'notice': return <Bell className="w-4 h-4 text-amber-500" />;
-      case 'user': return <User className="w-4 h-4 text-green-500" />;
-      case 'password': return <Key className="w-4 h-4 text-red-500" />;
-      case 'wifi': return <Wifi className="w-4 h-4 text-cyan-500" />;
-      case 'mobile': return <Smartphone className="w-4 h-4 text-indigo-500" />;
-      case 'page': return <LayoutTemplate className="w-4 h-4 text-emerald-500" />;
+      case 'knowledge': return <FileText className="w-4 h-4 text-sky-600 dark:text-sky-400" />;
+      case 'task': return <CheckSquare className="w-4 h-4 text-primary" />;
+      case 'notice': return <Bell className="w-4 h-4 text-amber-600 dark:text-amber-400" />;
+      case 'user': return <User className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />;
+      case 'password': return <Key className="w-4 h-4 text-rose-600 dark:text-rose-400" />;
+      case 'wifi': return <Wifi className="w-4 h-4 text-cyan-600 dark:text-cyan-400" />;
+      case 'mobile': return <Smartphone className="w-4 h-4 text-teal-600 dark:text-teal-400" />;
+      case 'page': return <LayoutTemplate className="w-4 h-4 text-primary" />;
       default: return <Search className="w-4 h-4 text-muted-foreground" />;
     }
   };
@@ -125,7 +118,7 @@ export function GlobalSearch() {
       <span>
         {parts.map((part, i) => 
           part.toLowerCase() === highlight.toLowerCase() ? (
-            <strong key={i} className="text-foreground bg-primary/20 rounded px-0.5">{part}</strong>
+            <strong key={i} className="text-foreground bg-primary/15 rounded px-0.5">{part}</strong>
           ) : (
             <span key={i}>{part}</span>
           )
@@ -143,11 +136,11 @@ export function GlobalSearch() {
   return (
     <div ref={wrapperRef} className="relative w-full max-w-md hidden md:block z-50">
       <div className="relative">
-        <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+        <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
         <Input 
           type="text" 
           placeholder="Busca global em todo o sistema..." 
-          className="w-full bg-muted/50 pl-9 pr-10 border-none focus-visible:ring-1"
+          className="w-full bg-muted/50 pl-9 pr-10 border-border focus-visible:ring-1 h-9 text-xs"
           value={searchTerm}
           onChange={(e) => {
             setSearchTerm(e.target.value);
@@ -163,27 +156,27 @@ export function GlobalSearch() {
       </div>
 
       {isOpen && debouncedTerm.length > 0 && (
-        <div className="absolute top-full mt-2 w-full bg-background border border-border rounded-md shadow-2xl overflow-hidden flex flex-col z-[100] max-h-[min(460px,75vh)]">
+        <div className="absolute top-full mt-2 w-full bg-popover border border-border rounded-lg shadow-lg overflow-hidden flex flex-col z-[100] max-h-[min(460px,75vh)]">
           {results.length === 0 && !isFetching ? (
             <div className="p-4 text-center text-sm text-muted-foreground">
               Nenhum resultado encontrado para "{debouncedTerm}".
             </div>
           ) : (
-            <div className="overflow-y-auto max-h-[min(460px,75vh)] p-2 flex flex-col gap-1">
+            <div className="overflow-y-auto max-h-[min(460px,75vh)] p-1.5 flex flex-col gap-0.5">
               {results.map((result) => (
                 <button
                   key={`${result.type}-${result.id}`}
                   onClick={() => handleSelect(result.link)}
                   className="w-full text-left p-2 hover:bg-muted rounded-md transition-colors flex gap-3 group items-start"
                 >
-                  <div className="shrink-0 mt-1 bg-background p-1.5 rounded-md border border-border group-hover:border-primary/50 transition-colors">
+                  <div className="shrink-0 mt-0.5 bg-background p-1.5 rounded-md border border-border group-hover:border-primary/40 transition-colors">
                     {getIconForType(result.type)}
                   </div>
                   <div className="flex flex-col overflow-hidden w-full">
-                    <span className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold truncate">
+                    <span className="text-[11px] text-muted-foreground font-medium truncate">
                       {result.path}
                     </span>
-                    <span className="text-sm font-medium text-foreground truncate mt-0.5">
+                    <span className="text-sm font-medium text-foreground truncate">
                       {highlightText(result.title, debouncedTerm)}
                     </span>
                     {result.snippet && (
