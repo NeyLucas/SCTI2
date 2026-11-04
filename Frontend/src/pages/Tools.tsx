@@ -3,7 +3,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { atomicCache } from '@/lib/cacheUtils';
 import { 
   Search, Wrench, Download, Plus, ExternalLink, 
-  Trash2, Edit3, X, UploadCloud, Star, Sparkles 
+  Trash2, Edit3, X, UploadCloud, Star, Sparkles, Share2 
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -13,10 +13,13 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { ShareModal } from "@/components/common/ShareModal";
 import { toolService, InternalTool } from "@/services/toolService";
+import { shareService, FileKiwiShareResult } from "@/services/shareService";
 import { useSettings } from "@/contexts/SettingsContext";
 import { isValidUrl } from "@/lib/masks";
 import { getFileUrl, downloadFile } from "@/lib/utils";
@@ -35,6 +38,13 @@ export function Tools() {
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [toolToEdit, setToolToEdit] = useState<InternalTool | null>(null);
   const [toolToDelete, setToolToDelete] = useState<string | null>(null);
+
+  // Batch Selection & FileKiwi Share State
+  const [isSelectionMode, setIsSelectionMode] = useState(false);
+  const [selectedToolIds, setSelectedToolIds] = useState<string[]>([]);
+  const [isShareModalOpen, setIsShareModalOpen] = useState(false);
+  const [isSharing, setIsSharing] = useState(false);
+  const [shareResult, setShareResult] = useState<FileKiwiShareResult | null>(null);
 
   // Form State
   const [formName, setFormName] = useState('');
@@ -201,6 +211,44 @@ export function Tools() {
     window.open(formatted, '_blank', 'noopener,noreferrer');
   };
 
+  const handleToggleSelectTool = (id: string) => {
+    setSelectedToolIds(prev => 
+      prev.includes(id) ? prev.filter(item => item !== id) : [...prev, id]
+    );
+  };
+
+  const handleSelectAllTools = () => {
+    const downloadableTools = filteredTools.filter(t => !!t.fileUrl);
+    if (selectedToolIds.length === downloadableTools.length) {
+      setSelectedToolIds([]);
+    } else {
+      setSelectedToolIds(downloadableTools.map(t => t.id));
+    }
+  };
+
+  const handleCancelSelection = () => {
+    setIsSelectionMode(false);
+    setSelectedToolIds([]);
+  };
+
+  const handleGenerateShareLink = async () => {
+    if (selectedToolIds.length === 0) return;
+    setIsShareModalOpen(true);
+    setIsSharing(true);
+    setShareResult(null);
+
+    try {
+      const items = selectedToolIds.map(id => ({ id, type: 'TOOL' as const }));
+      const result = await shareService.shareViaFileKiwi(items, 'Ferramentas SCTI');
+      setShareResult(result);
+    } catch (err: any) {
+      toast.error(err?.response?.data?.error || 'Erro ao gerar link de compartilhamento.');
+      setIsShareModalOpen(false);
+    } finally {
+      setIsSharing(false);
+    }
+  };
+
   return (
     <div className="space-y-6 animate-in fade-in duration-500 max-w-7xl mx-auto">
       {/* Top Header */}
@@ -214,10 +262,53 @@ export function Tools() {
             Softwares de suporte, instaladores, scripts e ferramentas operacionais da equipe de TI.
           </p>
         </div>
-        <Button onClick={() => handleOpenDialog()} className="w-full sm:w-auto shrink-0">
-          <Plus className="w-4 h-4 mr-2" />
-          Nova Ferramenta
-        </Button>
+
+        <div className="flex flex-wrap items-center gap-2.5 w-full sm:w-auto shrink-0">
+          {!isSelectionMode ? (
+            <>
+              <Button 
+                variant="outline" 
+                onClick={() => setIsSelectionMode(true)}
+                className="w-full sm:w-auto gap-2 rounded-xl"
+              >
+                <Share2 className="w-4 h-4 text-primary" />
+                Gerar Link de Download
+              </Button>
+              <Button onClick={() => handleOpenDialog()} className="w-full sm:w-auto shrink-0 rounded-xl">
+                <Plus className="w-4 h-4 mr-2" />
+                Nova Ferramenta
+              </Button>
+            </>
+          ) : (
+            <div className="flex items-center gap-2 w-full sm:w-auto bg-muted/40 p-1.5 rounded-xl border">
+              <Button 
+                variant="ghost" 
+                size="sm" 
+                onClick={handleCancelSelection}
+                className="text-xs h-8"
+              >
+                Cancelar
+              </Button>
+              <Button 
+                variant="outline" 
+                size="sm" 
+                onClick={handleSelectAllTools}
+                className="text-xs h-8"
+              >
+                {selectedToolIds.length === filteredTools.filter(t => !!t.fileUrl).length ? 'Desmarcar' : 'Selecionar todos'}
+              </Button>
+              <Button 
+                size="sm" 
+                onClick={handleGenerateShareLink} 
+                disabled={selectedToolIds.length === 0}
+                className="text-xs h-8 gap-1.5 shadow-sm"
+              >
+                <Share2 className="w-3.5 h-3.5" />
+                Confirmar ({selectedToolIds.length})
+              </Button>
+            </div>
+          )}
+        </div>
       </div>
 
       {/* Filter and Search Bar */}
@@ -386,8 +477,32 @@ export function Tools() {
                   </div>
                 </div>
 
-                {/* 3. Bottom Row: Standard Action Button */}
-                {hasFile ? (
+                {/* 3. Bottom Row: Standard Action Button or Batch Selection Checkbox */}
+                {isSelectionMode ? (
+                  hasFile ? (
+                    <div
+                      onClick={() => handleToggleSelectTool(tool.id)}
+                      className={`w-full h-8 px-3 rounded-xl border flex items-center justify-between cursor-pointer transition-all ${
+                        selectedToolIds.includes(tool.id)
+                          ? "bg-primary/10 border-primary text-primary font-medium shadow-sm"
+                          : "bg-muted/30 border-border/70 hover:border-primary/40 text-muted-foreground hover:text-foreground"
+                      }`}
+                    >
+                      <span className="text-xs select-none">
+                        {selectedToolIds.includes(tool.id) ? "Selecionado" : "Selecionar"}
+                      </span>
+                      <Checkbox
+                        checked={selectedToolIds.includes(tool.id)}
+                        onCheckedChange={() => handleToggleSelectTool(tool.id)}
+                        onClick={(e) => e.stopPropagation()}
+                      />
+                    </div>
+                  ) : (
+                    <div className="w-full h-8 text-[11px] text-muted-foreground/60 flex items-center justify-center bg-muted/10 rounded-xl border border-dashed border-border/40">
+                      Link externo (sem arquivo)
+                    </div>
+                  )
+                ) : hasFile ? (
                   <Button
                     size="sm"
                     variant="outline"
@@ -615,6 +730,15 @@ export function Tools() {
         onConfirm={() => toolToDelete && deleteMutation.mutate(toolToDelete)}
         title="Excluir Ferramenta"
         description="Tem certeza que deseja excluir esta ferramenta? O executável associado também será removido do servidor."
+      />
+
+      {/* Modal de Compartilhamento FileKiwi */}
+      <ShareModal
+        isOpen={isShareModalOpen}
+        onClose={() => setIsShareModalOpen(false)}
+        isLoading={isSharing}
+        result={shareResult}
+        selectedCount={selectedToolIds.length}
       />
     </div>
   );

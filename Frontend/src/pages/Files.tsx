@@ -4,7 +4,7 @@ import { atomicCache } from '@/lib/cacheUtils';
 import { 
   Plus, Search, FileText, Download, Trash2, Edit3, 
   UploadCloud, X, FolderOpen, FileCode, Image as ImageIcon, 
-  FileArchive, FileCheck, Star, Sparkles, Filter 
+  FileArchive, FileCheck, Star, Sparkles, Filter, Share2 
 } from "lucide-react";
 import { format, parseISO } from "date-fns";
 import { ptBR } from "date-fns/locale";
@@ -16,10 +16,13 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { ShareModal } from "@/components/common/ShareModal";
 import { fileService, SharedFile } from "@/services/fileService";
+import { shareService, FileKiwiShareResult } from "@/services/shareService";
 import { useSettings } from "@/contexts/SettingsContext";
 import { getFileUrl, downloadFile } from "@/lib/utils";
 
@@ -55,6 +58,13 @@ export function Files() {
   const [isUploadOpen, setIsUploadOpen] = useState(false);
   const [fileToEdit, setFileToEdit] = useState<SharedFile | null>(null);
   const [fileToDelete, setFileToDelete] = useState<string | null>(null);
+
+  // Batch Selection & FileKiwi Share State
+  const [isSelectionMode, setIsSelectionMode] = useState(false);
+  const [selectedFileIds, setSelectedFileIds] = useState<string[]>([]);
+  const [isShareModalOpen, setIsShareModalOpen] = useState(false);
+  const [isSharing, setIsSharing] = useState(false);
+  const [shareResult, setShareResult] = useState<FileKiwiShareResult | null>(null);
 
   // Form state
   const [formName, setFormName] = useState('');
@@ -204,6 +214,43 @@ export function Files() {
     downloadFile(fileUrl, originalName);
   };
 
+  const handleToggleSelectFile = (id: string) => {
+    setSelectedFileIds(prev => 
+      prev.includes(id) ? prev.filter(item => item !== id) : [...prev, id]
+    );
+  };
+
+  const handleSelectAllFiles = () => {
+    if (selectedFileIds.length === filteredFiles.length) {
+      setSelectedFileIds([]);
+    } else {
+      setSelectedFileIds(filteredFiles.map(f => f.id));
+    }
+  };
+
+  const handleCancelSelection = () => {
+    setIsSelectionMode(false);
+    setSelectedFileIds([]);
+  };
+
+  const handleGenerateShareLink = async () => {
+    if (selectedFileIds.length === 0) return;
+    setIsShareModalOpen(true);
+    setIsSharing(true);
+    setShareResult(null);
+
+    try {
+      const items = selectedFileIds.map(id => ({ id, type: 'FILE' as const }));
+      const result = await shareService.shareViaFileKiwi(items, 'Arquivos SCTI');
+      setShareResult(result);
+    } catch (err: any) {
+      toast.error(err?.response?.data?.error || 'Erro ao gerar link de compartilhamento.');
+      setIsShareModalOpen(false);
+    } finally {
+      setIsSharing(false);
+    }
+  };
+
   return (
     <div className="space-y-6 animate-in fade-in duration-500 max-w-7xl mx-auto">
       {/* Top Header */}
@@ -217,10 +264,53 @@ export function Files() {
             Armazenamento compartilhado para drivers, diagramas, scripts, ISOs e documentações operacionais.
           </p>
         </div>
-        <Button className="w-full sm:w-auto shrink-0" onClick={handleOpenUpload}>
-          <Plus className="w-4 h-4 mr-2" />
-          Fazer Upload
-        </Button>
+
+        <div className="flex flex-wrap items-center gap-2.5 w-full sm:w-auto shrink-0">
+          {!isSelectionMode ? (
+            <>
+              <Button 
+                variant="outline" 
+                onClick={() => setIsSelectionMode(true)}
+                className="w-full sm:w-auto gap-2 rounded-xl"
+              >
+                <Share2 className="w-4 h-4 text-primary" />
+                Gerar Link de Download
+              </Button>
+              <Button className="w-full sm:w-auto shrink-0 rounded-xl" onClick={handleOpenUpload}>
+                <Plus className="w-4 h-4 mr-2" />
+                Fazer Upload
+              </Button>
+            </>
+          ) : (
+            <div className="flex items-center gap-2 w-full sm:w-auto bg-muted/40 p-1.5 rounded-xl border">
+              <Button 
+                variant="ghost" 
+                size="sm" 
+                onClick={handleCancelSelection}
+                className="text-xs h-8"
+              >
+                Cancelar
+              </Button>
+              <Button 
+                variant="outline" 
+                size="sm" 
+                onClick={handleSelectAllFiles}
+                className="text-xs h-8"
+              >
+                {selectedFileIds.length === filteredFiles.length ? 'Desmarcar' : 'Selecionar todos'}
+              </Button>
+              <Button 
+                size="sm" 
+                onClick={handleGenerateShareLink} 
+                disabled={selectedFileIds.length === 0}
+                className="text-xs h-8 gap-1.5 shadow-sm"
+              >
+                <Share2 className="w-3.5 h-3.5" />
+                Confirmar ({selectedFileIds.length})
+              </Button>
+            </div>
+          )}
+        </div>
       </div>
 
       {/* Filter and Search Bar */}
@@ -385,16 +475,36 @@ export function Files() {
                   </div>
                 </div>
 
-                {/* 3. Bottom Row: Standard Download Button */}
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() => handleDownload(file.fileUrl, file.originalName || file.name)}
-                  className="w-full h-8 text-xs font-medium rounded-xl border-border hover:border-primary/40 bg-muted/30 hover:bg-primary/10 hover:text-primary flex items-center justify-center gap-1.5 transition-colors"
-                >
-                  <Download className="w-3.5 h-3.5" />
-                  <span>Download ({file.fileSize})</span>
-                </Button>
+                {/* 3. Bottom Row: Standard Download Button or Batch Selection Checkbox */}
+                {isSelectionMode ? (
+                  <div
+                    onClick={() => handleToggleSelectFile(file.id)}
+                    className={`w-full h-8 px-3 rounded-xl border flex items-center justify-between cursor-pointer transition-all ${
+                      selectedFileIds.includes(file.id)
+                        ? "bg-primary/10 border-primary text-primary font-medium shadow-sm"
+                        : "bg-muted/30 border-border/70 hover:border-primary/40 text-muted-foreground hover:text-foreground"
+                    }`}
+                  >
+                    <span className="text-xs select-none">
+                      {selectedFileIds.includes(file.id) ? "Selecionado" : "Selecionar"}
+                    </span>
+                    <Checkbox
+                      checked={selectedFileIds.includes(file.id)}
+                      onCheckedChange={() => handleToggleSelectFile(file.id)}
+                      onClick={(e) => e.stopPropagation()}
+                    />
+                  </div>
+                ) : (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => handleDownload(file.fileUrl, file.originalName || file.name)}
+                    className="w-full h-8 text-xs font-medium rounded-xl border-border hover:border-primary/40 bg-muted/30 hover:bg-primary/10 hover:text-primary flex items-center justify-center gap-1.5 transition-colors"
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    <span>Download ({file.fileSize})</span>
+                  </Button>
+                )}
               </Card>
             );
           })}
@@ -626,6 +736,15 @@ export function Files() {
         onConfirm={() => fileToDelete && deleteMutation.mutate(fileToDelete)}
         title="Excluir Arquivo"
         description="Tem certeza que deseja excluir este arquivo do repositório? Ele será removido permanentemente do disco."
+      />
+
+      {/* Modal de Compartilhamento FileKiwi */}
+      <ShareModal
+        isOpen={isShareModalOpen}
+        onClose={() => setIsShareModalOpen(false)}
+        isLoading={isSharing}
+        result={shareResult}
+        selectedCount={selectedFileIds.length}
       />
     </div>
   );
