@@ -186,12 +186,12 @@ export function ReturnAllocationModal({
                 onClick={() => setCondition('GOOD')}
                 className={`p-3 rounded-lg border text-left flex flex-col gap-1 transition-colors ${
                   condition === 'GOOD'
-                    ? 'border-emerald-500 bg-emerald-500/10 text-emerald-950 dark:text-emerald-100 ring-1 ring-emerald-500'
-                    : 'border-border/70 hover:bg-muted/50 text-muted-foreground'
+                    ? 'border-emerald-600 bg-emerald-600/10 text-foreground ring-1 ring-emerald-600'
+                    : 'border-input bg-card hover:bg-muted/50 text-foreground'
                 }`}
               >
-                <div className="flex items-center gap-1.5 font-medium text-sm">
-                  <ShieldCheck className={`w-4 h-4 ${condition === 'GOOD' ? 'text-emerald-600 dark:text-emerald-400' : ''}`} />
+                <div className={`flex items-center gap-1.5 font-semibold text-sm ${condition === 'GOOD' ? 'text-emerald-700 dark:text-emerald-400' : 'text-foreground'}`}>
+                  <ShieldCheck className={`w-4 h-4 ${condition === 'GOOD' ? 'text-emerald-600 dark:text-emerald-400' : 'text-muted-foreground'}`} />
                   Em Bom Estado
                 </div>
                 <span className="text-[11px] leading-tight text-muted-foreground">
@@ -204,12 +204,12 @@ export function ReturnAllocationModal({
                 onClick={() => setCondition('DEFECTIVE')}
                 className={`p-3 rounded-lg border text-left flex flex-col gap-1 transition-colors ${
                   condition === 'DEFECTIVE'
-                    ? 'border-amber-500 bg-amber-500/10 text-amber-950 dark:text-amber-100 ring-1 ring-amber-500'
-                    : 'border-border/70 hover:bg-muted/50 text-muted-foreground'
+                    ? 'border-amber-600 bg-amber-600/10 text-foreground ring-1 ring-amber-600'
+                    : 'border-input bg-card hover:bg-muted/50 text-foreground'
                 }`}
               >
-                <div className="flex items-center gap-1.5 font-medium text-sm">
-                  <ShieldAlert className={`w-4 h-4 ${condition === 'DEFECTIVE' ? 'text-amber-600 dark:text-amber-400' : ''}`} />
+                <div className={`flex items-center gap-1.5 font-semibold text-sm ${condition === 'DEFECTIVE' ? 'text-amber-700 dark:text-amber-400' : 'text-foreground'}`}>
+                  <ShieldAlert className={`w-4 h-4 ${condition === 'DEFECTIVE' ? 'text-amber-600 dark:text-amber-400' : 'text-muted-foreground'}`} />
                   Com Avaria
                 </div>
                 <span className="text-[11px] leading-tight text-muted-foreground">
