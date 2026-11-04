@@ -96,7 +96,6 @@ export function Files() {
 
   // Batch Selection & FileKiwi Share State
   const [isSelectionMode, setIsSelectionMode] = useState(false);
-  const [selectionAction, setSelectionAction] = useState<'download' | 'share'>('share');
   const [isBatchDownloading, setIsBatchDownloading] = useState(false);
   const [selectedFileIds, setSelectedFileIds] = useState<string[]>([]);
   const [isShareModalOpen, setIsShareModalOpen] = useState(false);
@@ -259,9 +258,11 @@ export function Files() {
   };
 
   const handleToggleSelectFile = (id: string) => {
-    setSelectedFileIds((prev) =>
-      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
-    );
+    setSelectedFileIds((prev) => {
+      const next = prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id];
+      setIsSelectionMode(next.length > 0);
+      return next;
+    });
   };
 
   const handleSelectAllFiles = () => {
@@ -355,37 +356,13 @@ export function Files() {
 
         <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto shrink-0">
           {!isSelectionMode ? (
-            <>
-              <Button
-                variant="outline"
-                onClick={() => {
-                  setSelectionAction('download');
-                  setIsSelectionMode(true);
-                }}
-                className="w-full sm:w-auto gap-2"
-              >
-                <Download className="w-4 h-4 text-primary" />
-                Baixar em Lote
-              </Button>
-              <Button
-                variant="outline"
-                onClick={() => {
-                  setSelectionAction('share');
-                  setIsSelectionMode(true);
-                }}
-                className="w-full sm:w-auto gap-2"
-              >
-                <Share2 className="w-4 h-4 text-primary" />
-                Gerar Link de Download
-              </Button>
-              <Button
-                className="w-full sm:w-auto shrink-0 gap-2"
-                onClick={handleOpenUpload}
-              >
-                <Plus className="w-4 h-4" />
-                Fazer Upload
-              </Button>
-            </>
+            <Button
+              className="w-full sm:w-auto shrink-0 gap-2"
+              onClick={handleOpenUpload}
+            >
+              <Plus className="w-4 h-4" />
+              Fazer Upload
+            </Button>
           ) : (
             <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto bg-card p-1.5 rounded-lg border">
               <Button
@@ -411,10 +388,18 @@ export function Files() {
               </Button>
               <Button
                 size="sm"
-                variant={selectionAction === 'download' ? 'default' : 'outline'}
+                onClick={() => handleGenerateShareLink()}
+                disabled={selectedFileIds.length === 0 || isBatchDownloading}
+                className="text-xs h-8 gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white border-transparent"
+              >
+                <Share2 className="w-3.5 h-3.5" />
+                Compartilhar ({selectedFileIds.length})
+              </Button>
+              <Button
+                size="sm"
                 onClick={handleBatchDownload}
                 disabled={selectedFileIds.length === 0 || isBatchDownloading}
-                className="text-xs h-8 gap-1.5"
+                className="text-xs h-8 gap-1.5 bg-blue-600 hover:bg-blue-700 text-white border-transparent"
               >
                 {isBatchDownloading ? (
                   <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -424,16 +409,6 @@ export function Files() {
                 {isBatchDownloading
                   ? 'Baixando...'
                   : `Baixar (${selectedFileIds.length})`}
-              </Button>
-              <Button
-                size="sm"
-                variant={selectionAction === 'share' ? 'default' : 'outline'}
-                onClick={() => handleGenerateShareLink()}
-                disabled={selectedFileIds.length === 0 || isBatchDownloading}
-                className="text-xs h-8 gap-1.5"
-              >
-                <Share2 className="w-3.5 h-3.5" />
-                Compartilhar ({selectedFileIds.length})
               </Button>
             </div>
           )}
@@ -722,16 +697,29 @@ export function Files() {
                       />
                     </div>
                   ) : (
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      onClick={() => handleDownload(file.fileUrl, file.originalName || file.name)}
-                      className="w-full h-8 text-xs font-medium bg-muted/20 hover:bg-primary/10 hover:text-primary hover:border-primary/40 flex items-center justify-center gap-1.5"
-                    >
-                      <Download className="w-3.5 h-3.5" />
-                      <span>Download</span>
-                    </Button>
+                    <div className="flex items-center gap-2">
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={() => handleDownload(file.fileUrl, file.originalName || file.name)}
+                        className="flex-1 h-8 text-xs font-medium bg-muted/20 hover:bg-primary/10 hover:text-primary hover:border-primary/40 flex items-center justify-center gap-1.5"
+                      >
+                        <Download className="w-3.5 h-3.5" />
+                        <span>Download</span>
+                      </Button>
+                      <div
+                        onClick={() => handleToggleSelectFile(file.id)}
+                        title="Selecionar arquivo"
+                        className="h-8 w-8 rounded-md border border-border bg-muted/20 hover:bg-primary/10 hover:border-primary/40 flex items-center justify-center cursor-pointer transition-colors shrink-0"
+                      >
+                        <Checkbox
+                          checked={isSelected}
+                          onCheckedChange={() => handleToggleSelectFile(file.id)}
+                          onClick={(e) => e.stopPropagation()}
+                        />
+                      </div>
+                    </div>
                   )}
                 </div>
               </Card>
