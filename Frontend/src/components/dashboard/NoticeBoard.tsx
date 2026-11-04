@@ -61,7 +61,6 @@ export function NoticeBoard() {
             {notices.length} {notices.length === 1 ? 'aviso' : 'avisos'}
           </Badge>
         </div>
-        <CardDescription className="text-muted-foreground text-xs mt-1">Comunicados recentes da equipe de TI.</CardDescription>
       </CardHeader>
       <CardContent className="p-0 flex-1 overflow-y-auto relative bg-card">
         {isLoading && (

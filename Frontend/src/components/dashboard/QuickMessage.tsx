@@ -30,7 +30,6 @@ export function QuickMessage() {
     <Card className="flex flex-col h-[280px] xl:h-[250px] w-full border-border bg-card">
       <CardHeader className="pb-3 border-b border-border bg-card shrink-0">
         <CardTitle className="text-base font-semibold text-foreground">Recado Rápido</CardTitle>
-        <CardDescription className="text-muted-foreground text-xs">Selecione um contato para enviar mensagem.</CardDescription>
       </CardHeader>
       <CardContent className="pt-3 space-y-1.5 overflow-y-auto flex-1">
         {isLoading ? (

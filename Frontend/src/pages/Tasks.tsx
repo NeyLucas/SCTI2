@@ -159,7 +159,6 @@ export function Tasks() {
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 shrink-0">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight text-foreground">Gestão de Demandas</h1>
-          <p className="text-sm text-muted-foreground mt-1">Quadro Kanban e solicitações da equipe SCTI.</p>
         </div>
         {canCreate && (
           <Button className="w-full sm:w-auto shrink-0 gap-2" onClick={() => setIsCreateModalOpen(true)}>
@@ -170,28 +169,28 @@ export function Tasks() {
       </div>
 
       <Tabs value={activeTab} onValueChange={setActiveTab} className="flex flex-col">
-        <TabsList className="grid w-full sm:w-[600px] grid-cols-1 sm:grid-cols-3 bg-card border p-1 rounded-lg h-auto shrink-0">
-          <TabsTrigger value="board" className="gap-2 py-2.5 data-[state=active]:bg-primary/10 data-[state=active]:text-primary data-[state=active]:shadow-none rounded-md">
+        <TabsList className="mb-6 bg-transparent h-auto p-0 gap-6 border-b rounded-none w-full justify-start overflow-x-auto shrink-0">
+          <TabsTrigger value="board" className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:shadow-none px-2 py-3 gap-2">
             <LayoutDashboard className="w-4 h-4" />
             Meu Quadro
           </TabsTrigger>
-          <TabsTrigger value="requests" className="relative gap-2 py-2.5 data-[state=active]:bg-primary/10 data-[state=active]:text-primary data-[state=active]:shadow-none rounded-md">
+          <TabsTrigger value="requests" className="relative rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:shadow-none px-2 py-3 gap-2">
             <Send className="w-4 h-4" />
             <span>Minhas Solicitações</span>
             {awaitingCount > 0 && (
-              <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-500 text-white animate-pulse shadow-xs">
+              <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-500 text-white shadow-xs">
                 <AlertCircle className="w-3 h-3" />
                 {awaitingCount}
               </span>
             )}
           </TabsTrigger>
-          <TabsTrigger value="history" className="gap-2 py-2.5 data-[state=active]:bg-primary/10 data-[state=active]:text-primary data-[state=active]:shadow-none rounded-md">
+          <TabsTrigger value="history" className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:shadow-none px-2 py-3 gap-2">
             <Archive className="w-4 h-4" />
             Histórico
           </TabsTrigger>
         </TabsList>
 
-        <div className="mt-4">
+        <div>
           <TabsContent value="board" className="m-0">
             <div className="w-full">
               <KanbanBoard tasks={boardTasks} onTaskMove={handleTaskMove} />

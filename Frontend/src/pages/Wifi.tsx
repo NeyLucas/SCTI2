@@ -163,7 +163,6 @@ export function Wifi() {
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight text-foreground">Redes Wi-Fi</h1>
-          <p className="text-sm text-muted-foreground mt-1">Gerencie as senhas e acessos das redes sem fio.</p>
         </div>
         <Button onClick={openNewModal} className="w-full sm:w-auto shrink-0">
           <Plus className="w-4 h-4 mr-2" />
@@ -230,7 +229,7 @@ export function Wifi() {
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Rede (SSID)</TableHead>
+                <TableHead>SSID</TableHead>
                 <TableHead>Senha</TableHead>
                 <TableHead className="hidden sm:table-cell">Setor / Área</TableHead>
                 <TableHead className="hidden md:table-cell">Matriz / Filial</TableHead>
@@ -336,7 +335,7 @@ export function Wifi() {
             </DialogHeader>
             <div className="grid gap-4 py-4">
               <div className="grid gap-2">
-                <Label htmlFor="ssid">SSID (Nome da Rede)</Label>
+                <Label htmlFor="ssid">SSID <span className="text-destructive ml-0.5">*</span></Label>
                 <Input 
                   id="ssid" 
                   value={formData.ssid}
@@ -345,7 +344,7 @@ export function Wifi() {
                 />
               </div>
               <div className="grid gap-2">
-                <Label htmlFor="password">Senha da Rede</Label>
+                <Label htmlFor="password">Senha {!editingWifi && <span className="text-destructive ml-0.5">*</span>}</Label>
                 <Input 
                   id="password" 
                   value={formData.password}
@@ -355,7 +354,7 @@ export function Wifi() {
                 />
               </div>
               <div className="grid gap-2">
-                <Label htmlFor="branch">Matriz / Filial</Label>
+                <Label htmlFor="branch">Filial <span className="text-destructive ml-0.5">*</span></Label>
                 <Select value={formData.branchId} onValueChange={(val) => setFormData({...formData, branchId: val})} required>
                   <SelectTrigger>
                     <SelectValue placeholder="Selecione a matriz/filial" />
@@ -368,7 +367,7 @@ export function Wifi() {
                 </Select>
               </div>
               <div className="grid gap-2">
-                <Label htmlFor="sector">Setor (Ex: Visitantes, TI, Diretoria)</Label>
+                <Label htmlFor="sector">Setor <span className="text-destructive ml-0.5">*</span></Label>
                 <Input 
                   id="sector" 
                   value={formData.sector}
@@ -377,7 +376,7 @@ export function Wifi() {
                 />
               </div>
               <div className="grid gap-2">
-                <Label htmlFor="notes">Observações (Opcional)</Label>
+                <Label htmlFor="notes">Observações</Label>
                 <Textarea
                   id="notes"
                   value={formData.notes}
@@ -389,7 +388,7 @@ export function Wifi() {
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => setIsModalOpen(false)}>Cancelar</Button>
               <Button type="submit" disabled={createMutation.isPending || updateMutation.isPending}>
-                {editingWifi ? 'Salvar Alterações' : 'Adicionar Rede'}
+                'Salvar'
               </Button>
             </DialogFooter>
           </form>

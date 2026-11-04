@@ -389,7 +389,7 @@ export function TermsTab({ branches = [], categories = [] }: TermsTabProps) {
           <TableHeader>
             <TableRow className="bg-muted/40 hover:bg-muted/40">
               <TableHead className="w-[150px] text-xs font-bold">Autenticação</TableHead>
-              <TableHead className="text-xs font-bold">Colaborador (Recebedor)</TableHead>
+              <TableHead>Colaborador</TableHead>
               <TableHead className="text-xs font-bold">Dispositivo</TableHead>
               <TableHead className="text-xs font-bold">Filial</TableHead>
               <TableHead className="text-xs font-bold">Data Entrega</TableHead>
@@ -603,7 +603,7 @@ export function TermsTab({ branches = [], categories = [] }: TermsTabProps) {
 
       {/* Modal de Devolução (Baixa) */}
       <Dialog open={returnModalOpen} onOpenChange={setReturnModalOpen}>
-        <DialogContent className="max-w-md rounded-2xl">
+        <DialogContent className="max-w-md rounded-xl">
           <DialogHeader>
             <DialogTitle className="text-base font-bold flex items-center gap-2">
               <RotateCcw className="w-4 h-4 text-amber-600" />
@@ -620,12 +620,12 @@ export function TermsTab({ branches = [], categories = [] }: TermsTabProps) {
                 </div>
                 <div>
                   <span className="font-semibold text-muted-foreground">Equipamento: </span>
-                  <span className="font-medium text-foreground">{termToReturn.deviceName}</span> ({termToReturn.serialOrImei})
+                  <span className="font-medium text-foreground">{termToReturn.deviceName}</span>
                 </div>
               </div>
 
               <div className="space-y-1.5">
-                <Label className="text-xs">Data da Devolução</Label>
+                <Label className="text-xs">Data da Devolução <span className="text-destructive ml-0.5">*</span></Label>
                 <Input
                   type="date"
                   value={returnDate}
@@ -635,7 +635,7 @@ export function TermsTab({ branches = [], categories = [] }: TermsTabProps) {
               </div>
 
               <div className="space-y-1.5">
-                <Label className="text-xs">Condição na Devolução</Label>
+                <Label className="text-xs">Condição <span className="text-destructive ml-0.5">*</span></Label>
                 <Select value={returnCondition} onValueChange={setReturnCondition}>
                   <SelectTrigger className="h-9 text-xs rounded-xl">
                     <SelectValue />
@@ -668,7 +668,7 @@ export function TermsTab({ branches = [], categories = [] }: TermsTabProps) {
               onClick={handleConfirmReturn}
               className="rounded-xl bg-amber-600 hover:bg-amber-700 text-white"
             >
-              {isSubmittingReturn ? 'Salvando...' : 'Confirmar Devolução'}
+              {isSubmittingReturn ? 'Salvando...' : 'Confirmar'}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -676,7 +676,7 @@ export function TermsTab({ branches = [], categories = [] }: TermsTabProps) {
 
       {/* Modal de Edição de Termo */}
       <Dialog open={editModalOpen} onOpenChange={setEditModalOpen}>
-        <DialogContent className="max-w-lg rounded-2xl max-h-[85vh] overflow-y-auto">
+        <DialogContent className="max-w-lg rounded-xl max-h-[85vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="text-base font-bold flex items-center gap-2">
               <Edit className="w-4 h-4 text-primary" />
@@ -686,7 +686,7 @@ export function TermsTab({ branches = [], categories = [] }: TermsTabProps) {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 py-2">
             <div className="space-y-1.5 sm:col-span-2">
-              <Label className="text-xs">Nome do Colaborador *</Label>
+              <Label className="text-xs">Nome do Colaborador <span className="text-destructive ml-0.5">*</span></Label>
               <Input
                 value={editFormData.recipientName || ''}
                 onChange={(e) => setEditFormData({ ...editFormData, recipientName: e.target.value })}
@@ -695,7 +695,7 @@ export function TermsTab({ branches = [], categories = [] }: TermsTabProps) {
             </div>
 
             <div className="space-y-1.5">
-              <Label className="text-xs">CPF *</Label>
+              <Label className="text-xs">CPF <span className="text-destructive ml-0.5">*</span></Label>
               <Input
                 mask="cpf"
                 value={editFormData.recipientCpf || ''}
@@ -714,7 +714,7 @@ export function TermsTab({ branches = [], categories = [] }: TermsTabProps) {
             </div>
 
             <div className="space-y-1.5">
-              <Label className="text-xs">E-mail do Colaborador *</Label>
+              <Label className="text-xs">E-mail do Colaborador <span className="text-destructive ml-0.5">*</span></Label>
               <Input
                 value={editFormData.recipientEmail || ''}
                 onChange={(e) => setEditFormData({ ...editFormData, recipientEmail: e.target.value })}
@@ -723,7 +723,7 @@ export function TermsTab({ branches = [], categories = [] }: TermsTabProps) {
             </div>
 
             <div className="space-y-1.5">
-              <Label className="text-xs">Telefone / Contato do Colaborador *</Label>
+              <Label className="text-xs">Telefone / Contato do Colaborador <span className="text-destructive ml-0.5">*</span></Label>
               <Input
                 mask="phone"
                 value={editFormData.recipientPhone || ''}
@@ -733,7 +733,7 @@ export function TermsTab({ branches = [], categories = [] }: TermsTabProps) {
             </div>
 
             <div className="space-y-1.5">
-              <Label className="text-xs">Dispositivo (Modelo) *</Label>
+              <Label className="text-xs">Dispositivo <span className="text-destructive ml-0.5">*</span></Label>
               <Input
                 value={editFormData.deviceName || ''}
                 onChange={(e) => setEditFormData({ ...editFormData, deviceName: e.target.value })}
@@ -742,7 +742,7 @@ export function TermsTab({ branches = [], categories = [] }: TermsTabProps) {
             </div>
 
             <div className="space-y-1.5">
-              <Label className="text-xs">Serial / IMEI / Cód. Barras *</Label>
+              <Label className="text-xs">Serial / IMEI / Cód. Barras <span className="text-destructive ml-0.5">*</span></Label>
               <Input
                 value={editFormData.serialOrImei || ''}
                 onChange={(e) => setEditFormData({ ...editFormData, serialOrImei: e.target.value })}
@@ -751,7 +751,7 @@ export function TermsTab({ branches = [], categories = [] }: TermsTabProps) {
             </div>
 
             <div className="space-y-1.5">
-              <Label className="text-xs">Valor do Equipamento (R$)</Label>
+              <Label className="text-xs">Valor do Equipamento</Label>
               <Input
                 type="number"
                 step="0.01"
@@ -772,7 +772,7 @@ export function TermsTab({ branches = [], categories = [] }: TermsTabProps) {
             </div>
 
             <div className="space-y-1.5">
-              <Label className="text-xs">E-mail do Aparelho (Opcional)</Label>
+              <Label className="text-xs">E-mail do Aparelho</Label>
               <Input
                 value={editFormData.deviceEmail || ''}
                 onChange={(e) => setEditFormData({ ...editFormData, deviceEmail: e.target.value })}
@@ -827,7 +827,7 @@ export function TermsTab({ branches = [], categories = [] }: TermsTabProps) {
               onClick={handleConfirmEdit}
               className="rounded-xl"
             >
-              {isSubmittingEdit ? 'Salvando...' : 'Salvar Alterações'}
+              {isSubmittingEdit ? 'Salvando...' : 'Salvar'}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -835,7 +835,7 @@ export function TermsTab({ branches = [], categories = [] }: TermsTabProps) {
 
       {/* Modal de Anexo do Termo Assinado */}
       <Dialog open={uploadModalOpen} onOpenChange={setUploadModalOpen}>
-        <DialogContent className="max-w-md rounded-2xl">
+        <DialogContent className="max-w-md rounded-xl">
           <DialogHeader>
             <DialogTitle className="text-base font-bold flex items-center gap-2">
               <FileCheck className="w-4 h-4 text-emerald-600" />
@@ -861,14 +861,14 @@ export function TermsTab({ branches = [], categories = [] }: TermsTabProps) {
                 </div>
                 {termToUpload.signedFileName && (
                   <div className="pt-1.5 border-t border-border/40 text-[11px] text-amber-700 dark:text-amber-400">
-                    Arquivo atual: <span className="font-medium">{termToUpload.signedFileName}</span> (será substituído)
+                    Arquivo atual: <span className="font-medium">{termToUpload.signedFileName}</span>
                   </div>
                 )}
               </div>
 
               {/* Área de Seleção de Arquivo / Drag and Drop */}
               <div className="space-y-1.5">
-                <Label className="text-xs font-semibold">Documento Assinado (PDF ou Imagem) *</Label>
+                <Label className="text-xs font-semibold">Documento Assinado <span className="text-destructive ml-0.5">*</span></Label>
                 <div
                   className={`border-2 border-dashed rounded-xl p-5 text-center transition-colors cursor-pointer ${
                     selectedFile
@@ -938,9 +938,7 @@ export function TermsTab({ branches = [], categories = [] }: TermsTabProps) {
                       <div className="text-xs font-medium text-foreground">
                         Clique para escolher ou arraste o arquivo aqui
                       </div>
-                      <p className="text-[11px] text-muted-foreground">
-                        Suporta PDF, JPG, PNG e WEBP
-                      </p>
+                      
                     </div>
                   )}
                 </div>
@@ -948,7 +946,7 @@ export function TermsTab({ branches = [], categories = [] }: TermsTabProps) {
 
               {/* Observações */}
               <div className="space-y-1.5">
-                <Label className="text-xs font-semibold">Observações (opcional)</Label>
+                <Label className="text-xs font-semibold">Observações</Label>
                 <Textarea
                   value={uploadNotes}
                   onChange={(e) => setUploadNotes(e.target.value)}
@@ -981,7 +979,7 @@ export function TermsTab({ branches = [], categories = [] }: TermsTabProps) {
                     disabled={isUploadingSigned}
                     className="text-xs text-destructive hover:bg-destructive/10 hover:text-destructive"
                   >
-                    Excluir Anexo
+                    Remover
                   </Button>
                 )}
                 <Button
@@ -998,7 +996,7 @@ export function TermsTab({ branches = [], categories = [] }: TermsTabProps) {
                   ) : (
                     <>
                       <FileCheck className="w-3.5 h-3.5" />
-                      Salvar e Arquivar
+                      Salvar
                     </>
                   )}
                 </Button>

@@ -535,7 +535,7 @@ export function RichTextEditor({ content, onChange, placeholder = "Comece a redi
                   <Grid className="w-4 h-4 text-primary" />
                   <div className="flex flex-col">
                     <span className="font-semibold">Tabela 3x3</span>
-                    <span className="text-[10px] text-muted-foreground">3 Linhas × 3 Colunas (Padrão)</span>
+                    <span className="text-[10px] text-muted-foreground">3 × 3</span>
                   </div>
                 </DropdownMenuItem>
                 <DropdownMenuItem 
@@ -545,7 +545,7 @@ export function RichTextEditor({ content, onChange, placeholder = "Comece a redi
                   <Grid className="w-4 h-4 text-primary" />
                   <div className="flex flex-col">
                     <span className="font-semibold">Tabela 5x5</span>
-                    <span className="text-[10px] text-muted-foreground">5 Linhas × 5 Colunas (Média)</span>
+                    <span className="text-[10px] text-muted-foreground">5 × 5</span>
                   </div>
                 </DropdownMenuItem>
                 <DropdownMenuItem 
@@ -555,7 +555,7 @@ export function RichTextEditor({ content, onChange, placeholder = "Comece a redi
                   <Grid className="w-4 h-4 text-primary" />
                   <div className="flex flex-col">
                     <span className="font-semibold">Tabela 7x7</span>
-                    <span className="text-[10px] text-muted-foreground">7 Linhas × 7 Colunas (Grande)</span>
+                    <span className="text-[10px] text-muted-foreground">7 × 7</span>
                   </div>
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
@@ -659,7 +659,7 @@ export function RichTextEditor({ content, onChange, placeholder = "Comece a redi
 
       {/* Link Dialog */}
       <Dialog open={isLinkDialogOpen} onOpenChange={setIsLinkDialogOpen}>
-        <DialogContent className="max-w-md rounded-2xl">
+        <DialogContent className="max-w-md rounded-xl">
           <DialogHeader>
             <DialogTitle className="text-base font-bold flex items-center gap-2">
               <LinkIcon className="w-4 h-4 text-primary" />
@@ -712,7 +712,7 @@ export function RichTextEditor({ content, onChange, placeholder = "Comece a redi
 
       {/* Insert Image URL Dialog */}
       <Dialog open={isImageUrlDialogOpen} onOpenChange={setIsImageUrlDialogOpen}>
-        <DialogContent className="max-w-md rounded-2xl">
+        <DialogContent className="max-w-md rounded-xl">
           <DialogHeader>
             <DialogTitle className="text-base font-bold flex items-center gap-2">
               <ImageIcon className="w-4 h-4 text-primary" />
@@ -750,7 +750,7 @@ export function RichTextEditor({ content, onChange, placeholder = "Comece a redi
 
       {/* Custom Table Dialog */}
       <Dialog open={isCustomTableDialogOpen} onOpenChange={setIsCustomTableDialogOpen}>
-        <DialogContent className="max-w-xs rounded-2xl">
+        <DialogContent className="max-w-xs rounded-xl">
           <DialogHeader>
             <DialogTitle className="text-base font-bold flex items-center gap-2">
               <Grid className="w-4 h-4 text-emerald-600" />

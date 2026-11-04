@@ -26,8 +26,8 @@ interface ConfirmDialogProps {
 export function ConfirmDialog({
   open,
   onOpenChange,
-  title = "Confirmar ação",
-  description = "Tem certeza que deseja prosseguir com esta ação? Essa operação não poderá ser desfeita.",
+  title = "Confirmar exclusão",
+  description = "Esta ação não poderá ser desfeita.",
   confirmText = "Excluir",
   cancelText = "Cancelar",
   variant = "destructive",
@@ -37,18 +37,18 @@ export function ConfirmDialog({
 }: ConfirmDialogProps) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-[425px]">
-        <DialogHeader>
+      <DialogContent className="sm:max-w-[400px]">
+        <DialogHeader className="border-b-0 pb-0">
           <div className="flex items-start gap-3">
             {variant === "destructive" && (
-              <div className="w-10 h-10 rounded-full bg-destructive/10 text-destructive flex items-center justify-center shrink-0 mt-0.5">
-                <AlertTriangle className="w-5 h-5" />
+              <div className="w-9 h-9 rounded-lg bg-destructive/10 text-destructive flex items-center justify-center shrink-0">
+                <AlertTriangle className="w-4 h-4" />
               </div>
             )}
-            <div className="flex-1">
-              <DialogTitle className="text-left">{title}</DialogTitle>
+            <div className="flex-1 min-w-0">
+              <DialogTitle className="text-left text-base font-semibold">{title}</DialogTitle>
               {description && (
-                <DialogDescription className="text-left mt-1.5 text-muted-foreground">
+                <DialogDescription className="text-left mt-1 text-xs text-muted-foreground">
                   {description}
                 </DialogDescription>
               )}
@@ -57,15 +57,16 @@ export function ConfirmDialog({
         </DialogHeader>
 
         {children && (
-          <div className="py-2">
+          <div className="py-1">
             {children}
           </div>
         )}
 
-        <DialogFooter className="mt-2 flex flex-row justify-end gap-2">
+        <DialogFooter className="mt-2">
           <Button
             type="button"
             variant="outline"
+            size="sm"
             onClick={() => onOpenChange(false)}
             disabled={isLoading}
           >
@@ -73,6 +74,7 @@ export function ConfirmDialog({
           </Button>
           <Button
             type="button"
+            size="sm"
             variant={variant === "destructive" ? "destructive" : "default"}
             onClick={() => {
               onConfirm();

@@ -345,9 +345,6 @@ export function Collectors() {
             <ScanLine className="w-8 h-8 text-primary" />
             Controle de Coletores
           </h1>
-          <p className="text-sm text-muted-foreground mt-1">
-            Gerenciamento de coletores de dados alocados na operação.
-          </p>
         </div>
         <div className="flex flex-col sm:flex-row sm:flex-wrap w-full sm:w-auto items-stretch sm:items-center gap-2">
           <Button variant="outline" className="w-full sm:w-auto shrink-0" onClick={() => setIsExportModalOpen(true)}>
@@ -556,7 +553,7 @@ export function Collectors() {
             
             <div className="grid gap-2">
               <div className="flex justify-between items-center">
-                <Label>Coletor</Label>
+                <Label>Coletor <span className="text-destructive ml-0.5">*</span></Label>
                 {availableInventoryModels.length > 0 && (
                   <button
                     type="button"
@@ -579,7 +576,7 @@ export function Collectors() {
                   <SelectContent>
                     {availableInventoryModels.map(item => (
                       <SelectItem key={item.id} value={item.name}>
-                        {item.name} (Disp: {item.qtyAvailable})
+                        {item.name} — {item.qtyAvailable} disp.
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -594,7 +591,7 @@ export function Collectors() {
             </div>
             
             <div className="grid gap-2">
-              <Label>Filial {termFields.generateTerm ? "*" : ""}</Label>
+              <Label>Filial {termFields.generateTerm && <span className="text-destructive ml-0.5">*</span>}</Label>
               <Select value={formData.branchId} onValueChange={v => setFormData({...formData, branchId: v})}>
                 <SelectTrigger>
                   <SelectValue placeholder="Selecione..." />
@@ -613,7 +610,7 @@ export function Collectors() {
             </div>
 
             <div className="grid gap-2">
-              <Label>E-mail do Coletor (Aparelho)</Label>
+              <Label>E-mail do Coletor</Label>
               <Input type="email" value={formData.email} onChange={e => setFormData({...formData, email: e.target.value})} placeholder="Ex: coletor01@empresa.com.br" />
             </div>
 
@@ -694,7 +691,7 @@ export function Collectors() {
                     <div className="p-3 bg-background/80 rounded-xl border border-primary/20 space-y-3 animate-in fade-in slide-in-from-top-1 duration-200">
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                         <div className="space-y-1">
-                          <Label className="text-[11px] font-semibold">CPF do Colaborador *</Label>
+                          <Label className="text-[11px] font-semibold">CPF do Colaborador <span className="text-destructive ml-0.5">*</span></Label>
                           <Input
                             placeholder="000.000.000-00"
                             mask="cpf"
@@ -706,7 +703,7 @@ export function Collectors() {
                         </div>
 
                         <div className="space-y-1">
-                          <Label className="text-[11px] font-semibold">E-mail do Colaborador *</Label>
+                          <Label className="text-[11px] font-semibold">E-mail do Colaborador <span className="text-destructive ml-0.5">*</span></Label>
                           <Input
                             type="email"
                             placeholder="colaborador@serrana.agr.br"
@@ -718,7 +715,7 @@ export function Collectors() {
                         </div>
 
                         <div className="space-y-1">
-                          <Label className="text-[11px] font-semibold">Telefone / Contato do Colaborador *</Label>
+                          <Label className="text-[11px] font-semibold">Telefone / Contato do Colaborador <span className="text-destructive ml-0.5">*</span></Label>
                           <Input
                             placeholder="(00) 00000-0000"
                             mask="phone"
@@ -750,7 +747,7 @@ export function Collectors() {
                         </div>
 
                         <div className="space-y-1">
-                          <Label className="text-[11px] font-semibold">Nº de Série / Cód. Barras *</Label>
+                          <Label className="text-[11px] font-semibold">Nº de Série / Cód. Barras <span className="text-destructive ml-0.5">*</span></Label>
                           <Input
                             placeholder="Identificador do coletor..."
                             value={termFields.serialOrImei}
@@ -761,7 +758,7 @@ export function Collectors() {
                         </div>
 
                         <div className="space-y-1">
-                          <Label className="text-[11px] font-semibold">Valor Estimado (R$)</Label>
+                          <Label className="text-[11px] font-semibold">Valor Estimado</Label>
                           <Input
                             type="number"
                             step="0.01"
@@ -791,7 +788,7 @@ export function Collectors() {
                         </div>
 
                         <div className="space-y-1 sm:col-span-2">
-                          <Label className="text-[11px] font-semibold">Previsão de Devolução (Opcional)</Label>
+                          <Label className="text-[11px] font-semibold">Previsão de Devolução</Label>
                           <Input
                             type="date"
                             value={termFields.expectedReturnDate}
@@ -921,7 +918,7 @@ export function Collectors() {
             </Label>
           </div>
           <div className="space-y-1">
-            <Label htmlFor="collectorReturnCondition" className="text-xs text-muted-foreground">Condição de Devolução (para o termo e inventário)</Label>
+            <Label htmlFor="collectorReturnCondition" className="text-xs text-muted-foreground">Condição de Devolução</Label>
             <Input 
               id="collectorReturnCondition"
               placeholder="Ex: Devolvido em bom estado / Gatilho quebrado..." 

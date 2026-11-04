@@ -284,7 +284,7 @@ export function QuickAddModal({
 
           {/* Seleção do Item */}
           <div className="space-y-2">
-            <Label>Item do Inventário</Label>
+            <Label>Item <span className="text-destructive ml-0.5">*</span></Label>
             {!selectedItem ? (
               <InventorySearchInput onSelect={setSelectedItem} />
             ) : (
@@ -305,7 +305,7 @@ export function QuickAddModal({
           {/* Quantidade (Só mostra se tiver item selecionado) */}
           {selectedItem && (
             <div className="space-y-3 animate-in fade-in slide-in-from-bottom-2 duration-300">
-              <Label>Quantidade</Label>
+              <Label>Quantidade <span className="text-destructive ml-0.5">*</span></Label>
               
               <div className="flex items-center gap-3">
                 <Button variant="outline" size="icon" onClick={() => adjustQty(-1)} disabled={Number(quantity) <= 1} className="h-12 w-12 shrink-0">
@@ -354,7 +354,7 @@ export function QuickAddModal({
                     onCheckedChange={(c) => setIsDefective(c as boolean)} 
                   />
                   <Label htmlFor="isDefective" className="text-sm font-medium cursor-pointer">
-                    Item com Avaria (Defeito)
+                    Item com Com Avaria
                   </Label>
                 </div>
                 
@@ -365,7 +365,7 @@ export function QuickAddModal({
                     onCheckedChange={(c) => setIsTransfer(c as boolean)} 
                   />
                   <Label htmlFor="isTransfer" className="text-sm font-medium cursor-pointer text-muted-foreground">
-                    {type === 'IN' ? 'Estava em Uso (Devolução para estoque)' : 'Mover para Em Uso (Alocação)'}
+                    {type === 'IN' ? 'Devolução de Uso' : 'Alocação em Uso'}
                   </Label>
                 </div>
 
@@ -374,7 +374,7 @@ export function QuickAddModal({
                     <div className="space-y-1">
                       <Label htmlFor="quickRecipient" className="text-xs font-semibold text-primary flex items-center gap-1">
                         <User className="w-3.5 h-3.5" />
-                        Com quem está / Destinatário *
+                        Destinatário <span className="text-destructive ml-0.5">*</span>
                       </Label>
                       <Input
                         id="quickRecipient"
@@ -388,7 +388,7 @@ export function QuickAddModal({
 
                     <div className="grid grid-cols-2 gap-2">
                       <div className="space-y-1">
-                        <Label className="text-xs">Filial {generateTerm ? "*" : "(Opcional)"}</Label>
+                        <Label className="text-xs">Filial {generateTerm && <span className="text-destructive ml-0.5">*</span>}</Label>
                         <Select value={branchId} onValueChange={setBranchId}>
                           <SelectTrigger className="h-8 text-xs bg-background">
                             <SelectValue placeholder="Selecione..." />
@@ -431,7 +431,7 @@ export function QuickAddModal({
                         <div className="p-3 bg-background/80 rounded-xl border border-primary/20 space-y-3 animate-in fade-in slide-in-from-top-1 duration-200">
                           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                             <div className="space-y-1">
-                              <Label className="text-[11px] font-semibold">CPF do Recebedor *</Label>
+                              <Label className="text-[11px] font-semibold">CPF do Recebedor <span className="text-destructive ml-0.5">*</span></Label>
                               <Input
                                 mask="cpf"
                                 placeholder="000.000.000-00"
@@ -463,7 +463,7 @@ export function QuickAddModal({
                             </div>
 
                             <div className="space-y-1">
-                              <Label className="text-[11px] font-semibold">Telefone / Contato do Colaborador *</Label>
+                              <Label className="text-[11px] font-semibold">Telefone / Contato do Colaborador <span className="text-destructive ml-0.5">*</span></Label>
                               <Input
                                 mask="phone"
                                 placeholder="Ex: (86) 99999-9999"
@@ -475,7 +475,7 @@ export function QuickAddModal({
                             </div>
 
                             <div className="space-y-1 sm:col-span-2">
-                              <Label className="text-[11px] font-semibold">E-mail do Colaborador *</Label>
+                              <Label className="text-[11px] font-semibold">E-mail do Colaborador <span className="text-destructive ml-0.5">*</span></Label>
                               <Input
                                 type="email"
                                 placeholder="colaborador@serrana.agr.br"
@@ -487,7 +487,7 @@ export function QuickAddModal({
                             </div>
 
                             <div className="space-y-1">
-                              <Label className="text-[11px] font-semibold">Linha / Chip do Aparelho (Opcional)</Label>
+                              <Label className="text-[11px] font-semibold">Linha / Chip do Aparelho</Label>
                               <Input
                                 mask="phone"
                                 placeholder="Ex: (86) 98888-8888"
@@ -498,7 +498,7 @@ export function QuickAddModal({
                             </div>
 
                             <div className="space-y-1">
-                              <Label className="text-[11px] font-semibold">E-mail do Aparelho (Opcional)</Label>
+                              <Label className="text-[11px] font-semibold">E-mail do Aparelho</Label>
                               <Input
                                 placeholder="aparelho@serrana.agr.br"
                                 value={termDeviceEmail}
@@ -508,7 +508,7 @@ export function QuickAddModal({
                             </div>
 
                             <div className="space-y-1">
-                              <Label className="text-[11px] font-semibold">Nº de Série / IMEI / Cód. Barras *</Label>
+                              <Label className="text-[11px] font-semibold">Nº de Série / IMEI / Cód. Barras <span className="text-destructive ml-0.5">*</span></Label>
                               <Input
                                 placeholder="Identificador único..."
                                 value={termSerialOrImei}
@@ -519,7 +519,7 @@ export function QuickAddModal({
                             </div>
 
                             <div className="space-y-1">
-                              <Label className="text-[11px] font-semibold">Valor Estimado (R$)</Label>
+                              <Label className="text-[11px] font-semibold">Valor Estimado</Label>
                               <Input
                                 type="number"
                                 step="0.01"
@@ -564,7 +564,7 @@ export function QuickAddModal({
                               className="flex items-center justify-between w-full py-1 text-[11px] font-semibold text-primary hover:text-primary/80 transition-colors"
                             >
                               <span className="flex items-center gap-1.5">
-                                Acessórios Inclusos ({selectedAccessories.length} selecionado{selectedAccessories.length === 1 ? '' : 's'})
+                                Acessórios Inclusos
                               </span>
                               <ChevronDown className={cn("w-4 h-4 transition-transform duration-200", isAccessoriesOpen && "rotate-180")} />
                             </button>
@@ -645,7 +645,7 @@ export function QuickAddModal({
               </div>
 
               <div className="space-y-2 pt-2">
-                <Label>Motivo / Observação (Opcional)</Label>
+                <Label>Motivo / Observação</Label>
                 <Textarea 
                   placeholder={type === 'IN' ? "Ex: Nota Fiscal 1234, Devolução..." : "Ex: Troca para usuário João, Descarte..."}
                   value={reason}

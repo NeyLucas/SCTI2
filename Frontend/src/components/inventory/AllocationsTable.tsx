@@ -108,7 +108,7 @@ export function AllocationsTable({ initialItemId }: AllocationsTableProps) {
                 <SelectValue placeholder="Status" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="IN_USE">Em Aberto (Em Uso)</SelectItem>
+                <SelectItem value="IN_USE">Em Uso</SelectItem>
                 <SelectItem value="RETURNED">Devolvidos</SelectItem>
                 <SelectItem value="ALL">Todos os Registros</SelectItem>
               </SelectContent>
@@ -137,7 +137,7 @@ export function AllocationsTable({ initialItemId }: AllocationsTableProps) {
           <TableHeader>
             <TableRow className="bg-muted/30">
               <TableHead>Item do Inventário</TableHead>
-              <TableHead>Com quem está (Destinatário)</TableHead>
+              <TableHead>Destinatário</TableHead>
               <TableHead className="hidden md:table-cell">Filial</TableHead>
               <TableHead className="text-center">Quantidade</TableHead>
               <TableHead className="hidden lg:table-cell">Data da Saída</TableHead>
@@ -236,7 +236,7 @@ export function AllocationsTable({ initialItemId }: AllocationsTableProps) {
                           </span>
                           {alloc.quantity > pendingQty && (
                             <span className="text-[10px] text-muted-foreground">
-                              (de {alloc.quantity} un)
+                              / {alloc.quantity} un
                             </span>
                           )}
                         </div>
@@ -262,7 +262,7 @@ export function AllocationsTable({ initialItemId }: AllocationsTableProps) {
                         </Badge>
                       ) : alloc.returnedQuantity > 0 ? (
                         <Badge className="bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30 hover:bg-amber-500/20">
-                          <Clock className="w-3 h-3 mr-1" /> Parcial ({pendingQty} rest.)
+                          <Clock className="w-3 h-3 mr-1" /> Parcial
                         </Badge>
                       ) : (
                         <Badge className="bg-blue-500/15 text-blue-700 dark:text-blue-300 border-blue-500/30 hover:bg-blue-500/20">

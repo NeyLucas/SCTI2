@@ -239,13 +239,13 @@ export function Login() {
                 </div>
 
                 <div className="space-y-1.5">
-                  <Label htmlFor="setup-name" className="text-xs font-medium">Nome Completo</Label>
+                  <Label htmlFor="setup-name" className="text-xs font-medium">Nome Completo <span className="text-destructive ml-0.5">*</span></Label>
                   <Input id="setup-name" placeholder="Seu nome..." className="bg-background" {...registerSetup("name")} />
                   {errorsSetup.name && <p className="text-xs text-destructive">{errorsSetup.name.message}</p>}
                 </div>
 
                 <div className="space-y-1.5">
-                  <Label htmlFor="setup-email" className="text-xs font-medium">E-mail do Administrador</Label>
+                  <Label htmlFor="setup-email" className="text-xs font-medium">E-mail <span className="text-destructive ml-0.5">*</span></Label>
                   <div className="relative">
                     <Mail className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
                     <Input id="setup-email" type="email" placeholder="admin@empresa.com" className="pl-10 bg-background" {...registerSetup("email")} />
@@ -255,7 +255,7 @@ export function Login() {
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div className="space-y-1.5">
-                    <Label htmlFor="setup-new-pwd" className="text-xs font-medium">Sua Nova Senha</Label>
+                    <Label htmlFor="setup-new-pwd" className="text-xs font-medium">Nova Senha <span className="text-destructive ml-0.5">*</span></Label>
                     <div className="relative">
                       <Lock className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
                       <Input id="setup-new-pwd" type={showNewPassword ? "text" : "password"} placeholder="Nova senha" className="pl-10 pr-10 bg-background" {...registerSetup("newPassword")} />
@@ -267,7 +267,7 @@ export function Login() {
                   </div>
 
                   <div className="space-y-1.5">
-                    <Label htmlFor="setup-confirm-pwd" className="text-xs font-medium">Confirmar Senha</Label>
+                    <Label htmlFor="setup-confirm-pwd" className="text-xs font-medium">Confirmar Senha <span className="text-destructive ml-0.5">*</span></Label>
                     <div className="relative">
                       <Lock className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
                       <Input id="setup-confirm-pwd" type={showConfirmPassword ? "text" : "password"} placeholder="Repita a senha" className="pl-10 pr-10 bg-background" {...registerSetup("confirmPassword")} />
@@ -287,7 +287,7 @@ export function Login() {
             ) : !pendingAuth ? (
               <form onSubmit={handleSubmit(onSubmit)} className="space-y-5">
                 <div className="space-y-1.5">
-                  <Label htmlFor="email" className="text-xs font-medium">E-mail corporativo</Label>
+                  <Label htmlFor="email" className="text-xs font-medium">E-mail <span className="text-destructive ml-0.5">*</span></Label>
                   <div className="relative">
                     <Mail className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
                     <Input
@@ -303,7 +303,7 @@ export function Login() {
                 </div>
 
                 <div className="space-y-1.5">
-                  <Label htmlFor="password" className="text-xs font-medium">Senha</Label>
+                  <Label htmlFor="password" className="text-xs font-medium">Senha <span className="text-destructive ml-0.5">*</span></Label>
                   <div className="relative">
                     <Lock className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
                     <Input
@@ -355,7 +355,7 @@ export function Login() {
                 </div>
 
                 <div className="space-y-1.5">
-                  <Label htmlFor="currentPassword" className="text-xs font-medium">Senha Atual (Provisória)</Label>
+                  <Label htmlFor="currentPassword" className="text-xs font-medium">Senha Atual <span className="text-destructive ml-0.5">*</span></Label>
                   <div className="relative">
                     <Lock className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
                     <Input
@@ -377,7 +377,7 @@ export function Login() {
                 </div>
 
                 <div className="space-y-1.5">
-                  <Label htmlFor="newPassword" className="text-xs font-medium">Nova Senha</Label>
+                  <Label htmlFor="newPassword" className="text-xs font-medium">Nova Senha <span className="text-destructive ml-0.5">*</span></Label>
                   <div className="relative">
                     <Lock className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
                     <Input
@@ -399,7 +399,7 @@ export function Login() {
                 </div>
 
                 <div className="space-y-1.5">
-                  <Label htmlFor="confirmPassword" className="text-xs font-medium">Confirme a Nova Senha</Label>
+                  <Label htmlFor="confirmPassword" className="text-xs font-medium">Confirmar Senha <span className="text-destructive ml-0.5">*</span></Label>
                   <div className="relative">
                     <Lock className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
                     <Input

@@ -187,7 +187,7 @@ export function ContractModal({ isOpen, onClose, onSave, contract }: ContractMod
   return (
     <Dialog open={isOpen} onOpenChange={open => !open && !isSubmitting && onClose()}>
       <DialogContent className="max-w-2xl max-h-[92vh] flex flex-col p-0 overflow-hidden">
-        <DialogHeader className="px-6 pt-6 pb-3.5 border-b border-border bg-muted/20">
+        <DialogHeader className="px-6 pt-5 pb-3.5 border-b border-border bg-card">
           <DialogTitle className="text-lg font-semibold flex items-center gap-2">
             <Building2 className="w-5 h-5 text-primary" />
             {isEditing ? 'Editar Contrato de TI' : 'Novo Contrato de TI'}
@@ -293,7 +293,7 @@ export function ContractModal({ isOpen, onClose, onSave, contract }: ContractMod
 
               <div className="space-y-1.5">
                 <Label className="text-xs font-medium text-foreground">
-                  Valor Contratado ({billingCycle === 'MONTHLY' ? 'por Mês' : 'por Ano'}) <span className="text-destructive">*</span>
+                  Valor Contratado <span className="text-destructive">*</span>
                 </Label>
                 <Input
                   mask="currency"
@@ -352,7 +352,7 @@ export function ContractModal({ isOpen, onClose, onSave, contract }: ContractMod
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="space-y-1">
-                <span className="text-xs text-muted-foreground">Data de Início *</span>
+                <span className="text-xs text-muted-foreground">Data de Início <span className="text-destructive ml-0.5">*</span></span>
                 <Input
                   type="date"
                   value={startDate}
@@ -364,7 +364,7 @@ export function ContractModal({ isOpen, onClose, onSave, contract }: ContractMod
 
               <div className="space-y-1">
                 <span className="text-xs text-muted-foreground">
-                  Data de Término {isIndeterminate && '(Indeterminado)'}
+                  Data de Término
                 </span>
                 <Input
                   type="date"
@@ -413,8 +413,7 @@ export function ContractModal({ isOpen, onClose, onSave, contract }: ContractMod
 
           <div className="space-y-2 pt-2 border-t border-border">
             <Label className="text-xs font-medium text-foreground flex items-center justify-between">
-              <span>Anexo do Contrato (Documento Digitalizado)</span>
-              <span className="text-[11px] text-muted-foreground">PDF, Word, Excel ou Imagem</span>
+              <span>Anexo do Contrato</span>
             </Label>
 
             {isEditing && contract?.fileName && !removeFile && !selectedFile && (
@@ -426,7 +425,6 @@ export function ContractModal({ isOpen, onClose, onSave, contract }: ContractMod
                   </span>
                   {contract.fileSize && (
                     <span className="text-xs text-muted-foreground shrink-0 tabular-nums">
-                      ({(contract.fileSize / (1024 * 1024)).toFixed(2)} MB)
                     </span>
                   )}
                 </div>
@@ -435,11 +433,10 @@ export function ContractModal({ isOpen, onClose, onSave, contract }: ContractMod
                     type="button"
                     variant="ghost"
                     size="sm"
-                    className="h-7 text-xs text-destructive hover:bg-destructive/10"
+                    className="h-7 w-7 p-0 text-muted-foreground hover:text-destructive hover:bg-destructive/10" title="Remover"
                     onClick={() => setRemoveFile(true)}
                   >
-                    <X className="w-3.5 h-3.5 mr-1" />
-                    Remover
+                    <X className="w-4 h-4" />
                   </Button>
                 </div>
               </div>
@@ -453,7 +450,6 @@ export function ContractModal({ isOpen, onClose, onSave, contract }: ContractMod
                     {selectedFile.name}
                   </span>
                   <span className="text-xs text-muted-foreground shrink-0 tabular-nums">
-                    ({(selectedFile.size / (1024 * 1024)).toFixed(2)} MB)
                   </span>
                 </div>
                 <Button
@@ -474,9 +470,7 @@ export function ContractModal({ isOpen, onClose, onSave, contract }: ContractMod
                 <span className="text-xs font-medium text-foreground">
                   Clique para selecionar o contrato
                 </span>
-                <span className="text-[11px] text-muted-foreground">
-                  Suporta arquivos .pdf, .docx, .xlsx, .png, .jpg
-                </span>
+                
                 <input
                   type="file"
                   className="hidden"

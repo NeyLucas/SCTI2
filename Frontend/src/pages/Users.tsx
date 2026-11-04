@@ -140,7 +140,6 @@ export function Users() {
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight text-foreground">Usuários do Sistema</h1>
-          <p className="text-sm text-muted-foreground mt-1">Gerencie os acessos, cargos e permissões da equipe.</p>
         </div>
         {canCreate && (
           <Button className="w-full sm:w-auto shrink-0" onClick={handleCreate}>
@@ -153,7 +152,7 @@ export function Users() {
         <CardHeader className="pb-4">
           <div className="flex flex-col gap-4">
             <div className="flex items-center justify-between">
-              <CardTitle>Equipe ({filteredUsers.length})</CardTitle>
+              <CardTitle className="text-base font-semibold">Equipe</CardTitle>
             </div>
             
             <div className="flex flex-col gap-3">

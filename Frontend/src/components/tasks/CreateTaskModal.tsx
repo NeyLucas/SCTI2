@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
@@ -31,7 +31,7 @@ export default function CreateTaskModal({ open, onOpenChange, onSuccess }: Creat
   const { uploadLimitMb } = useSettings();
   const [users, setUsers] = useState<User[]>([]);
   const [loading, setLoading] = useState(false);
-  
+
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [priority, setPriority] = useState<string>('');
@@ -48,7 +48,6 @@ export default function CreateTaskModal({ open, onOpenChange, onSuccess }: Creat
 
   useEffect(() => {
     if (open) {
-      // Fetch users
       api.get('/users').then((res) => {
         setUsers(res.data.users || []);
       }).catch(console.error);
@@ -66,7 +65,7 @@ export default function CreateTaskModal({ open, onOpenChange, onSuccess }: Creat
       formData.append('title', title);
       formData.append('description', description);
       formData.append('priority', priority);
-      
+
       assigneeIds.forEach(id => {
         formData.append('assigneeIds[]', id);
       });
@@ -79,8 +78,7 @@ export default function CreateTaskModal({ open, onOpenChange, onSuccess }: Creat
       toast.success('Demanda criada com sucesso!');
       onSuccess();
       onOpenChange(false);
-      
-      // Reset form
+
       setTitle('');
       setDescription('');
       setPriority('');
@@ -95,7 +93,7 @@ export default function CreateTaskModal({ open, onOpenChange, onSuccess }: Creat
   };
 
   const toggleAssignee = (userId: string) => {
-    setAssigneeIds(prev => 
+    setAssigneeIds(prev =>
       prev.includes(userId) ? prev.filter(id => id !== userId) : [...prev, userId]
     );
   };
@@ -105,13 +103,13 @@ export default function CreateTaskModal({ open, onOpenChange, onSuccess }: Creat
       const addedFiles = Array.from(e.target.files);
       const limitBytes = uploadLimitMb * 1024 * 1024;
       const oversized = addedFiles.filter(f => f.size > limitBytes);
-      
+
       if (oversized.length > 0) {
         toast.error(`Alguns arquivos excederam o limite máximo de ${uploadLimitMb}MB e foram ignorados.`);
       }
-      
+
       const validFiles = addedFiles.filter(f => f.size <= limitBytes);
-      
+
       setFiles(prev => {
         const combined = [...prev, ...validFiles];
         if (combined.length > 5) {
@@ -126,42 +124,47 @@ export default function CreateTaskModal({ open, onOpenChange, onSuccess }: Creat
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-[600px] max-h-[90vh] overflow-y-auto">
+      <DialogContent className="sm:max-w-[540px]">
         <DialogHeader>
-          <DialogTitle>Nova Tarefa / Demanda</DialogTitle>
-          <DialogDescription className="sr-only">
-            Criar nova tarefa
-          </DialogDescription>
+          <DialogTitle>Nova Demanda</DialogTitle>
         </DialogHeader>
 
-        <form onSubmit={handleSubmit} className="space-y-6 mt-4">
-          <div className="space-y-2">
-            <Label htmlFor="title">Título</Label>
-            <Input id="title" value={title} onChange={e => setTitle(e.target.value)} placeholder="Ex: Consertar impressora do RH" required />
-          </div>
-
-          <div className="space-y-2">
-            <Label htmlFor="description">Descrição</Label>
-            <Textarea 
-              id="description" 
-              value={description} 
-              onChange={e => setDescription(e.target.value)} 
-              placeholder="Detalhes adicionais da solicitação..." 
-              className="min-h-[100px]"
+        <form onSubmit={handleSubmit} className="space-y-4">
+          <div className="space-y-1.5">
+            <Label htmlFor="title">
+              Título <span className="text-destructive ml-0.5">*</span>
+            </Label>
+            <Input
+              id="title"
+              value={title}
+              onChange={e => setTitle(e.target.value)}
+              placeholder="Consertar impressora do RH"
+              required
             />
           </div>
 
-          <div className="space-y-2">
-            <Label>Prioridade / SLA</Label>
+          <div className="space-y-1.5">
+            <Label htmlFor="description">Descrição</Label>
+            <Textarea
+              id="description"
+              value={description}
+              onChange={e => setDescription(e.target.value)}
+              placeholder="Detalhes da solicitação..."
+              rows={3}
+            />
+          </div>
+
+          <div className="space-y-1.5">
+            <Label>Prioridade</Label>
             <Select value={priority} onValueChange={(v: string) => setPriority(v)}>
               <SelectTrigger>
-                <SelectValue placeholder="Selecione a prioridade" />
+                <SelectValue placeholder="Selecione" />
               </SelectTrigger>
               <SelectContent className="bg-card">
                 {taskPriorities.map(p => (
                   <SelectItem key={p.id} value={p.id}>
                     <div className="flex items-center gap-2">
-                      <div className="w-3 h-3 rounded-full" style={{ backgroundColor: p.color }} />
+                      <div className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: p.color }} />
                       {p.name}
                     </div>
                   </SelectItem>
@@ -170,49 +173,58 @@ export default function CreateTaskModal({ open, onOpenChange, onSuccess }: Creat
             </Select>
           </div>
 
-          <div className="space-y-2">
-            <Label>Atribuir a Responsáveis</Label>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 border rounded-md p-3 max-h-40 overflow-y-auto bg-muted/30">
+          <div className="space-y-1.5">
+            <Label>
+              Responsáveis <span className="text-destructive ml-0.5">*</span>
+            </Label>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 border border-border rounded-lg p-2.5 max-h-40 overflow-y-auto bg-muted/20">
               {users.map(user => (
-                <label key={user.id} className="flex items-center space-x-2.5 p-1 rounded-md hover:bg-background/80 cursor-pointer transition-colors">
-                  <input 
-                    type="checkbox" 
+                <label
+                  key={user.id}
+                  className="flex items-center gap-2 p-1.5 rounded-md hover:bg-muted/60 cursor-pointer transition-colors"
+                >
+                  <input
+                    type="checkbox"
                     checked={assigneeIds.includes(user.id)}
                     onChange={() => toggleAssignee(user.id)}
-                    className="rounded border-gray-300 text-primary focus:ring-primary"
+                    className="rounded border-border text-primary focus:ring-primary"
                   />
                   <Avatar className="w-5 h-5 shrink-0">
                     <AvatarImage src={getAvatarUrl(user.avatar)} className="object-cover" />
-                    <AvatarFallback className={`${getAvatarColor(user.name)} text-white text-[8px]`}>
+                    <AvatarFallback className={`${getAvatarColor(user.name)} text-white text-[9px]`}>
                       {user.name.charAt(0).toUpperCase()}
                     </AvatarFallback>
                   </Avatar>
-                  <span className="text-sm truncate">{user.name}</span>
+                  <span className="text-xs font-medium truncate">{user.name}</span>
                 </label>
               ))}
             </div>
           </div>
 
-          <div className="space-y-2">
+          <div className="space-y-1.5">
             <Label>Anexos</Label>
-            <div className="border-2 border-dashed rounded-md p-4 flex flex-col items-center justify-center text-muted-foreground bg-muted/10 relative">
-              <input 
-                type="file" 
-                multiple 
-                onChange={handleFileChange} 
+            <div className="border border-dashed border-border rounded-lg p-3.5 flex flex-col items-center justify-center text-muted-foreground bg-muted/10 hover:bg-muted/20 transition-colors relative">
+              <input
+                type="file"
+                multiple
+                onChange={handleFileChange}
                 className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
               />
-              <UploadCloud className="w-8 h-8 mb-2" />
-              <span className="text-sm font-medium">Clique ou arraste arquivos aqui</span>
-              <span className="text-xs">Tamanho máximo: {uploadLimitMb}MB por arquivo</span>
+              <UploadCloud className="w-5 h-5 mb-1 text-muted-foreground" />
+              <span className="text-xs font-medium text-foreground">Selecionar arquivos</span>
             </div>
             {files.length > 0 && (
-              <div className="flex flex-wrap gap-2 mt-2">
+              <div className="flex flex-wrap gap-1.5 mt-2">
                 {files.map((f, i) => (
-                  <div key={i} className="flex items-center bg-muted px-2 py-1 rounded text-xs">
-                    <span className="truncate max-w-[150px]">{f.name}</span>
-                    <button type="button" onClick={() => setFiles(prev => prev.filter((_, idx) => idx !== i))} className="ml-2 text-red-500 hover:text-red-700">
-                      <X className="w-3 h-3" />
+                  <div key={i} className="flex items-center gap-1.5 bg-muted/50 border border-border px-2.5 py-1 rounded-md text-xs">
+                    <span className="truncate max-w-[160px]">{f.name}</span>
+                    <button
+                      type="button"
+                      onClick={() => setFiles(prev => prev.filter((_, idx) => idx !== i))}
+                      className="text-muted-foreground hover:text-destructive transition-colors"
+                      title="Remover"
+                    >
+                      <X className="w-3.5 h-3.5" />
                     </button>
                   </div>
                 ))}
@@ -220,13 +232,15 @@ export default function CreateTaskModal({ open, onOpenChange, onSuccess }: Creat
             )}
           </div>
 
-          <div className="flex justify-end gap-3 pt-4 border-t">
-            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>Cancelar</Button>
-            <Button type="submit" disabled={loading}>
-              {loading ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : null}
-              Criar Solicitação
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+              Cancelar
             </Button>
-          </div>
+            <Button type="submit" disabled={loading}>
+              {loading && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
+              Salvar
+            </Button>
+          </DialogFooter>
         </form>
       </DialogContent>
     </Dialog>

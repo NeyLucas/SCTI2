@@ -5,7 +5,6 @@ import {
   Check,
   ExternalLink,
   Loader2,
-  QrCode,
   ShieldCheck,
   Clock,
   Share2,
@@ -17,7 +16,6 @@ import {
   DialogHeader,
   DialogTitle,
   DialogFooter,
-  DialogDescription,
 } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -46,7 +44,7 @@ export const ShareModal: React.FC<ShareModalProps> = ({
     if (!result?.webfolderUrl) return;
     navigator.clipboard.writeText(result.webfolderUrl);
     setCopied(true);
-    toast.success('Link copiado para a área de transferência!');
+    toast.success('Link copiado!');
     setTimeout(() => setCopied(false), 2500);
   };
 
@@ -65,52 +63,37 @@ export const ShareModal: React.FC<ShareModalProps> = ({
 
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="sm:max-w-[460px]">
-        <DialogHeader className="border-b pb-3">
+      <DialogContent className="sm:max-w-[440px]">
+        <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
-            <Share2 className="w-5 h-5 text-primary" />
-            Compartilhamento em Lote
+            <Share2 className="w-4 h-4 text-primary" />
+            Compartilhamento
           </DialogTitle>
-          <DialogDescription>
-            {isLoading
-              ? 'Processando e enviando os arquivos selecionados...'
-              : 'Link externo e QR Code gerados com criptografia ponta a ponta.'}
-          </DialogDescription>
         </DialogHeader>
 
         {isLoading ? (
-          <div className="py-10 flex flex-col items-center justify-center space-y-3 text-center">
-            <Loader2 className="w-8 h-8 text-primary animate-spin" />
-            <div className="space-y-1 max-w-xs">
-              <p className="text-sm font-medium text-foreground">
-                Enviando para o FileKiwi...
-              </p>
-              <p className="text-xs text-muted-foreground">
-                Criptografando {selectedCount}{' '}
-                {selectedCount === 1 ? 'arquivo' : 'arquivos'} localmente. Isso pode levar
-                alguns segundos dependendo do tamanho.
-              </p>
-            </div>
+          <div className="py-8 flex flex-col items-center justify-center space-y-2 text-center">
+            <Loader2 className="w-6 h-6 text-primary animate-spin" />
+            <p className="text-xs font-medium text-muted-foreground">
+              Criptografando {selectedCount} {selectedCount === 1 ? 'arquivo' : 'arquivos'}...
+            </p>
           </div>
         ) : result ? (
-          <div className="space-y-4 pt-2">
-            {/* Metadados do lote */}
-            <div className="flex items-center justify-between px-3 py-2 bg-muted/30 rounded-md border text-xs">
-              <span className="text-muted-foreground">
+          <div className="space-y-4">
+            <div className="flex items-center justify-between px-3 py-2 bg-muted/20 rounded-lg border border-border text-xs">
+              <span className="text-muted-foreground tabular-nums">
                 <strong className="text-foreground">{result.fileCount}</strong>{' '}
-                {result.fileCount === 1 ? 'arquivo' : 'arquivos'} (
-                {formatBytes(result.totalSize)})
+                {result.fileCount === 1 ? 'arquivo' : 'arquivos'} • {formatBytes(result.totalSize)}
               </span>
-              <Badge variant="secondary" className="gap-1 text-[11px] font-normal">
+              <Badge variant="secondary" className="gap-1 text-xs">
                 <ShieldCheck className="w-3 h-3 text-emerald-500" />
-                Criptografado E2E
+                E2E
               </Badge>
             </div>
 
-            {/* Input do Link + Botões */}
             <div className="space-y-1.5">
-              <Label className="text-xs">Link de Acesso Externo</Label>
-              <div className="flex items-center gap-2">
+              <Label className="text-xs">Link</Label>
+              <div className="flex items-center gap-1.5">
                 <Input
                   readOnly
                   value={result.webfolderUrl}
@@ -119,71 +102,50 @@ export const ShareModal: React.FC<ShareModalProps> = ({
                 />
                 <Button
                   type="button"
-                  size="sm"
+                  size="icon"
                   variant="outline"
                   onClick={handleCopy}
-                  className="shrink-0 gap-1.5 h-9"
-                  title="Copiar Link"
+                  className="shrink-0 h-9 w-9"
+                  title="Copiar"
                 >
                   {copied ? (
-                    <>
-                      <Check className="w-4 h-4 text-emerald-500" />
-                      <span className="text-xs">Copiado</span>
-                    </>
+                    <Check className="w-4 h-4 text-emerald-500" />
                   ) : (
-                    <>
-                      <Copy className="w-4 h-4" />
-                      <span className="text-xs">Copiar</span>
-                    </>
+                    <Copy className="w-4 h-4" />
                   )}
                 </Button>
                 <Button
                   type="button"
-                  size="sm"
+                  size="icon"
                   variant="default"
                   onClick={handleOpen}
-                  className="shrink-0 gap-1.5 h-9"
-                  title="Abrir no Navegador"
+                  className="shrink-0 h-9 w-9"
+                  title="Abrir"
                 >
                   <ExternalLink className="w-4 h-4" />
-                  <span className="text-xs">Abrir</span>
                 </Button>
               </div>
             </div>
 
-            {/* QR Code Container */}
-            <div className="flex flex-col items-center justify-center p-4 bg-muted/20 rounded-lg border space-y-2.5">
-              <div className="p-2.5 bg-white rounded-md border">
+            <div className="flex flex-col items-center justify-center p-4 bg-muted/20 rounded-lg border border-border">
+              <div className="p-2.5 bg-white rounded-md border border-border">
                 <QRCodeSVG
                   value={result.webfolderUrl}
-                  size={156}
+                  size={148}
                   level="M"
                   includeMargin={false}
                 />
               </div>
-              <div className="text-center space-y-0.5">
-                <p className="text-xs font-medium text-foreground flex items-center justify-center gap-1.5">
-                  <QrCode className="w-3.5 h-3.5 text-primary" />
-                  QR Code para Celular ou Tablet
-                </p>
-                <p className="text-[11px] text-muted-foreground">
-                  Aponte a câmera para abrir e baixar no smartphone.
-                </p>
-              </div>
             </div>
 
-            {/* Aviso informativo de expiração */}
-            <div className="flex items-start gap-2 p-2.5 bg-amber-500/10 border border-amber-500/20 rounded-md text-amber-600 dark:text-amber-400 text-[11px]">
-              <Clock className="w-4 h-4 shrink-0 mt-0.5" />
-              <span>
-                <strong>Validade:</strong> Link temporário (até 3 downloads por arquivo /
-                retenção de até {result.retentionHours} horas).
-              </span>
+            <div className="flex items-center gap-2 p-2.5 bg-amber-500/10 border border-amber-500/20 rounded-lg text-amber-700 dark:text-amber-400 text-xs tabular-nums">
+              <Clock className="w-3.5 h-3.5 shrink-0" />
+              <span>Expira em {result.retentionHours}h</span>
             </div>
           </div>
         ) : null}
 
-        <DialogFooter className="pt-4 border-t mt-2 flex flex-row justify-end gap-3">
+        <DialogFooter>
           <Button variant="outline" onClick={onClose} disabled={isLoading}>
             Fechar
           </Button>

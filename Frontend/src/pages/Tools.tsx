@@ -323,9 +323,6 @@ export function Tools() {
           <h1 className="text-2xl font-semibold tracking-tight text-foreground">
             Ferramentas e Utilitários
           </h1>
-          <p className="text-sm text-muted-foreground mt-1">
-            Softwares de suporte, instaladores, scripts e ferramentas operacionais da equipe de TI.
-          </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto shrink-0">
@@ -672,7 +669,7 @@ export function Tools() {
                       </div>
                     ) : (
                       <div className="w-full h-8 text-[11px] text-muted-foreground/60 flex items-center justify-center bg-muted/10 rounded-md border border-dashed border-border/50">
-                        Link externo (sem arquivo)
+                        Sem arquivo
                       </div>
                     )
                   ) : hasFile ? (
@@ -686,7 +683,7 @@ export function Tools() {
                       className="w-full h-8 text-xs font-medium bg-muted/20 hover:bg-primary/10 hover:text-primary hover:border-primary/40 flex items-center justify-center gap-1.5"
                     >
                       <Download className="w-3.5 h-3.5" />
-                      <span>Download {tool.fileSize ? `(${tool.fileSize})` : ''}</span>
+                      <span>Download</span>
                     </Button>
                   ) : hasExternal ? (
                     <Button
@@ -697,7 +694,7 @@ export function Tools() {
                       className="w-full h-8 text-xs font-medium bg-muted/20 hover:bg-primary/10 hover:text-primary hover:border-primary/40 flex items-center justify-center gap-1.5"
                     >
                       <ExternalLink className="w-3.5 h-3.5" />
-                      <span>Página oficial de download</span>
+                      <span>Abrir</span>
                     </Button>
                   ) : (
                     <div className="w-full h-8 text-xs text-muted-foreground flex items-center justify-center bg-muted/20 rounded-md border border-dashed border-border/60">
@@ -767,8 +764,7 @@ export function Tools() {
                             )
                           }
                         >
-                          <Download className="w-3.5 h-3.5" />
-                          Baixar
+                          <Download className="w-4 h-4" />
                         </Button>
                       </div>
                     ),
@@ -787,8 +783,7 @@ export function Tools() {
                         className="h-7 text-xs gap-1.5 mt-1"
                         onClick={() => handleOpenExternal(viewingTool.externalUrl!)}
                       >
-                        <ExternalLink className="w-3.5 h-3.5" />
-                        Acessar Página Oficial
+                        <ExternalLink className="w-3.5 h-3.5" /> Abrir
                       </Button>
                     ),
                   },
@@ -806,11 +801,7 @@ export function Tools() {
               <Wrench className="w-5 h-5 text-primary" />
               {toolToEdit ? 'Editar Ferramenta' : 'Nova Ferramenta'}
             </DialogTitle>
-            <DialogDescription>
-              {toolToEdit
-                ? 'Atualize as informações ou substitua o instalador anexado.'
-                : 'Cadastre um utilitário, instalador ou link de apoio para a equipe de TI.'}
-            </DialogDescription>
+            
           </DialogHeader>
 
           <form onSubmit={handleSave} className="space-y-4 pt-2">
@@ -841,7 +832,7 @@ export function Tools() {
 
             <div className="space-y-1.5">
               <div className="flex items-center justify-between">
-                <Label>Categoria</Label>
+                <Label>Categoria <span className="text-destructive ml-0.5">*</span></Label>
                 <button
                   type="button"
                   onClick={() => setIsCustomCategory(!isCustomCategory)}
@@ -899,9 +890,7 @@ export function Tools() {
 
             {/* File Upload Section seguindo Regra 2 do DECISOES.md */}
             <div className="space-y-2">
-              <Label>
-                Anexo de Executável / Instalador Local (Máx {uploadLimitMb}MB)
-              </Label>
+              <Label>Instalador / Executável</Label>
 
               <input
                 type="file"
@@ -930,7 +919,7 @@ export function Tools() {
                 onClick={() => fileInputRef.current?.click()}
               >
                 <Paperclip className="w-4 h-4" />
-                Selecionar Arquivo(s)
+                Selecionar arquivo
               </Button>
 
               {selectedFile ? (
@@ -941,7 +930,6 @@ export function Tools() {
                       {selectedFile.name}
                     </span>
                     <span className="text-[10px] text-muted-foreground font-mono shrink-0">
-                      ({(selectedFile.size / (1024 * 1024)).toFixed(2)} MB)
                     </span>
                   </div>
                   <Button
@@ -967,7 +955,6 @@ export function Tools() {
                     </span>
                     {toolToEdit.fileSize && (
                       <span className="text-[10px] text-muted-foreground font-mono shrink-0">
-                        ({toolToEdit.fileSize})
                       </span>
                     )}
                   </div>
@@ -1001,9 +988,7 @@ export function Tools() {
                   <p className="text-sm font-semibold text-foreground leading-none">
                     Fixar nos Favoritos
                   </p>
-                  <p className="text-xs text-muted-foreground mt-1">
-                    Destaca esta ferramenta no topo da listagem
-                  </p>
+                  
                 </div>
               </div>
               <Checkbox
@@ -1023,7 +1008,7 @@ export function Tools() {
               >
                 {createMutation.isPending || updateMutation.isPending
                   ? 'Salvando...'
-                  : 'Salvar Ferramenta'}
+                  : 'Salvar'}
               </Button>
             </DialogFooter>
           </form>

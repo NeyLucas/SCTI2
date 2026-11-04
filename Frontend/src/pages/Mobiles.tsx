@@ -387,9 +387,6 @@ export function Mobiles() {
             <Smartphone className="w-8 h-8 text-primary" />
             Controle de Celulares & Tablets
           </h1>
-          <p className="text-sm text-muted-foreground mt-1">
-            Gerenciamento de Celulares e Tablets corporativos em uso.
-          </p>
         </div>
         <div className="flex flex-col sm:flex-row sm:flex-wrap w-full sm:w-auto items-stretch sm:items-center gap-2">
           <Button variant="outline" className="w-full sm:w-auto shrink-0" onClick={() => setIsExportModalOpen(true)}>
@@ -618,7 +615,7 @@ export function Mobiles() {
             
             {!formData.id && (
               <div className="grid gap-2">
-                <Label>Tipo</Label>
+                <Label>Tipo <span className="text-destructive ml-0.5">*</span></Label>
                 <RadioGroup 
                   value={formData.type} 
                   onValueChange={v => {
@@ -641,7 +638,7 @@ export function Mobiles() {
 
             <div className="grid gap-2">
               <div className="flex justify-between items-center">
-                <Label>Filial {termFields.generateTerm ? "*" : ""}</Label>
+                <Label>Filial {termFields.generateTerm && <span className="text-destructive ml-0.5">*</span>}</Label>
               </div>
                 
               <Select
@@ -661,7 +658,7 @@ export function Mobiles() {
 
             <div className="grid gap-2">
               <div className="flex justify-between items-center">
-                <Label>Aparelho</Label>
+                <Label>Aparelho <span className="text-destructive ml-0.5">*</span></Label>
                 {availableInventoryModels.length > 0 && (
                   <button
                     type="button"
@@ -684,7 +681,7 @@ export function Mobiles() {
                   <SelectContent>
                     {availableInventoryModels.map(item => (
                       <SelectItem key={item.id} value={item.name}>
-                        {item.name} (Disp: {item.qtyAvailable})
+                        {item.name} — {item.qtyAvailable} disp.
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -700,22 +697,22 @@ export function Mobiles() {
 
             <div className="grid grid-cols-[1fr_130px] gap-4">
               <div className="grid gap-2">
-                <Label>Usuário</Label>
+                <Label>Usuário <span className="text-destructive ml-0.5">*</span></Label>
                 <Input value={formData.userName} onChange={e => setFormData({...formData, userName: e.target.value})} placeholder="Ex: João Silva" />
               </div>
               <div className="grid gap-2">
-                <Label>RCA (Opcional)</Label>
+                <Label>RCA</Label>
                 <Input mask="numeric" value={formData.rca} onChange={e => setFormData({...formData, rca: e.target.value})} placeholder="Ex: 123" />
               </div>
             </div>
 
             <div className="grid gap-2">
-              <Label>Número da Linha / Chip do Aparelho (Opcional)</Label>
+              <Label>Número da Linha / Chip do Aparelho</Label>
               <Input mask="phone" value={formData.number} onChange={e => setFormData({...formData, number: e.target.value})} placeholder="Ex: (00) 90000-0000" />
             </div>
 
             <div className="grid gap-2">
-              <Label>E-mail do Aparelho (Conta Google / Apple)</Label>
+              <Label>E-mail do Aparelho</Label>
               <Input type="email" value={formData.email} onChange={e => setFormData({...formData, email: e.target.value})} placeholder="Ex: aparelho@empresa.com.br" />
             </div>
 
@@ -796,7 +793,7 @@ export function Mobiles() {
                     <div className="p-3 bg-background/80 rounded-xl border border-primary/20 space-y-3 animate-in fade-in slide-in-from-top-1 duration-200">
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                         <div className="space-y-1">
-                          <Label className="text-[11px] font-semibold">CPF do Colaborador *</Label>
+                          <Label className="text-[11px] font-semibold">CPF do Colaborador <span className="text-destructive ml-0.5">*</span></Label>
                           <Input
                             mask="cpf"
                             placeholder="000.000.000-00"
@@ -808,7 +805,7 @@ export function Mobiles() {
                         </div>
 
                         <div className="space-y-1">
-                          <Label className="text-[11px] font-semibold">E-mail do Colaborador *</Label>
+                          <Label className="text-[11px] font-semibold">E-mail do Colaborador <span className="text-destructive ml-0.5">*</span></Label>
                           <Input
                             type="email"
                             placeholder="colaborador@serrana.agr.br"
@@ -820,7 +817,7 @@ export function Mobiles() {
                         </div>
 
                         <div className="space-y-1">
-                          <Label className="text-[11px] font-semibold">Telefone / Contato do Colaborador *</Label>
+                          <Label className="text-[11px] font-semibold">Telefone / Contato do Colaborador <span className="text-destructive ml-0.5">*</span></Label>
                           <Input
                             mask="phone"
                             placeholder="(00) 00000-0000"
@@ -852,7 +849,7 @@ export function Mobiles() {
                         </div>
 
                         <div className="space-y-1">
-                          <Label className="text-[11px] font-semibold">IMEI / Nº de Série *</Label>
+                          <Label className="text-[11px] font-semibold">IMEI / Nº de Série <span className="text-destructive ml-0.5">*</span></Label>
                           <Input
                             placeholder="Identificador do aparelho..."
                             value={termFields.serialOrImei}
@@ -863,7 +860,7 @@ export function Mobiles() {
                         </div>
 
                         <div className="space-y-1">
-                          <Label className="text-[11px] font-semibold">Valor Estimado (R$)</Label>
+                          <Label className="text-[11px] font-semibold">Valor Estimado</Label>
                           <Input
                             type="number"
                             step="0.01"
@@ -893,7 +890,7 @@ export function Mobiles() {
                         </div>
 
                         <div className="space-y-1 sm:col-span-2">
-                          <Label className="text-[11px] font-semibold">Previsão de Devolução (Opcional)</Label>
+                          <Label className="text-[11px] font-semibold">Previsão de Devolução</Label>
                           <Input
                             type="date"
                             value={termFields.expectedReturnDate}
@@ -1023,7 +1020,7 @@ export function Mobiles() {
             </Label>
           </div>
           <div className="space-y-1">
-            <Label htmlFor="mobileReturnCondition" className="text-xs text-muted-foreground">Condição de Devolução (para o termo e inventário)</Label>
+            <Label htmlFor="mobileReturnCondition" className="text-xs text-muted-foreground">Condição de Devolução</Label>
             <Input 
               id="mobileReturnCondition"
               placeholder="Ex: Devolvido em bom estado / Tela trincada..." 
@@ -1042,7 +1039,7 @@ export function Mobiles() {
           title={selectedMobile.name}
           description={selectedMobile.type}
           details={[
-            { label: "Usuário", value: `${selectedMobile.userName} ${selectedMobile.rca ? `(${selectedMobile.rca})` : ""}` },
+            { label: "Usuário", value: selectedMobile.rca ? `${selectedMobile.userName} — RCA ${selectedMobile.rca}` : selectedMobile.userName },
             { label: "Filial", value: selectedMobile.branch?.name || "Nenhuma" },
             { label: "Número", value: selectedMobile.number || "Nenhum" },
             { 

@@ -267,7 +267,7 @@ export default function RequestedTasksTable({ requests, onConfirmTask, onConfirm
               <TableHead className="w-[120px] hidden md:table-cell">Prioridade</TableHead>
               <TableHead className="w-[160px] hidden sm:table-cell">Status Global</TableHead>
               <TableHead className="w-[120px] hidden lg:table-cell">Criação</TableHead>
-              <TableHead className="w-[140px] hidden xl:table-cell">Conclusão (Total)</TableHead>
+              <TableHead className="w-[140px] hidden xl:table-cell">Conclusão</TableHead>
               <TableHead className="w-[80px] text-right">Ações</TableHead>
             </TableRow>
           </TableHeader>

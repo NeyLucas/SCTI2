@@ -155,7 +155,7 @@ export function ItemDetailsModal({
                   <div>
                     <h4 className="text-sm font-bold text-foreground flex items-center gap-1.5">
                       <User className="w-4 h-4 text-primary" />
-                      Custódia Ativa (Com quem está)
+                      Custódia Ativa
                     </h4>
                     <p className="text-xs text-muted-foreground">
                       Colaboradores e setores atualmente com este item em mãos

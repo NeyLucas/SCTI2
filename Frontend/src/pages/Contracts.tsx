@@ -248,9 +248,6 @@ export function Contracts() {
           <h1 className="text-2xl font-semibold tracking-tight text-foreground">
             Contratos de TI
           </h1>
-          <p className="text-sm text-muted-foreground mt-1">
-            Gestão de contratos, fornecedores e controle financeiro de custos vigentes.
-          </p>
         </div>
 
         <div className="flex items-center gap-2.5 shrink-0">

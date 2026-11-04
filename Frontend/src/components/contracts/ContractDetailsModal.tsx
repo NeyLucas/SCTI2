@@ -85,7 +85,7 @@ export function ContractDetailsModal({
   return (
     <Dialog open={isOpen} onOpenChange={open => !open && onClose()}>
       <DialogContent className="max-w-2xl max-h-[90vh] flex flex-col p-0 overflow-hidden">
-        <DialogHeader className="px-6 pt-6 pb-4 border-b border-border bg-muted/20">
+        <DialogHeader className="px-6 pt-5 pb-4 border-b border-border bg-card">
           <div className="flex items-center justify-between gap-2 mb-2 pr-6">
             <div className="flex items-center gap-2">
               {getStatusBadge()}
@@ -156,7 +156,7 @@ export function ContractDetailsModal({
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div className="bg-background p-3 rounded-lg border border-border">
                 <span className="text-xs font-medium text-muted-foreground block">
-                  Valor base ({contract.billingCycle === 'YEARLY' ? 'anual' : 'mensal'})
+                  Valor Base
                 </span>
                 <span className="text-lg font-semibold text-foreground tabular-nums mt-0.5 block">
                   {maskCurrency(contract.amount)}
@@ -243,10 +243,9 @@ export function ContractDetailsModal({
                   size="sm"
                   variant="outline"
                   onClick={handleDownload}
-                  className="gap-1.5 shrink-0 text-xs font-medium"
+                  className="h-8 w-8 p-0 shrink-0" title="Baixar"
                 >
-                  <Download className="w-3.5 h-3.5" />
-                  Baixar Anexo
+                  <Download className="w-4 h-4" />
                 </Button>
               </div>
             ) : (
@@ -266,7 +265,7 @@ export function ContractDetailsModal({
                 onEdit(contract);
               }}
             >
-              Editar Contrato
+              Editar
             </Button>
           )}
           <Button onClick={onClose}>Fechar</Button>

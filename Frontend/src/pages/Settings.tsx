@@ -93,7 +93,6 @@ export function Settings() {
     <div className="space-y-8 animate-in fade-in duration-500 max-w-4xl mx-auto">
       <div>
         <h1 className="text-2xl font-semibold tracking-tight text-foreground">Configurações Gerais</h1>
-        <p className="text-sm text-muted-foreground mt-1">Parametrização do sistema SCTI - Serrana.</p>
       </div>
 
       <Tabs defaultValue={defaultTab} className="w-full">
@@ -178,14 +177,11 @@ export function Settings() {
                   <Package className="w-5 h-5 text-primary" />
                   <CardTitle>Integração de Inventário</CardTitle>
                 </div>
-                <CardDescription>
-                  Vincule as categorias do inventário aos respectivos módulos de dispositivos para funcionamento correto das listagens de estoque.
-                </CardDescription>
               </CardHeader>
               <CardContent className="space-y-6">
                 <div className="grid gap-6 md:grid-cols-2">
                   <div className="grid gap-2">
-                    <Label>Categoria para Dispositivos Móveis (Celulares)</Label>
+                    <Label>Categoria — Celulares</Label>
                     <Select value={mobileCategory} onValueChange={setMobileCategory}>
                       <SelectTrigger>
                         <SelectValue placeholder="Selecione..." />
@@ -198,7 +194,7 @@ export function Settings() {
                     </Select>
                   </div>
                   <div className="grid gap-2">
-                    <Label>Categoria para Dispositivos Móveis (Tablets)</Label>
+                    <Label>Categoria — Tablets</Label>
                     <Select value={tabletCategory} onValueChange={setTabletCategory}>
                       <SelectTrigger>
                         <SelectValue placeholder="Selecione..." />
@@ -211,7 +207,7 @@ export function Settings() {
                     </Select>
                   </div>
                   <div className="grid gap-2">
-                    <Label>Categoria para Coletores</Label>
+                    <Label>Categoria — Coletores</Label>
                     <Select value={collectorCategory} onValueChange={setCollectorCategory}>
                       <SelectTrigger>
                         <SelectValue placeholder="Selecione..." />
@@ -224,7 +220,7 @@ export function Settings() {
                     </Select>
                   </div>
                   <div className="grid gap-2">
-                    <Label>Categoria para Notebooks</Label>
+                    <Label>Categoria — Notebooks</Label>
                     <Select value={notebookCategory} onValueChange={setNotebookCategory}>
                       <SelectTrigger>
                         <SelectValue placeholder="Selecione..." />
@@ -237,7 +233,7 @@ export function Settings() {
                     </Select>
                   </div>
                   <div className="grid gap-2">
-                    <Label>Categoria para Computadores (PCs)</Label>
+                    <Label>Categoria — Desktops</Label>
                     <Select value={pcCategory} onValueChange={setPcCategory}>
                       <SelectTrigger>
                         <SelectValue placeholder="Selecione..." />

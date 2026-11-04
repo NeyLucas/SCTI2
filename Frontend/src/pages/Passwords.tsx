@@ -202,7 +202,6 @@ export function Passwords() {
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight text-foreground">Senhas e Credenciais</h1>
-          <p className="text-sm text-muted-foreground mt-1">Cofre de senhas seguro da equipe de TI.</p>
         </div>
         <Button onClick={openNewModal} className="w-full sm:w-auto shrink-0">
           <Plus className="w-4 h-4 mr-2" />
@@ -361,7 +360,7 @@ export function Passwords() {
             </DialogHeader>
             <div className="grid gap-4 py-4 px-1 max-h-[60vh] overflow-y-auto">
               <div className="grid gap-2">
-                <Label htmlFor="title">Título / Sistema</Label>
+                <Label htmlFor="title">Título / Sistema <span className="text-destructive ml-0.5">*</span></Label>
                 <Input 
                   id="title" 
                   value={formData.title}
@@ -371,7 +370,7 @@ export function Passwords() {
               </div>
               <div className="grid gap-2">
                 <div className="flex justify-between items-center">
-                  <Label htmlFor="category">Categoria</Label>
+                  <Label htmlFor="category">Categoria <span className="text-destructive ml-0.5">*</span></Label>
                   <button
                     type="button"
                     onClick={() => {
@@ -409,7 +408,7 @@ export function Passwords() {
                 )}
               </div>
               <div className="grid gap-2">
-                <Label htmlFor="username">Usuário / Login (Opcional)</Label>
+                <Label htmlFor="username">Usuário / Login</Label>
                 <Input 
                   id="username" 
                   value={formData.username}
@@ -417,7 +416,7 @@ export function Passwords() {
                 />
               </div>
               <div className="grid gap-2">
-                <Label htmlFor="password">Senha</Label>
+                <Label htmlFor="password">Senha <span className="text-destructive ml-0.5">*</span></Label>
                 <div className="relative">
                   <Input 
                     id="password" 
@@ -439,7 +438,7 @@ export function Passwords() {
                 </div>
               </div>
               <div className="grid gap-2">
-                <Label htmlFor="url">URL / Link (Opcional)</Label>
+                <Label htmlFor="url">URL / Link</Label>
                 <Input 
                   id="url" 
                   type="url"
@@ -448,7 +447,7 @@ export function Passwords() {
                 />
               </div>
               <div className="grid gap-2">
-                <Label htmlFor="notes">Anotações (Opcional)</Label>
+                <Label htmlFor="notes">Anotações</Label>
                 <Textarea 
                   id="notes" 
                   value={formData.notes}
@@ -460,7 +459,7 @@ export function Passwords() {
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => setIsModalOpen(false)}>Cancelar</Button>
               <Button type="submit" disabled={createMutation.isPending || updateMutation.isPending}>
-                {editingPwd ? 'Salvar Alterações' : 'Adicionar Credencial'}
+                'Salvar'
               </Button>
             </DialogFooter>
           </form>

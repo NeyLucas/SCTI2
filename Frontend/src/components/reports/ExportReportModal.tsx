@@ -206,7 +206,7 @@ export function ExportReportModal({
                     <SelectValue placeholder="Todos os Tipos" />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="ALL">Todos (Celulares & Tablets)</SelectItem>
+                    <SelectItem value="ALL">Todos</SelectItem>
                     <SelectItem value="CELULAR">Somente Celulares</SelectItem>
                     <SelectItem value="TABLET">Somente Tablets</SelectItem>
                   </SelectContent>
@@ -222,9 +222,9 @@ export function ExportReportModal({
                     <SelectValue placeholder="Todos os Tipos" />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="ALL">Todos (Notebooks & PCs)</SelectItem>
+                    <SelectItem value="ALL">Todos</SelectItem>
                     <SelectItem value="NOTEBOOK">Somente Notebooks</SelectItem>
-                    <SelectItem value="PC">Somente Computadores (PC)</SelectItem>
+                    <SelectItem value="PC">Desktops</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
@@ -265,7 +265,7 @@ export function ExportReportModal({
             )}
 
             <div className="space-y-1">
-              <Label className="text-xs">Buscar no Relatório (Opcional)</Label>
+              <Label className="text-xs">Buscar no Relatório</Label>
               <Input
                 placeholder="Ex: Dell, Samsung, Cabo, João..."
                 value={search}

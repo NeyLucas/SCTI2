@@ -157,7 +157,6 @@ export function IPs() {
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight text-foreground">Controle de IPs</h1>
-          <p className="text-sm text-muted-foreground mt-1">Mapeamento de endereços IP da rede.</p>
         </div>
         <Button onClick={openNewModal} className="w-full sm:w-auto shrink-0">
           <Plus className="w-4 h-4 mr-2" />
@@ -335,7 +334,7 @@ export function IPs() {
             </DialogHeader>
             <div className="grid gap-4 py-4 px-1 max-h-[60vh] overflow-y-auto">
               <div className="grid gap-2">
-                <Label htmlFor="ip">Endereço IP</Label>
+                <Label htmlFor="ip">Endereço IP <span className="text-destructive ml-0.5">*</span></Label>
                 <Input 
                   id="ip" 
                   mask="ip"
@@ -346,7 +345,7 @@ export function IPs() {
                 />
               </div>
               <div className="grid gap-2">
-                <Label htmlFor="device">Dispositivo (Nome/Descrição)</Label>
+                <Label htmlFor="device">Dispositivo <span className="text-destructive ml-0.5">*</span></Label>
                 <Input 
                   id="device" 
                   value={formData.device}
@@ -355,7 +354,7 @@ export function IPs() {
                 />
               </div>
               <div className="grid gap-2">
-                <Label htmlFor="macAddress">MAC Address (Opcional)</Label>
+                <Label htmlFor="macAddress">MAC Address</Label>
                 <Input 
                   id="macAddress" 
                   mask="mac"
@@ -366,7 +365,7 @@ export function IPs() {
               </div>
               <div className="grid gap-2">
                 <div className="flex items-center justify-between">
-                  <Label htmlFor="type">Tipo de Dispositivo</Label>
+                  <Label htmlFor="type">Tipo <span className="text-destructive ml-0.5">*</span></Label>
                   <button
                     type="button"
                     onClick={() => {
@@ -403,7 +402,7 @@ export function IPs() {
                 )}
               </div>
               <div className="grid gap-2">
-                <Label htmlFor="branch">Matriz / Filial</Label>
+                <Label htmlFor="branch">Filial <span className="text-destructive ml-0.5">*</span></Label>
                 <Select value={formData.branchId} onValueChange={(val) => setFormData({...formData, branchId: val})} required>
                   <SelectTrigger>
                     <SelectValue placeholder="Selecione a matriz/filial" />
@@ -419,7 +418,7 @@ export function IPs() {
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => setIsModalOpen(false)}>Cancelar</Button>
               <Button type="submit" disabled={createMutation.isPending || updateMutation.isPending}>
-                {editingIp ? 'Salvar Alterações' : 'Adicionar IP'}
+                'Salvar'
               </Button>
             </DialogFooter>
           </form>

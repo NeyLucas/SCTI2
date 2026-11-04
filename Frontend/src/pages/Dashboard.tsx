@@ -36,7 +36,6 @@ export function Dashboard() {
     <div className="space-y-6 flex flex-col pb-2 max-w-[1420px] 2xl:max-w-[1480px] mx-auto w-full">
       <div className="shrink-0">
         <h1 className="text-2xl font-semibold tracking-tight text-foreground">Dashboard</h1>
-        <p className="text-sm text-muted-foreground mt-1">Visão geral da infraestrutura e atividades da TI.</p>
       </div>
       
       <NotificationPromptBanner />

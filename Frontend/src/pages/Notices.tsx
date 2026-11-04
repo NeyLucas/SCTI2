@@ -310,7 +310,6 @@ export function Notices() {
             <Bell className="w-6 h-6 text-primary" />
             Mural de Avisos
           </h1>
-          <p className="text-sm text-muted-foreground mt-1">Comunicados gerais da infraestrutura de TI.</p>
         </div>
         
         {(user?.role === 'ADMIN' || user?.role === 'SUPERVISOR') && (
@@ -327,18 +326,18 @@ export function Notices() {
               </DialogHeader>
               <form onSubmit={onSubmit} className="space-y-4 pt-4">
                 <div className="space-y-2">
-                  <Label htmlFor="title">Título</Label>
+                  <Label htmlFor="title">Título <span className="text-destructive ml-0.5">*</span></Label>
                   <Input id="title" value={title} onChange={e => setTitle(e.target.value)} required />
                 </div>
                 
                 <div className="space-y-2">
-                  <Label htmlFor="content">Conteúdo</Label>
+                  <Label htmlFor="content">Conteúdo <span className="text-destructive ml-0.5">*</span></Label>
                   <Textarea id="content" rows={4} value={content} onChange={e => setContent(e.target.value)} required />
                 </div>
                 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div className="space-y-2">
-                    <Label>Prioridade</Label>
+                    <Label>Prioridade <span className="text-destructive ml-0.5">*</span></Label>
                     <Select value={priority} onValueChange={(v: string) => setPriority(v)}>
                       <SelectTrigger>
                         <SelectValue placeholder="Selecione a prioridade" />
@@ -357,7 +356,7 @@ export function Notices() {
                   </div>
 
                   <div className="space-y-2">
-                    <Label>Duração do Aviso (Mural)</Label>
+                    <Label>Duração <span className="text-destructive ml-0.5">*</span></Label>
                     <Select value={expirationPreset} onValueChange={setExpirationPreset}>
                       <SelectTrigger>
                         <SelectValue placeholder="Selecione o tempo" />
@@ -374,7 +373,7 @@ export function Notices() {
 
                 {expirationPreset === 'custom' && (
                   <div className="space-y-2 animate-in fade-in slide-in-from-top-2">
-                    <Label htmlFor="customDate">Data e Hora de Expiração</Label>
+                    <Label htmlFor="customDate">Expiração <span className="text-destructive ml-0.5">*</span></Label>
                     <Input 
                       id="customDate" 
                       type="datetime-local" 
@@ -391,7 +390,7 @@ export function Notices() {
                   
                   {existingAttachments.length > 0 && (
                     <div className="mb-4 space-y-2">
-                      <span className="text-xs font-semibold text-muted-foreground uppercase">Já anexados (salvos)</span>
+                      <span className="text-xs font-semibold text-muted-foreground uppercase">Anexados</span>
                       <div className="flex flex-wrap gap-2">
                         {existingAttachments.map((file, i) => (
                           <div key={file.id} className="flex items-center bg-secondary/50 px-2 py-1 rounded text-xs border">
@@ -430,7 +429,7 @@ export function Notices() {
                   <label htmlFor="notice-files" className="border-2 border-dashed rounded-md p-4 flex flex-col items-center justify-center text-muted-foreground bg-muted/10 cursor-pointer hover:bg-muted/20 transition-colors">
                     <UploadCloud className="w-8 h-8 mb-2" />
                     <span className="text-sm font-medium">Clique para adicionar anexos</span>
-                    <span className="text-[10px] text-muted-foreground/60">Máx {uploadLimitMb}MB por arquivo</span>
+                    
                   </label>
 
                   {files.length > 0 && (
@@ -453,7 +452,7 @@ export function Notices() {
                 <DialogFooter className="pt-4">
                   <Button type="button" variant="ghost" onClick={() => setIsDialogOpen(false)}>Cancelar</Button>
                   <Button type="submit" disabled={createMutation.isPending || updateMutation.isPending}>
-                    {editNoticeId ? 'Salvar Alterações' : 'Publicar Aviso'}
+                    'Salvar'
                   </Button>
                 </DialogFooter>
               </form>
@@ -488,11 +487,11 @@ export function Notices() {
       </div>
 
       <Tabs defaultValue="active" className="w-full">
-        <TabsList className="grid w-full sm:w-[400px] grid-cols-1 sm:grid-cols-2 bg-card border p-1 rounded-lg h-auto mb-4">
-          <TabsTrigger value="active" className="gap-2 py-2.5 data-[state=active]:bg-primary/10 data-[state=active]:text-primary data-[state=active]:shadow-none rounded-md">
+        <TabsList className="mb-6 bg-transparent h-auto p-0 gap-6 border-b rounded-none w-full justify-start overflow-x-auto">
+          <TabsTrigger value="active" className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:shadow-none px-2 py-3 gap-2">
             <Bell className="w-4 h-4" /> Avisos Ativos
           </TabsTrigger>
-          <TabsTrigger value="history" className="gap-2 py-2.5 data-[state=active]:bg-primary/10 data-[state=active]:text-primary data-[state=active]:shadow-none rounded-md">
+          <TabsTrigger value="history" className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:shadow-none px-2 py-3 gap-2">
             <History className="w-4 h-4" /> Meu Histórico
           </TabsTrigger>
         </TabsList>
@@ -536,10 +535,10 @@ export function Notices() {
 
       {/* DETALHES DO AVISO (MODAL) */}
       <Dialog open={!!selectedNotice} onOpenChange={(open) => !open && setSelectedNotice(null)}>
-        <DialogContent className="max-w-2xl bg-card border-border text-card-foreground shadow-2xl p-0 overflow-hidden">
+        <DialogContent className="max-w-xl p-0 gap-0 overflow-hidden">
           {selectedNotice && (
             <>
-              <div className="bg-muted/30 px-6 py-4 border-b">
+              <div className="bg-card px-5 py-4 border-b border-border">
                 <div className="flex items-center justify-between mb-2">
                   <div className="flex items-center gap-3">
                     <Badge variant="outline" className={`font-semibold px-2.5 py-0.5 border`} style={{ color: getPriorityColor(selectedNotice.priority), borderColor: getPriorityColor(selectedNotice.priority) }}>

@@ -87,12 +87,11 @@ export function PolicySettings({ canEdit = true }: { canEdit?: boolean }) {
               <Shield className="w-5 h-5 text-primary" />
               <CardTitle>Segurança e Sessão</CardTitle>
             </div>
-            <CardDescription>Parâmetros de autenticação.</CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="grid gap-4 md:grid-cols-2">
               <div className="grid gap-2">
-                <Label htmlFor="minPasswordLength">Tamanho mínimo de Senha</Label>
+                <Label htmlFor="minPasswordLength">Tamanho Mínimo de Senha <span className="text-destructive ml-0.5">*</span></Label>
                 <Input 
                   id="minPasswordLength" 
                   mask="numeric" 
@@ -103,7 +102,7 @@ export function PolicySettings({ canEdit = true }: { canEdit?: boolean }) {
                 />
               </div>
               <div className="grid gap-2">
-                <Label htmlFor="defaultPassword">Senha Padrão</Label>
+                <Label htmlFor="defaultPassword">Senha Padrão <span className="text-destructive ml-0.5">*</span></Label>
                 <Input 
                   id="defaultPassword" 
                   type="text" 
@@ -123,11 +122,10 @@ export function PolicySettings({ canEdit = true }: { canEdit?: boolean }) {
               <HardDrive className="w-5 h-5 text-primary" />
               <CardTitle>Armazenamento e Uploads</CardTitle>
             </div>
-            <CardDescription>Limites aplicados ao módulo de base de conhecimento e arquivos.</CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="grid gap-2">
-              <Label htmlFor="uploadLimitMb">Limite máximo por arquivo (MB)</Label>
+              <Label htmlFor="uploadLimitMb">Limite por Arquivo <span className="text-destructive ml-0.5">*</span></Label>
               <Input 
                 id="uploadLimitMb" 
                 mask="numeric" 

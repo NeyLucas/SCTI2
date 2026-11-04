@@ -27,9 +27,6 @@ export function BaseRegisters() {
         <Card className="bg-card">
           <CardHeader>
             <CardTitle className="text-lg">Tabelas</CardTitle>
-            <CardDescription>
-              Selecione o cadastro para gerenciar.
-            </CardDescription>
           </CardHeader>
           <CardContent className="p-0">
             <div className="flex flex-col space-y-1 p-2">
@@ -233,9 +230,6 @@ function PriorityTable({ title, endpoint, queryKey, canCreate, canEdit, canDelet
           )}
           <div>
             <CardTitle>{title}</CardTitle>
-            <CardDescription>
-              Gerencie os registros de {title.toLowerCase()} que serão usados nos formulários do sistema.
-            </CardDescription>
           </div>
         </div>
       </CardHeader>
@@ -434,9 +428,6 @@ function RegisterTable({ title, endpoint, queryKey, canCreate, canEdit, canDelet
           )}
           <div>
             <CardTitle>{title}</CardTitle>
-            <CardDescription>
-              Gerencie os registros de {title.toLowerCase()} que serão usados nos formulários do sistema.
-            </CardDescription>
           </div>
         </div>
       </CardHeader>

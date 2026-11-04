@@ -60,13 +60,11 @@ export function Reminders() {
     <div className="space-y-8 animate-in fade-in duration-500 max-w-4xl mx-auto">
       <div>
         <h1 className="text-2xl font-semibold tracking-tight text-foreground">Meus Lembretes</h1>
-        <p className="text-sm text-muted-foreground mt-1">Seu espaço pessoal para anotações e tarefas rápidas.</p>
       </div>
 
       <Card className="bg-card">
         <CardHeader className="border-b border-border pb-4">
           <CardTitle className="text-base font-semibold text-foreground">Adicionar Lembrete</CardTitle>
-          <CardDescription className="text-xs text-muted-foreground">Estes lembretes são visíveis apenas para você.</CardDescription>
         </CardHeader>
         <CardContent className="p-6">
           <div className="flex flex-col gap-3">

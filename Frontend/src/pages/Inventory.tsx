@@ -312,9 +312,6 @@ export function Inventory() {
             <Package className="w-8 h-8 text-primary" />
             Inventário
           </h1>
-          <p className="text-sm text-muted-foreground mt-1">
-            Gerenciamento do patrimônio e equipamentos da TI.
-          </p>
         </div>
         <div className="flex flex-col sm:flex-row sm:flex-wrap w-full sm:w-auto items-stretch sm:items-center gap-2">
           <Button variant="outline" className="w-full sm:w-auto shrink-0" onClick={() => setIsExportModalOpen(true)}>
@@ -348,16 +345,16 @@ export function Inventory() {
 
       {/* Abas de Navegação: Estoque Geral vs Saídas & Custódia vs Termos de Posse */}
       <Tabs value={activeTab} onValueChange={(v: any) => setActiveTab(v)} className="w-full space-y-4">
-        <TabsList className="grid w-full grid-cols-3 max-w-md bg-muted/60 p-1">
-          <TabsTrigger value="inventory" className="flex items-center gap-2 text-xs sm:text-sm">
+        <TabsList className="mb-6 bg-transparent h-auto p-0 gap-6 border-b rounded-none w-full justify-start overflow-x-auto">
+          <TabsTrigger value="inventory" className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:shadow-none px-2 py-3 gap-2">
             <Package className="w-4 h-4" />
             Estoque Geral
           </TabsTrigger>
-          <TabsTrigger value="allocations" className="flex items-center gap-2 text-xs sm:text-sm">
+          <TabsTrigger value="allocations" className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:shadow-none px-2 py-3 gap-2">
             <RotateCcw className="w-4 h-4" />
             Saídas & Em Uso
           </TabsTrigger>
-          <TabsTrigger value="terms" className="flex items-center gap-2 text-xs sm:text-sm">
+          <TabsTrigger value="terms" className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:shadow-none px-2 py-3 gap-2">
             <FileText className="w-4 h-4" />
             Termos de Posse
           </TabsTrigger>
@@ -538,13 +535,13 @@ export function Inventory() {
           </DialogHeader>
           <div className="grid gap-4 py-4">
             <div className="grid gap-2">
-              <Label>Nome do Item</Label>
+              <Label>Nome <span className="text-destructive ml-0.5">*</span></Label>
               <Input value={formData.name} onChange={e => setFormData({...formData, name: e.target.value})} placeholder="Ex: Notebook Dell" />
             </div>
             
             <div className="grid gap-2">
               <div className="flex justify-between items-center">
-                <Label>Categoria</Label>
+                <Label>Categoria <span className="text-destructive ml-0.5">*</span></Label>
                 <button
                   type="button"
                   onClick={() => {
@@ -598,7 +595,7 @@ export function Inventory() {
 
             <div className="grid gap-2 col-span-full">
               <Label>Descrição</Label>
-              <Textarea value={formData.description} onChange={e => setFormData({...formData, description: e.target.value})} placeholder="Opcional..." />
+              <Textarea value={formData.description} onChange={e => setFormData({...formData, description: e.target.value})} placeholder="Detalhes do item..." />
             </div>
           </div>
           <DialogFooter>

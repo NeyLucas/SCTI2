@@ -227,7 +227,7 @@ export function BatchAddModal({ isOpen, onClose, onSuccess }: BatchAddModalProps
 
             <div className="flex flex-col gap-4 mt-2">
               <div className="space-y-1.5">
-                <Label className="text-sm font-medium">Buscar item</Label>
+                <Label className="text-xs font-medium">Item <span className="text-destructive ml-0.5">*</span></Label>
                 {!selectedItem ? (
                   <InventorySearchInput onSelect={setSelectedItem} placeholder="Ex: Cabo HDMI..." />
                 ) : (
@@ -243,7 +243,7 @@ export function BatchAddModal({ isOpen, onClose, onSuccess }: BatchAddModalProps
               {selectedItem && (
                 <div className="flex flex-col gap-4 animate-in fade-in zoom-in duration-200">
                   <div className="space-y-2">
-                    <Label className="text-sm font-medium">Quantidade</Label>
+                    <Label className="text-xs font-medium">Quantidade <span className="text-destructive ml-0.5">*</span></Label>
                     <div className="flex flex-col gap-2">
                       <div className="flex h-10 w-full">
                         <Button variant="outline" className="h-10 w-12 px-0 rounded-r-none border-r-0 shrink-0" onClick={() => adjustQty(-1)} disabled={Number(quantity) <= 1}>
@@ -288,7 +288,7 @@ export function BatchAddModal({ isOpen, onClose, onSuccess }: BatchAddModalProps
                         className="w-5 h-5 rounded-md"
                       />
                       <Label htmlFor="isDefectiveBatch" className="text-sm font-medium cursor-pointer">
-                        Avaria (Defeito)
+                        Com Avaria
                       </Label>
                     </div>
                     <div className="flex items-center space-x-2">
@@ -299,7 +299,7 @@ export function BatchAddModal({ isOpen, onClose, onSuccess }: BatchAddModalProps
                         className="w-5 h-5 rounded-md"
                       />
                       <Label htmlFor="isTransferBatch" className="text-sm font-medium cursor-pointer">
-                        {type === 'IN' ? 'Em Uso (Devolução)' : 'Em Uso (Alocação)'}
+                        {type === 'IN' ? 'Devolução de Uso' : 'Alocação em Uso'}
                       </Label>
                     </div>
                   </div>
@@ -318,7 +318,7 @@ export function BatchAddModal({ isOpen, onClose, onSuccess }: BatchAddModalProps
           {/* Carrinho */}
           <div className="flex-1 flex flex-col min-h-[200px] border rounded-lg overflow-hidden">
             <div className="bg-muted px-4 py-2 text-xs font-semibold text-muted-foreground uppercase flex items-center justify-between">
-              <span>Itens no Lote ({cart.length})</span>
+              <span>Itens</span><span className="tabular-nums">{cart.length}</span>
             </div>
             
             {cart.length === 0 ? (
@@ -343,8 +343,8 @@ export function BatchAddModal({ isOpen, onClose, onSuccess }: BatchAddModalProps
                           <span className="text-sm font-medium">{c.item.name}</span>
                           <span className="text-xs text-muted-foreground flex gap-1">
                             {c.type === 'IN' ? 'Entrada' : 'Saída'} 
-                            {c.isDefective && <span className="text-rose-500 font-medium">(Avaria)</span>}
-                            {c.isTransfer && <span className="text-amber-500 font-medium">(Uso)</span>}
+                            {c.isDefective && <span className="text-rose-500 font-medium">• Avaria</span>}
+                            {c.isTransfer && <span className="text-amber-500 font-medium">• Uso</span>}
                           </span>
                         </div>
                       </div>
@@ -374,7 +374,7 @@ export function BatchAddModal({ isOpen, onClose, onSuccess }: BatchAddModalProps
               <div className="space-y-1">
                 <Label htmlFor="batchRecipient" className="text-xs font-semibold text-primary flex items-center gap-1">
                   <User className="w-3.5 h-3.5" />
-                  Com quem estão os itens (Destinatário / Colaborador) *
+                  Destinatário <span className="text-destructive ml-0.5">*</span>
                 </Label>
                 <Input
                   id="batchRecipient"
@@ -387,7 +387,7 @@ export function BatchAddModal({ isOpen, onClose, onSuccess }: BatchAddModalProps
               </div>
 
               <div className="space-y-1">
-                <Label className="text-xs">Filial (Opcional)</Label>
+                <Label className="text-xs">Filial</Label>
                 <Select value={branchId} onValueChange={setBranchId}>
                   <SelectTrigger className="h-8 text-xs bg-background">
                     <SelectValue placeholder="Selecione..." />
@@ -404,7 +404,7 @@ export function BatchAddModal({ isOpen, onClose, onSuccess }: BatchAddModalProps
           )}
 
           <div className="space-y-2">
-            <Label>Motivo Global do Lote (Opcional)</Label>
+            <Label className="text-xs font-medium">Motivo / Observação</Label>
             <Input 
               placeholder="Ex: Nota Fiscal 1234, Devolução de materiais, etc."
               value={globalReason}
@@ -421,7 +421,7 @@ export function BatchAddModal({ isOpen, onClose, onSuccess }: BatchAddModalProps
             disabled={cart.length === 0 || isLoading}
             className="px-8"
           >
-            {isLoading ? "Processando..." : "Confirmar Lote"}
+            {isLoading ? "Processando..." : "Confirmar"}
           </Button>
         </div>
       </DialogContent>

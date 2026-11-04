@@ -349,9 +349,6 @@ export function Notebooks() {
             <Laptop className="w-8 h-8 text-primary" />
             Controle de Computadores
           </h1>
-          <p className="text-sm text-muted-foreground mt-1">
-            Gerenciamento de notebooks e PCs corporativos alocados com colaboradores.
-          </p>
         </div>
         <div className="flex flex-col sm:flex-row sm:flex-wrap w-full sm:w-auto items-stretch sm:items-center gap-2">
           <Button variant="outline" className="w-full sm:w-auto shrink-0" onClick={() => setIsExportModalOpen(true)}>
@@ -560,7 +557,7 @@ export function Notebooks() {
             
             {!formData.id && (
               <div className="grid gap-2">
-                <Label>Tipo de Dispositivo</Label>
+                <Label>Tipo <span className="text-destructive ml-0.5">*</span></Label>
                 <RadioGroup 
                   value={formData.type} 
                   onValueChange={(v) => {
@@ -575,7 +572,7 @@ export function Notebooks() {
                   </div>
                   <div className="flex items-center space-x-2">
                     <RadioGroupItem value="PC" id="t-pc" />
-                    <Label htmlFor="t-pc" className="cursor-pointer">Computador Desktop (PC)</Label>
+                    <Label htmlFor="t-pc" className="cursor-pointer">Desktop</Label>
                   </div>
                 </RadioGroup>
               </div>
@@ -583,7 +580,7 @@ export function Notebooks() {
             
             <div className="grid gap-2">
               <div className="flex justify-between items-center">
-                <Label>Modelo</Label>
+                <Label>Modelo <span className="text-destructive ml-0.5">*</span></Label>
                 {availableInventoryModels.length > 0 && (
                   <button
                     type="button"
@@ -606,7 +603,7 @@ export function Notebooks() {
                   <SelectContent>
                     {availableInventoryModels.map(item => (
                       <SelectItem key={item.id} value={item.name}>
-                        {item.name} (Disp: {item.qtyAvailable})
+                        {item.name} — {item.qtyAvailable} disp.
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -621,12 +618,12 @@ export function Notebooks() {
             </div>
 
             <div className="grid gap-2">
-              <Label>Usuário</Label>
+              <Label>Usuário <span className="text-destructive ml-0.5">*</span></Label>
               <Input value={formData.userName} onChange={e => setFormData({...formData, userName: e.target.value})} placeholder="Nome do colaborador" />
             </div>
 
             <div className="grid gap-2">
-              <Label>Filial {termFields.generateTerm ? "*" : ""}</Label>
+              <Label>Filial {termFields.generateTerm && <span className="text-destructive ml-0.5">*</span>}</Label>
               <Select value={formData.branchId} onValueChange={v => setFormData({...formData, branchId: v})}>
                 <SelectTrigger>
                   <SelectValue placeholder="Selecione..." />
@@ -640,7 +637,7 @@ export function Notebooks() {
             </div>
 
             <div className="grid gap-2">
-              <Label>Observações (Opcional)</Label>
+              <Label>Observações</Label>
               <Textarea 
                 value={formData.notes} 
                 onChange={e => setFormData({...formData, notes: e.target.value})} 
@@ -705,7 +702,7 @@ export function Notebooks() {
                     <div className="p-3 bg-background/80 rounded-xl border border-primary/20 space-y-3 animate-in fade-in slide-in-from-top-1 duration-200">
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                         <div className="space-y-1">
-                          <Label className="text-[11px] font-semibold">CPF do Colaborador *</Label>
+                          <Label className="text-[11px] font-semibold">CPF do Colaborador <span className="text-destructive ml-0.5">*</span></Label>
                           <Input
                             placeholder="000.000.000-00"
                             mask="cpf"
@@ -737,7 +734,7 @@ export function Notebooks() {
                         </div>
 
                         <div className="space-y-1">
-                          <Label className="text-[11px] font-semibold">Nº de Série / Service Tag *</Label>
+                          <Label className="text-[11px] font-semibold">Nº de Série / Service Tag <span className="text-destructive ml-0.5">*</span></Label>
                           <Input
                             placeholder="Identificador do computador..."
                             value={termFields.serialOrImei}
@@ -770,7 +767,7 @@ export function Notebooks() {
                         </div>
 
                         <div className="space-y-1">
-                          <Label className="text-[11px] font-semibold">Valor Estimado (R$)</Label>
+                          <Label className="text-[11px] font-semibold">Valor Estimado</Label>
                           <Input
                             type="number"
                             step="0.01"
@@ -800,7 +797,7 @@ export function Notebooks() {
                         </div>
 
                         <div className="space-y-1 sm:col-span-2">
-                          <Label className="text-[11px] font-semibold">Previsão de Devolução (Opcional)</Label>
+                          <Label className="text-[11px] font-semibold">Previsão de Devolução</Label>
                           <Input
                             type="date"
                             value={termFields.expectedReturnDate}
@@ -945,7 +942,7 @@ export function Notebooks() {
             </Label>
           </div>
           <div className="space-y-1">
-            <Label htmlFor="notebookReturnCondition" className="text-xs text-muted-foreground">Condição de Devolução (para o termo e inventário)</Label>
+            <Label htmlFor="notebookReturnCondition" className="text-xs text-muted-foreground">Condição de Devolução</Label>
             <Input 
               id="notebookReturnCondition"
               placeholder="Ex: Devolvido em bom estado / Fonte queimada..." 

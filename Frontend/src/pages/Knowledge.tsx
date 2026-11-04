@@ -508,9 +508,6 @@ export function Knowledge() {
           <h1 className="text-2xl font-semibold tracking-tight text-foreground">
             Base de Conhecimento
           </h1>
-          <p className="text-sm text-muted-foreground mt-1">
-            Documentação técnica, manuais de sistemas, procedimentos operacionais padrão (SOP) e soluções.
-          </p>
         </div>
         <Button className="w-full sm:w-auto shrink-0 gap-2" onClick={handleOpenCreate}>
           <Plus className="w-4 h-4" />
@@ -867,7 +864,7 @@ export function Knowledge() {
                   <div className="pt-6 border-t border-border space-y-3">
                     <h4 className="text-xs font-medium text-muted-foreground flex items-center gap-2">
                       <Paperclip className="w-3.5 h-3.5 text-primary" />
-                      Arquivos e Documentos Anexos ({articleToRead.attachments.length})
+                      Anexos
                     </h4>
                     <div className="grid gap-2 sm:grid-cols-2">
                       {articleToRead.attachments.map((att) => (
@@ -899,8 +896,7 @@ export function Knowledge() {
                               target="_blank"
                               rel="noopener noreferrer"
                             >
-                              <Download className="w-3.5 h-3.5" />
-                              Baixar
+                              <Download className="w-4 h-4" />
                             </a>
                           </Button>
                         </div>
@@ -1059,7 +1055,7 @@ export function Knowledge() {
                         handleAddTag();
                       }
                     }}
-                    placeholder="+ Tag (Enter)"
+                    placeholder="+ Tag"
                     className="h-7 text-xs bg-transparent border-none outline-none w-24 px-1 text-foreground placeholder:text-muted-foreground"
                   />
                 </div>
@@ -1086,8 +1082,8 @@ export function Knowledge() {
                   {createArticleMutation.isPending || updateArticleMutation.isPending
                     ? 'Salvando...'
                     : articleToEdit
-                    ? 'Salvar Alterações'
-                    : 'Publicar Documentação'}
+                    ? 'Salvar'
+                    : 'Publicar'}
                 </Button>
               </div>
             </div>
@@ -1131,13 +1127,12 @@ export function Knowledge() {
                 <div className="flex items-center gap-2 text-xs font-semibold text-foreground">
                   <Paperclip className="w-4 h-4 text-primary" />
                   <span>
-                    Anexos e Documentos Complementares (
-                    {existingAttachments.length + newFiles.length})
+                    Anexos ({existingAttachments.length + newFiles.length})
                   </span>
                 </div>
                 <div className="flex items-center gap-2 text-xs text-muted-foreground">
                   <span>
-                    {isAttachmentsOpen ? 'Ocultar anexos' : 'Gerenciar anexos adicionais'}
+                    ''
                   </span>
                   {isAttachmentsOpen ? (
                     <ChevronDown className="w-4 h-4" />
@@ -1163,7 +1158,7 @@ export function Knowledge() {
                     onClick={() => fileInputRef.current?.click()}
                   >
                     <Paperclip className="w-4 h-4" />
-                    Selecionar Arquivo(s) (Máx {uploadLimitMb}MB)
+                    Selecionar arquivos
                   </Button>
 
                   <div className="grid gap-2 sm:grid-cols-2 md:grid-cols-3">

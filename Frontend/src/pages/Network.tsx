@@ -114,7 +114,6 @@ export function Network() {
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight text-foreground">Recursos de Rede</h1>
-          <p className="text-sm text-muted-foreground mt-1">Mapeamento de servidores, pastas compartilhadas e diretórios.</p>
         </div>
         <Button onClick={openNewModal} className="w-full sm:w-auto shrink-0">
           <Plus className="w-4 h-4 mr-2" />
@@ -264,7 +263,7 @@ export function Network() {
             </DialogHeader>
             <div className="grid gap-4 py-4 px-1 max-h-[60vh] overflow-y-auto">
               <div className="grid gap-2">
-                <Label htmlFor="name">Nome do Recurso</Label>
+                <Label htmlFor="name">Nome <span className="text-destructive ml-0.5">*</span></Label>
                 <Input 
                   id="name" 
                   value={formData.name}
@@ -274,7 +273,7 @@ export function Network() {
                 />
               </div>
               <div className="grid gap-2">
-                <Label htmlFor="path">Caminho de Rede</Label>
+                <Label htmlFor="path">Caminho de Rede <span className="text-destructive ml-0.5">*</span></Label>
                 <Input 
                   id="path" 
                   value={formData.path}
@@ -284,7 +283,7 @@ export function Network() {
                 />
               </div>
               <div className="grid gap-2">
-                <Label htmlFor="description">Descrição (Opcional)</Label>
+                <Label htmlFor="description">Descrição</Label>
                 <Input 
                   id="description" 
                   value={formData.description}
@@ -296,7 +295,7 @@ export function Network() {
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => setIsModalOpen(false)}>Cancelar</Button>
               <Button type="submit" disabled={createMutation.isPending || updateMutation.isPending}>
-                {editingNetwork ? 'Salvar Alterações' : 'Adicionar Recurso'}
+                'Salvar'
               </Button>
             </DialogFooter>
           </form>

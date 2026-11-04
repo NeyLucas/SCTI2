@@ -229,9 +229,6 @@ export function PermissionMatrix() {
             <ShieldAlert className="w-5 h-5 text-primary" />
             Matriz de Acesso (RBAC)
           </h3>
-          <p className="text-sm text-muted-foreground mt-1">
-            Selecione o cargo e ative/desative as permissões em cada módulo. Administradores globais sempre têm acesso total.
-          </p>
         </div>
         <Button onClick={handleSave} disabled={saveMutation.isPending} className="shrink-0">
           {saveMutation.isPending ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Save className="w-4 h-4 mr-2" />}
@@ -254,9 +251,9 @@ export function PermissionMatrix() {
 
         <div className="flex-1 w-full min-h-[400px]">
           <Tabs defaultValue="geral" className="w-full">
-            <TabsList className="mb-4 flex flex-wrap h-auto bg-muted/50 p-1">
+            <TabsList className="mb-6 bg-transparent h-auto p-0 gap-6 border-b rounded-none w-full justify-start overflow-x-auto">
               {MODULE_GROUPS.map(g => (
-                <TabsTrigger key={g.id} value={g.id} className="text-xs sm:text-sm">
+                <TabsTrigger key={g.id} value={g.id} className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:shadow-none px-2 py-3 text-xs sm:text-sm">
                   {g.label}
                 </TabsTrigger>
               ))}

@@ -250,9 +250,6 @@ export function Links() {
           <h1 className="text-2xl font-semibold tracking-tight text-foreground">
             Links Úteis
           </h1>
-          <p className="text-sm text-muted-foreground mt-1">
-            Acesso rápido aos painéis administrativos, roteadores, sistemas e ferramentas web.
-          </p>
         </div>
         <Button className="w-full sm:w-auto shrink-0 gap-2" onClick={() => handleOpenDialog()}>
           <Plus className="w-4 h-4" />
@@ -576,7 +573,6 @@ export function Links() {
                       onClick={(e) => handleCopy(e, viewingLink.id, viewingLink.url)}
                     >
                       <Copy className="w-3.5 h-3.5" />
-                      Copiar
                     </Button>
                     <Button
                       type="button"
@@ -585,7 +581,6 @@ export function Links() {
                       onClick={() => handleOpenUrl(viewingLink.url)}
                     >
                       <ExternalLink className="w-3.5 h-3.5" />
-                      Abrir Link
                     </Button>
                   </div>
                 </div>
@@ -603,11 +598,7 @@ export function Links() {
               <Globe className="w-5 h-5 text-primary" />
               {linkToEdit ? 'Editar Link Útil' : 'Novo Link Útil'}
             </DialogTitle>
-            <DialogDescription>
-              {linkToEdit
-                ? 'Atualize as informações ou o endereço deste atalho web.'
-                : 'Cadastre um novo link rápido para sistemas, roteadores ou portais da TI.'}
-            </DialogDescription>
+            
           </DialogHeader>
 
           <form onSubmit={handleSave} className="space-y-4 pt-2">
@@ -640,7 +631,7 @@ export function Links() {
 
             <div className="space-y-1.5">
               <div className="flex items-center justify-between">
-                <Label>Categoria</Label>
+                <Label>Categoria <span className="text-destructive ml-0.5">*</span></Label>
                 <button
                   type="button"
                   onClick={() => setIsCustomCategory(!isCustomCategory)}
@@ -674,7 +665,7 @@ export function Links() {
             </div>
 
             <div className="space-y-1.5">
-              <Label htmlFor="link-desc">Descrição ou Instrução (Opcional)</Label>
+              <Label htmlFor="link-desc">Descrição ou Instrução</Label>
               <Textarea
                 id="link-desc"
                 value={formDescription}
@@ -701,9 +692,7 @@ export function Links() {
                   <p className="text-sm font-semibold text-foreground leading-none">
                     Fixar nos Favoritos
                   </p>
-                  <p className="text-xs text-muted-foreground mt-1">
-                    Destaca este link no topo da listagem
-                  </p>
+                  
                 </div>
               </div>
               <Checkbox
@@ -723,7 +712,7 @@ export function Links() {
               >
                 {createMutation.isPending || updateMutation.isPending
                   ? 'Salvando...'
-                  : 'Salvar Link'}
+                  : 'Salvar'}
               </Button>
             </DialogFooter>
           </form>

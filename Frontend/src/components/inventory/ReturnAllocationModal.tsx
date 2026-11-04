@@ -122,7 +122,7 @@ export function ReturnAllocationModal({
           {/* Quantidade a devolver */}
           <div className="space-y-1.5">
             <div className="flex justify-between">
-              <Label htmlFor="returnQty">Quantidade a Devolver</Label>
+              <Label htmlFor="returnQty">Quantidade <span className="text-destructive ml-0.5">*</span></Label>
               <span className="text-xs text-muted-foreground">Máx: {pendingQty}</span>
             </div>
             <div className="flex gap-2 items-center">
@@ -170,7 +170,7 @@ export function ReturnAllocationModal({
                     className="flex-1 text-xs"
                     onClick={() => setQuantity(pendingQty)}
                   >
-                    Todas ({pendingQty})
+                    Todas
                   </Button>
                 </div>
               )}
@@ -179,7 +179,7 @@ export function ReturnAllocationModal({
 
           {/* Estado de Retorno */}
           <div className="space-y-2">
-            <Label>Condição no Retorno</Label>
+            <Label>Condição <span className="text-destructive ml-0.5">*</span></Label>
             <div className="grid grid-cols-2 gap-2.5">
               <button
                 type="button"
@@ -195,7 +195,7 @@ export function ReturnAllocationModal({
                   Em Bom Estado
                 </div>
                 <span className="text-[11px] leading-tight text-muted-foreground">
-                  Retorna para Disponível (pronto para uso)
+                  Retorna para disponível
                 </span>
               </button>
 
@@ -213,7 +213,7 @@ export function ReturnAllocationModal({
                   Com Avaria
                 </div>
                 <span className="text-[11px] leading-tight text-muted-foreground">
-                  Retorna para Avaria (quebrado / manutenção)
+                  Retorna para avaria
                 </span>
               </button>
             </div>
@@ -221,7 +221,7 @@ export function ReturnAllocationModal({
 
           {/* Observações */}
           <div className="space-y-1.5">
-            <Label htmlFor="returnNotes">Observações da Devolução (Opcional)</Label>
+            <Label htmlFor="returnNotes">Observações da Devolução</Label>
             <Textarea
               id="returnNotes"
               placeholder="Ex: Teclado devolvido em perfeito estado; Fim do contrato temporário..."
@@ -245,7 +245,7 @@ export function ReturnAllocationModal({
             ) : (
               <>
                 <RotateCcw className="w-4 h-4 mr-2" />
-                Confirmar Devolução
+                Confirmar
               </>
             )}
           </Button>

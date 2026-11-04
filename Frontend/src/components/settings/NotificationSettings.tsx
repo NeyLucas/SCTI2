@@ -181,9 +181,6 @@ export function NotificationSettings() {
                 <Bell className="w-5 h-5 text-primary" />
                 <CardTitle>Notificações do Navegador</CardTitle>
               </div>
-              <CardDescription>
-                Receba alertas nativos na área de trabalho e na barra de notificações mesmo quando o SCTI estiver em segundo plano ou minimizado.
-              </CardDescription>
             </div>
             <div className="shrink-0">
               {renderPermissionBadge()}

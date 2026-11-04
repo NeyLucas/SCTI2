@@ -68,7 +68,6 @@ export function Profile() {
     <div className="space-y-8 animate-in fade-in duration-500 max-w-3xl mx-auto">
       <div>
         <h1 className="text-2xl font-semibold tracking-tight text-foreground">Meu Perfil</h1>
-        <p className="text-sm text-muted-foreground mt-1">Gerencie suas informações e credenciais.</p>
       </div>
 
       <Card>
@@ -103,7 +102,7 @@ export function Profile() {
             <h3 className="text-sm font-semibold text-foreground">Informações Básicas</h3>
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="grid gap-2">
-                <Label htmlFor="name">Nome Completo</Label>
+                <Label htmlFor="name">Nome Completo <span className="text-destructive ml-0.5">*</span></Label>
                 <div className="relative">
                   <User className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
                   <Input id="name" value={name} onChange={e => setName(e.target.value)} className="pl-10" />

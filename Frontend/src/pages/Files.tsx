@@ -316,9 +316,6 @@ export function Files() {
           <h1 className="text-2xl font-semibold tracking-tight text-foreground">
             Repositório de Arquivos
           </h1>
-          <p className="text-sm text-muted-foreground mt-1">
-            Armazenamento compartilhado para drivers, diagramas, scripts, ISOs e documentações operacionais.
-          </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto shrink-0">
@@ -665,7 +662,7 @@ export function Files() {
                       className="w-full h-8 text-xs font-medium bg-muted/20 hover:bg-primary/10 hover:text-primary hover:border-primary/40 flex items-center justify-center gap-1.5"
                     >
                       <Download className="w-3.5 h-3.5" />
-                      <span>Download ({file.fileSize})</span>
+                      <span>Download</span>
                     </Button>
                   )}
                 </div>
@@ -728,8 +725,7 @@ export function Files() {
                       )
                     }
                   >
-                    <Download className="w-3.5 h-3.5" />
-                    Baixar Arquivo
+                    <Download className="w-4 h-4" />
                   </Button>
                 </div>
               ),
@@ -746,16 +742,14 @@ export function Files() {
               <FolderOpen className="w-5 h-5 text-primary" />
               Novo Arquivo
             </DialogTitle>
-            <DialogDescription>
-              Envie manuais, scripts, diagramas ou documentos técnicos para o repositório.
-            </DialogDescription>
+            
           </DialogHeader>
 
           <form onSubmit={handleUploadSubmit} className="space-y-4 pt-2">
             {/* Upload de Anexo seguindo Regra 2 do DECISOES.md */}
             <div className="space-y-2">
               <Label>
-                Arquivo <span className="text-destructive">*</span> (Máx {uploadLimitMb}MB)
+                Arquivo <span className="text-destructive">*</span>
               </Label>
               <input
                 type="file"
@@ -784,7 +778,7 @@ export function Files() {
                 onClick={() => fileInputRef.current?.click()}
               >
                 <Paperclip className="w-4 h-4" />
-                Selecionar Arquivo(s)
+                Selecionar arquivo
               </Button>
 
               {selectedFile && (
@@ -795,7 +789,6 @@ export function Files() {
                       {selectedFile.name}
                     </span>
                     <span className="text-[10px] text-muted-foreground font-mono shrink-0">
-                      ({(selectedFile.size / (1024 * 1024)).toFixed(2)} MB)
                     </span>
                   </div>
                   <Button
@@ -816,7 +809,7 @@ export function Files() {
             </div>
 
             <div className="space-y-1.5">
-              <Label htmlFor="upload-name">Nome de Exibição (Opcional)</Label>
+              <Label htmlFor="upload-name">Nome de Exibição</Label>
               <Input
                 id="upload-name"
                 value={formName}
@@ -827,7 +820,7 @@ export function Files() {
 
             <div className="space-y-1.5">
               <div className="flex items-center justify-between">
-                <Label>Categoria</Label>
+                <Label>Categoria <span className="text-destructive ml-0.5">*</span></Label>
                 <button
                   type="button"
                   onClick={() => setIsCustomCategory(!isCustomCategory)}
@@ -888,9 +881,7 @@ export function Files() {
                   <p className="text-sm font-semibold text-foreground leading-none">
                     Fixar nos Favoritos
                   </p>
-                  <p className="text-xs text-muted-foreground mt-1">
-                    Destaca este arquivo no topo da listagem
-                  </p>
+                  
                 </div>
               </div>
               <Checkbox
@@ -908,7 +899,7 @@ export function Files() {
                 type="submit"
                 disabled={uploadMutation.isPending || !selectedFile}
               >
-                {uploadMutation.isPending ? 'Enviando...' : 'Enviar Arquivo'}
+                {uploadMutation.isPending ? 'Enviando...' : 'Salvar'}
               </Button>
             </DialogFooter>
           </form>
@@ -923,14 +914,12 @@ export function Files() {
               <Edit className="w-5 h-5 text-primary" />
               Editar Arquivo
             </DialogTitle>
-            <DialogDescription>
-              Atualize o nome de exibição, categoria ou descrição do arquivo.
-            </DialogDescription>
+            
           </DialogHeader>
 
           <form onSubmit={handleEditSubmit} className="space-y-4 pt-2">
             <div className="space-y-1.5">
-              <Label htmlFor="edit-name">Nome de Exibição</Label>
+              <Label htmlFor="edit-name">Nome de Exibição <span className="text-destructive ml-0.5">*</span></Label>
               <Input
                 id="edit-name"
                 value={formName}
@@ -941,7 +930,7 @@ export function Files() {
 
             <div className="space-y-1.5">
               <div className="flex items-center justify-between">
-                <Label>Categoria</Label>
+                <Label>Categoria <span className="text-destructive ml-0.5">*</span></Label>
                 <button
                   type="button"
                   onClick={() => setIsCustomCategory(!isCustomCategory)}
@@ -1002,9 +991,7 @@ export function Files() {
                   <p className="text-sm font-semibold text-foreground leading-none">
                     Fixar nos Favoritos
                   </p>
-                  <p className="text-xs text-muted-foreground mt-1">
-                    Destaca este arquivo no topo da listagem
-                  </p>
+                  
                 </div>
               </div>
               <Checkbox
@@ -1019,7 +1006,7 @@ export function Files() {
                 Cancelar
               </Button>
               <Button type="submit" disabled={updateMutation.isPending}>
-                {updateMutation.isPending ? 'Salvando...' : 'Salvar Alterações'}
+                {updateMutation.isPending ? 'Salvando...' : 'Salvar'}
               </Button>
             </DialogFooter>
           </form>

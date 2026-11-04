@@ -103,11 +103,10 @@ export function IdentitySettings({ canEdit = true }: { canEdit?: boolean }) {
       <Card>
         <CardHeader>
           <CardTitle>Dados Principais</CardTitle>
-          <CardDescription>Defina os dados da empresa exibidos nos relatórios e menus.</CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="grid gap-2">
-            <Label htmlFor="companyName">Nome do Sistema / Empresa</Label>
+            <Label htmlFor="companyName">Nome do Sistema / Empresa <span className="text-destructive ml-0.5">*</span></Label>
             <Input id="companyName" value={companyName} onChange={e => setCompanyName(e.target.value)} disabled={!canEdit} placeholder="Ex: SCTI - Serrana" />
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -139,13 +138,11 @@ export function IdentitySettings({ canEdit = true }: { canEdit?: boolean }) {
       <Card>
         <CardHeader>
           <CardTitle>Recursos Visuais</CardTitle>
-          <CardDescription>Logotipo principal do sistema.</CardDescription>
         </CardHeader>
         <CardContent>
           <div className="flex items-start gap-6">
             <div className="flex-1 space-y-2">
               <Label>Logo Principal</Label>
-              <p className="text-sm text-muted-foreground">Usada no menu lateral. (Recomendado: PNG fundo transparente, máx 2MB).</p>
               {canEdit && <Input type="file" accept="image/*" onChange={(e) => handleFileUpload(e, 'BRAND_LOGO')} />}
             </div>
             {logoUrl ? (

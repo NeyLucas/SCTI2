@@ -415,7 +415,6 @@ export function Messages() {
     <div className="space-y-6 animate-in fade-in duration-500 flex flex-col w-full pb-2">
       <div className="shrink-0">
         <h1 className="text-2xl font-semibold tracking-tight text-foreground">Recados</h1>
-        <p className="text-sm text-muted-foreground mt-1">Chat temporário e mensagens fixadas.</p>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-12 gap-6 h-[690px]">
@@ -629,7 +628,7 @@ export function Messages() {
                           <button 
                             onClick={() => pinMessageMutation.mutate(msg.id)}
                             className={`absolute top-1/2 -translate-y-1/2 p-1.5 rounded-full transition-opacity ${isMine ? '-left-10' : '-right-10'} ${pinned ? 'opacity-100 text-warning bg-warning/10' : 'opacity-0 group-hover:opacity-100 text-muted-foreground hover:bg-muted'}`}
-                            title={pinned ? "Desfixar recado" : "Fixar recado (impede exclusão automática)"}
+                            title={pinned ? "Desfixar recado" : "Fixar recado"}
                           >
                             <Pin className={`w-4 h-4 ${pinned ? 'fill-current' : ''}`} />
                           </button>
