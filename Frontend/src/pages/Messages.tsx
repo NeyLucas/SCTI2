@@ -412,7 +412,7 @@ export function Messages() {
   const pinnedMessages = messages.filter(m => isPinnedByMe(m));
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-500 flex flex-col w-full pb-2">
+    <div className="space-y-6 animate-in fade-in duration-500 flex flex-col w-full max-w-[1420px] 2xl:max-w-[1480px] mx-auto pb-2">
       <div className="shrink-0">
         <h1 className="text-2xl font-semibold tracking-tight text-foreground">Recados</h1>
       </div>

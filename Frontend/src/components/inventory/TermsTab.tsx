@@ -1,14 +1,16 @@
 import React, { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { FileText, Search, Filter, Download, RotateCcw, Edit, Trash2, CheckCircle2, Clock, Smartphone, Laptop, ScanBarcode, Box, UploadCloud, FileCheck, X, Loader2 } from 'lucide-react';
+import { FileText, Search, Filter, Download, RotateCcw, Edit, Trash2, CheckCircle2, Clock, Smartphone, Laptop, ScanBarcode, Box, UploadCloud, FileCheck, X, Loader2, MoreHorizontal } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import { DetailsModal } from '@/components/ui/details-modal';
 import { toast } from 'sonner';
 import { api } from '@/lib/api';
 import { generateResponsibilityTermPdf } from '@/services/reportService';
@@ -84,6 +86,7 @@ export function TermsTab({ branches = [], categories = [] }: TermsTabProps) {
   const [removeSignedConfirmOpen, setRemoveSignedConfirmOpen] = useState(false);
   const [termToRemoveSigned, setTermToRemoveSigned] = useState<any | null>(null);
   const [isRemovingSigned, setIsRemovingSigned] = useState(false);
+  const [selectedTermDetails, setSelectedTermDetails] = useState<any | null>(null);
 
   // Busca termos
   const { data: terms = [], isLoading, refetch } = useQuery<any[]>({
@@ -392,6 +395,7 @@ export function TermsTab({ branches = [], categories = [] }: TermsTabProps) {
               <TableHead className="text-xs font-semibold">Colaborador</TableHead>
               <TableHead className="text-xs font-semibold">Dispositivo</TableHead>
               <TableHead className="text-xs font-semibold">Filial</TableHead>
+              <TableHead className="text-xs font-semibold">Condição</TableHead>
               <TableHead className="text-xs font-semibold">Entrega</TableHead>
               <TableHead className="text-xs font-semibold">Situação</TableHead>
               <TableHead className="text-xs font-semibold">Assinatura</TableHead>
@@ -401,13 +405,13 @@ export function TermsTab({ branches = [], categories = [] }: TermsTabProps) {
           <TableBody>
             {isLoading ? (
               <TableRow>
-                <TableCell colSpan={8} className="text-center py-8 text-muted-foreground text-xs">
+                <TableCell colSpan={9} className="text-center py-8 text-muted-foreground text-xs">
                   Carregando termos de responsabilidade...
                 </TableCell>
               </TableRow>
             ) : terms.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={8} className="text-center py-12 text-muted-foreground text-xs">
+                <TableCell colSpan={9} className="text-center py-12 text-muted-foreground text-xs">
                   Nenhum termo de responsabilidade encontrado.
                 </TableCell>
               </TableRow>
@@ -415,7 +419,11 @@ export function TermsTab({ branches = [], categories = [] }: TermsTabProps) {
               terms.map((term: any) => {
                 const isActive = term.status === 'ACTIVE';
                 return (
-                  <TableRow key={term.id} className="hover:bg-muted/20 transition-colors">
+                  <TableRow
+                    key={term.id}
+                    className="hover:bg-muted/20 transition-colors cursor-pointer"
+                    onClick={() => setSelectedTermDetails(term)}
+                  >
                     <TableCell className="font-mono text-xs font-semibold text-primary whitespace-nowrap">
                       {term.authCode || `TR-${term.termNumber}`}
                     </TableCell>
@@ -447,7 +455,29 @@ export function TermsTab({ branches = [], categories = [] }: TermsTabProps) {
                     </TableCell>
 
                     <TableCell className="text-xs text-muted-foreground whitespace-nowrap">
-                      {term.deliveryDate ? format(new Date(term.deliveryDate), 'dd/MM/yyyy', { locale: ptBR }) : '-'}
+                      <div className="flex flex-col">
+                        <span className="text-foreground font-medium">
+                          {isActive ? (term.deliveryCondition || 'Bom estado') : (term.returnCondition || 'Devolvido')}
+                        </span>
+                        {term.deviceValue ? (
+                          <span className="text-[11px] text-muted-foreground">
+                            {Number(term.deviceValue).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}
+                          </span>
+                        ) : null}
+                      </div>
+                    </TableCell>
+
+                    <TableCell className="text-xs text-muted-foreground whitespace-nowrap">
+                      <div className="flex flex-col">
+                        <span className="text-foreground">
+                          {term.deliveryDate ? format(new Date(term.deliveryDate), 'dd/MM/yyyy', { locale: ptBR }) : '-'}
+                        </span>
+                        {!isActive && term.returnDate ? (
+                          <span className="text-[11px] text-muted-foreground">
+                            Dev: {format(new Date(term.returnDate), 'dd/MM/yyyy', { locale: ptBR })}
+                          </span>
+                        ) : null}
+                      </div>
                     </TableCell>
 
                     {/* Status Posse */}
@@ -465,16 +495,16 @@ export function TermsTab({ branches = [], categories = [] }: TermsTabProps) {
                       )}
                     </TableCell>
 
-                    {/* Status Assinatura */}
-                    <TableCell>
+                    {/* Status Assinatura (Clicável para baixar o termo assinado) */}
+                    <TableCell onClick={(e) => e.stopPropagation()}>
                       {term.signedFileUrl ? (
                         <button
                           type="button"
                           onClick={() => handleDownloadSignedTerm(term)}
                           className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[11px] font-medium bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20 hover:bg-emerald-500/20 transition-colors whitespace-nowrap"
-                          title={`Baixar termo assinado${term.signedUploadedBy?.name ? ` • Anexado por ${term.signedUploadedBy.name}` : ''}`}
+                          title={`Clique para baixar o termo assinado (${term.signedFileName || 'PDF'})`}
                         >
-                          <FileCheck className="w-3 h-3" />
+                          <Download className="w-3 h-3" />
                           Assinado
                         </button>
                       ) : (
@@ -485,33 +515,19 @@ export function TermsTab({ branches = [], categories = [] }: TermsTabProps) {
                       )}
                     </TableCell>
 
-                    <TableCell className="text-right pr-4">
-                      <div className="flex items-center justify-end gap-1" onClick={(e) => e.stopPropagation()}>
-                        {/* Baixar PDF Original */}
+                    <TableCell className="text-right pr-4" onClick={(e) => e.stopPropagation()}>
+                      <div className="flex items-center justify-end gap-1">
+                        {/* Baixar PDF Original (Modelo do Termo) */}
                         <Button
                           type="button"
                           variant="ghost"
                           size="icon"
                           onClick={() => handleDownloadPdf(term)}
                           className="h-8 w-8 text-muted-foreground hover:text-primary"
-                          title="Baixar Termo em PDF"
+                          title="Baixar Termo Gerado (PDF)"
                         >
                           <Download className="w-4 h-4" />
                         </Button>
-
-                        {/* Ver / Baixar Termo Assinado */}
-                        {term.signedFileUrl && (
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon"
-                            onClick={() => handleDownloadSignedTerm(term)}
-                            className="h-8 w-8 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/10"
-                            title={`Ver Termo Assinado (${term.signedFileName || 'PDF'})`}
-                          >
-                            <FileCheck className="w-4 h-4" />
-                          </Button>
-                        )}
 
                         {/* Anexar ou Substituir Termo Assinado */}
                         {canEdit && (
@@ -527,46 +543,38 @@ export function TermsTab({ branches = [], categories = [] }: TermsTabProps) {
                           </Button>
                         )}
 
-                        {/* Registrar Devolução / Baixa */}
-                        {isActive && canEdit && (
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon"
-                            onClick={() => handleOpenReturnModal(term)}
-                            className="h-8 w-8 text-amber-600 dark:text-amber-400 hover:bg-amber-500/10"
-                            title="Registrar Devolução"
-                          >
-                            <RotateCcw className="w-4 h-4" />
-                          </Button>
-                        )}
-
-                        {/* Editar */}
-                        {canEdit && (
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon"
-                            onClick={() => handleOpenEditModal(term)}
-                            className="h-8 w-8 text-muted-foreground hover:text-foreground"
-                            title="Editar Termo"
-                          >
-                            <Edit className="w-4 h-4" />
-                          </Button>
-                        )}
-
-                        {/* Excluir */}
-                        {canDelete && (
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon"
-                            onClick={() => setTermToDelete(term.id)}
-                            className="h-8 w-8 text-muted-foreground hover:text-destructive"
-                            title="Excluir Termo"
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </Button>
+                        {/* Menu de Ações (...) */}
+                        {(canEdit || canDelete) && (
+                          <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                              <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-foreground">
+                                <MoreHorizontal className="w-4 h-4" />
+                              </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end">
+                              {isActive && canEdit && (
+                                <DropdownMenuItem onClick={() => handleOpenReturnModal(term)} className="cursor-pointer">
+                                  <RotateCcw className="w-4 h-4 mr-2 text-amber-600" />
+                                  Registrar Devolução
+                                </DropdownMenuItem>
+                              )}
+                              {canEdit && (
+                                <DropdownMenuItem onClick={() => handleOpenEditModal(term)} className="cursor-pointer">
+                                  <Edit className="w-4 h-4 mr-2" />
+                                  Editar
+                                </DropdownMenuItem>
+                              )}
+                              {canDelete && (
+                                <DropdownMenuItem
+                                  onClick={() => setTermToDelete(term.id)}
+                                  className="cursor-pointer text-destructive focus:bg-destructive/10 focus:text-destructive"
+                                >
+                                  <Trash2 className="w-4 h-4 mr-2" />
+                                  Excluir
+                                </DropdownMenuItem>
+                              )}
+                            </DropdownMenuContent>
+                          </DropdownMenu>
                         )}
                       </div>
                     </TableCell>
@@ -837,8 +845,17 @@ export function TermsTab({ branches = [], categories = [] }: TermsTabProps) {
                   <span className="font-medium text-foreground">{termToUpload.deviceName}</span>
                 </div>
                 {termToUpload.signedFileName && (
-                  <div className="pt-1.5 border-t border-border/40 text-[11px] text-amber-700 dark:text-amber-400">
-                    Arquivo atual: <span className="font-medium">{termToUpload.signedFileName}</span>
+                  <div className="pt-2 mt-1 border-t border-border/60 flex items-center justify-between gap-2">
+                    <span className="font-semibold text-muted-foreground shrink-0">Arquivo atual:</span>
+                    <button
+                      type="button"
+                      onClick={() => handleDownloadSignedTerm(termToUpload)}
+                      className="inline-flex items-center gap-1.5 px-2 py-1 rounded-md bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30 font-medium text-[11px] truncate max-w-[240px] hover:bg-emerald-500/20 transition-colors"
+                      title={`Baixar ${termToUpload.signedFileName}`}
+                    >
+                      <FileCheck className="w-3.5 h-3.5 shrink-0" />
+                      <span className="truncate">{termToUpload.signedFileName}</span>
+                    </button>
                   </div>
                 )}
               </div>
@@ -947,15 +964,16 @@ export function TermsTab({ branches = [], categories = [] }: TermsTabProps) {
                 {termToUpload.signedFileUrl && (
                   <Button
                     type="button"
-                    variant="ghost"
+                    variant="destructive"
                     size="sm"
                     onClick={() => {
                       setUploadModalOpen(false);
                       handleOpenRemoveSignedModal(termToUpload);
                     }}
                     disabled={isUploadingSigned}
-                    className="text-xs text-destructive hover:bg-destructive/10 hover:text-destructive"
+                    className="text-xs gap-1.5"
                   >
+                    <Trash2 className="w-3.5 h-3.5" />
                     Remover
                   </Button>
                 )}
@@ -994,6 +1012,29 @@ export function TermsTab({ branches = [], categories = [] }: TermsTabProps) {
         variant="destructive"
         onConfirm={handleConfirmRemoveSigned}
       />
+
+      {/* Modal de Detalhes do Termo */}
+      {selectedTermDetails && (
+        <DetailsModal
+          isOpen={!!selectedTermDetails}
+          onClose={() => setSelectedTermDetails(null)}
+          title={selectedTermDetails.deviceName}
+          description={selectedTermDetails.authCode || `TR-${selectedTermDetails.termNumber}`}
+          details={[
+            { label: "Colaborador", value: selectedTermDetails.recipientName },
+            { label: "CPF", value: formatCpf(selectedTermDetails.recipientCpf) },
+            { label: "Cargo / Setor", value: [selectedTermDetails.recipientRole, selectedTermDetails.recipientSector].filter(Boolean).join(" • ") || "-" },
+            { label: "Contato", value: [selectedTermDetails.recipientPhone, selectedTermDetails.recipientEmail].filter(Boolean).join(" • ") || "-" },
+            { label: "Serial / IMEI", value: selectedTermDetails.serialOrImei || "-" },
+            { label: "Filial", value: selectedTermDetails.branch?.name || "Geral" },
+            { label: "Condição de Entrega", value: selectedTermDetails.deliveryCondition || "-" },
+            { label: "Valor Estimado", value: selectedTermDetails.deviceValue ? Number(selectedTermDetails.deviceValue).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }) : "-" },
+            { label: "Data de Entrega", value: selectedTermDetails.deliveryDate ? format(new Date(selectedTermDetails.deliveryDate), "dd/MM/yyyy", { locale: ptBR }) : "-" },
+            { label: "Situação", value: selectedTermDetails.status === 'ACTIVE' ? "Em Posse" : `Devolvido (${selectedTermDetails.returnCondition || '-'})` },
+            { label: "Observações", value: selectedTermDetails.notes || "-" },
+          ]}
+        />
+      )}
 
       {/* Diálogo de Confirmação de Exclusão */}
       <ConfirmDialog
