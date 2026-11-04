@@ -372,14 +372,15 @@ export function Notices() {
                 </div>
 
                 {expirationPreset === 'custom' && (
-                  <div className="space-y-2 animate-in fade-in slide-in-from-top-2">
-                    <Label htmlFor="customDate">Expiração <span className="text-destructive ml-0.5">*</span></Label>
+                  <div className="p-3 bg-primary/5 rounded-lg border border-primary/20 space-y-2 animate-in fade-in slide-in-from-top-1 duration-200">
+                    <Label htmlFor="customDate" className="text-xs font-semibold text-primary">Expiração <span className="text-destructive ml-0.5">*</span></Label>
                     <Input 
                       id="customDate" 
                       type="datetime-local" 
                       value={customDate} 
                       onChange={e => setCustomDate(e.target.value)} 
                       min={toLocalISOString(new Date())}
+                      className="bg-background"
                       required 
                     />
                   </div>

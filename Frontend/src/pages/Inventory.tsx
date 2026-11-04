@@ -320,16 +320,16 @@ export function Inventory() {
           </Button>
           {canCreate && (
             <>
-              <Button variant="default" className="w-full sm:w-auto bg-blue-600 hover:bg-blue-700 text-white" onClick={() => setIsBatchAddOpen(true)}>
-                <Package className="w-4 h-4 mr-2" />
+              <Button variant="outline" className="w-full sm:w-auto" onClick={() => setIsBatchAddOpen(true)}>
+                <Package className="w-4 h-4 mr-2 text-primary" />
                 Lote
               </Button>
-              <Button variant="default" className="w-full sm:w-auto bg-emerald-600 hover:bg-emerald-700 text-white" onClick={() => {
+              <Button variant="outline" className="w-full sm:w-auto" onClick={() => {
                 setQuickAddItem(null);
                 setQuickAddType('IN');
                 setIsQuickAddOpen(true);
               }}>
-                <ArrowUpDown className="w-4 h-4 mr-2" />
+                <ArrowUpDown className="w-4 h-4 mr-2 text-emerald-600 dark:text-emerald-400" />
                 Rápido
               </Button>
             </>

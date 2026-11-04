@@ -688,7 +688,7 @@ export function Collectors() {
                   </div>
 
                   {termFields.generateTerm && (
-                    <div className="p-3 bg-background/80 rounded-xl border border-primary/20 space-y-3 animate-in fade-in slide-in-from-top-1 duration-200">
+                    <div className="p-3 bg-primary/5 rounded-lg border border-primary/20 space-y-3 animate-in fade-in slide-in-from-top-1 duration-200 [&_input]:bg-background [&_button[role=combobox]]:bg-background">
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                         <div className="space-y-1">
                           <Label className="text-[11px] font-semibold">CPF do Colaborador <span className="text-destructive ml-0.5">*</span></Label>
@@ -903,7 +903,7 @@ export function Collectors() {
         description="Tem certeza que deseja excluir este coletor do controle? O aparelho será desvinculado e o estoque do inventário será atualizado automaticamente."
         onConfirm={handleDelete}
       >
-        <div className="space-y-3 pt-2">
+        <div className="p-3 bg-primary/5 rounded-lg border border-primary/20 space-y-3 mt-2 [&_input]:bg-background">
           <div 
             className="flex items-center space-x-2 cursor-pointer select-none" 
             onClick={() => setReturnWithDefect(!returnWithDefect)}
@@ -913,18 +913,18 @@ export function Collectors() {
               checked={returnWithDefect}
               onCheckedChange={(checked) => setReturnWithDefect(!!checked)}
             />
-            <Label htmlFor="returnWithDefectCollector" className="text-sm font-medium cursor-pointer text-foreground">
+            <Label htmlFor="returnWithDefectCollector" className="text-xs font-semibold cursor-pointer text-primary">
               Retornar ao inventário como <span className="font-semibold text-amber-600">Disp. c/ Avaria</span>
             </Label>
           </div>
           <div className="space-y-1">
-            <Label htmlFor="collectorReturnCondition" className="text-xs text-muted-foreground">Condição de Devolução</Label>
+            <Label htmlFor="collectorReturnCondition" className="text-xs">Condição de Devolução</Label>
             <Input 
               id="collectorReturnCondition"
               placeholder="Ex: Devolvido em bom estado / Gatilho quebrado..." 
               value={returnCondition}
               onChange={e => setReturnCondition(e.target.value)}
-              className="h-8 text-xs"
+              className="h-8 text-xs bg-background"
             />
           </div>
         </div>

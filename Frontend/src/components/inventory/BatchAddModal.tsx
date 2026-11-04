@@ -202,25 +202,31 @@ export function BatchAddModal({ isOpen, onClose, onSuccess }: BatchAddModalProps
           {/* Adicionador Rápido (Mesmo estilo do QuickAdd) */}
           <div className="bg-muted/30 p-4 rounded-lg border border-border/50 space-y-4">
             
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 bg-muted p-1 rounded-lg">
+            <div className="grid grid-cols-2 gap-1.5 bg-muted/80 border border-border p-1 rounded-lg">
               <button
+                type="button"
                 onClick={() => setType('IN')}
                 className={cn(
-                  "flex items-center justify-center gap-2 py-1.5 px-3 rounded-md text-sm font-medium transition-colors",
-                  type === 'IN' ? "bg-background text-foreground" : "text-muted-foreground hover:text-foreground"
+                  "flex items-center justify-center gap-2 py-2 px-3 rounded-md text-sm font-semibold transition-colors border",
+                  type === 'IN'
+                    ? "bg-emerald-600 text-white border-emerald-600 shadow-xs"
+                    : "bg-transparent border-transparent text-muted-foreground hover:text-foreground hover:bg-background/60"
                 )}
               >
-                <ArrowDownToLine className="w-4 h-4 text-emerald-500" />
+                <ArrowDownToLine className={cn("w-4 h-4", type === 'IN' ? "text-white" : "text-emerald-600 dark:text-emerald-400")} />
                 Entrada
               </button>
               <button
+                type="button"
                 onClick={() => setType('OUT')}
                 className={cn(
-                  "flex items-center justify-center gap-2 py-1.5 px-3 rounded-md text-sm font-medium transition-colors",
-                  type === 'OUT' ? "bg-background text-foreground" : "text-muted-foreground hover:text-foreground"
+                  "flex items-center justify-center gap-2 py-2 px-3 rounded-md text-sm font-semibold transition-colors border",
+                  type === 'OUT'
+                    ? "bg-rose-600 text-white border-rose-600 shadow-xs"
+                    : "bg-transparent border-transparent text-muted-foreground hover:text-foreground hover:bg-background/60"
                 )}
               >
-                <ArrowUpFromLine className="w-4 h-4 text-rose-500" />
+                <ArrowUpFromLine className={cn("w-4 h-4", type === 'OUT' ? "text-white" : "text-rose-600 dark:text-rose-400")} />
                 Saída
               </button>
             </div>

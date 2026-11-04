@@ -388,14 +388,14 @@ export function TermsTab({ branches = [], categories = [] }: TermsTabProps) {
         <Table>
           <TableHeader>
             <TableRow className="bg-muted/40 hover:bg-muted/40">
-              <TableHead className="w-[150px] text-xs font-bold">Autenticação</TableHead>
-              <TableHead>Colaborador</TableHead>
-              <TableHead className="text-xs font-bold">Dispositivo</TableHead>
-              <TableHead className="text-xs font-bold">Filial</TableHead>
-              <TableHead className="text-xs font-bold">Data Entrega</TableHead>
-              <TableHead className="text-xs font-bold">Status</TableHead>
-              <TableHead className="text-xs font-bold">Assinatura</TableHead>
-              <TableHead className="text-right text-xs font-bold pr-4">Ações</TableHead>
+              <TableHead className="w-[150px] text-xs font-semibold">Código</TableHead>
+              <TableHead className="text-xs font-semibold">Colaborador</TableHead>
+              <TableHead className="text-xs font-semibold">Dispositivo</TableHead>
+              <TableHead className="text-xs font-semibold">Filial</TableHead>
+              <TableHead className="text-xs font-semibold">Entrega</TableHead>
+              <TableHead className="text-xs font-semibold">Situação</TableHead>
+              <TableHead className="text-xs font-semibold">Assinatura</TableHead>
+              <TableHead className="text-right text-xs font-semibold pr-4">Ações</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -416,7 +416,7 @@ export function TermsTab({ branches = [], categories = [] }: TermsTabProps) {
                 const isActive = term.status === 'ACTIVE';
                 return (
                   <TableRow key={term.id} className="hover:bg-muted/20 transition-colors">
-                    <TableCell className="font-mono text-xs font-semibold text-primary">
+                    <TableCell className="font-mono text-xs font-semibold text-primary whitespace-nowrap">
                       {term.authCode || `TR-${term.termNumber}`}
                     </TableCell>
 
@@ -424,7 +424,7 @@ export function TermsTab({ branches = [], categories = [] }: TermsTabProps) {
                       <div className="flex flex-col">
                         <span className="font-medium text-xs text-foreground">{term.recipientName}</span>
                         <span className="text-[11px] text-muted-foreground">
-                          CPF: {formatCpf(term.recipientCpf)}
+                          {formatCpf(term.recipientCpf)}
                           {term.recipientRole && ` • ${term.recipientRole}`}
                         </span>
                       </div>
@@ -437,30 +437,29 @@ export function TermsTab({ branches = [], categories = [] }: TermsTabProps) {
                           <span className="font-medium text-xs text-foreground">{term.deviceName}</span>
                           <span className="text-[11px] text-muted-foreground font-mono">
                             {term.serialOrImei || 'Sem Serial'}
-                            {term.category && ` • ${term.category}`}
                           </span>
                         </div>
                       </div>
                     </TableCell>
 
-                    <TableCell className="text-xs text-foreground">
+                    <TableCell className="text-xs text-foreground whitespace-nowrap">
                       {term.branch?.name || 'Geral'}
                     </TableCell>
 
-                    <TableCell className="text-xs text-muted-foreground">
+                    <TableCell className="text-xs text-muted-foreground whitespace-nowrap">
                       {term.deliveryDate ? format(new Date(term.deliveryDate), 'dd/MM/yyyy', { locale: ptBR }) : '-'}
                     </TableCell>
 
                     {/* Status Posse */}
                     <TableCell>
                       {isActive ? (
-                        <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-300/50">
-                          <CheckCircle2 className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
-                          Ativo / Em Posse
+                        <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[11px] font-medium bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20 whitespace-nowrap">
+                          <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                          Em Posse
                         </span>
                       ) : (
-                        <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300 border border-slate-300/40">
-                          <Clock className="w-3 h-3 text-slate-500" />
+                        <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[11px] font-medium bg-muted text-muted-foreground border border-border whitespace-nowrap">
+                          <span className="w-1.5 h-1.5 rounded-full bg-muted-foreground/60" />
                           Devolvido
                         </span>
                       )}
@@ -469,98 +468,76 @@ export function TermsTab({ branches = [], categories = [] }: TermsTabProps) {
                     {/* Status Assinatura */}
                     <TableCell>
                       {term.signedFileUrl ? (
-                        <div className="flex flex-col gap-0.5">
-                          <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-300/50 w-fit">
-                            <FileCheck className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
-                            Assinado & Anexado
-                          </span>
-                          <span
-                            className="text-[10px] text-muted-foreground flex items-center gap-1 truncate max-w-[150px]"
-                            title={term.signedUploadedBy?.name ? `Anexado por ${term.signedUploadedBy.name}` : undefined}
-                          >
-                            {term.signedUploadedAt ? format(new Date(term.signedUploadedAt), 'dd/MM/yy HH:mm') : ''}
-                            {term.signedUploadedBy?.name && ` • ${term.signedUploadedBy.name.split(' ')[0]}`}
-                          </span>
-                        </div>
+                        <button
+                          type="button"
+                          onClick={() => handleDownloadSignedTerm(term)}
+                          className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[11px] font-medium bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20 hover:bg-emerald-500/20 transition-colors whitespace-nowrap"
+                          title={`Baixar termo assinado${term.signedUploadedBy?.name ? ` • Anexado por ${term.signedUploadedBy.name}` : ''}`}
+                        >
+                          <FileCheck className="w-3 h-3" />
+                          Assinado
+                        </button>
                       ) : (
-                        <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-amber-50 text-amber-800 dark:bg-amber-950/50 dark:text-amber-300 border border-amber-300/50 w-fit">
-                          <Clock className="w-3 h-3 text-amber-600 dark:text-amber-400" />
+                        <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[11px] font-medium bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-500/20 whitespace-nowrap">
+                          <Clock className="w-3 h-3" />
                           Pendente
                         </span>
                       )}
                     </TableCell>
 
                     <TableCell className="text-right pr-4">
-                      <div className="flex items-center justify-end gap-1.5" onClick={(e) => e.stopPropagation()}>
+                      <div className="flex items-center justify-end gap-1" onClick={(e) => e.stopPropagation()}>
                         {/* Baixar PDF Original */}
                         <Button
                           type="button"
-                          variant="outline"
-                          size="sm"
+                          variant="ghost"
+                          size="icon"
                           onClick={() => handleDownloadPdf(term)}
-                          className="h-8 px-2.5 text-xs gap-1.5 rounded-lg border-primary/30 hover:bg-primary/5 hover:text-primary"
-                          title="Baixar Modelo Gerado em PDF"
+                          className="h-8 w-8 text-muted-foreground hover:text-primary"
+                          title="Baixar Termo em PDF"
                         >
-                          <Download className="w-3.5 h-3.5" />
-                          PDF
+                          <Download className="w-4 h-4" />
                         </Button>
 
-                        {/* Ações do Termo Assinado */}
-                        {term.signedFileUrl ? (
-                          <div className="flex items-center gap-1">
-                            <Button
-                              type="button"
-                              variant="outline"
-                              size="sm"
-                              onClick={() => handleDownloadSignedTerm(term)}
-                              className="h-8 px-2.5 text-xs gap-1.5 rounded-lg border-emerald-500/40 text-emerald-700 bg-emerald-50/50 hover:bg-emerald-100 hover:text-emerald-800 dark:border-emerald-500/40 dark:bg-emerald-950/40 dark:text-emerald-300 dark:hover:bg-emerald-900/60"
-                              title={`Baixar ${term.signedFileName || 'Termo Assinado'}`}
-                            >
-                              <FileCheck className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-                              Ver Assinado
-                            </Button>
+                        {/* Ver / Baixar Termo Assinado */}
+                        {term.signedFileUrl && (
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => handleDownloadSignedTerm(term)}
+                            className="h-8 w-8 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/10"
+                            title={`Ver Termo Assinado (${term.signedFileName || 'PDF'})`}
+                          >
+                            <FileCheck className="w-4 h-4" />
+                          </Button>
+                        )}
 
-                            {canEdit && (
-                              <Button
-                                type="button"
-                                variant="ghost"
-                                size="icon"
-                                onClick={() => handleOpenUploadModal(term)}
-                                className="h-8 w-8 text-muted-foreground hover:text-primary"
-                                title="Substituir Termo Assinado"
-                              >
-                                <UploadCloud className="w-3.5 h-3.5" />
-                              </Button>
-                            )}
-                          </div>
-                        ) : (
-                          canEdit && (
-                            <Button
-                              type="button"
-                              variant="outline"
-                              size="sm"
-                              onClick={() => handleOpenUploadModal(term)}
-                              className="h-8 px-2.5 text-xs gap-1.5 rounded-lg border-dashed border-emerald-500/60 text-emerald-700 hover:bg-emerald-50 hover:text-emerald-800 dark:text-emerald-400 dark:hover:bg-emerald-950/40 font-medium"
-                              title="Anexar Comprovante do Termo Assinado pelo Colaborador"
-                            >
-                              <UploadCloud className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-                              Anexar Assinado
-                            </Button>
-                          )
+                        {/* Anexar ou Substituir Termo Assinado */}
+                        {canEdit && (
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => handleOpenUploadModal(term)}
+                            className="h-8 w-8 text-muted-foreground hover:text-primary"
+                            title={term.signedFileUrl ? "Substituir Termo Assinado" : "Anexar Termo Assinado"}
+                          >
+                            <UploadCloud className="w-4 h-4" />
+                          </Button>
                         )}
 
                         {/* Registrar Devolução / Baixa */}
                         {isActive && canEdit && (
                           <Button
                             type="button"
-                            variant="outline"
-                            size="sm"
+                            variant="ghost"
+                            size="icon"
                             onClick={() => handleOpenReturnModal(term)}
-                            className="h-8 px-2 text-xs gap-1 rounded-lg border-amber-500/30 text-amber-600 hover:bg-amber-500/10 hover:text-amber-700 dark:text-amber-400"
+                            className="h-8 w-8 text-amber-600 dark:text-amber-400 hover:bg-amber-500/10"
                             title="Registrar Devolução"
                           >
-                            <RotateCcw className="w-3.5 h-3.5" />
-                            Baixa
+                            <RotateCcw className="w-4 h-4" />
                           </Button>
                         )}
 
@@ -572,9 +549,9 @@ export function TermsTab({ branches = [], categories = [] }: TermsTabProps) {
                             size="icon"
                             onClick={() => handleOpenEditModal(term)}
                             className="h-8 w-8 text-muted-foreground hover:text-foreground"
-                            title="Editar Informações do Termo"
+                            title="Editar Termo"
                           >
-                            <Edit className="w-3.5 h-3.5" />
+                            <Edit className="w-4 h-4" />
                           </Button>
                         )}
 
@@ -588,7 +565,7 @@ export function TermsTab({ branches = [], categories = [] }: TermsTabProps) {
                             className="h-8 w-8 text-muted-foreground hover:text-destructive"
                             title="Excluir Termo"
                           >
-                            <Trash2 className="w-3.5 h-3.5" />
+                            <Trash2 className="w-4 h-4" />
                           </Button>
                         )}
                       </div>
