@@ -1,6 +1,6 @@
 import React, { useState } from "react";
-import { Plus, Search, MoreHorizontal, Edit, Trash, Server, Folder, FileText, Copy, Check, Filter } from "lucide-react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Plus, Search, MoreHorizontal, Edit, Trash, Server, Folder, Copy, Check, X } from "lucide-react";
+import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -16,7 +16,6 @@ import { DetailsModal } from "@/components/ui/details-modal";
 export function Network() {
   const queryClient = useQueryClient();
   const [searchTerm, setSearchTerm] = useState('');
-  const [showAdvancedFilters, setShowAdvancedFilters] = useState(false);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingNetwork, setEditingNetwork] = useState<any>(null);
   const [notesNetwork, setNotesNetwork] = useState<any>(null);
@@ -121,45 +120,26 @@ export function Network() {
         </Button>
       </div>
 
-      {/* Barra de Filtros Avançados */}
+      {/* Barra de Busca */}
       <div className="flex flex-col gap-3 bg-card p-3 rounded-lg border">
-        <div className="flex items-center gap-3">
-          <div className="relative flex-1">
-            <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-            <Input
-              placeholder="Buscar por nome ou caminho..."
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              className="pl-9 w-full h-9 text-xs"
-            />
-          </div>
-          <Button 
-            variant="outline" 
-            size="sm" 
-            className="h-9 text-xs flex items-center gap-2 shrink-0"
-            onClick={() => setShowAdvancedFilters(!showAdvancedFilters)}
-          >
-            <Filter className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">Filtros Avançados</span>
-          </Button>
+        <div className="relative flex-1">
+          <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+          <Input
+            placeholder="Buscar por nome ou caminho..."
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+            className="pl-9 w-full h-9 text-xs"
+          />
+          {searchTerm && (
+            <button
+              type="button"
+              onClick={() => setSearchTerm("")}
+              className="absolute right-2.5 top-2.5 text-muted-foreground hover:text-foreground"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          )}
         </div>
-
-        {showAdvancedFilters && (
-          <div className="flex flex-wrap items-center gap-3 animate-in slide-in-from-top-2 pt-1">
-            <span className="text-xs text-muted-foreground">Nenhum filtro adicional aplicável.</span>
-            
-            {searchTerm && (
-              <Button 
-                variant="ghost" 
-                size="sm" 
-                onClick={() => setSearchTerm("")}
-                className="text-muted-foreground hover:text-foreground h-9 text-xs ml-auto"
-              >
-                Limpar pesquisa
-              </Button>
-            )}
-          </div>
-        )}
       </div>
 
       <Card>
@@ -176,13 +156,13 @@ export function Network() {
             <TableBody>
               {isLoading ? (
                 <TableRow>
-                  <TableCell colSpan={3} className="text-center py-8 text-muted-foreground">
+                  <TableCell colSpan={4} className="text-center py-8 text-muted-foreground">
                     Carregando recursos de rede...
                   </TableCell>
                 </TableRow>
               ) : filteredNetworks.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={3} className="text-center py-8 text-muted-foreground">
+                  <TableCell colSpan={4} className="text-center py-8 text-muted-foreground">
                     Nenhum recurso encontrado.
                   </TableCell>
                 </TableRow>
@@ -295,7 +275,7 @@ export function Network() {
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => setIsModalOpen(false)}>Cancelar</Button>
               <Button type="submit" disabled={createMutation.isPending || updateMutation.isPending}>
-                'Salvar'
+                Salvar
               </Button>
             </DialogFooter>
           </form>

@@ -19,6 +19,7 @@ import {
   ChevronDown,
   ChevronUp,
   MoreVertical,
+  Loader2,
 } from 'lucide-react';
 import { format, parseISO } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
@@ -53,6 +54,7 @@ import {
   KnowledgeArticle,
   KnowledgeAttachment,
 } from '@/services/knowledgeService';
+import { exportKnowledgeArticlePdf } from '@/services/reportService';
 import { RichTextEditor } from '@/components/knowledge/RichTextEditor';
 import { useSearchParams } from 'react-router-dom';
 
@@ -236,6 +238,7 @@ export function Knowledge() {
   const [removedAttachmentIds, setRemovedAttachmentIds] = useState<string[]>([]);
   const [isAttachmentsOpen, setIsAttachmentsOpen] = useState(false);
   const [copiedText, setCopiedText] = useState(false);
+  const [exportingArticleId, setExportingArticleId] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   // Fetch Articles
@@ -469,6 +472,26 @@ export function Knowledge() {
       setCopiedText(true);
       toast.success('Conteúdo copiado para a área de transferência!');
       setTimeout(() => setCopiedText(false), 2000);
+    }
+  };
+
+  const handleExportPdf = async (article: KnowledgeArticle) => {
+    if (exportingArticleId) return;
+    setExportingArticleId(article.id);
+    try {
+      let fullArticle = article;
+      try {
+        fullArticle = await knowledgeService.getArticle(article.id);
+      } catch {
+        // fallback to cached article
+      }
+      await exportKnowledgeArticlePdf(fullArticle);
+      toast.success('Artigo exportado como PDF!');
+    } catch (err) {
+      console.error('Erro ao exportar artigo em PDF:', err);
+      toast.error('Erro ao exportar o artigo como PDF.');
+    } finally {
+      setExportingArticleId(null);
     }
   };
 
@@ -716,6 +739,13 @@ export function Knowledge() {
                             <Eye className="w-4 h-4 mr-2" />
                             Ler Artigo
                           </DropdownMenuItem>
+                          <DropdownMenuItem
+                            onClick={() => handleExportPdf(article)}
+                            disabled={exportingArticleId === article.id}
+                          >
+                            <Download className="w-4 h-4 mr-2" />
+                            Exportar PDF
+                          </DropdownMenuItem>
                           <DropdownMenuItem onClick={() => handleOpenEdit(article)}>
                             <Edit className="w-4 h-4 mr-2" />
                             Editar
@@ -921,20 +951,36 @@ export function Knowledge() {
               </div>
 
               {/* Reader Footer Actions */}
-              <div className="px-6 py-3 border-t border-border bg-muted/20 flex items-center justify-between gap-3">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={handleCopyContent}
-                  className="gap-1.5"
-                >
-                  {copiedText ? (
-                    <Check className="w-4 h-4 text-emerald-500" />
-                  ) : (
-                    <Copy className="w-4 h-4" />
-                  )}
-                  {copiedText ? 'Copiado!' : 'Copiar Texto'}
-                </Button>
+              <div className="px-6 py-3 border-t border-border bg-muted/20 flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-2">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={handleCopyContent}
+                    className="gap-1.5"
+                  >
+                    {copiedText ? (
+                      <Check className="w-4 h-4 text-emerald-500" />
+                    ) : (
+                      <Copy className="w-4 h-4" />
+                    )}
+                    {copiedText ? 'Copiado!' : 'Copiar Texto'}
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => handleExportPdf(articleToRead)}
+                    disabled={exportingArticleId === articleToRead.id}
+                    className="gap-1.5"
+                  >
+                    {exportingArticleId === articleToRead.id ? (
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                    ) : (
+                      <Download className="w-4 h-4" />
+                    )}
+                    Exportar PDF
+                  </Button>
+                </div>
 
                 <div className="flex items-center gap-2">
                   <Button
@@ -1131,9 +1177,6 @@ export function Knowledge() {
                   </span>
                 </div>
                 <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                  <span>
-                    ''
-                  </span>
                   {isAttachmentsOpen ? (
                     <ChevronDown className="w-4 h-4" />
                   ) : (

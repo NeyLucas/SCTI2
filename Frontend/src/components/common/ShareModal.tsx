@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
 import {
   Copy,
@@ -8,6 +8,7 @@ import {
   ShieldCheck,
   Clock,
   Share2,
+  AlertCircle,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import {
@@ -21,7 +22,8 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
-import { FileKiwiShareResult } from '@/services/shareService';
+import { FileKiwiShareResult, shareService } from '@/services/shareService';
+import { cn } from '@/lib/utils';
 
 interface ShareModalProps {
   isOpen: boolean;
@@ -39,6 +41,48 @@ export const ShareModal: React.FC<ShareModalProps> = ({
   selectedCount,
 }) => {
   const [copied, setCopied] = useState(false);
+  const [uploadStatus, setUploadStatus] = useState<'uploading' | 'completed' | 'error'>('uploading');
+  const [progress, setProgress] = useState<number>(0);
+  const [uploadError, setUploadError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!result) {
+      setUploadStatus('uploading');
+      setProgress(0);
+      setUploadError(null);
+      return;
+    }
+
+    setUploadStatus(result.status || 'uploading');
+    setProgress(result.progress ?? 0);
+    setUploadError(null);
+  }, [result]);
+
+  useEffect(() => {
+    if (!isOpen || !result?.webfolderId || uploadStatus !== 'uploading') {
+      return;
+    }
+
+    let isMounted = true;
+    const interval = setInterval(async () => {
+      try {
+        const data = await shareService.getUploadProgress(result.webfolderId);
+        if (!isMounted) return;
+        setProgress(data.progress ?? 0);
+        setUploadStatus(data.status);
+        if (data.status === 'error') {
+          setUploadError(data.error || 'Erro durante o upload dos arquivos.');
+        }
+      } catch {
+        // Ignore transient polling errors
+      }
+    }, 600);
+
+    return () => {
+      isMounted = false;
+      clearInterval(interval);
+    };
+  }, [isOpen, result?.webfolderId, uploadStatus]);
 
   const handleCopy = () => {
     if (!result?.webfolderUrl) return;
@@ -75,7 +119,7 @@ export const ShareModal: React.FC<ShareModalProps> = ({
           <div className="py-8 flex flex-col items-center justify-center space-y-2 text-center">
             <Loader2 className="w-6 h-6 text-primary animate-spin" />
             <p className="text-xs font-medium text-muted-foreground">
-              Criptografando {selectedCount} {selectedCount === 1 ? 'arquivo' : 'arquivos'}...
+              Gerando link para {selectedCount} {selectedCount === 1 ? 'arquivo' : 'arquivos'}...
             </p>
           </div>
         ) : result ? (
@@ -89,6 +133,62 @@ export const ShareModal: React.FC<ShareModalProps> = ({
                 <ShieldCheck className="w-3 h-3 text-emerald-500" />
                 E2E
               </Badge>
+            </div>
+
+            {/* Barra de Progresso do Upload em Tempo Real */}
+            <div className="p-3 rounded-lg border border-border bg-muted/15 space-y-2">
+              <div className="flex items-center justify-between text-xs">
+                <span className="font-medium flex items-center gap-1.5 text-foreground">
+                  {uploadStatus === 'uploading' && (
+                    <>
+                      <Loader2 className="w-3.5 h-3.5 text-primary animate-spin shrink-0" />
+                      Enviando arquivos...
+                    </>
+                  )}
+                  {uploadStatus === 'completed' && (
+                    <>
+                      <Check className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
+                      Upload concluído
+                    </>
+                  )}
+                  {uploadStatus === 'error' && (
+                    <>
+                      <AlertCircle className="w-3.5 h-3.5 text-destructive shrink-0" />
+                      Falha no envio
+                    </>
+                  )}
+                </span>
+                <span
+                  className={cn(
+                    'font-mono font-semibold tabular-nums',
+                    uploadStatus === 'completed'
+                      ? 'text-emerald-600 dark:text-emerald-400'
+                      : uploadStatus === 'error'
+                      ? 'text-destructive'
+                      : 'text-primary'
+                  )}
+                >
+                  {progress}%
+                </span>
+              </div>
+
+              <div className="w-full h-2 bg-muted rounded-full overflow-hidden">
+                <div
+                  className={cn(
+                    'h-full transition-[width] duration-300 rounded-full',
+                    uploadStatus === 'completed'
+                      ? 'bg-emerald-500'
+                      : uploadStatus === 'error'
+                      ? 'bg-destructive'
+                      : 'bg-primary'
+                  )}
+                  style={{ width: `${Math.max(uploadStatus === 'uploading' ? 4 : 0, progress)}%` }}
+                />
+              </div>
+
+              {uploadError && (
+                <p className="text-[11px] text-destructive leading-snug">{uploadError}</p>
+              )}
             </div>
 
             <div className="space-y-1.5">

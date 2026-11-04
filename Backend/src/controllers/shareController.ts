@@ -8,7 +8,33 @@ interface ShareItemInput {
   type: 'TOOL' | 'FILE';
 }
 
+interface UploadProgressState {
+  status: 'uploading' | 'completed' | 'error';
+  progress: number;
+  uploadedChunks: number;
+  totalChunks: number;
+  error?: string;
+}
+
+const activeUploads = new Map<string, UploadProgressState>();
+
 export class ShareController {
+  static async getUploadProgress(req: Request, res: Response) {
+    const { webfolderId } = req.params;
+    const state = activeUploads.get(webfolderId);
+
+    if (!state) {
+      return res.json({
+        status: 'completed',
+        progress: 100,
+        uploadedChunks: 1,
+        totalChunks: 1,
+      });
+    }
+
+    return res.json(state);
+  }
+
   static async shareViaFileKiwi(req: Request, res: Response) {
     const { items, title } = req.body as { items: ShareItemInput[]; title?: string };
 
@@ -19,6 +45,17 @@ export class ShareController {
     const uploadsDir = path.resolve(__dirname, '../../uploads');
     const batchId = 'share-' + Date.now() + '-' + Math.round(Math.random() * 1e6);
     const tempBatchDir = path.join(uploadsDir, 'temp-filekiwi', batchId);
+    let backgroundUploadStarted = false;
+
+    const cleanupStaging = () => {
+      try {
+        if (fs.existsSync(tempBatchDir)) {
+          fs.rmSync(tempBatchDir, { recursive: true, force: true });
+        }
+      } catch (cleanErr) {
+        console.error('Erro ao limpar staging do FileKiwi:', cleanErr);
+      }
+    };
 
     try {
       // 1. Localizar e validar cada arquivo no banco
@@ -96,7 +133,7 @@ export class ShareController {
         stagedPaths.push(targetStagedPath);
       }
 
-      // 3. Criar a WebFolder no FileKiwi (carregamento dinâmico para resiliência no boot)
+      // 3. Criar a WebFolder no FileKiwi (retorna o link e webfolderId instantaneamente)
       const { createWebFolder, startUpload } = await import('@file-kiwi/node');
       const folderTitle = title?.trim() || 'SCTI - Arquivos Compartilhados';
       const webfolder = await createWebFolder({
@@ -104,9 +141,76 @@ export class ShareController {
         files: stagedPaths.map(p => ({ filepath: p })),
       });
 
-      // 4. Iniciar o upload criptografado ponta-a-ponta
-      await startUpload(webfolder);
+      const totalChunks = Math.max(
+        1,
+        (webfolder.files || []).reduce((acc: number, f: any) => acc + (Number(f.chunks) || 1), 0)
+      );
+      const fileChunksMap = new Map<string, number>();
+      let hasUploadError = false;
 
+      activeUploads.set(webfolder.webfolderId, {
+        status: 'uploading',
+        progress: 0,
+        uploadedChunks: 0,
+        totalChunks,
+      });
+
+      backgroundUploadStarted = true;
+
+      // 4. Iniciar o upload criptografado ponta-a-ponta em background com rastreamento de progresso real
+      startUpload(webfolder, {
+        onProgress: (meta: any, uploadedForFile: number) => {
+          fileChunksMap.set(meta.id, uploadedForFile);
+          const totalUploaded = Array.from(fileChunksMap.values()).reduce((a, b) => a + b, 0);
+          const pct = Math.min(99, Math.round((totalUploaded / totalChunks) * 100));
+          activeUploads.set(webfolder.webfolderId, {
+            status: 'uploading',
+            progress: pct,
+            uploadedChunks: totalUploaded,
+            totalChunks,
+          });
+        },
+        onError: (_meta: any, err: Error) => {
+          hasUploadError = true;
+          const current = activeUploads.get(webfolder.webfolderId);
+          activeUploads.set(webfolder.webfolderId, {
+            status: 'error',
+            progress: current?.progress || 0,
+            uploadedChunks: current?.uploadedChunks || 0,
+            totalChunks,
+            error: err?.message || 'Falha durante o envio dos pacotes.',
+          });
+        },
+      })
+        .then(() => {
+          if (!hasUploadError) {
+            activeUploads.set(webfolder.webfolderId, {
+              status: 'completed',
+              progress: 100,
+              uploadedChunks: totalChunks,
+              totalChunks,
+            });
+          }
+        })
+        .catch((err: any) => {
+          console.error('Erro no upload em background do FileKiwi:', err);
+          const current = activeUploads.get(webfolder.webfolderId);
+          activeUploads.set(webfolder.webfolderId, {
+            status: 'error',
+            progress: current?.progress || 0,
+            uploadedChunks: current?.uploadedChunks || 0,
+            totalChunks,
+            error: err?.message || 'Erro no envio de arquivos para o FileKiwi.',
+          });
+        })
+        .finally(() => {
+          cleanupStaging();
+          setTimeout(() => {
+            activeUploads.delete(webfolder.webfolderId);
+          }, 15 * 60 * 1000);
+        });
+
+      // Retornar imediatamente com o Link e QR Code prontos
       return res.json({
         success: true,
         webfolderUrl: webfolder.webfolderUrl,
@@ -114,21 +218,17 @@ export class ShareController {
         retentionHours: webfolder.retentionHours || 90,
         fileCount: stagedPaths.length,
         totalSize: validFiles.reduce((acc, f) => acc + f.size, 0),
+        status: 'uploading',
+        progress: 0,
       });
     } catch (error: any) {
+      if (!backgroundUploadStarted) {
+        cleanupStaging();
+      }
       console.error('Erro ao gerar compartilhamento no FileKiwi:', error);
       return res.status(500).json({ 
         error: 'Falha ao conectar com o serviço FileKiwi: ' + (error?.message || 'Erro interno') 
       });
-    } finally {
-      // 5. Limpeza do diretório de staging (sempre executada)
-      try {
-        if (fs.existsSync(tempBatchDir)) {
-          fs.rmSync(tempBatchDir, { recursive: true, force: true });
-        }
-      } catch (cleanErr) {
-        console.error('Erro ao limpar staging do FileKiwi:', cleanErr);
-      }
     }
   }
 }

@@ -1672,3 +1672,822 @@ export async function exportContractsReport(params: ExportContractsParams) {
   );
 }
 
+// ==========================================
+// 7. EXPORTAÇÃO DE ARTIGO DA BASE DE CONHECIMENTO (PDF COM FORMATAÇÃO MARKDOWN / RICH TEXT)
+// ==========================================
+
+interface InlineToken {
+  text: string;
+  bold?: boolean;
+  italic?: boolean;
+  underline?: boolean;
+  strike?: boolean;
+  code?: boolean;
+  mark?: boolean;
+  link?: string;
+}
+
+function parseMarkdownInline(text: string, baseStyle: Omit<InlineToken, "text"> = {}): InlineToken[] {
+  if (!text) return [];
+  const tokens: InlineToken[] = [];
+  const regex = /(\*\*[^*]+\*\*|\*[^*]+\*|`[^`]+`|~~[^~]+~~|==[^=]+==|\[[^\]]+\]\([^)]+\))/g;
+  let lastIndex = 0;
+  let match: RegExpExecArray | null;
+
+  while ((match = regex.exec(text)) !== null) {
+    if (match.index > lastIndex) {
+      tokens.push({ text: text.slice(lastIndex, match.index), ...baseStyle });
+    }
+    const token = match[0];
+    if (token.startsWith("**") && token.endsWith("**")) {
+      tokens.push({ text: token.slice(2, -2), ...baseStyle, bold: true });
+    } else if (token.startsWith("*") && token.endsWith("*")) {
+      tokens.push({ text: token.slice(1, -1), ...baseStyle, italic: true });
+    } else if (token.startsWith("`") && token.endsWith("`")) {
+      tokens.push({ text: token.slice(1, -1), ...baseStyle, code: true });
+    } else if (token.startsWith("~~") && token.endsWith("~~")) {
+      tokens.push({ text: token.slice(2, -2), ...baseStyle, strike: true });
+    } else if (token.startsWith("==") && token.endsWith("==")) {
+      tokens.push({ text: token.slice(2, -2), ...baseStyle, mark: true });
+    } else if (token.startsWith("[")) {
+      const m = token.match(/^\[([^\]]+)\]\(([^)]+)\)$/);
+      if (m) {
+        tokens.push({ text: m[1], ...baseStyle, link: m[2], underline: true });
+      } else {
+        tokens.push({ text: token, ...baseStyle });
+      }
+    }
+    lastIndex = regex.lastIndex;
+  }
+
+  if (lastIndex < text.length) {
+    tokens.push({ text: text.slice(lastIndex), ...baseStyle });
+  }
+
+  return tokens;
+}
+
+function extractInlineTokensFromNode(
+  node: Node,
+  inherited: Omit<InlineToken, "text"> = {}
+): InlineToken[] {
+  if (node.nodeType === Node.TEXT_NODE) {
+    const raw = node.textContent || "";
+    return parseMarkdownInline(raw, inherited);
+  }
+
+  if (node.nodeType !== Node.ELEMENT_NODE) return [];
+  const el = node as HTMLElement;
+  const tag = el.tagName.toLowerCase();
+
+  if (tag === "br") {
+    return [{ text: "\n", ...inherited }];
+  }
+
+  const nextStyle: Omit<InlineToken, "text"> = { ...inherited };
+  if (tag === "strong" || tag === "b") nextStyle.bold = true;
+  if (tag === "em" || tag === "i") nextStyle.italic = true;
+  if (tag === "u") nextStyle.underline = true;
+  if (tag === "s" || tag === "strike" || tag === "del") nextStyle.strike = true;
+  if (tag === "code") nextStyle.code = true;
+  if (tag === "mark") nextStyle.mark = true;
+  if (tag === "a") {
+    nextStyle.link = el.getAttribute("href") || undefined;
+    nextStyle.underline = true;
+  }
+
+  const result: InlineToken[] = [];
+  el.childNodes.forEach((child) => {
+    result.push(...extractInlineTokensFromNode(child, nextStyle));
+  });
+  return result;
+}
+
+async function loadExternalImageAsDataUrl(
+  src: string
+): Promise<{ data: string; width: number; height: number } | null> {
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.crossOrigin = "Anonymous";
+    img.onload = () => {
+      try {
+        const canvas = document.createElement("canvas");
+        const w = img.naturalWidth || img.width || 400;
+        const h = img.naturalHeight || img.height || 300;
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext("2d");
+        if (ctx) {
+          ctx.fillStyle = "#FFFFFF";
+          ctx.fillRect(0, 0, w, h);
+          ctx.drawImage(img, 0, 0);
+          resolve({ data: canvas.toDataURL("image/png"), width: w, height: h });
+          return;
+        }
+      } catch (e) {
+        console.warn("Falha ao converter imagem do artigo para PDF:", e);
+      }
+      resolve(null);
+    };
+    img.onerror = () => resolve(null);
+    img.src = src;
+  });
+}
+
+function convertMarkdownToHtmlIfNeeded(content: string): string {
+  if (!content) return "";
+  if (/<[a-z][\s\S]*>/i.test(content)) return content;
+
+  const lines = content.split("\n");
+  const htmlLines: string[] = [];
+  let inCodeBlock = false;
+  let codeLines: string[] = [];
+
+  for (const rawLine of lines) {
+    const line = rawLine.replace(/\r$/, "");
+    if (line.trim().startsWith("```")) {
+      if (!inCodeBlock) {
+        inCodeBlock = true;
+        codeLines = [];
+      } else {
+        inCodeBlock = false;
+        htmlLines.push(`<pre><code>${codeLines.join("\n")}</code></pre>`);
+      }
+      continue;
+    }
+
+    if (inCodeBlock) {
+      codeLines.push(
+        line.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+      );
+      continue;
+    }
+
+    if (line.startsWith("### ")) {
+      htmlLines.push(`<h3>${line.slice(4)}</h3>`);
+    } else if (line.startsWith("## ")) {
+      htmlLines.push(`<h2>${line.slice(3)}</h2>`);
+    } else if (line.startsWith("# ")) {
+      htmlLines.push(`<h1>${line.slice(2)}</h1>`);
+    } else if (/^---+$/.test(line.trim())) {
+      htmlLines.push("<hr />");
+    } else if (line.startsWith("> ")) {
+      htmlLines.push(`<blockquote><p>${line.slice(2)}</p></blockquote>`);
+    } else if (/^- \[(x|X| )\]\s+(.*)/.test(line)) {
+      const m = line.match(/^- \[(x|X| )\]\s+(.*)/)!;
+      const checked = m[1].toLowerCase() === "x";
+      htmlLines.push(
+        `<ul data-type="taskList"><li data-type="taskItem" data-checked="${checked}"><div><p>${m[2]}</p></div></li></ul>`
+      );
+    } else if (line.startsWith("- ") || line.startsWith("* ")) {
+      htmlLines.push(`<ul><li><p>${line.slice(2)}</p></li></ul>`);
+    } else if (/^\d+\.\s+(.*)/.test(line)) {
+      const m = line.match(/^\d+\.\s+(.*)/)!;
+      htmlLines.push(`<ol><li><p>${m[1]}</p></li></ol>`);
+    } else if (line.startsWith("`") && line.endsWith("`") && line.length > 2) {
+      htmlLines.push(`<pre><code>${line.slice(1, -1)}</code></pre>`);
+    } else if (!line.trim()) {
+      htmlLines.push("<p></p>");
+    } else {
+      htmlLines.push(`<p>${line}</p>`);
+    }
+  }
+
+  if (inCodeBlock && codeLines.length > 0) {
+    htmlLines.push(`<pre><code>${codeLines.join("\n")}</code></pre>`);
+  }
+
+  return htmlLines.join("\n");
+}
+
+export async function exportKnowledgeArticlePdf(article: {
+  title: string;
+  content: string;
+  category?: { name: string } | null;
+  author?: { name: string } | null;
+  createdAt?: string;
+  updatedAt?: string;
+  tags?: string[];
+  attachments?: { fileName: string }[];
+}) {
+  const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
+  const logos = await getGroupLogosBase64();
+  const systemName = await getSystemName();
+  const pageWidth = doc.internal.pageSize.getWidth();
+  const pageHeight = doc.internal.pageSize.getHeight();
+  const marginX = 14;
+  const maxWidth = pageWidth - marginX * 2;
+  const bottomLimit = pageHeight - 18;
+
+  // 1. Cabeçalho Institucional
+  doc.setFillColor(47, 43, 140); // Primary #2F2B8C
+  doc.rect(0, 0, pageWidth, 4, "F");
+
+  renderGroupLogos(doc, logos, marginX, 10, 9.5);
+
+  const nowStr = format(new Date(), "dd/MM/yyyy 'às' HH:mm", { locale: ptBR });
+  const createdStr = article.createdAt
+    ? format(new Date(article.createdAt), "dd/MM/yyyy", { locale: ptBR })
+    : nowStr;
+
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(8);
+  doc.setTextColor(100, 116, 139);
+  doc.text(`Exportado em: ${nowStr}`, pageWidth - marginX, 12.5, { align: "right" });
+  doc.text(`Autor: ${article.author?.name || "Equipe TI"}`, pageWidth - marginX, 16, {
+    align: "right",
+  });
+  doc.text(`Publicação: ${createdStr}`, pageWidth - marginX, 19.5, { align: "right" });
+
+  let currentY = 24;
+
+  // Subtítulo do Módulo e Categoria
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(8.5);
+  doc.setTextColor(47, 43, 140);
+  const categoryLabel = (article.category?.name || "PROCEDIMENTO TÉCNICO").toUpperCase();
+  doc.text(`BASE DE CONHECIMENTO TI  •  ${categoryLabel}`, marginX, currentY);
+  currentY += 5.5;
+
+  // Título Principal do Artigo
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(15);
+  doc.setTextColor(15, 23, 42);
+  const titleLines = doc.splitTextToSize(article.title, maxWidth);
+  doc.text(titleLines, marginX, currentY);
+  currentY += titleLines.length * 6.2;
+
+  // Tags se existirem
+  if (article.tags && article.tags.length > 0) {
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(8);
+    doc.setTextColor(100, 116, 139);
+    const tagsLine = "Tags: " + article.tags.map((t) => `#${t}`).join("  ");
+    const wrappedTags = doc.splitTextToSize(tagsLine, maxWidth);
+    doc.text(wrappedTags, marginX, currentY);
+    currentY += wrappedTags.length * 4 + 1;
+  }
+
+  // Linha divisória
+  doc.setDrawColor(226, 232, 240);
+  doc.setLineWidth(0.5);
+  doc.line(marginX, currentY, pageWidth - marginX, currentY);
+  currentY += 6;
+
+  const ensureSpace = (neededHeight: number) => {
+    if (currentY + neededHeight > bottomLimit) {
+      doc.addPage();
+      doc.setFillColor(47, 43, 140);
+      doc.rect(0, 0, pageWidth, 2.5, "F");
+      currentY = 15;
+    }
+  };
+
+  // Renderizador de tokens inline com quebra de linha automática e suporte a estilos
+  const renderRichParagraph = (
+    tokens: InlineToken[],
+    options: {
+      x?: number;
+      width?: number;
+      fontSize?: number;
+      lineHeight?: number;
+      defaultColor?: [number, number, number];
+      defaultItalic?: boolean;
+      defaultBold?: boolean;
+      align?: string;
+    } = {}
+  ) => {
+    const startX = options.x ?? marginX;
+    const availWidth = options.width ?? pageWidth - startX - marginX;
+    const fontSize = options.fontSize ?? 10;
+    const lineHeight = options.lineHeight ?? 5;
+    const defaultColor = options.defaultColor ?? [30, 41, 59];
+
+    // Quebrar os tokens em palavras preservando espaços e quebras explícitas
+    interface WordPiece {
+      word: string;
+      style: Omit<InlineToken, "text">;
+      isNewline?: boolean;
+    }
+    const pieces: WordPiece[] = [];
+
+    for (const tk of tokens) {
+      const style: Omit<InlineToken, "text"> = {
+        bold: tk.bold || options.defaultBold,
+        italic: tk.italic || options.defaultItalic,
+        underline: tk.underline,
+        strike: tk.strike,
+        code: tk.code,
+        mark: tk.mark,
+        link: tk.link,
+      };
+      const subLines = tk.text.split("\n");
+      subLines.forEach((sub, idx) => {
+        if (idx > 0) {
+          pieces.push({ word: "", style, isNewline: true });
+        }
+        const words = sub.split(/(\s+)/);
+        for (const w of words) {
+          if (w.length > 0) {
+            pieces.push({ word: w, style });
+          }
+        }
+      });
+    }
+
+    if (pieces.length === 0) {
+      currentY += lineHeight * 0.5;
+      return;
+    }
+
+    const applyPieceFont = (style: Omit<InlineToken, "text">) => {
+      if (style.code) {
+        doc.setFont("courier", style.bold ? "bold" : "normal");
+        doc.setFontSize(fontSize * 0.9);
+      } else {
+        const fontStyle =
+          style.bold && style.italic
+            ? "bolditalic"
+            : style.bold
+            ? "bold"
+            : style.italic
+            ? "italic"
+            : "normal";
+        doc.setFont("helvetica", fontStyle);
+        doc.setFontSize(fontSize);
+      }
+    };
+
+    // Agrupar em linhas que cabem em availWidth
+    let lines: WordPiece[][] = [[]];
+    let currentLineWidth = 0;
+
+    for (const piece of pieces) {
+      if (piece.isNewline) {
+        lines.push([]);
+        currentLineWidth = 0;
+        continue;
+      }
+
+      applyPieceFont(piece.style);
+      const pieceWidth = doc.getTextWidth(piece.word) + (piece.style.code ? 1.2 : 0);
+
+      // Ignorar espaço inicial no começo de uma linha quebrada
+      if (lines[lines.length - 1].length === 0 && /^\s+$/.test(piece.word)) {
+        continue;
+      }
+
+      if (currentLineWidth + pieceWidth > availWidth && lines[lines.length - 1].length > 0) {
+        lines.push([]);
+        currentLineWidth = 0;
+        if (/^\s+$/.test(piece.word)) {
+          continue;
+        }
+      }
+
+      lines[lines.length - 1].push(piece);
+      currentLineWidth += pieceWidth;
+    }
+
+    for (const linePieces of lines) {
+      ensureSpace(lineHeight + 1);
+
+      let cursorX = startX;
+      if (options.align === "center" || options.align === "right") {
+        let totalW = 0;
+        for (const p of linePieces) {
+          applyPieceFont(p.style);
+          totalW += doc.getTextWidth(p.word) + (p.style.code ? 1.2 : 0);
+        }
+        if (options.align === "center") {
+          cursorX = startX + Math.max(0, (availWidth - totalW) / 2);
+        } else if (options.align === "right") {
+          cursorX = startX + Math.max(0, availWidth - totalW);
+        }
+      }
+
+      for (const p of linePieces) {
+        applyPieceFont(p.style);
+        const w = doc.getTextWidth(p.word);
+
+        if (p.style.mark && p.word.trim().length > 0) {
+          doc.setFillColor(254, 240, 138); // Yellow highlight #fef08a
+          doc.roundedRect(cursorX - 0.3, currentY - fontSize * 0.3, w + 0.6, fontSize * 0.4, 0.5, 0.5, "F");
+        } else if (p.style.code && p.word.trim().length > 0) {
+          doc.setFillColor(241, 245, 249); // Slate-100
+          doc.setDrawColor(226, 232, 240);
+          doc.roundedRect(cursorX - 0.2, currentY - fontSize * 0.3, w + 1.4, fontSize * 0.4, 0.6, 0.6, "FD");
+          cursorX += 0.5;
+        }
+
+        if (p.style.link) {
+          doc.setTextColor(47, 43, 140);
+        } else if (p.style.code) {
+          doc.setTextColor(47, 43, 140);
+        } else if (p.style.mark) {
+          doc.setTextColor(15, 23, 42);
+        } else {
+          doc.setTextColor(defaultColor[0], defaultColor[1], defaultColor[2]);
+        }
+
+        doc.text(p.word, cursorX, currentY);
+
+        if (p.style.underline) {
+          doc.setDrawColor(
+            p.style.link ? 47 : defaultColor[0],
+            p.style.link ? 43 : defaultColor[1],
+            p.style.link ? 140 : defaultColor[2]
+          );
+          doc.setLineWidth(0.25);
+          doc.line(cursorX, currentY + 0.6, cursorX + w, currentY + 0.6);
+        }
+
+        if (p.style.strike) {
+          doc.setDrawColor(defaultColor[0], defaultColor[1], defaultColor[2]);
+          doc.setLineWidth(0.25);
+          doc.line(cursorX, currentY - fontSize * 0.1, cursorX + w, currentY - fontSize * 0.1);
+        }
+
+        cursorX += w + (p.style.code ? 0.7 : 0);
+      }
+
+      currentY += lineHeight;
+    }
+  };
+
+  // Converter e analisar o HTML/Markdown do artigo
+  const normalizedHtml = convertMarkdownToHtmlIfNeeded(article.content || "");
+  const parser = new DOMParser();
+  const parsedDoc = parser.parseFromString(normalizedHtml, "text/html");
+
+  const renderElementNode = async (el: HTMLElement, indentLevel = 0) => {
+    const tag = el.tagName.toLowerCase();
+    const indentX = marginX + indentLevel * 6;
+    const blockWidth = pageWidth - indentX - marginX;
+    const textAlign = el.style?.textAlign || undefined;
+
+    if (tag === "h1") {
+      ensureSpace(12);
+      currentY += 3;
+      const tokens = extractInlineTokensFromNode(el, { bold: true });
+      renderRichParagraph(tokens, {
+        x: indentX,
+        width: blockWidth,
+        fontSize: 13.5,
+        lineHeight: 6,
+        defaultColor: [15, 23, 42],
+        defaultBold: true,
+        align: textAlign,
+      });
+      doc.setDrawColor(226, 232, 240);
+      doc.setLineWidth(0.4);
+      doc.line(indentX, currentY - 3, pageWidth - marginX, currentY - 3);
+      currentY += 2;
+      return;
+    }
+
+    if (tag === "h2") {
+      ensureSpace(10);
+      currentY += 2.5;
+      const tokens = extractInlineTokensFromNode(el, { bold: true });
+      renderRichParagraph(tokens, {
+        x: indentX,
+        width: blockWidth,
+        fontSize: 12,
+        lineHeight: 5.5,
+        defaultColor: [30, 41, 59],
+        defaultBold: true,
+        align: textAlign,
+      });
+      doc.setDrawColor(241, 245, 249);
+      doc.setLineWidth(0.3);
+      doc.line(indentX, currentY - 3, pageWidth - marginX, currentY - 3);
+      currentY += 1.5;
+      return;
+    }
+
+    if (tag === "h3" || tag === "h4") {
+      ensureSpace(8);
+      currentY += 2;
+      const tokens = extractInlineTokensFromNode(el, { bold: true });
+      renderRichParagraph(tokens, {
+        x: indentX,
+        width: blockWidth,
+        fontSize: 10.8,
+        lineHeight: 5,
+        defaultColor: [47, 43, 140],
+        defaultBold: true,
+        align: textAlign,
+      });
+      currentY += 1;
+      return;
+    }
+
+    if (tag === "p") {
+      const imgs = el.querySelectorAll("img");
+      if (imgs.length > 0 && !(el.textContent || "").trim()) {
+        for (const imgEl of Array.from(imgs)) {
+          await renderElementNode(imgEl as HTMLElement, indentLevel);
+        }
+        return;
+      }
+
+      const tokens = extractInlineTokensFromNode(el);
+      if (tokens.length === 0 || tokens.every((t) => !t.text.trim())) {
+        currentY += 2.5;
+        return;
+      }
+
+      renderRichParagraph(tokens, {
+        x: indentX,
+        width: blockWidth,
+        fontSize: 9.8,
+        lineHeight: 4.8,
+        defaultColor: [51, 65, 85],
+        align: textAlign,
+      });
+      currentY += 1.5;
+
+      for (const imgEl of Array.from(imgs)) {
+        await renderElementNode(imgEl as HTMLElement, indentLevel);
+      }
+      return;
+    }
+
+    if (tag === "blockquote") {
+      const tokens = extractInlineTokensFromNode(el, { italic: true });
+      if (tokens.length === 0) return;
+
+      ensureSpace(10);
+      const quoteStartY = currentY - 3;
+      renderRichParagraph(tokens, {
+        x: indentX + 4,
+        width: blockWidth - 6,
+        fontSize: 9.5,
+        lineHeight: 4.6,
+        defaultColor: [71, 85, 105],
+        defaultItalic: true,
+      });
+      const quoteEndY = currentY - 2;
+      doc.setDrawColor(47, 43, 140);
+      doc.setLineWidth(1);
+      doc.line(indentX + 1, quoteStartY, indentX + 1, Math.max(quoteStartY + 4, quoteEndY));
+      currentY += 2;
+      return;
+    }
+
+    if (tag === "pre" || (tag === "div" && el.classList.contains("knowledge-code-block-wrapper"))) {
+      const codeEl = el.querySelector("code") || el;
+      const rawCode = (codeEl.textContent || "").replace(/\r\n/g, "\n").trimEnd();
+      if (!rawCode) return;
+
+      doc.setFont("courier", "normal");
+      doc.setFontSize(8.5);
+      const wrappedCodeLines: string[] = [];
+      for (const codeLine of rawCode.split("\n")) {
+        const split = doc.splitTextToSize(codeLine || " ", blockWidth - 6);
+        wrappedCodeLines.push(...split);
+      }
+
+      const lineH = 4.2;
+      let idx = 0;
+      while (idx < wrappedCodeLines.length) {
+        ensureSpace(10);
+        const availLines = Math.max(1, Math.floor((bottomLimit - currentY - 4) / lineH));
+        const chunk = wrappedCodeLines.slice(idx, idx + availLines);
+        const boxH = chunk.length * lineH + 5;
+
+        doc.setFillColor(246, 248, 250);
+        doc.setDrawColor(226, 232, 240);
+        doc.setLineWidth(0.3);
+        doc.roundedRect(indentX, currentY - 3, blockWidth, boxH, 1.5, 1.5, "FD");
+
+        doc.setFont("courier", "normal");
+        doc.setFontSize(8.5);
+        doc.setTextColor(30, 41, 59);
+        let codeY = currentY + 1;
+        for (const cl of chunk) {
+          doc.text(cl, indentX + 3, codeY);
+          codeY += lineH;
+        }
+
+        currentY += boxH + 2;
+        idx += chunk.length;
+      }
+      return;
+    }
+
+    if (tag === "ul" || tag === "ol") {
+      const isTaskList = el.getAttribute("data-type") === "taskList";
+      const isOrdered = tag === "ol";
+      let itemIndex = 1;
+
+      for (const child of Array.from(el.children)) {
+        const childEl = child as HTMLElement;
+        if (childEl.tagName.toLowerCase() !== "li") continue;
+
+        ensureSpace(6);
+        const isTaskItem =
+          isTaskList || childEl.getAttribute("data-type") === "taskItem";
+        const isChecked =
+          childEl.getAttribute("data-checked") === "true" ||
+          Boolean(childEl.querySelector('input[type="checkbox"]:checked'));
+
+        // Separar conteúdo inline de sublistas aninhadas
+        const cloneLi = childEl.cloneNode(true) as HTMLElement;
+        cloneLi.querySelectorAll("ul, ol, label").forEach((sub) => sub.remove());
+        const liTokens = extractInlineTokensFromNode(cloneLi);
+
+        const bulletX = indentX + 2;
+        const textStartX = indentX + 7;
+        const textWidth = pageWidth - textStartX - marginX;
+
+        if (isTaskItem) {
+          // Desenhar checkbox
+          if (isChecked) {
+            doc.setFillColor(16, 185, 129); // Emerald-500
+            doc.setDrawColor(16, 185, 129);
+            doc.roundedRect(bulletX, currentY - 3, 3.2, 3.2, 0.5, 0.5, "FD");
+            doc.setDrawColor(255, 255, 255);
+            doc.setLineWidth(0.4);
+            doc.line(bulletX + 0.7, currentY - 1.3, bulletX + 1.4, currentY - 0.6);
+            doc.line(bulletX + 1.4, currentY - 0.6, bulletX + 2.5, currentY - 2.2);
+          } else {
+            doc.setDrawColor(148, 163, 184);
+            doc.setLineWidth(0.35);
+            doc.roundedRect(bulletX, currentY - 3, 3.2, 3.2, 0.5, 0.5, "S");
+          }
+        } else if (isOrdered) {
+          doc.setFont("helvetica", "bold");
+          doc.setFontSize(9.5);
+          doc.setTextColor(47, 43, 140);
+          doc.text(`${itemIndex}.`, bulletX, currentY);
+        } else {
+          doc.setFillColor(47, 43, 140);
+          doc.circle(bulletX + 1.2, currentY - 1.2, 0.8, "F");
+        }
+
+        renderRichParagraph(liTokens, {
+          x: textStartX,
+          width: textWidth,
+          fontSize: 9.8,
+          lineHeight: 4.8,
+          defaultColor: isTaskItem && isChecked ? [100, 116, 139] : [51, 65, 85],
+        });
+
+        // Renderizar listas aninhadas se houver
+        const nestedLists = childEl.querySelectorAll(":scope > ul, :scope > ol, :scope > div > ul, :scope > div > ol");
+        for (const nested of Array.from(nestedLists)) {
+          await renderElementNode(nested as HTMLElement, indentLevel + 1);
+        }
+
+        itemIndex++;
+      }
+      currentY += 1.5;
+      return;
+    }
+
+    if (tag === "table") {
+      const headRows: string[][] = [];
+      const bodyRows: string[][] = [];
+
+      const trs = Array.from(el.querySelectorAll("tr"));
+      trs.forEach((tr, rowIdx) => {
+        const cells = Array.from(tr.querySelectorAll("th, td")).map((c) =>
+          (c.textContent || "").trim()
+        );
+        const hasTh = tr.querySelectorAll("th").length > 0;
+        if (hasTh || (rowIdx === 0 && headRows.length === 0 && trs.length > 1)) {
+          headRows.push(cells);
+        } else {
+          bodyRows.push(cells);
+        }
+      });
+
+      if (headRows.length > 0 || bodyRows.length > 0) {
+        ensureSpace(14);
+        autoTable(doc, {
+          startY: currentY - 2,
+          head: headRows.length > 0 ? headRows : undefined,
+          body: bodyRows,
+          theme: "grid",
+          headStyles: {
+            fillColor: [30, 41, 59],
+            textColor: 255,
+            fontStyle: "bold",
+            fontSize: 8.5,
+          },
+          bodyStyles: {
+            fontSize: 8.5,
+            textColor: [51, 65, 85],
+          },
+          alternateRowStyles: {
+            fillColor: [248, 250, 252],
+          },
+          margin: { left: indentX, right: marginX },
+        });
+        currentY = (doc as any).lastAutoTable.finalY + 5;
+      }
+      return;
+    }
+
+    if (tag === "hr") {
+      ensureSpace(6);
+      doc.setDrawColor(203, 213, 225);
+      doc.setLineWidth(0.4);
+      doc.line(indentX, currentY - 1, pageWidth - marginX, currentY - 1);
+      currentY += 4;
+      return;
+    }
+
+    if (tag === "img") {
+      const src = el.getAttribute("src");
+      if (!src) return;
+      const loaded = await loadExternalImageAsDataUrl(src);
+      if (loaded) {
+        const ratio = loaded.width / loaded.height;
+        let targetW = Math.min(blockWidth, loaded.width * 0.2645);
+        if (targetW < 40) targetW = Math.min(blockWidth, 120);
+        let targetH = targetW / ratio;
+        if (targetH > 110) {
+          targetH = 110;
+          targetW = targetH * ratio;
+        }
+        ensureSpace(targetH + 6);
+        try {
+          doc.addImage(loaded.data, "PNG", indentX, currentY - 2, targetW, targetH);
+          currentY += targetH + 4;
+        } catch (err) {
+          console.warn("Erro ao embutir imagem no PDF:", err);
+        }
+      }
+      return;
+    }
+
+    // Fallback para outros elementos de bloco (div, figure, section, etc.)
+    if (el.children.length > 0) {
+      for (const child of Array.from(el.children)) {
+        await renderElementNode(child as HTMLElement, indentLevel);
+      }
+    } else {
+      const tokens = extractInlineTokensFromNode(el);
+      if (tokens.length > 0) {
+        renderRichParagraph(tokens, {
+          x: indentX,
+          width: blockWidth,
+          fontSize: 9.8,
+          lineHeight: 4.8,
+          defaultColor: [51, 65, 85],
+        });
+      }
+    }
+  };
+
+  for (const node of Array.from(parsedDoc.body.childNodes)) {
+    if (node.nodeType === Node.ELEMENT_NODE) {
+      await renderElementNode(node as HTMLElement, 0);
+    } else if (node.nodeType === Node.TEXT_NODE && (node.textContent || "").trim()) {
+      const tokens = parseMarkdownInline((node.textContent || "").trim());
+      renderRichParagraph(tokens, { fontSize: 9.8, lineHeight: 4.8 });
+      currentY += 1.5;
+    }
+  }
+
+  // Se houver anexos vinculados ao artigo, exibir resumo no final
+  if (article.attachments && article.attachments.length > 0) {
+    ensureSpace(16);
+    currentY += 3;
+    doc.setDrawColor(226, 232, 240);
+    doc.setLineWidth(0.4);
+    doc.line(marginX, currentY, pageWidth - marginX, currentY);
+    currentY += 5;
+
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(9.5);
+    doc.setTextColor(30, 41, 59);
+    doc.text(`Arquivos Anexados (${article.attachments.length}):`, marginX, currentY);
+    currentY += 4.5;
+
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(8.5);
+    doc.setTextColor(71, 85, 105);
+    for (const att of article.attachments) {
+      ensureSpace(5);
+      doc.text(`• ${att.fileName}`, marginX + 2, currentY);
+      currentY += 4.2;
+    }
+  }
+
+  setupPdfFooter(doc, systemName);
+
+  const safeTitle = article.title
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-zA-Z0-9_-]+/g, "_")
+    .replace(/^_+|_+$/g, "")
+    .slice(0, 60);
+
+  doc.save(`Artigo_${safeTitle || "Base_Conhecimento"}.pdf`);
+}
+
+

@@ -16,6 +16,7 @@ import {
   Eye,
   Paperclip,
   HardDrive,
+  Loader2,
 } from 'lucide-react';
 import { toast } from 'sonner';
 
@@ -76,6 +77,8 @@ export function Tools() {
 
   // Batch Selection & FileKiwi Share State
   const [isSelectionMode, setIsSelectionMode] = useState(false);
+  const [selectionAction, setSelectionAction] = useState<'download' | 'share'>('share');
+  const [isBatchDownloading, setIsBatchDownloading] = useState(false);
   const [selectedToolIds, setSelectedToolIds] = useState<string[]>([]);
   const [isShareModalOpen, setIsShareModalOpen] = useState(false);
   const [isSharing, setIsSharing] = useState(false);
@@ -277,6 +280,38 @@ export function Tools() {
     setSelectedToolIds([]);
   };
 
+  const handleBatchDownload = async () => {
+    const targetTools = filteredTools.filter(
+      (t) => selectedToolIds.includes(t.id) && !!t.fileUrl
+    );
+    if (targetTools.length === 0) return;
+
+    setIsBatchDownloading(true);
+    toast.info(
+      `Iniciando download de ${targetTools.length} ${
+        targetTools.length === 1 ? 'ferramenta' : 'ferramentas'
+      }...`
+    );
+
+    try {
+      for (let i = 0; i < targetTools.length; i++) {
+        const tool = targetTools[i];
+        downloadFile(tool.fileUrl!, tool.fileName || `${tool.name}.exe`);
+        if (i < targetTools.length - 1) {
+          await new Promise((resolve) => setTimeout(resolve, 650));
+        }
+      }
+      toast.success(
+        `${targetTools.length} ${
+          targetTools.length === 1 ? 'download iniciado' : 'downloads iniciados'
+        }!`
+      );
+      handleCancelSelection();
+    } finally {
+      setIsBatchDownloading(false);
+    }
+  };
+
   const handleGenerateShareLink = async (customIds?: string[]) => {
     const targetIds = customIds || selectedToolIds;
     if (targetIds.length === 0) return;
@@ -330,7 +365,21 @@ export function Tools() {
             <>
               <Button
                 variant="outline"
-                onClick={() => setIsSelectionMode(true)}
+                onClick={() => {
+                  setSelectionAction('download');
+                  setIsSelectionMode(true);
+                }}
+                className="w-full sm:w-auto gap-2"
+              >
+                <Download className="w-4 h-4 text-primary" />
+                Baixar em Lote
+              </Button>
+              <Button
+                variant="outline"
+                onClick={() => {
+                  setSelectionAction('share');
+                  setIsSelectionMode(true);
+                }}
                 className="w-full sm:w-auto gap-2"
               >
                 <Share2 className="w-4 h-4 text-primary" />
@@ -345,11 +394,12 @@ export function Tools() {
               </Button>
             </>
           ) : (
-            <div className="flex items-center gap-2 w-full sm:w-auto bg-card p-1.5 rounded-lg border">
+            <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto bg-card p-1.5 rounded-lg border">
               <Button
                 variant="ghost"
                 size="sm"
                 onClick={handleCancelSelection}
+                disabled={isBatchDownloading}
                 className="text-xs h-8"
               >
                 Cancelar
@@ -358,6 +408,7 @@ export function Tools() {
                 variant="outline"
                 size="sm"
                 onClick={handleSelectAllTools}
+                disabled={isBatchDownloading}
                 className="text-xs h-8"
               >
                 {selectedToolIds.length > 0 &&
@@ -367,12 +418,29 @@ export function Tools() {
               </Button>
               <Button
                 size="sm"
+                variant={selectionAction === 'download' ? 'default' : 'outline'}
+                onClick={handleBatchDownload}
+                disabled={selectedToolIds.length === 0 || isBatchDownloading}
+                className="text-xs h-8 gap-1.5"
+              >
+                {isBatchDownloading ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                ) : (
+                  <Download className="w-3.5 h-3.5" />
+                )}
+                {isBatchDownloading
+                  ? 'Baixando...'
+                  : `Baixar (${selectedToolIds.length})`}
+              </Button>
+              <Button
+                size="sm"
+                variant={selectionAction === 'share' ? 'default' : 'outline'}
                 onClick={() => handleGenerateShareLink()}
-                disabled={selectedToolIds.length === 0}
+                disabled={selectedToolIds.length === 0 || isBatchDownloading}
                 className="text-xs h-8 gap-1.5"
               >
                 <Share2 className="w-3.5 h-3.5" />
-                Confirmar ({selectedToolIds.length})
+                Compartilhar ({selectedToolIds.length})
               </Button>
             </div>
           )}
