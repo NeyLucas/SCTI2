@@ -21,19 +21,19 @@ export class DashboardController {
               notIn: ['DONE', 'ARCHIVED']
             }
           }
-        }),
+        }).catch(() => 0),
         prisma.reminder.count({
           where: {
             userId: userId,
             done: false
           }
-        }),
-        prisma.knowledgeArticle.count(),
+        }).catch(() => 0),
+        prisma.knowledgeArticle.count().catch(() => 0),
         prisma.inventoryItem.aggregate({
           _sum: {
             qtyTotal: true
           }
-        }),
+        }).catch(() => ({ _sum: { qtyTotal: 0 } })),
         prisma.contract.count({
           where: {
             status: 'ACTIVE',
@@ -42,7 +42,7 @@ export class DashboardController {
               { endDate: { gte: today } }
             ]
           }
-        })
+        }).catch(() => 0)
       ]);
 
       const totalInventory = inventoryCount._sum.qtyTotal || 0;

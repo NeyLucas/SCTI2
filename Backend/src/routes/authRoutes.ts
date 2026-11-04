@@ -9,6 +9,9 @@ const authRoutes = Router();
 const loginLimiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 minutos
   max: 10, // Limita a 10 requisições por IP na janela
+  standardHeaders: true,
+  legacyHeaders: false,
+  validate: { xForwardedForHeader: false, trustProxy: false },
   message: { error: 'Muitas tentativas de login a partir deste IP, tente novamente após 15 minutos.' }
 });
 

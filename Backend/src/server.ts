@@ -16,6 +16,7 @@ import { Pool } from 'pg';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { initSocket } from './lib/socket';
 import { initCronJobs } from './jobs/cleanupJobs';
+import { ensureDatabaseSchema } from './lib/dbInit';
 import noticeRoutes from './routes/noticeRoutes';
 import messageRoutes from './routes/messageRoutes';
 import adminRoutes from './routes/adminRoutes';
@@ -37,6 +38,7 @@ import notificationRoutes from './routes/notificationRoutes';
 import searchRoutes from './routes/searchRoutes';
 import termRoutes from './routes/termRoutes';
 import contractRoutes from './routes/contractRoutes';
+import shareRoutes from './routes/shareRoutes';
 
 dotenv.config();
 
@@ -50,6 +52,8 @@ export const prisma = new PrismaClient({ adapter });
 initSocket(server);
 initCronJobs();
 
+// Confia estritamente no Proxy Reverso local (IIS na mesma máquina: 127.0.0.1 / ::1)
+app.set('trust proxy', 'loopback');
 app.set('etag', false);
 app.use(cors());
 app.use(helmet({
@@ -115,6 +119,7 @@ app.use('/api/files', fileRoutes);
 app.use('/api/notifications', notificationRoutes);
 app.use('/api/contracts', contractRoutes);
 app.use('/api/search', searchRoutes);
+app.use('/api/share', shareRoutes);
 app.get('/api/health', (req, res) => {
   res.json({ status: 'ok', timestamp: new Date() });
 });
@@ -152,6 +157,8 @@ app.use((err: Error, req: Request, res: Response, next: NextFunction) => {
 });
 
 const PORT = process.env.PORT || 3000;
-server.listen(PORT, () => {
-  console.log(`🚀 Servidor SCTI rodando na porta ${PORT}`);
+ensureDatabaseSchema(prisma).finally(() => {
+  server.listen(PORT, () => {
+    console.log(`🚀 Servidor SCTI rodando na porta ${PORT}`);
+  });
 });
