@@ -7,16 +7,37 @@ import { api } from "@/lib/api";
 import { Contract } from "./contractService";
 import { maskCurrency } from "@/lib/masks";
 
+// ============================================================================
+// DESIGN SYSTEM DE PDF (TASTE-SKILL · ACCENT-LADDER EDITORIAL SWISS)
+// ============================================================================
+const PDF_THEME = {
+  primary: [47, 43, 140] as [number, number, number],       // #2F2B8C (SCTI Brand Primary)
+  primarySoft: [244, 244, 251] as [number, number, number],   // #F4F4FB (Tonal step)
+  primaryBorder: [216, 214, 242] as [number, number, number], // #D8D6F2
+  emerald: [4, 120, 87] as [number, number, number],          // #047857 (SCTI Secondary / Success)
+  emeraldSoft: [236, 253, 245] as [number, number, number],   // #ECFDF5
+  amber: [180, 83, 9] as [number, number, number],            // #B45309
+  amberSoft: [254, 243, 199] as [number, number, number],     // #FEF3C7
+  rose: [190, 18, 60] as [number, number, number],            // #BE123C
+  roseSoft: [255, 241, 242] as [number, number, number],      // #FFF1F2
+  ink: [15, 23, 42] as [number, number, number],              // #0F172A (Full ink)
+  inkSecondary: [51, 65, 85] as [number, number, number],     // #334155
+  inkMuted: [100, 116, 139] as [number, number, number],      // #64748B
+  surface: [248, 250, 252] as [number, number, number],       // #F8FAFC
+  surfaceAlt: [241, 245, 249] as [number, number, number],    // #F1F5F9
+  hairline: [226, 232, 240] as [number, number, number],      // #E2E8F0
+};
+
 // Cache em memória para o nome do sistema configurado na aba 'Identidade'
 let cachedSystemName: string | null = null;
 
 export async function getSystemName(forceRefresh = false): Promise<string> {
   if (cachedSystemName && !forceRefresh) return cachedSystemName;
   try {
-    const res = await api.get('/settings?keys=COMPANY_NAME');
+    const res = await api.get("/settings?keys=COMPANY_NAME");
     if (Array.isArray(res.data)) {
-      const found = res.data.find((s: any) => s.key === 'COMPANY_NAME');
-      if (found && found.value && typeof found.value === 'string' && found.value.trim()) {
+      const found = res.data.find((s: any) => s.key === "COMPANY_NAME");
+      if (found && found.value && typeof found.value === "string" && found.value.trim()) {
         cachedSystemName = found.value.trim();
         return cachedSystemName;
       }
@@ -116,13 +137,13 @@ function triggerDownload(blob: Blob, filename: string) {
   URL.revokeObjectURL(url);
 }
 
-// Renderizador unificado das 3 logos institucionais com divisores elegantes
+// Renderizador unificado das 3 logos institucionais com divisores sutis
 function renderGroupLogos(
   doc: jsPDF,
   logos: GroupLogos,
   startX: number,
   startY: number,
-  targetHeight = 9.5
+  targetHeight = 9
 ): { endX: number; height: number } {
   let currentX = startX;
   const items: { logo: LogoImage; name: string }[] = [];
@@ -155,9 +176,9 @@ function renderGroupLogos(
 
     if (index < items.length - 1) {
       currentX += 3;
-      doc.setDrawColor(203, 213, 225); // Slate-300
-      doc.setLineWidth(0.4);
-      doc.line(currentX, startY + 1, currentX, startY + targetHeight - 1);
+      doc.setDrawColor(...PDF_THEME.hairline);
+      doc.setLineWidth(0.3);
+      doc.line(currentX, startY + 1.5, currentX, startY + targetHeight - 1.5);
       currentX += 3;
     }
   });
@@ -165,115 +186,246 @@ function renderGroupLogos(
   return { endX: currentX, height: targetHeight };
 }
 
-// Cabeçalho institucional formal para PDF com os 3 logos do Grupo Serrana
+function renderFallbackLogo(doc: jsPDF, x: number, y: number) {
+  doc.setFillColor(...PDF_THEME.primary);
+  doc.rect(x, y, 40, 10, "F");
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(8.5);
+  doc.setTextColor(255, 255, 255);
+  doc.text("GRUPO SERRANA", x + 20, y + 6.4, { align: "center" });
+}
+
+// Faixa superior Accent-Ladder (Primária #2F2B8C + Degrau Esmeralda #047857)
+function renderTopAccentBar(doc: jsPDF) {
+  const pageWidth = doc.internal.pageSize.getWidth();
+  doc.setFillColor(...PDF_THEME.primary);
+  doc.rect(0, 0, pageWidth, 2.5, "F");
+  doc.setFillColor(...PDF_THEME.emerald);
+  doc.rect(pageWidth - 48, 0, 48, 2.5, "F");
+}
+
+// Cabeçalho Editorial Swiss (Accent-Ladder)
 function renderPdfHeader(
   doc: jsPDF,
   meta: ReportMetadata,
   logos: GroupLogos
 ): number {
   const pageWidth = doc.internal.pageSize.getWidth();
-  const startY = 10;
+  const marginX = 14;
+  const startY = 9;
 
-  // Faixa superior azul corporativo (#1e3a8a)
-  doc.setFillColor(30, 58, 138);
-  doc.rect(0, 0, pageWidth, 4, "F");
+  renderTopAccentBar(doc);
 
-  // Renderizar as 3 logos na esquerda
-  renderGroupLogos(doc, logos, 14, startY, 9.5);
+  // Esquerda: Logos do Grupo Serrana
+  renderGroupLogos(doc, logos, marginX, startY, 8.8);
 
-  // Bloco de Metadados de Emissão (Direita)
+  // Direita: Bloco de Metadados de Emissão alinhado ao grid
   const now = new Date();
   const dateStr = format(now, "dd/MM/yyyy 'às' HH:mm", { locale: ptBR });
   const emitterStr = meta.currentUser?.name || "Operador SCTI";
 
   doc.setFont("helvetica", "normal");
+  doc.setFontSize(7.5);
+  doc.setTextColor(...PDF_THEME.inkMuted);
+  doc.text(`Emissão: ${dateStr}`, pageWidth - marginX, startY + 2.5, { align: "right" });
+  doc.text(`Operador: ${emitterStr}`, pageWidth - marginX, startY + 6.2, { align: "right" });
+
+  // Bloco Principal de Título com barra vertical Accent-Ladder
+  const titleBlockY = startY + 12.5;
+  doc.setFillColor(...PDF_THEME.primary);
+  doc.rect(marginX, titleBlockY, 1.4, 11, "F");
+
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(7.5);
+  doc.setTextColor(...PDF_THEME.primary);
+  doc.text(
+    meta.subTitle || "GRUPO SERRANA  ·  DEPARTAMENTO DE TECNOLOGIA DA INFORMAÇÃO",
+    marginX + 4,
+    titleBlockY + 3.2
+  );
+
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(13.5);
+  doc.setTextColor(...PDF_THEME.ink);
+  doc.text(meta.title, marginX + 4, titleBlockY + 9.6);
+
+  // Contador de registros discreto à direita na linha do título
+  const countText = `${meta.totalRecords} ${meta.totalRecords === 1 ? "registro" : "registros"}`;
+  doc.setFont("helvetica", "bold");
   doc.setFontSize(8);
-  doc.setTextColor(100, 116, 139);
-  doc.text(`Emissão: ${dateStr}`, pageWidth - 14, startY + 2.5, { align: "right" });
-  doc.text(`Emitido por: ${emitterStr}`, pageWidth - 14, startY + 6, { align: "right" });
-  doc.text(`Total de Registros: ${meta.totalRecords}`, pageWidth - 14, startY + 9.5, { align: "right" });
+  const countW = doc.getTextWidth(countText) + 6;
+  doc.setFillColor(...PDF_THEME.primarySoft);
+  doc.rect(pageWidth - marginX - countW, titleBlockY + 4, countW, 6.2, "F");
+  doc.setFillColor(...PDF_THEME.primary);
+  doc.rect(pageWidth - marginX - countW, titleBlockY + 4, 1, 6.2, "F");
+  doc.setTextColor(...PDF_THEME.primary);
+  doc.text(countText, pageWidth - marginX - countW / 2 + 0.5, titleBlockY + 8.1, {
+    align: "center",
+  });
 
-  // Título Institucional e da TI
-  const titleY = startY + 13.5;
+  let currentY = titleBlockY + 14;
 
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(11);
-  doc.setTextColor(30, 41, 59); // Slate-800
-  doc.text("GRUPO SERRANA", 14, titleY);
-
-  const groupWidth = doc.getTextWidth("GRUPO SERRANA");
-  doc.setFont("helvetica", "normal");
-  doc.setFontSize(8.5);
-  doc.setTextColor(100, 116, 139); // Slate-500
-  doc.text("  •  DEPARTAMENTO DE TECNOLOGIA DA INFORMAÇÃO (TI)", 14 + groupWidth, titleY);
-
-  // Título do Relatório
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(11.5);
-  doc.setTextColor(15, 23, 42); // Slate-900
-  doc.text(meta.title.toUpperCase(), 14, titleY + 5.5);
-
-  // Linha divisória fina
-  const lineY = titleY + 9.5;
-  doc.setDrawColor(226, 232, 240); // Slate-200
-  doc.setLineWidth(0.5);
-  doc.line(14, lineY, pageWidth - 14, lineY);
-
-  // Barra de Filtros Aplicados
-  let currentY = lineY + 5;
+  // Faixa de Filtros Aplicados (Editorial Callout sem borda pesada)
   if (meta.filtersSummary) {
-    doc.setFillColor(248, 250, 252); // Slate-50
-    doc.setDrawColor(226, 232, 240);
-    doc.roundedRect(14, currentY, pageWidth - 28, 8, 1.5, 1.5, "FD");
+    doc.setFillColor(...PDF_THEME.surface);
+    doc.rect(marginX, currentY, pageWidth - marginX * 2, 7, "F");
+    doc.setFillColor(...PDF_THEME.inkMuted);
+    doc.rect(marginX, currentY, 1, 7, "F");
 
     doc.setFont("helvetica", "bold");
-    doc.setFontSize(7.5);
-    doc.setTextColor(71, 85, 105);
-    doc.text("Filtros Aplicados:", 18, currentY + 5.2);
+    doc.setFontSize(7.2);
+    doc.setTextColor(...PDF_THEME.inkSecondary);
+    doc.text("Escopo / Filtros:", marginX + 3.5, currentY + 4.6);
 
     doc.setFont("helvetica", "normal");
-    doc.setTextColor(51, 65, 85);
-    doc.text(meta.filtersSummary, 44, currentY + 5.2);
+    doc.setTextColor(...PDF_THEME.inkMuted);
+    doc.text(meta.filtersSummary, marginX + 26, currentY + 4.6);
 
-    currentY += 12;
+    currentY += 10;
   } else {
-    currentY += 4;
+    doc.setDrawColor(...PDF_THEME.hairline);
+    doc.setLineWidth(0.35);
+    doc.line(marginX, currentY, pageWidth - marginX, currentY);
+    currentY += 4.5;
   }
 
   return currentY;
 }
 
-// Fallback visual de logotipo se a imagem física não estiver na pasta
-function renderFallbackLogo(doc: jsPDF, x: number, y: number) {
-  doc.setFillColor(30, 58, 138); // Azul escuro
-  doc.roundedRect(x, y, 42, 12, 1.5, 1.5, "F");
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(8.5);
-  doc.setTextColor(255, 255, 255);
-  doc.text("GRUPO SERRANA", x + 21, y + 7.5, { align: "center" });
+// Strip de KPIs Executivos (Accent-Ladder Metric Cards)
+interface PdfKpiItem {
+  label: string;
+  value: string | number;
+  tone?: "primary" | "emerald" | "amber" | "rose" | "neutral";
 }
 
-// Rodapé corporativo com numeração automática de páginas
+function renderKpiStrip(doc: jsPDF, kpis: PdfKpiItem[], startY: number): number {
+  if (!kpis || kpis.length === 0) return startY;
+  const pageWidth = doc.internal.pageSize.getWidth();
+  const marginX = 14;
+  const totalWidth = pageWidth - marginX * 2;
+  const gap = 3.5;
+  const cardWidth = (totalWidth - gap * (kpis.length - 1)) / kpis.length;
+  const cardHeight = 13.5;
+
+  kpis.forEach((kpi, idx) => {
+    const x = marginX + idx * (cardWidth + gap);
+    const accentColor =
+      kpi.tone === "emerald"
+        ? PDF_THEME.emerald
+        : kpi.tone === "amber"
+        ? PDF_THEME.amber
+        : kpi.tone === "rose"
+        ? PDF_THEME.rose
+        : kpi.tone === "neutral"
+        ? PDF_THEME.inkMuted
+        : PDF_THEME.primary;
+
+    // Superfície tonal plana sem sombra
+    doc.setFillColor(...PDF_THEME.surface);
+    doc.rect(x, startY, cardWidth, cardHeight, "F");
+
+    // Degrau lateral Accent-Ladder
+    doc.setFillColor(...accentColor);
+    doc.rect(x, startY, 1.2, cardHeight, "F");
+
+    // Label superior
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(7);
+    doc.setTextColor(...PDF_THEME.inkMuted);
+    doc.text(kpi.label, x + 4, startY + 4.5);
+
+    // Valor em destaque
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(11);
+    doc.setTextColor(...PDF_THEME.ink);
+    doc.text(String(kpi.value), x + 4, startY + 10.6);
+  });
+
+  return startY + cardHeight + 4.5;
+}
+
+// Estilo unificado de tabelas no padrão Taste-Skill (sem grade vertical pesada, cabeçalho tonal com linha de acento)
+function getEditorialTableConfig() {
+  return {
+    theme: "plain" as const,
+    styles: {
+      font: "helvetica",
+      fontSize: 8,
+      cellPadding: { top: 2.6, bottom: 2.6, left: 2.5, right: 2.5 },
+      textColor: PDF_THEME.inkSecondary,
+      lineColor: PDF_THEME.hairline,
+      lineWidth: 0,
+    },
+    headStyles: {
+      fillColor: PDF_THEME.primarySoft,
+      textColor: PDF_THEME.primary,
+      fontStyle: "bold" as const,
+      fontSize: 7.8,
+      cellPadding: { top: 3, bottom: 3, left: 2.5, right: 2.5 },
+    },
+    alternateRowStyles: {
+      fillColor: PDF_THEME.surface,
+    },
+    didDrawCell: (data: any) => {
+      const doc = data.doc as jsPDF;
+      if (data.section === "head") {
+        // Linha sólida primária na base do cabeçalho
+        doc.setDrawColor(...PDF_THEME.primary);
+        doc.setLineWidth(0.5);
+        doc.line(
+          data.cell.x,
+          data.cell.y + data.cell.height,
+          data.cell.x + data.cell.width,
+          data.cell.y + data.cell.height
+        );
+      } else if (data.section === "body") {
+        // Linha horizontal sutil entre registros
+        doc.setDrawColor(...PDF_THEME.hairline);
+        doc.setLineWidth(0.2);
+        doc.line(
+          data.cell.x,
+          data.cell.y + data.cell.height,
+          data.cell.x + data.cell.width,
+          data.cell.y + data.cell.height
+        );
+      }
+    },
+  };
+}
+
+// Rodapé Editorial com numeração tabular
 function setupPdfFooter(doc: jsPDF, systemName = "SCTI - Serrana") {
   const pageCount = doc.getNumberOfPages();
   const pageWidth = doc.internal.pageSize.getWidth();
   const pageHeight = doc.internal.pageSize.getHeight();
+  const marginX = 14;
 
   for (let i = 1; i <= pageCount; i++) {
     doc.setPage(i);
-    doc.setDrawColor(226, 232, 240);
-    doc.setLineWidth(0.5);
-    doc.line(14, pageHeight - 12, pageWidth - 14, pageHeight - 12);
+    if (i > 1) {
+      renderTopAccentBar(doc);
+    }
 
+    doc.setDrawColor(...PDF_THEME.hairline);
+    doc.setLineWidth(0.35);
+    doc.line(marginX, pageHeight - 11.5, pageWidth - marginX, pageHeight - 11.5);
+
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(7.2);
+    doc.setTextColor(...PDF_THEME.primary);
+    doc.text(systemName, marginX, pageHeight - 7);
+
+    const sysW = doc.getTextWidth(systemName);
     doc.setFont("helvetica", "normal");
-    doc.setFontSize(7.5);
-    doc.setTextColor(148, 163, 184); // Slate-400
-    doc.text(
-      `${systemName} | Grupo Serrana - Uso Interno e Confidencial`,
-      14,
-      pageHeight - 7
-    );
-    doc.text(`Página ${i} de ${pageCount}`, pageWidth - 14, pageHeight - 7, { align: "right" });
+    doc.setTextColor(...PDF_THEME.inkMuted);
+    doc.text("  ·  Grupo Serrana  ·  Documento de Uso Interno", marginX + sysW, pageHeight - 7);
+
+    doc.setFont("helvetica", "bold");
+    doc.setTextColor(...PDF_THEME.inkSecondary);
+    doc.text(`Página ${i} de ${pageCount}`, pageWidth - marginX, pageHeight - 7, {
+      align: "right",
+    });
   }
 }
 
@@ -294,13 +446,15 @@ export async function exportInventoryReport(params: ExportInventoryParams) {
   const { items, allocations = [], includeCustody = false, filtersSummary, currentUser, format: exportFormat } = params;
   const filenameDate = format(new Date(), "yyyyMMdd_HHmm");
   const systemName = await getSystemName();
-  const title = includeCustody ? "Relatório de Inventário Geral & Custódia" : "Relatório de Inventário Geral de TI";
+  const title = includeCustody
+    ? "Inventário Geral e Custódia de TI"
+    : "Inventário Geral de Equipamentos de TI";
   const now = new Date();
 
   if (exportFormat === "pdf") {
     const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
     const logos = await getGroupLogosBase64();
-    const startY = renderPdfHeader(
+    let currentY = renderPdfHeader(
       doc,
       {
         title,
@@ -311,8 +465,23 @@ export async function exportInventoryReport(params: ExportInventoryParams) {
       logos
     );
 
-    // Tabela 1: Estoque Consolidado
-    const head = [["Código / Item", "Categoria", "Disponível", "Avariado", "Em Uso", "Estoque Total"]];
+    const totalAvail = items.reduce((acc, i) => acc + (Number(i.qtyAvailable) || 0), 0);
+    const totalInUse = items.reduce((acc, i) => acc + (Number(i.qtyInUse) || 0), 0);
+    const totalDefective = items.reduce((acc, i) => acc + (Number(i.qtyDefective) || 0), 0);
+    const grandTotal = totalAvail + totalInUse + totalDefective;
+
+    currentY = renderKpiStrip(
+      doc,
+      [
+        { label: "Estoque Total (Unid.)", value: grandTotal, tone: "primary" },
+        { label: "Disponíveis em Estoque", value: totalAvail, tone: "emerald" },
+        { label: "Alocados / Em Uso", value: totalInUse, tone: "primary" },
+        { label: "Com Avaria / Manutenção", value: totalDefective, tone: totalDefective > 0 ? "rose" : "neutral" },
+      ],
+      currentY
+    );
+
+    const head = [["Item / Equipamento", "Categoria", "Disponível", "Com Avaria", "Em Uso", "Total"]];
     const body = items.map((item) => {
       const total = (item.qtyAvailable || 0) + (item.qtyDefective || 0) + (item.qtyInUse || 0);
       return [
@@ -325,71 +494,78 @@ export async function exportInventoryReport(params: ExportInventoryParams) {
       ];
     });
 
+    const tableCfg = getEditorialTableConfig();
+
     autoTable(doc, {
-      startY,
+      ...tableCfg,
+      startY: currentY,
       head,
-      body,
-      theme: "striped",
-      headStyles: {
-        fillColor: [30, 41, 59], // Slate-800
-        textColor: 255,
-        fontStyle: "bold",
-        fontSize: 8.5,
-      },
-      bodyStyles: {
-        fontSize: 8,
-        textColor: [51, 65, 85],
-      },
-      alternateRowStyles: {
-        fillColor: [248, 250, 252],
-      },
+      body: body.length > 0 ? body : [["Nenhum item de inventário encontrado.", "", "", "", "", ""]],
       columnStyles: {
-        0: { cellWidth: "auto" },
+        0: { cellWidth: "auto", fontStyle: "bold", textColor: PDF_THEME.ink },
         1: { cellWidth: 42 },
-        2: { halign: "center", cellWidth: 20 },
-        3: { halign: "center", cellWidth: 20 },
-        4: { halign: "center", cellWidth: 20 },
-        5: { halign: "center", fontStyle: "bold", cellWidth: 24 },
+        2: { halign: "center", cellWidth: 22, textColor: PDF_THEME.emerald, fontStyle: "bold" },
+        3: { halign: "center", cellWidth: 22 },
+        4: { halign: "center", cellWidth: 20, textColor: PDF_THEME.primary },
+        5: { halign: "center", fontStyle: "bold", cellWidth: 20, textColor: PDF_THEME.ink },
+      },
+      didParseCell: (data) => {
+        if (data.section === "head" && data.column.index >= 2) {
+          data.cell.styles.halign = "center";
+        }
+        if (data.section === "body" && data.column.index === 3) {
+          const val = Number(data.cell.raw || 0);
+          if (val > 0) {
+            data.cell.styles.textColor = PDF_THEME.rose;
+            data.cell.styles.fontStyle = "bold";
+          }
+        }
       },
       margin: { left: 14, right: 14 },
     });
 
-    // Se solicitado detalhamento de custódia
     if (includeCustody && allocations.length > 0) {
-      let finalY = (doc as any).lastAutoTable.finalY + 10;
+      let finalY = (doc as any).lastAutoTable.finalY + 9;
       const pageHeight = doc.internal.pageSize.getHeight();
-      if (finalY > pageHeight - 40) {
+      if (finalY > pageHeight - 42) {
         doc.addPage();
         finalY = 16;
       }
 
-      doc.setFont("helvetica", "bold");
-      doc.setFontSize(10.5);
-      doc.setTextColor(30, 41, 59);
-      doc.text("Detalhamento Nominal de Custódia (Itens em Uso)", 14, finalY);
-
-      doc.setFont("helvetica", "normal");
-      doc.setFontSize(7.5);
-      doc.setTextColor(100, 116, 139);
       const isAllocationActive = (a: any) => {
-        if (a.status === 'RETURNED') return false;
+        if (a.status === "RETURNED") return false;
         const pendingQty = Number(a.quantity) - Number(a.returnedQuantity || 0);
         return pendingQty > 0;
       };
 
       const targetItemIds = new Set(items.map((i) => i.id));
       const activeAllocations = allocations.filter((a) => {
-        const itemMatches = a.itemId ? targetItemIds.has(a.itemId) : (a.item?.id ? targetItemIds.has(a.item.id) : true);
+        const itemMatches = a.itemId
+          ? targetItemIds.has(a.itemId)
+          : a.item?.id
+          ? targetItemIds.has(a.item.id)
+          : true;
         return isAllocationActive(a) && itemMatches;
       });
 
+      // Cabeçalho de seção secundária com indicador Accent-Ladder
+      doc.setFillColor(...PDF_THEME.primary);
+      doc.rect(14, finalY, 1.4, 8.5, "F");
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(10.5);
+      doc.setTextColor(...PDF_THEME.ink);
+      doc.text("Detalhamento Nominal de Custódia (Itens em Uso)", 18, finalY + 4);
+
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(7.5);
+      doc.setTextColor(...PDF_THEME.inkMuted);
       doc.text(
-        `Total de alocações ativas no momento: ${activeAllocations.length}`,
-        14,
-        finalY + 4
+        `${activeAllocations.length} ${activeAllocations.length === 1 ? "alocação ativa" : "alocações ativas"}`,
+        18,
+        finalY + 8
       );
 
-      const custodyHead = [["Item", "Com quem está (Destinatário)", "Filial", "Qtd", "Data Saída", "Entregue por"]];
+      const custodyHead = [["Equipamento", "Responsável / Destinatário", "Filial", "Qtd", "Saída", "Registrado por"]];
       const custodyBody = activeAllocations.map((a) => [
         a.item?.name || "Item",
         a.recipient,
@@ -400,30 +576,25 @@ export async function exportInventoryReport(params: ExportInventoryParams) {
       ]);
 
       autoTable(doc, {
-        startY: finalY + 6,
+        ...tableCfg,
+        startY: finalY + 11,
         head: custodyHead,
-        body: custodyBody.length > 0 ? custodyBody : [["Nenhum item sob custódia no momento.", "", "", "", "", ""]],
-        theme: "striped",
-        headStyles: {
-          fillColor: [15, 23, 42],
-          textColor: 255,
-          fontStyle: "bold",
-          fontSize: 8,
-        },
-        bodyStyles: {
-          fontSize: 7.5,
-          textColor: [51, 65, 85],
-        },
-        alternateRowStyles: {
-          fillColor: [248, 250, 252],
-        },
+        body:
+          custodyBody.length > 0
+            ? custodyBody
+            : [["Nenhum item sob custódia no momento.", "", "", "", "", ""]],
         columnStyles: {
-          0: { cellWidth: "auto" },
+          0: { cellWidth: "auto", fontStyle: "bold", textColor: PDF_THEME.ink },
           1: { cellWidth: 46 },
           2: { cellWidth: 30 },
-          3: { halign: "center", cellWidth: 14 },
+          3: { halign: "center", cellWidth: 14, fontStyle: "bold", textColor: PDF_THEME.primary },
           4: { halign: "center", cellWidth: 22 },
-          5: { cellWidth: 26 },
+          5: { cellWidth: 28 },
+        },
+        didParseCell: (data) => {
+          if (data.section === "head" && (data.column.index === 3 || data.column.index === 4)) {
+            data.cell.styles.halign = "center";
+          }
         },
         margin: { left: 14, right: 14 },
       });
@@ -439,17 +610,15 @@ export async function exportInventoryReport(params: ExportInventoryParams) {
   workbook.creator = currentUser?.name || systemName;
   workbook.created = new Date();
 
-  // Aba 1: Estoque Consolidado
   const sheet1 = workbook.addWorksheet("Estoque Geral", {
     views: [{ showGridLines: true }],
   });
 
-  // Banner Corporativo
   sheet1.mergeCells("A1:F1");
   const titleCell = sheet1.getCell("A1");
   titleCell.value = "GRUPO SERRANA - DEPARTAMENTO DE TECNOLOGIA DA INFORMAÇÃO";
   titleCell.font = { name: "Arial", size: 12, bold: true, color: { argb: "FFFFFFFF" } };
-  titleCell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF1E3A8A" } };
+  titleCell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF2F2B8C" } };
   titleCell.alignment = { vertical: "middle", horizontal: "center" };
   sheet1.getRow(1).height = 28;
 
@@ -469,7 +638,6 @@ export async function exportInventoryReport(params: ExportInventoryParams) {
     sheet1.getRow(3).height = 18;
   }
 
-  // Linha 5: Cabeçalhos da Tabela
   const headerRow = sheet1.getRow(filtersSummary ? 5 : 4);
   headerRow.values = [
     "Item / Equipamento",
@@ -488,7 +656,6 @@ export async function exportInventoryReport(params: ExportInventoryParams) {
   headerRow.getCell(1).alignment = { vertical: "middle", horizontal: "left" };
   headerRow.getCell(2).alignment = { vertical: "middle", horizontal: "left" };
 
-  // Dados dos itens
   items.forEach((item) => {
     const total = (item.qtyAvailable || 0) + (item.qtyDefective || 0) + (item.qtyInUse || 0);
     const row = sheet1.addRow([
@@ -507,7 +674,6 @@ export async function exportInventoryReport(params: ExportInventoryParams) {
     row.getCell(6).font = { bold: true };
   });
 
-  // Largura automática das colunas
   sheet1.columns = [
     { width: 36 },
     { width: 24 },
@@ -517,7 +683,6 @@ export async function exportInventoryReport(params: ExportInventoryParams) {
     { width: 16 },
   ];
 
-  // Aba 2 (Opcional): Custódia Detalhada
   if (includeCustody && allocations.length > 0) {
     const sheet2 = workbook.addWorksheet("Custódia Detalhada", {
       views: [{ showGridLines: true }],
@@ -527,7 +692,7 @@ export async function exportInventoryReport(params: ExportInventoryParams) {
     const titleCell2 = sheet2.getCell("A1");
     titleCell2.value = "GRUPO SERRANA - DETALHAMENTO DE ITENS SOB CUSTÓDIA / USO";
     titleCell2.font = { name: "Arial", size: 12, bold: true, color: { argb: "FFFFFFFF" } };
-    titleCell2.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF1E3A8A" } };
+    titleCell2.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF2F2B8C" } };
     titleCell2.alignment = { vertical: "middle", horizontal: "center" };
     sheet2.getRow(1).height = 28;
 
@@ -551,14 +716,18 @@ export async function exportInventoryReport(params: ExportInventoryParams) {
     headerRow2.getCell(3).alignment = { vertical: "middle", horizontal: "left" };
 
     const isAllocationActive = (a: any) => {
-      if (a.status === 'RETURNED') return false;
+      if (a.status === "RETURNED") return false;
       const pendingQty = Number(a.quantity) - Number(a.returnedQuantity || 0);
       return pendingQty > 0;
     };
 
     const targetItemIds = new Set(items.map((i) => i.id));
     const activeAllocations = allocations.filter((a) => {
-      const itemMatches = a.itemId ? targetItemIds.has(a.itemId) : (a.item?.id ? targetItemIds.has(a.item.id) : true);
+      const itemMatches = a.itemId
+        ? targetItemIds.has(a.itemId)
+        : a.item?.id
+        ? targetItemIds.has(a.item.id)
+        : true;
       return isAllocationActive(a) && itemMatches;
     });
 
@@ -610,13 +779,13 @@ export async function exportMobilesReport(params: ExportMobilesParams) {
   const { mobiles, filtersSummary, currentUser, format: exportFormat } = params;
   const filenameDate = format(new Date(), "yyyyMMdd_HHmm");
   const systemName = await getSystemName();
-  const title = "Relatório de Celulares e Tablets da TI";
+  const title = "Controle de Celulares e Tablets Corporativos";
   const now = new Date();
 
   if (exportFormat === "pdf") {
     const doc = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
     const logos = await getGroupLogosBase64();
-    const startY = renderPdfHeader(
+    let currentY = renderPdfHeader(
       doc,
       {
         title,
@@ -627,7 +796,23 @@ export async function exportMobilesReport(params: ExportMobilesParams) {
       logos
     );
 
-    const head = [["Modelo / Aparelho", "Tipo", "Usuário / Colaborador", "Linha / Telefone", "RCA", "E-mail", "Filial", "Situação"]];
+    const totalPhones = mobiles.filter((m) => m.type !== "TABLET").length;
+    const totalTablets = mobiles.filter((m) => m.type === "TABLET").length;
+    const totalDefective = mobiles.filter((m) => m.isDefective).length;
+    const totalNormal = mobiles.length - totalDefective;
+
+    currentY = renderKpiStrip(
+      doc,
+      [
+        { label: "Total de Dispositivos", value: mobiles.length, tone: "primary" },
+        { label: "Smartphones (Celulares)", value: totalPhones, tone: "primary" },
+        { label: "Tablets", value: totalTablets, tone: "neutral" },
+        { label: "Operacionais / Com Avaria", value: `${totalNormal} / ${totalDefective}`, tone: totalDefective > 0 ? "amber" : "emerald" },
+      ],
+      currentY
+    );
+
+    const head = [["Modelo / Aparelho", "Tipo", "Colaborador / Usuário", "Linha / Telefone", "RCA", "E-mail Vinculado", "Filial", "Situação"]];
     const body = mobiles.map((m) => [
       m.name,
       m.type === "TABLET" ? "Tablet" : "Celular",
@@ -636,36 +821,34 @@ export async function exportMobilesReport(params: ExportMobilesParams) {
       m.rca || "-",
       m.email || "-",
       m.branch?.name || "Não definida",
-      m.isDefective ? "Com Avaria" : "Normal / Operacional",
+      m.isDefective ? "Com Avaria" : "Operacional",
     ]);
 
+    const tableCfg = getEditorialTableConfig();
+
     autoTable(doc, {
-      startY,
+      ...tableCfg,
+      startY: currentY,
       head,
-      body: body.length > 0 ? body : [["Nenhum celular ou tablet encontrado para los filtros selecionados.", "", "", "", "", "", "", ""]],
-      theme: "striped",
-      headStyles: {
-        fillColor: [30, 41, 59],
-        textColor: 255,
-        fontStyle: "bold",
-        fontSize: 8,
-      },
-      bodyStyles: {
-        fontSize: 7.5,
-        textColor: [51, 65, 85],
-      },
-      alternateRowStyles: {
-        fillColor: [248, 250, 252],
-      },
+      body: body.length > 0 ? body : [["Nenhum celular ou tablet encontrado para os filtros selecionados.", "", "", "", "", "", "", ""]],
       columnStyles: {
-        0: { cellWidth: 42 },
+        0: { cellWidth: 42, fontStyle: "bold", textColor: PDF_THEME.ink },
         1: { cellWidth: 20, halign: "center" },
         2: { cellWidth: 42 },
-        3: { cellWidth: 28, halign: "center" },
+        3: { cellWidth: 30, halign: "center" },
         4: { cellWidth: 16, halign: "center" },
         5: { cellWidth: 48 },
         6: { cellWidth: 36 },
-        7: { cellWidth: 32, halign: "center" },
+        7: { cellWidth: 30, halign: "center", fontStyle: "bold" },
+      },
+      didParseCell: (data) => {
+        if (data.section === "head" && [1, 3, 4, 7].includes(data.column.index)) {
+          data.cell.styles.halign = "center";
+        }
+        if (data.section === "body" && data.column.index === 7) {
+          data.cell.styles.textColor =
+            data.cell.raw === "Com Avaria" ? PDF_THEME.rose : PDF_THEME.emerald;
+        }
       },
       margin: { left: 14, right: 14 },
     });
@@ -684,7 +867,7 @@ export async function exportMobilesReport(params: ExportMobilesParams) {
   const titleCell = sheet.getCell("A1");
   titleCell.value = "GRUPO SERRANA - CONTROLE DE CELULARES & TABLETS";
   titleCell.font = { name: "Arial", size: 12, bold: true, color: { argb: "FFFFFFFF" } };
-  titleCell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF1E3A8A" } };
+  titleCell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF2F2B8C" } };
   titleCell.alignment = { vertical: "middle", horizontal: "center" };
   sheet.getRow(1).height = 28;
 
@@ -767,13 +950,13 @@ export async function exportCollectorsReport(params: ExportCollectorsParams) {
   const { collectors, filtersSummary, currentUser, format: exportFormat } = params;
   const filenameDate = format(new Date(), "yyyyMMdd_HHmm");
   const systemName = await getSystemName();
-  const title = "Relatório de Coletores de Dados da TI";
+  const title = "Controle de Coletores de Dados da TI";
   const now = new Date();
 
   if (exportFormat === "pdf") {
     const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
     const logos = await getGroupLogosBase64();
-    const startY = renderPdfHeader(
+    let currentY = renderPdfHeader(
       doc,
       {
         title,
@@ -784,39 +967,52 @@ export async function exportCollectorsReport(params: ExportCollectorsParams) {
       logos
     );
 
+    const totalDefective = collectors.filter((c) => c.isDefective).length;
+    const totalNormal = collectors.length - totalDefective;
+    const distinctBranches = new Set(collectors.map((c) => c.branch?.name).filter(Boolean)).size;
+
+    currentY = renderKpiStrip(
+      doc,
+      [
+        { label: "Total de Coletores", value: collectors.length, tone: "primary" },
+        { label: "Em Operação Normal", value: totalNormal, tone: "emerald" },
+        { label: "Com Avaria / Manutenção", value: totalDefective, tone: totalDefective > 0 ? "rose" : "neutral" },
+        { label: "Filiais Atendidas", value: distinctBranches || 1, tone: "neutral" },
+      ],
+      currentY
+    );
+
     const head = [["Identificação / Modelo", "Usuário Remoto", "Filial", "E-mail de Acesso", "Situação"]];
     const body = collectors.map((c) => [
       c.name,
       c.remoteUser || "-",
       c.branch?.name || "Não definida",
       c.email || "-",
-      c.isDefective ? "Com Avaria" : "Normal / Operacional",
+      c.isDefective ? "Com Avaria" : "Operacional",
     ]);
 
+    const tableCfg = getEditorialTableConfig();
+
     autoTable(doc, {
-      startY,
+      ...tableCfg,
+      startY: currentY,
       head,
       body: body.length > 0 ? body : [["Nenhum coletor encontrado para os filtros selecionados.", "", "", "", ""]],
-      theme: "striped",
-      headStyles: {
-        fillColor: [30, 41, 59],
-        textColor: 255,
-        fontStyle: "bold",
-        fontSize: 8.5,
-      },
-      bodyStyles: {
-        fontSize: 8,
-        textColor: [51, 65, 85],
-      },
-      alternateRowStyles: {
-        fillColor: [248, 250, 252],
-      },
       columnStyles: {
-        0: { cellWidth: "auto" },
+        0: { cellWidth: "auto", fontStyle: "bold", textColor: PDF_THEME.ink },
         1: { cellWidth: 38 },
         2: { cellWidth: 34 },
         3: { cellWidth: 44 },
-        4: { cellWidth: 30, halign: "center" },
+        4: { cellWidth: 28, halign: "center", fontStyle: "bold" },
+      },
+      didParseCell: (data) => {
+        if (data.section === "head" && data.column.index === 4) {
+          data.cell.styles.halign = "center";
+        }
+        if (data.section === "body" && data.column.index === 4) {
+          data.cell.styles.textColor =
+            data.cell.raw === "Com Avaria" ? PDF_THEME.rose : PDF_THEME.emerald;
+        }
       },
       margin: { left: 14, right: 14 },
     });
@@ -835,7 +1031,7 @@ export async function exportCollectorsReport(params: ExportCollectorsParams) {
   const titleCell = sheet.getCell("A1");
   titleCell.value = "GRUPO SERRANA - CONTROLE DE COLETORES DE DADOS";
   titleCell.font = { name: "Arial", size: 12, bold: true, color: { argb: "FFFFFFFF" } };
-  titleCell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF1E3A8A" } };
+  titleCell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF2F2B8C" } };
   titleCell.alignment = { vertical: "middle", horizontal: "center" };
   sheet.getRow(1).height = 28;
 
@@ -899,13 +1095,13 @@ export async function exportNotebooksReport(params: ExportNotebooksParams) {
   const { notebooks, filtersSummary, currentUser, format: exportFormat } = params;
   const filenameDate = format(new Date(), "yyyyMMdd_HHmm");
   const systemName = await getSystemName();
-  const title = "Relatório de Computadores e Notebooks da TI";
+  const title = "Controle de Computadores e Notebooks da TI";
   const now = new Date();
 
   if (exportFormat === "pdf") {
     const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
     const logos = await getGroupLogosBase64();
-    const startY = renderPdfHeader(
+    let currentY = renderPdfHeader(
       doc,
       {
         title,
@@ -916,41 +1112,55 @@ export async function exportNotebooksReport(params: ExportNotebooksParams) {
       logos
     );
 
+    const totalLaptops = notebooks.filter((n) => n.type !== "PC").length;
+    const totalPcs = notebooks.filter((n) => n.type === "PC").length;
+    const totalDefective = notebooks.filter((n) => n.isDefective).length;
+    const totalNormal = notebooks.length - totalDefective;
+
+    currentY = renderKpiStrip(
+      doc,
+      [
+        { label: "Total de Máquinas", value: notebooks.length, tone: "primary" },
+        { label: "Notebooks", value: totalLaptops, tone: "primary" },
+        { label: "Desktops (PC)", value: totalPcs, tone: "neutral" },
+        { label: "Operacionais / Avaria", value: `${totalNormal} / ${totalDefective}`, tone: totalDefective > 0 ? "rose" : "emerald" },
+      ],
+      currentY
+    );
+
     const head = [["Identificação / Modelo", "Tipo", "Usuário / Setor", "Filial", "Situação", "Observações"]];
     const body = notebooks.map((n) => [
       n.name,
-      n.type === "PC" ? "Computador (PC)" : "Notebook",
+      n.type === "PC" ? "Desktop (PC)" : "Notebook",
       n.userName || "-",
       n.branch?.name || "Não definida",
-      n.isDefective ? "Com Avaria" : "Normal / Operacional",
+      n.isDefective ? "Com Avaria" : "Operacional",
       n.notes || "-",
     ]);
 
+    const tableCfg = getEditorialTableConfig();
+
     autoTable(doc, {
-      startY,
+      ...tableCfg,
+      startY: currentY,
       head,
       body: body.length > 0 ? body : [["Nenhum computador ou notebook encontrado para os filtros selecionados.", "", "", "", "", ""]],
-      theme: "striped",
-      headStyles: {
-        fillColor: [30, 41, 59],
-        textColor: 255,
-        fontStyle: "bold",
-        fontSize: 8.5,
-      },
-      bodyStyles: {
-        fontSize: 8,
-        textColor: [51, 65, 85],
-      },
-      alternateRowStyles: {
-        fillColor: [248, 250, 252],
-      },
       columnStyles: {
-        0: { cellWidth: 38 },
-        1: { cellWidth: 26, halign: "center" },
+        0: { cellWidth: 38, fontStyle: "bold", textColor: PDF_THEME.ink },
+        1: { cellWidth: 24, halign: "center" },
         2: { cellWidth: 34 },
         3: { cellWidth: 26 },
-        4: { cellWidth: 24, halign: "center" },
+        4: { cellWidth: 24, halign: "center", fontStyle: "bold" },
         5: { cellWidth: "auto" },
+      },
+      didParseCell: (data) => {
+        if (data.section === "head" && (data.column.index === 1 || data.column.index === 4)) {
+          data.cell.styles.halign = "center";
+        }
+        if (data.section === "body" && data.column.index === 4) {
+          data.cell.styles.textColor =
+            data.cell.raw === "Com Avaria" ? PDF_THEME.rose : PDF_THEME.emerald;
+        }
       },
       margin: { left: 14, right: 14 },
     });
@@ -969,7 +1179,7 @@ export async function exportNotebooksReport(params: ExportNotebooksParams) {
   const titleCell = sheet.getCell("A1");
   titleCell.value = "GRUPO SERRANA - CONTROLE DE COMPUTADORES & NOTEBOOKS";
   titleCell.font = { name: "Arial", size: 12, bold: true, color: { argb: "FFFFFFFF" } };
-  titleCell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF1E3A8A" } };
+  titleCell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF2F2B8C" } };
   titleCell.alignment = { vertical: "middle", horizontal: "center" };
   sheet.getRow(1).height = 28;
 
@@ -1023,42 +1233,35 @@ export async function exportNotebooksReport(params: ExportNotebooksParams) {
 }
 
 // =========================================================================
-// GERAÇÃO DE TERMO DE RESPONSABILIDADE (STRS / SCTI)
+// 5. GERAÇÃO DE TERMO DE RESPONSABILIDADE (DESIGN EDITORIAL ACCENT-LADDER)
 // =========================================================================
 
 export async function generateResponsibilityTermPdf(term: any) {
   const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
   const pageWidth = doc.internal.pageSize.getWidth();
-  const pageHeight = doc.internal.pageSize.getHeight();
   const margin = 14;
   const contentWidth = pageWidth - margin * 2;
 
   const [logos, systemName] = await Promise.all([
     getGroupLogosBase64(),
-    getSystemName()
+    getSystemName(),
   ]);
 
-  // 1. Faixa Superior Azul Corporativa
-  doc.setFillColor(30, 58, 138); // #1e3a8a
-  doc.rect(0, 0, pageWidth, 4, "F");
+  renderTopAccentBar(doc);
 
-  // 2. Cabeçalho Institucional
-  const startY = 10;
+  const startY = 9;
+  renderGroupLogos(doc, logos, margin, startY, 8.8);
 
-  // Renderizar as 3 logos na esquerda
-  renderGroupLogos(doc, logos, margin, startY, 9.5);
-
-  // Helper para parser seguro de data sem recuo de fuso horário
   const parseTermDate = (d: any): Date => {
     if (!d) return new Date();
     if (d instanceof Date) return d;
     const str = String(d).trim();
     if (/^\d{4}-\d{2}-\d{2}$/.test(str)) {
-      const [y, m, day] = str.split('-').map(Number);
+      const [y, m, day] = str.split("-").map(Number);
       return new Date(y, m - 1, day, 12, 0, 0);
     }
     if (/^\d{4}-\d{2}-\d{2}T00:00:00/.test(str)) {
-      const [y, m, day] = str.substring(0, 10).split('-').map(Number);
+      const [y, m, day] = str.substring(0, 10).split("-").map(Number);
       return new Date(y, m - 1, day, 12, 0, 0);
     }
     const parsed = new Date(str);
@@ -1068,8 +1271,16 @@ export async function generateResponsibilityTermPdf(term: any) {
   const isReturned = term.status === "RETURNED";
   let headerDate: Date;
   if (isReturned) {
-    headerDate = term.returnDate ? parseTermDate(term.returnDate) : (term.updatedAt ? new Date(term.updatedAt) : new Date());
-  } else if (term.updatedAt && term.createdAt && Math.abs(new Date(term.updatedAt).getTime() - new Date(term.createdAt).getTime()) > 2000) {
+    headerDate = term.returnDate
+      ? parseTermDate(term.returnDate)
+      : term.updatedAt
+      ? new Date(term.updatedAt)
+      : new Date();
+  } else if (
+    term.updatedAt &&
+    term.createdAt &&
+    Math.abs(new Date(term.updatedAt).getTime() - new Date(term.createdAt).getTime()) > 2000
+  ) {
     headerDate = new Date(term.updatedAt);
   } else if (term.createdAt) {
     headerDate = new Date(term.createdAt);
@@ -1079,48 +1290,50 @@ export async function generateResponsibilityTermPdf(term: any) {
   const dateStr = format(headerDate, "dd/MM/yyyy HH:mm", { locale: ptBR });
   const authCodeStr = term.authCode || `SCTI-TR-${term.termNumber || "0001"}`;
 
-  // Metadados à Direita
+  // Badge de código de autenticação à direita
   doc.setFont("helvetica", "bold");
   doc.setFontSize(8.5);
-  doc.setTextColor(30, 58, 138);
-  doc.text(authCodeStr, pageWidth - margin, startY + 3.5, { align: "right" });
+  const codeW = doc.getTextWidth(authCodeStr) + 6;
+  doc.setFillColor(...PDF_THEME.primarySoft);
+  doc.rect(pageWidth - margin - codeW, startY, codeW, 5.5, "F");
+  doc.setFillColor(...PDF_THEME.primary);
+  doc.rect(pageWidth - margin - codeW, startY, 1, 5.5, "F");
+  doc.setTextColor(...PDF_THEME.primary);
+  doc.text(authCodeStr, pageWidth - margin - codeW / 2 + 0.5, startY + 3.8, { align: "center" });
 
   doc.setFont("helvetica", "normal");
   doc.setFontSize(7.5);
-  doc.setTextColor(100, 116, 139);
-  doc.text(`Data: ${dateStr}`, pageWidth - margin, startY + 8, { align: "right" });
+  doc.setTextColor(...PDF_THEME.inkMuted);
+  doc.text(`Emissão: ${dateStr}`, pageWidth - margin, startY + 8.8, { align: "right" });
 
-  // Título e Identidade
-  const titleY = startY + 13.5;
+  // Bloco de Título com barra vertical Accent-Ladder
+  const titleY = startY + 12.5;
+  doc.setFillColor(...(isReturned ? PDF_THEME.emerald : PDF_THEME.primary));
+  doc.rect(margin, titleY, 1.4, 10.5, "F");
 
   doc.setFont("helvetica", "bold");
-  doc.setFontSize(10.5);
-  doc.setTextColor(30, 41, 59); // Slate-800
-  doc.text("GRUPO SERRANA", margin, titleY);
+  doc.setFontSize(7.5);
+  doc.setTextColor(...PDF_THEME.primary);
+  doc.text(
+    "GRUPO SERRANA  ·  DEPARTAMENTO DE TECNOLOGIA DA INFORMAÇÃO",
+    margin + 4,
+    titleY + 3.2
+  );
 
-  const groupWidth = doc.getTextWidth("GRUPO SERRANA");
-  doc.setFont("helvetica", "normal");
-  doc.setFontSize(8);
-  doc.setTextColor(100, 116, 139); // Slate-500
-  doc.text("  •  DEPARTAMENTO DE TECNOLOGIA DA INFORMAÇÃO (TI)", margin + groupWidth, titleY);
-
-  // Título do Termo
   doc.setFont("helvetica", "bold");
-  doc.setFontSize(9.5);
-  doc.setTextColor(15, 23, 42); // Slate-900
+  doc.setFontSize(12);
+  doc.setTextColor(...PDF_THEME.ink);
   const docTitle = isReturned
-    ? "TERMO DE RESPONSABILIDADE - DEVOLUÇÃO DE EQUIPAMENTO"
-    : "TERMO DE RESPONSABILIDADE E ENTREGA DE EQUIPAMENTO";
-  doc.text(docTitle, margin, titleY + 5);
+    ? "Termo de Responsabilidade e Devolução de Equipamento"
+    : "Termo de Responsabilidade e Entrega de Equipamento";
+  doc.text(docTitle, margin + 4, titleY + 9);
 
-  // Linha Divisória
-  let currentY = titleY + 8.5;
-  doc.setDrawColor(226, 232, 240);
-  doc.setLineWidth(0.5);
+  let currentY = titleY + 13;
+  doc.setDrawColor(...PDF_THEME.hairline);
+  doc.setLineWidth(0.35);
   doc.line(margin, currentY, pageWidth - margin, currentY);
   currentY += 4;
 
-  // Helper para formatar CPF
   const formatCpf = (cpf?: string) => {
     if (!cpf) return "-";
     const c = cpf.replace(/\D/g, "");
@@ -1128,48 +1341,56 @@ export async function generateResponsibilityTermPdf(term: any) {
     return cpf;
   };
 
-  // Helper para formatar Moeda
   const formatCurrency = (val?: number | null) => {
     if (val === null || val === undefined || isNaN(Number(val))) return "Não informado";
     return Number(val).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
   };
 
-  // Helper de Cabeçalho de Seção
+  // Cabeçalho de seção Accent-Ladder (barra lateral sólida + faixa tonal)
   const renderSectionHeader = (title: string, y: number) => {
-    doc.setFillColor(241, 245, 249); // Slate-100
-    doc.roundedRect(margin, y, contentWidth, 6, 1, 1, "F");
+    doc.setFillColor(...PDF_THEME.primarySoft);
+    doc.rect(margin, y, contentWidth, 6, "F");
+    doc.setFillColor(...PDF_THEME.primary);
+    doc.rect(margin, y, 1.2, 6, "F");
     doc.setFont("helvetica", "bold");
-    doc.setFontSize(8.5);
-    doc.setTextColor(30, 58, 138);
-    doc.text(title, margin + 3, y + 4.2);
-    return y + 8;
+    doc.setFontSize(8);
+    doc.setTextColor(...PDF_THEME.primary);
+    doc.text(title, margin + 3.5, y + 4.1);
+    return y + 7.5;
   };
 
-  // 3. Seção 1: Identificação do Colaborador (Recebedor)
-  currentY = renderSectionHeader("1. IDENTIFICAÇÃO DO COLABORADOR (RECEBEDOR)", currentY);
+  // Seção 1: Colaborador
+  currentY = renderSectionHeader("Identificação do Colaborador (Recebedor)", currentY);
 
   autoTable(doc, {
     startY: currentY,
     margin: { left: margin, right: margin },
     theme: "plain",
-    styles: { fontSize: 8, cellPadding: 2, textColor: [30, 41, 59] },
+    styles: { fontSize: 8, cellPadding: { top: 1.8, bottom: 1.8, left: 2, right: 2 }, textColor: PDF_THEME.ink },
     columnStyles: {
-      0: { fontStyle: "bold", textColor: [71, 85, 105], cellWidth: 32 },
-      1: { cellWidth: 64 },
-      2: { fontStyle: "bold", textColor: [71, 85, 105], cellWidth: 30 },
+      0: { fontStyle: "bold", textColor: PDF_THEME.inkMuted, cellWidth: 32 },
+      1: { cellWidth: 64, fontStyle: "bold" },
+      2: { fontStyle: "bold", textColor: PDF_THEME.inkMuted, cellWidth: 30 },
       3: { cellWidth: 56 },
     },
     body: [
-      ["Nome Completo:", term.recipientName || "-", "CPF:", formatCpf(term.recipientCpf)],
-      ["Cargo / Função:", term.recipientRole || "Não informado", "Filial:", term.branch?.name || "Geral"],
-      ["E-mail:", term.recipientEmail || "-", "Telefone / Contato:", term.recipientPhone || "-"],
+      ["Colaborador", term.recipientName || "-", "CPF", formatCpf(term.recipientCpf)],
+      ["Cargo / Função", term.recipientRole || "Não informado", "Filial", term.branch?.name || "Geral"],
+      ["E-mail", term.recipientEmail || "-", "Telefone", term.recipientPhone || "-"],
     ],
+    didDrawCell: (data) => {
+      if (data.section === "body") {
+        doc.setDrawColor(...PDF_THEME.hairline);
+        doc.setLineWidth(0.15);
+        doc.line(data.cell.x, data.cell.y + data.cell.height, data.cell.x + data.cell.width, data.cell.y + data.cell.height);
+      }
+    },
   });
 
-  currentY = (doc as any).lastAutoTable.finalY + 3;
+  currentY = (doc as any).lastAutoTable.finalY + 3.5;
 
-  // 4. Seção 2: Especificação do Equipamento
-  currentY = renderSectionHeader("2. ESPECIFICAÇÃO DO EQUIPAMENTO", currentY);
+  // Seção 2: Especificação do Equipamento
+  currentY = renderSectionHeader("Especificação Técnica do Equipamento", currentY);
 
   const rawValue = term.deviceValue !== undefined && term.deviceValue !== null ? term.deviceValue : null;
   const formattedValue = formatCurrency(rawValue);
@@ -1178,66 +1399,94 @@ export async function generateResponsibilityTermPdf(term: any) {
     startY: currentY,
     margin: { left: margin, right: margin },
     theme: "plain",
-    styles: { fontSize: 8, cellPadding: 2, textColor: [30, 41, 59] },
+    styles: { fontSize: 8, cellPadding: { top: 1.8, bottom: 1.8, left: 2, right: 2 }, textColor: PDF_THEME.ink },
     columnStyles: {
-      0: { fontStyle: "bold", textColor: [71, 85, 105], cellWidth: 32 },
-      1: { cellWidth: 64 },
-      2: { fontStyle: "bold", textColor: [71, 85, 105], cellWidth: 30 },
+      0: { fontStyle: "bold", textColor: PDF_THEME.inkMuted, cellWidth: 32 },
+      1: { cellWidth: 64, fontStyle: "bold" },
+      2: { fontStyle: "bold", textColor: PDF_THEME.inkMuted, cellWidth: 30 },
       3: { cellWidth: 56 },
     },
     body: [
-      ["Categoria:", term.category || "Equipamento", "Marca / Modelo:", term.deviceName || "-"],
-      ["Nº Série / IMEI:", term.serialOrImei || "-", "Valor Estimado:", formattedValue],
-      ["Condição Entrega:", term.deliveryCondition || "Bom estado", "Linha / Chip:", term.chipNumber || "Nenhum"],
-      ["E-mail Aparelho:", term.deviceEmail || "-", "Status Posse:", isReturned ? (term.returnCondition || "Devolvido") : "Em posse / Ativo"],
+      ["Categoria", term.category || "Equipamento", "Dispositivo", term.deviceName || "-"],
+      ["Nº Série / IMEI", term.serialOrImei || "-", "Valor Estimado", formattedValue],
+      ["Condição Entrega", term.deliveryCondition || "Bom estado", "Linha / Chip", term.chipNumber || "Nenhum"],
+      [
+        "E-mail Aparelho",
+        term.deviceEmail || "-",
+        "Situação da Posse",
+        isReturned ? term.returnCondition || "Devolvido" : "Em posse ativa",
+      ],
     ],
+    didDrawCell: (data) => {
+      if (data.section === "body") {
+        doc.setDrawColor(...PDF_THEME.hairline);
+        doc.setLineWidth(0.15);
+        doc.line(data.cell.x, data.cell.y + data.cell.height, data.cell.x + data.cell.width, data.cell.y + data.cell.height);
+      }
+    },
   });
 
-  currentY = (doc as any).lastAutoTable.finalY + 3;
+  currentY = (doc as any).lastAutoTable.finalY + 3.5;
 
-  // 5. Seção 3: Acessórios Inclusos e Prazos
-  currentY = renderSectionHeader("3. ACESSÓRIOS INCLUSOS E PRAZOS", currentY);
+  // Seção 3: Acessórios Inclusos e Prazos
+  currentY = renderSectionHeader("Acessórios Inclusos, Prazos e Observações", currentY);
 
-  const accessoriesList = Array.isArray(term.accessories) && term.accessories.length > 0 
-    ? term.accessories.join("   •   ") 
-    : "Nenhum acessório adicional registrado";
+  const accessoriesList =
+    Array.isArray(term.accessories) && term.accessories.length > 0
+      ? term.accessories.join("   ·   ")
+      : "Nenhum acessório adicional registrado";
 
-  const deliveryDateObj = term.deliveryDate ? parseTermDate(term.deliveryDate) : (term.createdAt ? new Date(term.createdAt) : new Date());
+  const deliveryDateObj = term.deliveryDate
+    ? parseTermDate(term.deliveryDate)
+    : term.createdAt
+    ? new Date(term.createdAt)
+    : new Date();
   const deliveryDateStr = format(deliveryDateObj, "dd/MM/yyyy", { locale: ptBR });
 
   let returnFieldStr: string;
   if (isReturned) {
-    const returnDateObj = term.returnDate ? new Date(term.returnDate) : (term.updatedAt ? new Date(term.updatedAt) : new Date());
+    const returnDateObj = term.returnDate
+      ? new Date(term.returnDate)
+      : term.updatedAt
+      ? new Date(term.updatedAt)
+      : new Date();
     const returnDateStr = format(returnDateObj, "dd/MM/yyyy HH:mm", { locale: ptBR });
-    returnFieldStr = `Data de Devolução: ${returnDateStr} (${term.returnCondition || "Devolvido em bom estado"})`;
+    returnFieldStr = `Devolução: ${returnDateStr} (${term.returnCondition || "Bom estado"})`;
   } else {
-    const expectedStr = term.expectedReturnDate 
-      ? format(parseTermDate(term.expectedReturnDate), "dd/MM/yyyy", { locale: ptBR }) 
+    const expectedStr = term.expectedReturnDate
+      ? format(parseTermDate(term.expectedReturnDate), "dd/MM/yyyy", { locale: ptBR })
       : "Uso contínuo / Indeterminado";
-    returnFieldStr = `Previsão de Devolução: ${expectedStr}`;
+    returnFieldStr = `Previsão: ${expectedStr}`;
   }
 
   autoTable(doc, {
     startY: currentY,
     margin: { left: margin, right: margin },
     theme: "plain",
-    styles: { fontSize: 8, cellPadding: 2, textColor: [30, 41, 59] },
+    styles: { fontSize: 8, cellPadding: { top: 1.8, bottom: 1.8, left: 2, right: 2 }, textColor: PDF_THEME.ink },
     columnStyles: {
-      0: { fontStyle: "bold", textColor: [71, 85, 105], cellWidth: 32 },
+      0: { fontStyle: "bold", textColor: PDF_THEME.inkMuted, cellWidth: 32 },
       1: { cellWidth: contentWidth - 32 },
     },
     body: [
-      ["Acessórios:", `•  ${accessoriesList}`],
-      ["Prazos / Devolução:", `Data de Entrega: ${deliveryDateStr}    |    ${returnFieldStr}`],
-      ["Observações:", term.notes || "Sem observações adicionais."],
+      ["Acessórios", accessoriesList],
+      ["Datas e Prazos", `Entrega: ${deliveryDateStr}    ·    ${returnFieldStr}`],
+      ["Observações", term.notes || "Sem observações adicionais."],
     ],
+    didDrawCell: (data) => {
+      if (data.section === "body") {
+        doc.setDrawColor(...PDF_THEME.hairline);
+        doc.setLineWidth(0.15);
+        doc.line(data.cell.x, data.cell.y + data.cell.height, data.cell.x + data.cell.width, data.cell.y + data.cell.height);
+      }
+    },
   });
 
   currentY = (doc as any).lastAutoTable.finalY + 4;
 
-  // 6. Seção 4: Cláusulas e Compromissos Legais
-  currentY = renderSectionHeader("4. CLÁUSULAS E COMPROMISSOS DE RESPONSABILIDADE", currentY);
-  currentY += 3.5; // Espaçamento inicial para não colar no título da seção
+  // Seção 4: Cláusulas e Compromissos Legais
+  currentY = renderSectionHeader("Cláusulas e Compromissos de Responsabilidade", currentY);
+  currentY += 3.5;
 
   const clausulas = [
     "1. Detenção e Uso Exclusivo: O colaborador reconhece que detém apenas a guarda provisória do equipamento, destinado estritamente à execução de suas atividades profissionais corporativas, sendo terminantemente vedado emprestar, alugar ou ceder o bem a terceiros.",
@@ -1248,8 +1497,8 @@ export async function generateResponsibilityTermPdf(term: any) {
   ];
 
   doc.setFont("helvetica", "normal");
-  doc.setFontSize(7.2);
-  doc.setTextColor(51, 65, 85);
+  doc.setFontSize(7.3);
+  doc.setTextColor(...PDF_THEME.inkSecondary);
 
   clausulas.forEach((clause) => {
     const lines = doc.splitTextToSize(clause, contentWidth);
@@ -1257,75 +1506,88 @@ export async function generateResponsibilityTermPdf(term: any) {
     currentY += lines.length * 3.3 + 1.2;
   });
 
-  // Declaração de Aceite
   currentY += 2;
   doc.setFont("helvetica", "bold");
   doc.setFontSize(8);
-  doc.setTextColor(15, 23, 42);
-  doc.text("Declaro estar plenamente ciente e de acordo com todas as disposições e compromissos deste termo.", margin, currentY);
-  currentY += 6;
+  doc.setTextColor(...PDF_THEME.ink);
+  doc.text(
+    "Declaro estar plenamente ciente e de acordo com todas as disposições e compromissos deste termo.",
+    margin,
+    currentY
+  );
+  currentY += 5.5;
 
-  // 7. Seção 5: Assinaturas (Colaborador + Chancela Digital da TI)
+  // Seção 5: Assinaturas no padrão Accent-Ladder
   const boxWidth = (contentWidth - 6) / 2;
   const boxHeight = 28;
 
   // Box 1 (Esquerda): Assinatura do Colaborador
-  doc.setDrawColor(203, 213, 225); // Slate-300
-  doc.setFillColor(255, 255, 255);
-  doc.roundedRect(margin, currentY, boxWidth, boxHeight, 1.5, 1.5, "D");
+  doc.setFillColor(...PDF_THEME.surface);
+  doc.rect(margin, currentY, boxWidth, boxHeight, "F");
+  doc.setFillColor(...PDF_THEME.inkSecondary);
+  doc.rect(margin, currentY, 1.2, boxHeight, "F");
 
-  doc.setFont("helvetica", "normal");
+  doc.setFont("helvetica", "bold");
   doc.setFontSize(7);
-  doc.setTextColor(100, 116, 139);
-  doc.text("ASSINATURA DO COLABORADOR (RECEBEDOR)", margin + boxWidth / 2, currentY + 5, { align: "center" });
+  doc.setTextColor(...PDF_THEME.inkMuted);
+  doc.text("ASSINATURA DO COLABORADOR (RECEBEDOR)", margin + boxWidth / 2, currentY + 5, {
+    align: "center",
+  });
 
-  // Linha para assinatura
+  doc.setDrawColor(...PDF_THEME.inkMuted);
+  doc.setLineWidth(0.3);
   doc.line(margin + 8, currentY + 18, margin + boxWidth - 8, currentY + 18);
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(7.5);
-  doc.setTextColor(30, 41, 59);
-  doc.text((term.recipientName || "Colaborador").toUpperCase(), margin + boxWidth / 2, currentY + 22, { align: "center" });
-  doc.setFont("helvetica", "normal");
-  doc.setFontSize(6.5);
-  doc.text(`CPF: ${formatCpf(term.recipientCpf)}`, margin + boxWidth / 2, currentY + 25.5, { align: "center" });
 
-  // Box 2 (Direita): Chancela Eletrônica da TI (Sem necessidade de papel/caneta)
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(7.8);
+  doc.setTextColor(...PDF_THEME.ink);
+  doc.text((term.recipientName || "Colaborador").toUpperCase(), margin + boxWidth / 2, currentY + 22, {
+    align: "center",
+  });
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(6.8);
+  doc.setTextColor(...PDF_THEME.inkMuted);
+  doc.text(`CPF: ${formatCpf(term.recipientCpf)}`, margin + boxWidth / 2, currentY + 25.5, {
+    align: "center",
+  });
+
+  // Box 2 (Direita): Chancela Eletrônica da TI
   const box2X = margin + boxWidth + 6;
-  doc.setFillColor(248, 250, 252); // Slate-50
-  doc.roundedRect(box2X, currentY, boxWidth, boxHeight, 1.5, 1.5, "FD");
+  doc.setFillColor(...PDF_THEME.primarySoft);
+  doc.rect(box2X, currentY, boxWidth, boxHeight, "F");
+  doc.setFillColor(...PDF_THEME.primary);
+  doc.rect(box2X, currentY, 1.2, boxHeight, "F");
 
   doc.setFont("helvetica", "bold");
   doc.setFontSize(7);
-  doc.setTextColor(30, 58, 138); // Azul Marinho
-  doc.text("CHANCELA DE AUTENTICAÇÃO DIGITAL - TI", box2X + boxWidth / 2, currentY + 5, { align: "center" });
+  doc.setTextColor(...PDF_THEME.primary);
+  doc.text("CHANCELA DE AUTENTICAÇÃO DIGITAL · TI", box2X + 4, currentY + 5);
 
   const techName = term.technician?.name || "Equipe de TI";
   const techEmail = term.technician?.email ? `(${term.technician.email})` : "";
 
   doc.setFont("helvetica", "normal");
   doc.setFontSize(6.8);
-  doc.setTextColor(51, 65, 85);
-  doc.text(`Emitido/Atualizado por: ${techName} ${techEmail}`, box2X + 4, currentY + 10.5);
-  doc.text(`Data/Hora: ${dateStr}`, box2X + 4, currentY + 14.5);
+  doc.setTextColor(...PDF_THEME.inkSecondary);
+  doc.text(`Responsável TI: ${techName} ${techEmail}`, box2X + 4, currentY + 10.2);
+  doc.text(`Registro temporal: ${dateStr}`, box2X + 4, currentY + 14.2);
 
   doc.setFont("helvetica", "bold");
-  doc.setTextColor(30, 58, 138);
-  doc.text(`Autenticação: ${authCodeStr}`, box2X + 4, currentY + 19);
+  doc.setTextColor(...PDF_THEME.primary);
+  doc.text(`Código: ${authCodeStr}`, box2X + 4, currentY + 18.8);
 
-  doc.setFont("helvetica", "italic");
-  doc.setFontSize(6);
-  doc.setTextColor(100, 116, 139);
-  doc.text(`Documento emitido eletronicamente via ${systemName}.${isReturned ? " [STATUS: DEVOLVIDO]" : ""}`, box2X + 4, currentY + 23);
-  doc.text("Possui fé pública interna e dispensa assinatura física do emissor.", box2X + 4, currentY + 26);
-
-  // Rodapé do documento
   doc.setFont("helvetica", "normal");
-  doc.setFontSize(7);
-  doc.setTextColor(148, 163, 184);
-  doc.text(`${systemName} | Grupo Serrana`, margin, pageHeight - 8);
-  doc.text(`Página 1 de 1`, pageWidth - margin, pageHeight - 8, { align: "right" });
+  doc.setFontSize(6.2);
+  doc.setTextColor(...PDF_THEME.inkMuted);
+  doc.text(
+    `Emitido eletronicamente via ${systemName}.${isReturned ? " [DEVOLVIDO]" : ""}`,
+    box2X + 4,
+    currentY + 22.8
+  );
+  doc.text("Possui fé pública interna e dispensa assinatura física do emissor.", box2X + 4, currentY + 25.8);
 
-  // Download automático com nome limpo
+  setupPdfFooter(doc, systemName);
+
   const cleanName = (term.recipientName || "Colaborador").replace(/\s+/g, "_");
   const filename = `Termo_${cleanName}_${authCodeStr.replace(/[^A-Za-z0-9_-]/g, "")}.pdf`;
   doc.save(filename);
@@ -1356,7 +1618,7 @@ export async function exportContractsReport(params: ExportContractsParams) {
 
   const filenameDate = format(new Date(), "yyyyMMdd_HHmm");
   const systemName = await getSystemName();
-  const title = "Relatório de Contratos de TI";
+  const title = "Gestão de Contratos e Fornecedores de TI";
   const now = new Date();
 
   const formatDateSafe = (dStr: string | null | undefined) => {
@@ -1376,10 +1638,24 @@ export async function exportContractsReport(params: ExportContractsParams) {
     return s;
   };
 
+  let monthlySum = totalMonthlyAmount;
+  let yearlySum = totalYearlyAmount;
+  if (monthlySum === undefined || yearlySum === undefined) {
+    monthlySum = 0;
+    yearlySum = 0;
+    contracts.forEach((c) => {
+      const s = c.effectiveStatus || c.status;
+      if (s === "ACTIVE" || s === "EXPIRING") {
+        monthlySum! += c.monthlyAmount;
+        yearlySum! += c.yearlyAmount;
+      }
+    });
+  }
+
   if (exportFormat === "pdf") {
     const doc = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
     const logos = await getGroupLogosBase64();
-    const startY = renderPdfHeader(
+    let currentY = renderPdfHeader(
       doc,
       {
         title,
@@ -1390,13 +1666,27 @@ export async function exportContractsReport(params: ExportContractsParams) {
       logos
     );
 
+    const activeCount = contracts.filter((c) => (c.effectiveStatus || c.status) === "ACTIVE").length;
+    const expiringCount = contracts.filter((c) => (c.effectiveStatus || c.status) === "EXPIRING").length;
+
+    currentY = renderKpiStrip(
+      doc,
+      [
+        { label: "Contratos Listados", value: contracts.length, tone: "primary" },
+        { label: "Vigentes / A Vencer (30d)", value: `${activeCount} / ${expiringCount}`, tone: expiringCount > 0 ? "amber" : "emerald" },
+        { label: "Custo Mensal Vigente", value: maskCurrency(monthlySum), tone: "primary" },
+        { label: "Custo Anual Projetado", value: maskCurrency(yearlySum), tone: "emerald" },
+      ],
+      currentY
+    );
+
     const head = [
       [
         "Objeto / Contrato",
         "Fornecedor",
         "N° Contrato",
         "Categoria",
-        "Período",
+        "Ciclo",
         "Valor Base",
         "Custo Mensal",
         "Custo Anual",
@@ -1421,23 +1711,9 @@ export async function exportContractsReport(params: ExportContractsParams) {
       ];
     });
 
-    let monthlySum = totalMonthlyAmount;
-    let yearlySum = totalYearlyAmount;
-    if (monthlySum === undefined || yearlySum === undefined) {
-      monthlySum = 0;
-      yearlySum = 0;
-      contracts.forEach((c) => {
-        const s = c.effectiveStatus || c.status;
-        if (s === "ACTIVE" || s === "EXPIRING") {
-          monthlySum! += c.monthlyAmount;
-          yearlySum! += c.yearlyAmount;
-        }
-      });
-    }
-
     const foot = [
       [
-        "TOTAIS VIGENTES:",
+        "TOTAIS VIGENTES",
         "",
         "",
         "",
@@ -1450,68 +1726,66 @@ export async function exportContractsReport(params: ExportContractsParams) {
       ],
     ];
 
+    const tableCfg = getEditorialTableConfig();
+
     autoTable(doc, {
-      startY,
+      ...tableCfg,
+      startY: currentY,
       head,
       body: body.length > 0 ? body : [["Nenhum contrato encontrado para os filtros selecionados.", "", "", "", "", "", "", "", "", ""]],
       foot: contracts.length > 0 ? foot : undefined,
-      theme: "striped",
       styles: {
+        ...tableCfg.styles,
         overflow: "linebreak",
-        cellPadding: 1.8,
-        fontSize: 7.2,
+        cellPadding: { top: 2.2, bottom: 2.2, left: 2, right: 2 },
+        fontSize: 7.4,
       },
       headStyles: {
-        fillColor: [30, 41, 59],
-        textColor: 255,
-        fontStyle: "bold",
+        ...tableCfg.headStyles,
         fontSize: 7.5,
-        cellPadding: 2,
-      },
-      bodyStyles: {
-        fontSize: 7.2,
-        textColor: [51, 65, 85],
-        cellPadding: 1.8,
-      },
-      alternateRowStyles: {
-        fillColor: [248, 250, 252],
+        cellPadding: { top: 2.6, bottom: 2.6, left: 2, right: 2 },
       },
       footStyles: {
-        fillColor: [241, 245, 249],
-        textColor: [15, 23, 42],
+        fillColor: PDF_THEME.primarySoft,
+        textColor: PDF_THEME.ink,
         fontStyle: "bold",
-        fontSize: 8.5,
-        cellPadding: { top: 2.6, bottom: 2.6, left: 1.8, right: 1.8 },
+        fontSize: 8.2,
+        cellPadding: { top: 2.8, bottom: 2.8, left: 2, right: 2 },
       },
       columnStyles: {
-        0: { cellWidth: 45 },
+        0: { cellWidth: 45, fontStyle: "bold", textColor: PDF_THEME.ink },
         1: { cellWidth: 34 },
         2: { halign: "center", cellWidth: 18 },
         3: { cellWidth: 28 },
         4: { halign: "center", cellWidth: 16 },
         5: { halign: "right", cellWidth: 23 },
-        6: { halign: "right", fontStyle: "bold", cellWidth: 24 },
-        7: { halign: "right", fontStyle: "bold", cellWidth: 25 },
+        6: { halign: "right", fontStyle: "bold", cellWidth: 24, textColor: PDF_THEME.ink },
+        7: { halign: "right", fontStyle: "bold", cellWidth: 25, textColor: PDF_THEME.primary },
         8: { halign: "center", cellWidth: 35 },
-        9: { halign: "center", cellWidth: 21 },
+        9: { halign: "center", cellWidth: 21, fontStyle: "bold" },
       },
       didParseCell: (data) => {
         if (data.section === "head") {
-          if (data.column.index === 5 || data.column.index === 6 || data.column.index === 7) {
+          if ([5, 6, 7].includes(data.column.index)) {
             data.cell.styles.halign = "right";
+          } else if ([2, 4, 8, 9].includes(data.column.index)) {
+            data.cell.styles.halign = "center";
           }
         }
+        if (data.section === "body" && data.column.index === 9) {
+          const val = String(data.cell.raw || "");
+          if (val === "Vigente") data.cell.styles.textColor = PDF_THEME.emerald;
+          else if (val === "Vence em 30d") data.cell.styles.textColor = PDF_THEME.amber;
+          else if (val === "Expirado" || val === "Cancelado") data.cell.styles.textColor = PDF_THEME.rose;
+        }
         if (data.section === "foot") {
-          data.cell.styles.fontSize = 8.5;
-          data.cell.styles.fontStyle = "bold";
-          data.cell.styles.cellPadding = { top: 2.6, bottom: 2.6, left: 1.8, right: 1.8 };
           if (data.column.index === 6 || data.column.index === 7) {
             data.cell.styles.halign = "right";
-            data.cell.styles.textColor = [30, 58, 138];
+            data.cell.styles.textColor = PDF_THEME.primary;
           }
           if (data.column.index === 0) {
             data.cell.styles.halign = "left";
-            data.cell.styles.textColor = [15, 23, 42];
+            data.cell.styles.textColor = PDF_THEME.ink;
           }
         }
       },
@@ -1533,12 +1807,11 @@ export async function exportContractsReport(params: ExportContractsParams) {
     views: [{ showGridLines: true }],
   });
 
-  // Banner Corporativo
   sheet.mergeCells("A1:K1");
   const titleCell = sheet.getCell("A1");
   titleCell.value = "GRUPO SERRANA - DEPARTAMENTO DE TECNOLOGIA DA INFORMAÇÃO";
   titleCell.font = { name: "Arial", size: 12, bold: true, color: { argb: "FFFFFFFF" } };
-  titleCell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF1E3A8A" } };
+  titleCell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF2F2B8C" } };
   titleCell.alignment = { vertical: "middle", horizontal: "center" };
   sheet.getRow(1).height = 28;
 
@@ -1672,9 +1945,9 @@ export async function exportContractsReport(params: ExportContractsParams) {
   );
 }
 
-// ==========================================
-// 7. EXPORTAÇÃO DE ARTIGO DA BASE DE CONHECIMENTO (PDF COM FORMATAÇÃO MARKDOWN / RICH TEXT)
-// ==========================================
+// ============================================================================
+// 7. EXPORTAÇÃO DE ARTIGO DA BASE DE CONHECIMENTO (EDITORIAL ACCENT-LADDER)
+// ============================================================================
 
 interface InlineToken {
   text: string;
@@ -1879,11 +2152,9 @@ export async function exportKnowledgeArticlePdf(article: {
   const maxWidth = pageWidth - marginX * 2;
   const bottomLimit = pageHeight - 18;
 
-  // 1. Cabeçalho Institucional
-  doc.setFillColor(47, 43, 140); // Primary #2F2B8C
-  doc.rect(0, 0, pageWidth, 4, "F");
-
-  renderGroupLogos(doc, logos, marginX, 10, 9.5);
+  // 1. Cabeçalho Editorial Accent-Ladder
+  renderTopAccentBar(doc);
+  renderGroupLogos(doc, logos, marginX, 9, 8.8);
 
   const nowStr = format(new Date(), "dd/MM/yyyy 'às' HH:mm", { locale: ptBR });
   const createdStr = article.createdAt
@@ -1891,59 +2162,72 @@ export async function exportKnowledgeArticlePdf(article: {
     : nowStr;
 
   doc.setFont("helvetica", "normal");
-  doc.setFontSize(8);
-  doc.setTextColor(100, 116, 139);
-  doc.text(`Exportado em: ${nowStr}`, pageWidth - marginX, 12.5, { align: "right" });
-  doc.text(`Autor: ${article.author?.name || "Equipe TI"}`, pageWidth - marginX, 16, {
+  doc.setFontSize(7.5);
+  doc.setTextColor(...PDF_THEME.inkMuted);
+  doc.text(`Exportado em: ${nowStr}`, pageWidth - marginX, 11.5, { align: "right" });
+  doc.text(`Autor: ${article.author?.name || "Equipe TI"}`, pageWidth - marginX, 15, {
     align: "right",
   });
-  doc.text(`Publicação: ${createdStr}`, pageWidth - marginX, 19.5, { align: "right" });
+  doc.text(`Publicação: ${createdStr}`, pageWidth - marginX, 18.5, { align: "right" });
 
-  let currentY = 24;
+  let currentY = 23;
 
-  // Subtítulo do Módulo e Categoria
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(8.5);
-  doc.setTextColor(47, 43, 140);
-  const categoryLabel = (article.category?.name || "PROCEDIMENTO TÉCNICO").toUpperCase();
-  doc.text(`BASE DE CONHECIMENTO TI  •  ${categoryLabel}`, marginX, currentY);
-  currentY += 5.5;
-
-  // Título Principal do Artigo
+  // Bloco Editorial do Título com barra vertical Accent-Ladder
   doc.setFont("helvetica", "bold");
   doc.setFontSize(15);
-  doc.setTextColor(15, 23, 42);
-  const titleLines = doc.splitTextToSize(article.title, maxWidth);
-  doc.text(titleLines, marginX, currentY);
-  currentY += titleLines.length * 6.2;
+  const titleLines = doc.splitTextToSize(article.title, maxWidth - 5);
+  const titleBlockH = titleLines.length * 6.2 + 5.5;
 
-  // Tags se existirem
+  doc.setFillColor(...PDF_THEME.primary);
+  doc.rect(marginX, currentY, 1.4, titleBlockH, "F");
+
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(7.5);
+  doc.setTextColor(...PDF_THEME.primary);
+  const categoryLabel = (article.category?.name || "PROCEDIMENTO TÉCNICO").toUpperCase();
+  doc.text(`BASE DE CONHECIMENTO TI  ·  ${categoryLabel}`, marginX + 4, currentY + 3.2);
+
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(15);
+  doc.setTextColor(...PDF_THEME.ink);
+  doc.text(titleLines, marginX + 4, currentY + 9.2);
+  currentY += titleBlockH + 2.5;
+
+  // Tags em pílulas tonais se existirem
   if (article.tags && article.tags.length > 0) {
-    doc.setFont("helvetica", "normal");
-    doc.setFontSize(8);
-    doc.setTextColor(100, 116, 139);
-    const tagsLine = "Tags: " + article.tags.map((t) => `#${t}`).join("  ");
-    const wrappedTags = doc.splitTextToSize(tagsLine, maxWidth);
-    doc.text(wrappedTags, marginX, currentY);
-    currentY += wrappedTags.length * 4 + 1;
+    let tagX = marginX;
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(7.2);
+    for (const tag of article.tags) {
+      const label = `#${tag}`;
+      const w = doc.getTextWidth(label) + 4;
+      if (tagX + w > pageWidth - marginX) {
+        tagX = marginX;
+        currentY += 5.5;
+      }
+      doc.setFillColor(...PDF_THEME.primarySoft);
+      doc.rect(tagX, currentY - 3.2, w, 4.5, "F");
+      doc.setTextColor(...PDF_THEME.primary);
+      doc.text(label, tagX + 2, currentY - 0.1);
+      tagX += w + 2;
+    }
+    currentY += 4.5;
   }
 
-  // Linha divisória
-  doc.setDrawColor(226, 232, 240);
-  doc.setLineWidth(0.5);
+  // Linha divisória sutil
+  doc.setDrawColor(...PDF_THEME.hairline);
+  doc.setLineWidth(0.35);
   doc.line(marginX, currentY, pageWidth - marginX, currentY);
-  currentY += 6;
+  currentY += 6.5;
 
   const ensureSpace = (neededHeight: number) => {
     if (currentY + neededHeight > bottomLimit) {
       doc.addPage();
-      doc.setFillColor(47, 43, 140);
-      doc.rect(0, 0, pageWidth, 2.5, "F");
+      renderTopAccentBar(doc);
       currentY = 15;
     }
   };
 
-  // Renderizador de tokens inline com quebra de linha automática e suporte a estilos
   const renderRichParagraph = (
     tokens: InlineToken[],
     options: {
@@ -1961,9 +2245,8 @@ export async function exportKnowledgeArticlePdf(article: {
     const availWidth = options.width ?? pageWidth - startX - marginX;
     const fontSize = options.fontSize ?? 10;
     const lineHeight = options.lineHeight ?? 5;
-    const defaultColor = options.defaultColor ?? [30, 41, 59];
+    const defaultColor = options.defaultColor ?? PDF_THEME.inkSecondary;
 
-    // Quebrar os tokens em palavras preservando espaços e quebras explícitas
     interface WordPiece {
       word: string;
       style: Omit<InlineToken, "text">;
@@ -2018,7 +2301,6 @@ export async function exportKnowledgeArticlePdf(article: {
       }
     };
 
-    // Agrupar em linhas que cabem em availWidth
     let lines: WordPiece[][] = [[]];
     let currentLineWidth = 0;
 
@@ -2032,7 +2314,6 @@ export async function exportKnowledgeArticlePdf(article: {
       applyPieceFont(piece.style);
       const pieceWidth = doc.getTextWidth(piece.word) + (piece.style.code ? 1.2 : 0);
 
-      // Ignorar espaço inicial no começo de uma linha quebrada
       if (lines[lines.length - 1].length === 0 && /^\s+$/.test(piece.word)) {
         continue;
       }
@@ -2071,21 +2352,18 @@ export async function exportKnowledgeArticlePdf(article: {
         const w = doc.getTextWidth(p.word);
 
         if (p.style.mark && p.word.trim().length > 0) {
-          doc.setFillColor(254, 240, 138); // Yellow highlight #fef08a
-          doc.roundedRect(cursorX - 0.3, currentY - fontSize * 0.3, w + 0.6, fontSize * 0.4, 0.5, 0.5, "F");
+          doc.setFillColor(254, 240, 138);
+          doc.rect(cursorX - 0.3, currentY - fontSize * 0.3, w + 0.6, fontSize * 0.4, "F");
         } else if (p.style.code && p.word.trim().length > 0) {
-          doc.setFillColor(241, 245, 249); // Slate-100
-          doc.setDrawColor(226, 232, 240);
-          doc.roundedRect(cursorX - 0.2, currentY - fontSize * 0.3, w + 1.4, fontSize * 0.4, 0.6, 0.6, "FD");
+          doc.setFillColor(...PDF_THEME.primarySoft);
+          doc.rect(cursorX - 0.2, currentY - fontSize * 0.3, w + 1.4, fontSize * 0.4, "F");
           cursorX += 0.5;
         }
 
-        if (p.style.link) {
-          doc.setTextColor(47, 43, 140);
-        } else if (p.style.code) {
-          doc.setTextColor(47, 43, 140);
+        if (p.style.link || p.style.code) {
+          doc.setTextColor(...PDF_THEME.primary);
         } else if (p.style.mark) {
-          doc.setTextColor(15, 23, 42);
+          doc.setTextColor(...PDF_THEME.ink);
         } else {
           doc.setTextColor(defaultColor[0], defaultColor[1], defaultColor[2]);
         }
@@ -2094,9 +2372,9 @@ export async function exportKnowledgeArticlePdf(article: {
 
         if (p.style.underline) {
           doc.setDrawColor(
-            p.style.link ? 47 : defaultColor[0],
-            p.style.link ? 43 : defaultColor[1],
-            p.style.link ? 140 : defaultColor[2]
+            p.style.link ? PDF_THEME.primary[0] : defaultColor[0],
+            p.style.link ? PDF_THEME.primary[1] : defaultColor[1],
+            p.style.link ? PDF_THEME.primary[2] : defaultColor[2]
           );
           doc.setLineWidth(0.25);
           doc.line(cursorX, currentY + 0.6, cursorX + w, currentY + 0.6);
@@ -2115,7 +2393,6 @@ export async function exportKnowledgeArticlePdf(article: {
     }
   };
 
-  // Converter e analisar o HTML/Markdown do artigo
   const normalizedHtml = convertMarkdownToHtmlIfNeeded(article.content || "");
   const parser = new DOMParser();
   const parsedDoc = parser.parseFromString(normalizedHtml, "text/html");
@@ -2129,18 +2406,20 @@ export async function exportKnowledgeArticlePdf(article: {
     if (tag === "h1") {
       ensureSpace(12);
       currentY += 3;
+      doc.setFillColor(...PDF_THEME.primary);
+      doc.rect(indentX, currentY - 3.8, 1.2, 5.2, "F");
       const tokens = extractInlineTokensFromNode(el, { bold: true });
       renderRichParagraph(tokens, {
-        x: indentX,
-        width: blockWidth,
+        x: indentX + 3,
+        width: blockWidth - 3,
         fontSize: 13.5,
         lineHeight: 6,
-        defaultColor: [15, 23, 42],
+        defaultColor: PDF_THEME.ink,
         defaultBold: true,
         align: textAlign,
       });
-      doc.setDrawColor(226, 232, 240);
-      doc.setLineWidth(0.4);
+      doc.setDrawColor(...PDF_THEME.hairline);
+      doc.setLineWidth(0.35);
       doc.line(indentX, currentY - 3, pageWidth - marginX, currentY - 3);
       currentY += 2;
       return;
@@ -2155,14 +2434,11 @@ export async function exportKnowledgeArticlePdf(article: {
         width: blockWidth,
         fontSize: 12,
         lineHeight: 5.5,
-        defaultColor: [30, 41, 59],
+        defaultColor: PDF_THEME.ink,
         defaultBold: true,
         align: textAlign,
       });
-      doc.setDrawColor(241, 245, 249);
-      doc.setLineWidth(0.3);
-      doc.line(indentX, currentY - 3, pageWidth - marginX, currentY - 3);
-      currentY += 1.5;
+      currentY += 1;
       return;
     }
 
@@ -2173,13 +2449,13 @@ export async function exportKnowledgeArticlePdf(article: {
       renderRichParagraph(tokens, {
         x: indentX,
         width: blockWidth,
-        fontSize: 10.8,
+        fontSize: 10.6,
         lineHeight: 5,
-        defaultColor: [47, 43, 140],
+        defaultColor: PDF_THEME.primary,
         defaultBold: true,
         align: textAlign,
       });
-      currentY += 1;
+      currentY += 0.8;
       return;
     }
 
@@ -2203,7 +2479,7 @@ export async function exportKnowledgeArticlePdf(article: {
         width: blockWidth,
         fontSize: 9.8,
         lineHeight: 4.8,
-        defaultColor: [51, 65, 85],
+        defaultColor: PDF_THEME.inkSecondary,
         align: textAlign,
       });
       currentY += 1.5;
@@ -2219,19 +2495,18 @@ export async function exportKnowledgeArticlePdf(article: {
       if (tokens.length === 0) return;
 
       ensureSpace(10);
-      const quoteStartY = currentY - 3;
+      const quoteStartY = currentY - 3.2;
       renderRichParagraph(tokens, {
         x: indentX + 4,
         width: blockWidth - 6,
         fontSize: 9.5,
         lineHeight: 4.6,
-        defaultColor: [71, 85, 105],
+        defaultColor: PDF_THEME.inkSecondary,
         defaultItalic: true,
       });
       const quoteEndY = currentY - 2;
-      doc.setDrawColor(47, 43, 140);
-      doc.setLineWidth(1);
-      doc.line(indentX + 1, quoteStartY, indentX + 1, Math.max(quoteStartY + 4, quoteEndY));
+      doc.setFillColor(...PDF_THEME.primary);
+      doc.rect(indentX, quoteStartY, 1.2, Math.max(4, quoteEndY - quoteStartY), "F");
       currentY += 2;
       return;
     }
@@ -2245,7 +2520,7 @@ export async function exportKnowledgeArticlePdf(article: {
       doc.setFontSize(8.5);
       const wrappedCodeLines: string[] = [];
       for (const codeLine of rawCode.split("\n")) {
-        const split = doc.splitTextToSize(codeLine || " ", blockWidth - 6);
+        const split = doc.splitTextToSize(codeLine || " ", blockWidth - 7);
         wrappedCodeLines.push(...split);
       }
 
@@ -2257,21 +2532,22 @@ export async function exportKnowledgeArticlePdf(article: {
         const chunk = wrappedCodeLines.slice(idx, idx + availLines);
         const boxH = chunk.length * lineH + 5;
 
-        doc.setFillColor(246, 248, 250);
-        doc.setDrawColor(226, 232, 240);
-        doc.setLineWidth(0.3);
-        doc.roundedRect(indentX, currentY - 3, blockWidth, boxH, 1.5, 1.5, "FD");
+        // Bloco de código com superfície tonal e barra lateral Accent-Ladder
+        doc.setFillColor(...PDF_THEME.surface);
+        doc.rect(indentX, currentY - 3, blockWidth, boxH, "F");
+        doc.setFillColor(...PDF_THEME.primary);
+        doc.rect(indentX, currentY - 3, 1.2, boxH, "F");
 
         doc.setFont("courier", "normal");
         doc.setFontSize(8.5);
-        doc.setTextColor(30, 41, 59);
+        doc.setTextColor(...PDF_THEME.ink);
         let codeY = currentY + 1;
         for (const cl of chunk) {
-          doc.text(cl, indentX + 3, codeY);
+          doc.text(cl, indentX + 4, codeY);
           codeY += lineH;
         }
 
-        currentY += boxH + 2;
+        currentY += boxH + 2.5;
         idx += chunk.length;
       }
       return;
@@ -2293,38 +2569,35 @@ export async function exportKnowledgeArticlePdf(article: {
           childEl.getAttribute("data-checked") === "true" ||
           Boolean(childEl.querySelector('input[type="checkbox"]:checked'));
 
-        // Separar conteúdo inline de sublistas aninhadas
         const cloneLi = childEl.cloneNode(true) as HTMLElement;
         cloneLi.querySelectorAll("ul, ol, label").forEach((sub) => sub.remove());
         const liTokens = extractInlineTokensFromNode(cloneLi);
 
-        const bulletX = indentX + 2;
-        const textStartX = indentX + 7;
+        const bulletX = indentX + 1.5;
+        const textStartX = indentX + 6.5;
         const textWidth = pageWidth - textStartX - marginX;
 
         if (isTaskItem) {
-          // Desenhar checkbox
           if (isChecked) {
-            doc.setFillColor(16, 185, 129); // Emerald-500
-            doc.setDrawColor(16, 185, 129);
-            doc.roundedRect(bulletX, currentY - 3, 3.2, 3.2, 0.5, 0.5, "FD");
+            doc.setFillColor(...PDF_THEME.emerald);
+            doc.rect(bulletX, currentY - 3, 3.2, 3.2, "F");
             doc.setDrawColor(255, 255, 255);
             doc.setLineWidth(0.4);
             doc.line(bulletX + 0.7, currentY - 1.3, bulletX + 1.4, currentY - 0.6);
             doc.line(bulletX + 1.4, currentY - 0.6, bulletX + 2.5, currentY - 2.2);
           } else {
-            doc.setDrawColor(148, 163, 184);
+            doc.setDrawColor(...PDF_THEME.inkMuted);
             doc.setLineWidth(0.35);
-            doc.roundedRect(bulletX, currentY - 3, 3.2, 3.2, 0.5, 0.5, "S");
+            doc.rect(bulletX, currentY - 3, 3.2, 3.2, "S");
           }
         } else if (isOrdered) {
           doc.setFont("helvetica", "bold");
           doc.setFontSize(9.5);
-          doc.setTextColor(47, 43, 140);
+          doc.setTextColor(...PDF_THEME.primary);
           doc.text(`${itemIndex}.`, bulletX, currentY);
         } else {
-          doc.setFillColor(47, 43, 140);
-          doc.circle(bulletX + 1.2, currentY - 1.2, 0.8, "F");
+          doc.setFillColor(...PDF_THEME.primary);
+          doc.rect(bulletX + 0.5, currentY - 2, 1.5, 1.5, "F");
         }
 
         renderRichParagraph(liTokens, {
@@ -2332,10 +2605,9 @@ export async function exportKnowledgeArticlePdf(article: {
           width: textWidth,
           fontSize: 9.8,
           lineHeight: 4.8,
-          defaultColor: isTaskItem && isChecked ? [100, 116, 139] : [51, 65, 85],
+          defaultColor: isTaskItem && isChecked ? PDF_THEME.inkMuted : PDF_THEME.inkSecondary,
         });
 
-        // Renderizar listas aninhadas se houver
         const nestedLists = childEl.querySelectorAll(":scope > ul, :scope > ol, :scope > div > ul, :scope > div > ol");
         for (const nested of Array.from(nestedLists)) {
           await renderElementNode(nested as HTMLElement, indentLevel + 1);
@@ -2366,24 +2638,12 @@ export async function exportKnowledgeArticlePdf(article: {
 
       if (headRows.length > 0 || bodyRows.length > 0) {
         ensureSpace(14);
+        const tableCfg = getEditorialTableConfig();
         autoTable(doc, {
+          ...tableCfg,
           startY: currentY - 2,
           head: headRows.length > 0 ? headRows : undefined,
           body: bodyRows,
-          theme: "grid",
-          headStyles: {
-            fillColor: [30, 41, 59],
-            textColor: 255,
-            fontStyle: "bold",
-            fontSize: 8.5,
-          },
-          bodyStyles: {
-            fontSize: 8.5,
-            textColor: [51, 65, 85],
-          },
-          alternateRowStyles: {
-            fillColor: [248, 250, 252],
-          },
           margin: { left: indentX, right: marginX },
         });
         currentY = (doc as any).lastAutoTable.finalY + 5;
@@ -2393,8 +2653,8 @@ export async function exportKnowledgeArticlePdf(article: {
 
     if (tag === "hr") {
       ensureSpace(6);
-      doc.setDrawColor(203, 213, 225);
-      doc.setLineWidth(0.4);
+      doc.setDrawColor(...PDF_THEME.hairline);
+      doc.setLineWidth(0.35);
       doc.line(indentX, currentY - 1, pageWidth - marginX, currentY - 1);
       currentY += 4;
       return;
@@ -2424,7 +2684,6 @@ export async function exportKnowledgeArticlePdf(article: {
       return;
     }
 
-    // Fallback para outros elementos de bloco (div, figure, section, etc.)
     if (el.children.length > 0) {
       for (const child of Array.from(el.children)) {
         await renderElementNode(child as HTMLElement, indentLevel);
@@ -2437,7 +2696,7 @@ export async function exportKnowledgeArticlePdf(article: {
           width: blockWidth,
           fontSize: 9.8,
           lineHeight: 4.8,
-          defaultColor: [51, 65, 85],
+          defaultColor: PDF_THEME.inkSecondary,
         });
       }
     }
@@ -2453,27 +2712,27 @@ export async function exportKnowledgeArticlePdf(article: {
     }
   }
 
-  // Se houver anexos vinculados ao artigo, exibir resumo no final
   if (article.attachments && article.attachments.length > 0) {
     ensureSpace(16);
     currentY += 3;
-    doc.setDrawColor(226, 232, 240);
-    doc.setLineWidth(0.4);
-    doc.line(marginX, currentY, pageWidth - marginX, currentY);
-    currentY += 5;
+    const boxH = article.attachments.length * 4.5 + 8;
+    doc.setFillColor(...PDF_THEME.surface);
+    doc.rect(marginX, currentY, maxWidth, boxH, "F");
+    doc.setFillColor(...PDF_THEME.primary);
+    doc.rect(marginX, currentY, 1.2, boxH, "F");
 
     doc.setFont("helvetica", "bold");
-    doc.setFontSize(9.5);
-    doc.setTextColor(30, 41, 59);
-    doc.text(`Arquivos Anexados (${article.attachments.length}):`, marginX, currentY);
-    currentY += 4.5;
+    doc.setFontSize(8.5);
+    doc.setTextColor(...PDF_THEME.primary);
+    doc.text(`Arquivos Anexados (${article.attachments.length})`, marginX + 4, currentY + 4.8);
+    currentY += 8.8;
 
     doc.setFont("helvetica", "normal");
-    doc.setFontSize(8.5);
-    doc.setTextColor(71, 85, 105);
+    doc.setFontSize(8);
+    doc.setTextColor(...PDF_THEME.inkSecondary);
     for (const att of article.attachments) {
       ensureSpace(5);
-      doc.text(`• ${att.fileName}`, marginX + 2, currentY);
+      doc.text(`·  ${att.fileName}`, marginX + 4, currentY);
       currentY += 4.2;
     }
   }
@@ -2489,5 +2748,3 @@ export async function exportKnowledgeArticlePdf(article: {
 
   doc.save(`Artigo_${safeTitle || "Base_Conhecimento"}.pdf`);
 }
-
-
