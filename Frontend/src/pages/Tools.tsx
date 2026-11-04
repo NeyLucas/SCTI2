@@ -12,12 +12,10 @@ import {
   X,
   Star,
   Share2,
-  Filter,
   MoreVertical,
   Eye,
   Paperclip,
   HardDrive,
-  Calendar,
 } from 'lucide-react';
 import { toast } from 'sonner';
 
@@ -58,7 +56,7 @@ import { toolService, InternalTool } from '@/services/toolService';
 import { shareService, FileKiwiShareResult } from '@/services/shareService';
 import { useSettings } from '@/contexts/SettingsContext';
 import { isValidUrl } from '@/lib/masks';
-import { cn, getFileUrl, downloadFile } from '@/lib/utils';
+import { cn, downloadFile } from '@/lib/utils';
 
 export function Tools() {
   const queryClient = useQueryClient();
@@ -69,7 +67,6 @@ export function Tools() {
   const [search, setSearch] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<string>('ALL');
   const [favoriteOnly, setFavoriteOnly] = useState(false);
-  const [showAdvancedFilters, setShowAdvancedFilters] = useState(false);
 
   // Dialogs
   const [isDialogOpen, setIsDialogOpen] = useState(false);
@@ -385,7 +382,7 @@ export function Tools() {
         </div>
       </div>
 
-      {/* Barra de Filtros Avançados Padrão SCTI */}
+      {/* Barra de Busca e Categorias Padrão SCTI */}
       <div className="flex flex-col gap-3 bg-card shadow-sm p-3 rounded-lg border">
         <div className="flex items-center gap-2 sm:gap-3">
           <div className="relative flex-1">
@@ -420,20 +417,9 @@ export function Tools() {
             <Star className={cn('w-3.5 h-3.5', favoriteOnly && 'fill-current')} />
             <span className="hidden sm:inline">Favoritos</span>
           </Button>
-
-          <Button
-            type="button"
-            variant={showAdvancedFilters ? 'secondary' : 'outline'}
-            size="sm"
-            className="h-9 text-xs flex items-center gap-2 shrink-0"
-            onClick={() => setShowAdvancedFilters(!showAdvancedFilters)}
-          >
-            <Filter className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">Filtros Avançados</span>
-          </Button>
         </div>
 
-        {/* Pílulas rápidas de categoria e filtros avançados */}
+        {/* Lista dinâmica de categorias */}
         <div className="flex flex-wrap items-center gap-1.5 pt-1">
           <Button
             type="button"
@@ -499,29 +485,9 @@ export function Tools() {
             </Button>
           )}
         </div>
-
-        {showAdvancedFilters && (
-          <div className="flex flex-wrap items-center gap-3 animate-in slide-in-from-top-2 pt-2 border-t border-border/50">
-            <div className="w-full sm:w-64">
-              <Select value={selectedCategory} onValueChange={setSelectedCategory}>
-                <SelectTrigger className="h-8 text-xs">
-                  <SelectValue placeholder="Filtrar por Categoria" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="ALL">Todas as Categorias</SelectItem>
-                  {categories.map((c) => (
-                    <SelectItem key={c.id} value={c.id}>
-                      {c.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-          </div>
-        )}
       </div>
 
-      {/* Grid de Blocos Padrão SCTI (mantendo visualização em blocos) */}
+      {/* Grid de Blocos Padrão SCTI */}
       {isLoading ? (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
           {[...Array(8)].map((_, i) => (
@@ -745,28 +711,19 @@ export function Tools() {
         </div>
       )}
 
-      {/* Modal de Detalhes Padrão SCTI (DetailsModal) */}
+      {/* Modal de Detalhes Padrão SCTI (DetailsModal com as props corretas: isOpen, onClose, details) */}
       {viewingTool && (
         <DetailsModal
-          open={!!viewingTool}
-          onOpenChange={(open) => !open && setViewingTool(null)}
+          isOpen={!!viewingTool}
+          onClose={() => setViewingTool(null)}
           title={viewingTool.name}
-          badges={[
-            { label: viewingTool.category?.name || 'Utilitários', variant: 'secondary' },
-            ...(viewingTool.version
-              ? [{ label: `v${viewingTool.version}`, variant: 'outline' as const }]
-              : []),
-            ...(viewingTool.isFavorite
-              ? [
-                  {
-                    label: 'Favorito',
-                    variant: 'default' as const,
-                    className: 'bg-amber-500 hover:bg-amber-500 text-white',
-                  },
-                ]
-              : []),
-          ]}
-          fields={[
+          description={viewingTool.category?.name || 'Utilitários'}
+          headerPrefix={
+            <div className="w-10 h-10 rounded-lg bg-primary/10 border border-primary/20 flex items-center justify-center text-primary shrink-0">
+              <Wrench className="w-5 h-5" />
+            </div>
+          }
+          details={[
             { label: 'Categoria', value: viewingTool.category?.name || 'Utilitários' },
             {
               label: 'Versão',
@@ -778,60 +735,66 @@ export function Tools() {
             },
             {
               label: 'Data de Cadastro',
-              value: viewingTool.createdAt ? (
-                <span className="inline-flex items-center gap-1.5">
-                  <Calendar className="w-3.5 h-3.5 text-muted-foreground" />
-                  {new Date(viewingTool.createdAt).toLocaleDateString('pt-BR')}
-                </span>
-              ) : (
-                'N/A'
-              ),
+              value: viewingTool.createdAt
+                ? new Date(viewingTool.createdAt).toLocaleDateString('pt-BR')
+                : 'N/A',
             },
+            {
+              label: 'Descrição / Instruções',
+              value:
+                viewingTool.description && viewingTool.description.length > 0
+                  ? viewingTool.description
+                  : 'Nenhuma descrição informada para esta ferramenta.',
+            },
+            ...(viewingTool.fileUrl
+              ? [
+                  {
+                    label: 'Instalador / Executável Local',
+                    value: (
+                      <div className="flex items-center justify-between gap-2 pt-1">
+                        <span className="text-xs font-mono truncate">
+                          {viewingTool.fileName || viewingTool.name}
+                        </span>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          className="h-7 text-xs gap-1.5 shrink-0"
+                          onClick={() =>
+                            handleDownload(
+                              viewingTool.fileUrl!,
+                              viewingTool.fileName || `${viewingTool.name}.exe`
+                            )
+                          }
+                        >
+                          <Download className="w-3.5 h-3.5" />
+                          Baixar
+                        </Button>
+                      </div>
+                    ),
+                  },
+                ]
+              : []),
             ...(viewingTool.externalUrl
               ? [
                   {
                     label: 'Link Externo',
                     value: (
-                      <a
-                        href={
-                          viewingTool.externalUrl.startsWith('http')
-                            ? viewingTool.externalUrl
-                            : `https://${viewingTool.externalUrl}`
-                        }
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="text-primary hover:underline inline-flex items-center gap-1 break-all"
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        className="h-7 text-xs gap-1.5 mt-1"
+                        onClick={() => handleOpenExternal(viewingTool.externalUrl!)}
                       >
-                        {viewingTool.externalUrl}
-                        <ExternalLink className="w-3 h-3 shrink-0" />
-                      </a>
+                        <ExternalLink className="w-3.5 h-3.5" />
+                        Acessar Página Oficial
+                      </Button>
                     ),
                   },
                 ]
               : []),
           ]}
-          description={viewingTool.description}
-          attachment={
-            viewingTool.fileUrl
-              ? {
-                  name: viewingTool.fileName || viewingTool.name,
-                  url: getFileUrl(viewingTool.fileUrl),
-                  type: viewingTool.fileSize
-                    ? `Executável / Instalador • ${viewingTool.fileSize}`
-                    : 'Executável / Instalador Local',
-                  actionLabel: 'Baixar Ferramenta',
-                }
-              : viewingTool.externalUrl
-              ? {
-                  name: viewingTool.externalUrl,
-                  url: viewingTool.externalUrl.startsWith('http')
-                    ? viewingTool.externalUrl
-                    : `https://${viewingTool.externalUrl}`,
-                  type: 'Página Externa de Download',
-                  actionLabel: 'Acessar Link Externo',
-                }
-              : null
-          }
         />
       )}
 

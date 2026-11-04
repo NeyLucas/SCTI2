@@ -15,13 +15,10 @@ import {
   FileArchive,
   FileCheck,
   Star,
-  Filter,
   Share2,
   MoreVertical,
   Eye,
   Paperclip,
-  User as UserIcon,
-  Calendar,
 } from 'lucide-react';
 import { toast } from 'sonner';
 
@@ -61,7 +58,7 @@ import { ShareModal } from '@/components/common/ShareModal';
 import { fileService, SharedFile } from '@/services/fileService';
 import { shareService, FileKiwiShareResult } from '@/services/shareService';
 import { useSettings } from '@/contexts/SettingsContext';
-import { cn, getFileUrl, downloadFile } from '@/lib/utils';
+import { cn, downloadFile } from '@/lib/utils';
 
 function getFileIcon(fileType: string) {
   switch (fileType?.toLowerCase()) {
@@ -88,9 +85,7 @@ export function Files() {
   // Filters
   const [search, setSearch] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<string>('ALL');
-  const [selectedType, setSelectedType] = useState<string>('ALL');
   const [favoriteOnly, setFavoriteOnly] = useState(false);
-  const [showAdvancedFilters, setShowAdvancedFilters] = useState(false);
 
   // Dialogs
   const [isUploadOpen, setIsUploadOpen] = useState(false);
@@ -141,12 +136,11 @@ export function Files() {
           (file.category?.name && file.category.name.toLowerCase().includes(q));
         const matchesCategory =
           selectedCategory === 'ALL' || file.categoryId === selectedCategory;
-        const matchesType = selectedType === 'ALL' || file.fileType === selectedType;
         const matchesFavorite = !favoriteOnly || file.isFavorite;
-        return matchesSearch && matchesCategory && matchesType && matchesFavorite;
+        return matchesSearch && matchesCategory && matchesFavorite;
       })
       .sort((a, b) => Number(b.isFavorite) - Number(a.isFavorite));
-  }, [files, search, selectedCategory, selectedType, favoriteOnly]);
+  }, [files, search, selectedCategory, favoriteOnly]);
 
   // Mutations
   const uploadMutation = useMutation({
@@ -312,10 +306,7 @@ export function Files() {
   };
 
   const hasActiveFilters =
-    Boolean(search) ||
-    selectedCategory !== 'ALL' ||
-    selectedType !== 'ALL' ||
-    favoriteOnly;
+    Boolean(search) || selectedCategory !== 'ALL' || favoriteOnly;
 
   return (
     <div className="space-y-6 animate-in fade-in duration-500 max-w-6xl mx-auto pb-12">
@@ -384,7 +375,7 @@ export function Files() {
         </div>
       </div>
 
-      {/* Barra de Filtros Avançados Padrão SCTI */}
+      {/* Barra de Busca e Categorias Padrão SCTI */}
       <div className="flex flex-col gap-3 bg-card shadow-sm p-3 rounded-lg border">
         <div className="flex items-center gap-2 sm:gap-3">
           <div className="relative flex-1">
@@ -419,20 +410,9 @@ export function Files() {
             <Star className={cn('w-3.5 h-3.5', favoriteOnly && 'fill-current')} />
             <span className="hidden sm:inline">Favoritos</span>
           </Button>
-
-          <Button
-            type="button"
-            variant={showAdvancedFilters ? 'secondary' : 'outline'}
-            size="sm"
-            className="h-9 text-xs flex items-center gap-2 shrink-0"
-            onClick={() => setShowAdvancedFilters(!showAdvancedFilters)}
-          >
-            <Filter className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">Filtros Avançados</span>
-          </Button>
         </div>
 
-        {/* Pílulas rápidas de categoria */}
+        {/* Lista dinâmica de categorias */}
         <div className="flex flex-wrap items-center gap-1.5 pt-1">
           <Button
             type="button"
@@ -490,7 +470,6 @@ export function Files() {
               onClick={() => {
                 setSearch('');
                 setSelectedCategory('ALL');
-                setSelectedType('ALL');
                 setFavoriteOnly(false);
               }}
               className="h-7 text-xs text-muted-foreground hover:text-foreground ml-auto"
@@ -499,45 +478,9 @@ export function Files() {
             </Button>
           )}
         </div>
-
-        {showAdvancedFilters && (
-          <div className="flex flex-wrap items-center gap-3 animate-in slide-in-from-top-2 pt-2 border-t border-border/50">
-            <div className="w-full sm:w-56">
-              <Select value={selectedCategory} onValueChange={setSelectedCategory}>
-                <SelectTrigger className="h-8 text-xs">
-                  <SelectValue placeholder="Filtrar por Categoria" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="ALL">Todas as Categorias</SelectItem>
-                  {categories.map((c) => (
-                    <SelectItem key={c.id} value={c.id}>
-                      {c.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-
-            <div className="w-full sm:w-48">
-              <Select value={selectedType} onValueChange={setSelectedType}>
-                <SelectTrigger className="h-8 text-xs">
-                  <SelectValue placeholder="Filtrar por Tipo" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="ALL">Todos os Formatos</SelectItem>
-                  <SelectItem value="pdf">PDF</SelectItem>
-                  <SelectItem value="script">Scripts</SelectItem>
-                  <SelectItem value="image">Imagens</SelectItem>
-                  <SelectItem value="archive">Compactados / ISOs</SelectItem>
-                  <SelectItem value="diagram">Diagramas</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-          </div>
-        )}
       </div>
 
-      {/* Grid de Blocos Padrão SCTI (mantendo visualização em blocos) */}
+      {/* Grid de Blocos Padrão SCTI */}
       {isLoading ? (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
           {[...Array(8)].map((_, i) => (
@@ -567,7 +510,6 @@ export function Files() {
               onClick={() => {
                 setSearch('');
                 setSelectedCategory('ALL');
-                setSelectedType('ALL');
                 setFavoriteOnly(false);
               }}
               className="mt-4 text-xs"
@@ -733,62 +675,66 @@ export function Files() {
         </div>
       )}
 
-      {/* Modal de Detalhes Padrão SCTI (DetailsModal) */}
+      {/* Modal de Detalhes Padrão SCTI (DetailsModal com as props corretas: isOpen, onClose, details) */}
       {viewingFile && (
         <DetailsModal
-          open={!!viewingFile}
-          onOpenChange={(open) => !open && setViewingFile(null)}
+          isOpen={!!viewingFile}
+          onClose={() => setViewingFile(null)}
           title={viewingFile.name}
-          badges={[
-            { label: viewingFile.category?.name || 'Documentos', variant: 'secondary' },
-            ...(viewingFile.fileType
-              ? [{ label: viewingFile.fileType.toUpperCase(), variant: 'outline' as const }]
-              : []),
-            ...(viewingFile.isFavorite
-              ? [
-                  {
-                    label: 'Favorito',
-                    variant: 'default' as const,
-                    className: 'bg-amber-500 hover:bg-amber-500 text-white',
-                  },
-                ]
-              : []),
-          ]}
-          fields={[
+          description={viewingFile.category?.name || 'Documentos'}
+          headerPrefix={
+            <div className="w-10 h-10 rounded-lg bg-primary/10 border border-primary/20 flex items-center justify-center text-primary shrink-0">
+              {getFileIcon(viewingFile.fileType)}
+            </div>
+          }
+          details={[
             { label: 'Categoria', value: viewingFile.category?.name || 'Documentos' },
             { label: 'Tipo / Formato', value: viewingFile.fileType?.toUpperCase() || 'Arquivo' },
             { label: 'Tamanho', value: viewingFile.fileSize || 'N/A' },
             { label: 'Nome Original', value: viewingFile.originalName || viewingFile.name },
             {
               label: 'Enviado por',
-              value: viewingFile.uploadedBy?.name ? (
-                <span className="inline-flex items-center gap-1.5">
-                  <UserIcon className="w-3.5 h-3.5 text-muted-foreground" />
-                  {viewingFile.uploadedBy.name}
-                </span>
-              ) : (
-                'Equipe TI'
-              ),
+              value: viewingFile.uploadedBy?.name || 'Equipe TI',
             },
             {
               label: 'Data de Envio',
-              value: viewingFile.createdAt ? (
-                <span className="inline-flex items-center gap-1.5">
-                  <Calendar className="w-3.5 h-3.5 text-muted-foreground" />
-                  {new Date(viewingFile.createdAt).toLocaleDateString('pt-BR')}
-                </span>
-              ) : (
-                'N/A'
+              value: viewingFile.createdAt
+                ? new Date(viewingFile.createdAt).toLocaleDateString('pt-BR')
+                : 'N/A',
+            },
+            {
+              label: 'Descrição / Instruções',
+              value:
+                viewingFile.description && viewingFile.description.length > 0
+                  ? viewingFile.description
+                  : 'Nenhuma descrição informada para este documento.',
+            },
+            {
+              label: 'Arquivo Anexo',
+              value: (
+                <div className="flex items-center justify-between gap-2 pt-1">
+                  <span className="text-xs font-mono truncate">
+                    {viewingFile.originalName || viewingFile.name}
+                  </span>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    className="h-7 text-xs gap-1.5 shrink-0"
+                    onClick={() =>
+                      handleDownload(
+                        viewingFile.fileUrl,
+                        viewingFile.originalName || viewingFile.name
+                      )
+                    }
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    Baixar Arquivo
+                  </Button>
+                </div>
               ),
             },
           ]}
-          description={viewingFile.description}
-          attachment={{
-            name: viewingFile.originalName || viewingFile.name,
-            url: getFileUrl(viewingFile.fileUrl),
-            type: `${viewingFile.fileType?.toUpperCase() || 'ARQUIVO'} • ${viewingFile.fileSize}`,
-            actionLabel: 'Baixar Arquivo',
-          }}
         />
       )}
 
