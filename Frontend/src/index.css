@@ -1,6 +1,14 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+@import "./components/knowledge/knowledge-editor.css";
 
 @theme {
+  --default-border-width: 1.5px;
+
+  --color-sidebar: var(--color-sidebar);
+  --color-sidebar-foreground: var(--color-sidebar-foreground);
+  --color-sidebar-border: var(--color-sidebar-border);
+
   --color-primary: var(--color-primary);
   --color-primary-foreground: var(--color-primary-foreground);
   --color-primary-hover: var(--color-primary-hover);
@@ -25,68 +33,169 @@
   
   --color-muted: var(--color-muted);
   --color-muted-foreground: var(--color-muted-foreground);
+
+  --color-popover: var(--color-popover);
+  --color-popover-foreground: var(--color-popover-foreground);
+  
+  --color-accent: var(--color-accent);
+  --color-accent-foreground: var(--color-accent-foreground);
 }
 
 @layer base {
   :root {
+    --color-sidebar: #2F2B8C;
+    --color-sidebar-foreground: #ffffff;
+    --color-sidebar-border: #252273;
+
     --color-primary: #2F2B8C;
     --color-primary-foreground: #ffffff;
-    --color-primary-hover: #47458C;
+    --color-primary-hover: #252273;
     
-    --color-success: #1C8C43;
+    --color-success: #166534;
+    --color-success-foreground: #ffffff;
+    
+    --color-warning: #b45309;
+    --color-warning-foreground: #ffffff;
+    
+    --color-destructive: #be123c;
+    --color-destructive-foreground: #ffffff;
+
+    --color-foreground: #0f172a;
+    --color-background: #f8f9fb;
+    
+    --color-card: #ffffff;
+    --color-card-foreground: #0f172a;
+    
+    --color-border: #cbd5e1;
+    --color-input: #94a3b8;
+    
+    --color-muted: #f1f5f9;
+    --color-muted-foreground: #475569;
+    
+    --color-popover: #ffffff;
+    --color-popover-foreground: #0f172a;
+    
+    --color-accent: #f1f5f9;
+    --color-accent-foreground: #0f172a;
+  }
+
+  .dark {
+    --color-sidebar: #047857;
+    --color-sidebar-foreground: #ffffff;
+    --color-sidebar-border: #065f46;
+
+    --color-primary: #10b981;
+    --color-primary-foreground: #ffffff;
+    --color-primary-hover: #059669;
+    
+    --color-success: #10b981;
     --color-success-foreground: #ffffff;
     
     --color-warning: #d97706;
     --color-warning-foreground: #ffffff;
     
-    --color-destructive: #ef4444;
+    --color-destructive: #e11d48;
     --color-destructive-foreground: #ffffff;
 
-    --color-foreground: #0D0D0D;
-    --color-background: #e8f6f8;
+    --color-foreground: #f1f5f9;
+    --color-background: #090d16;
     
-    --color-card: #ffffff;
-    --color-card-foreground: #0D0D0D;
+    --color-card: #111827;
+    --color-card-foreground: #f1f5f9;
     
-    --color-border: #cbd5e1;
-    --color-input: #cbd5e1;
-    
-    --color-muted: #f1f5f9;
-    --color-muted-foreground: #64748b;
-  }
-
-  .dark {
-    --color-primary: #047857;
-    --color-primary-foreground: #ffffff;
-    --color-primary-hover: #064e3b;
-    
-    --color-success: #059669;
-    --color-success-foreground: #ffffff;
-    
-    --color-warning: #f59e0b;
-    --color-warning-foreground: #ffffff;
-    
-    --color-destructive: #ef4444;
-    --color-destructive-foreground: #ffffff;
-
-    --color-foreground: #e2e8f0;
-    --color-background: #020617;
-    
-    --color-card: #0f172a;
-    --color-card-foreground: #e2e8f0;
-    
-    --color-border: #1e293b;
-    --color-input: #1e293b;
+    --color-border: #374151;
+    --color-input: #475569;
     
     --color-muted: #1e293b;
     --color-muted-foreground: #94a3b8;
+    
+    --color-popover: #111827;
+    --color-popover-foreground: #f1f5f9;
+    
+    --color-accent: #1e293b;
+    --color-accent-foreground: #f8fafc;
   }
 
   * {
     @apply border-border;
   }
   body {
-    @apply bg-background text-foreground;
+    @apply bg-background text-foreground antialiased;
     font-feature-settings: "rlig" 1, "calt" 1;
   }
+  table, .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+
+/* ==========================================================================
+   CUSTOM SCROLLBAR (MODERNA, ELEGANTE E DISCRETA)
+   ========================================================================== */
+
+/* Suporte padrão W3C (Firefox e navegadores modernos) */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(148, 163, 184, 0.4) transparent;
+}
+
+/* Largura e Altura das scrollbars (Chromium, Brave, Chrome, Edge, Safari) */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+/* Remove completamente os botões triangulares de setas feios do Windows (▲ e ▼) */
+::-webkit-scrollbar-button {
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
+}
+
+/* Fundo da barra transparente para nunca criar tarjas brancas ou cinzas */
+::-webkit-scrollbar-track {
+  background: transparent !important;
+}
+
+/* O indicador que desliza (thumb) */
+::-webkit-scrollbar-thumb {
+  background-color: rgba(148, 163, 184, 0.35);
+  border-radius: 9999px;
+  transition: background-color 0.2s ease;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background-color: rgba(148, 163, 184, 0.65);
+}
+
+::-webkit-scrollbar-corner {
+  background: transparent !important;
+}
+
+/* Scrollbar ultra sutil para a barra lateral e elementos com fundo primário / escuro */
+aside,
+aside *,
+.sidebar-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(148, 163, 184, 0.25) transparent;
+}
+
+aside::-webkit-scrollbar,
+aside *::-webkit-scrollbar,
+.sidebar-scroll::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+
+aside::-webkit-scrollbar-thumb,
+aside *::-webkit-scrollbar-thumb,
+.sidebar-scroll::-webkit-scrollbar-thumb {
+  background-color: rgba(148, 163, 184, 0.25) !important;
+  border-radius: 9999px;
+}
+
+aside::-webkit-scrollbar-thumb:hover,
+aside *::-webkit-scrollbar-thumb:hover,
+.sidebar-scroll::-webkit-scrollbar-thumb:hover {
+  background-color: rgba(148, 163, 184, 0.45) !important;
 }

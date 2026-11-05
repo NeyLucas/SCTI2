@@ -1,92 +1,245 @@
-import { Plus, Search, MoreHorizontal } from "lucide-react";
-import { format, parseISO } from "date-fns";
-import { ptBR } from "date-fns/locale";
+import React, { useEffect, useState } from "react";
+import { Plus, LayoutDashboard, Send, Archive, AlertCircle } from "lucide-react";
+import { useAuth } from "@/store/useAuth";
+import { taskService } from "@/services/taskService";
+import { Task, TaskRequest, TaskStatus } from "@/types";
+import { useAllPermissions } from "@/hooks/usePermissions";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useNotifications } from "@/contexts/NotificationContext";
 
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { MOCK_TASKS } from "@/mocks/db";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { toast } from "sonner";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+
+import KanbanBoard from "@/components/tasks/KanbanBoard";
+import RequestedTasksTable from "@/components/tasks/RequestedTasksTable";
+import HistoryTasksTable from "@/components/tasks/HistoryTasksTable";
+import CreateTaskModal from "@/components/tasks/CreateTaskModal";
+import EditTaskModal from "@/components/tasks/EditTaskModal";
+import { useSearchParams } from "react-router-dom";
 
 export function Tasks() {
-  const getStatusBadge = (status: string) => {
-    switch(status) {
-      case 'todo': return <Badge variant="secondary">A Fazer</Badge>;
-      case 'in_progress': return <Badge variant="warning">Em Progresso</Badge>;
-      case 'done': return <Badge variant="success">Concluído</Badge>;
-      default: return <Badge variant="outline">{status}</Badge>;
+  const { user } = useAuth();
+  const queryClient = useQueryClient();
+  const { clearEntityNotifications } = useNotifications();
+  const [boardTasks, setBoardTasks] = useState<Task[]>([]);
+  const [requestedTasks, setRequestedTasks] = useState<TaskRequest[]>([]);
+  const [historyTasks, setHistoryTasks] = useState<Task[]>([]);
+  const { checkPermission } = useAllPermissions();
+  const canCreate = checkPermission('tasks', 'create');
+  const canEdit = checkPermission('tasks', 'edit');
+  const canDelete = checkPermission('tasks', 'delete');
+
+  const { data: myTasksData } = useQuery({
+    queryKey: ['myTasksCount'],
+    queryFn: taskService.getMyTasksCount,
+    refetchInterval: 15000,
+  });
+
+  const awaitingCount = myTasksData?.awaitingApprovalCount ?? requestedTasks.filter(r => 
+    !r.groupCompletedAt && r.tasks?.some(t => t.status === 'AWAITING_CONFIRMATION')
+  ).length;
+  
+  const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
+  const [isEditModalOpen, setIsEditModalOpen] = useState(false);
+  const [requestToEdit, setRequestToEdit] = useState<TaskRequest | null>(null);
+  const [requestToDelete, setRequestToDelete] = useState<string | null>(null);
+  
+  const [activeTab, setActiveTab] = useState("board");
+  const [searchParams, setSearchParams] = useSearchParams();
+
+  const loadTasks = async () => {
+    try {
+      if (activeTab === "board") {
+        const tasks = await taskService.getBoardTasks();
+        setBoardTasks(tasks);
+      } else if (activeTab === "requests") {
+        const reqTasks = await taskService.getRequestedTasks();
+        setRequestedTasks(reqTasks);
+      } else if (activeTab === "history") {
+        const histTasks = await taskService.getHistoryTasks();
+        setHistoryTasks(histTasks);
+      }
+    } catch (error) {
+      console.error("Erro ao carregar tarefas", error);
     }
   };
 
-  const getPriorityBadge = (priority: string) => {
-    switch(priority) {
-      case 'high': return <Badge variant="destructive">Alta</Badge>;
-      case 'medium': return <Badge variant="warning">Média</Badge>;
-      case 'low': return <Badge variant="secondary">Baixa</Badge>;
-      default: return null;
+  useEffect(() => {
+    loadTasks();
+  }, [activeTab]);
+
+  useEffect(() => {
+    const handleAvatarUpdate = () => {
+      loadTasks();
+    };
+    window.addEventListener('user:avatar_updated', handleAvatarUpdate);
+    return () => window.removeEventListener('user:avatar_updated', handleAvatarUpdate);
+  }, [activeTab]);
+
+  useEffect(() => {
+    const viewId = searchParams.get('view');
+    if (viewId) {
+      if (activeTab !== "requests") {
+        setActiveTab("requests");
+      } else if (requestedTasks.length > 0) {
+        const request = requestedTasks.find(r => r.id === viewId);
+        if (request) {
+          setRequestToEdit(request);
+          setIsEditModalOpen(true);
+          searchParams.delete('view');
+          setSearchParams(searchParams, { replace: true });
+        }
+      }
+    }
+  }, [searchParams, requestedTasks, activeTab, setSearchParams]);
+
+  const handleTaskMove = async (taskId: string, newStatus: TaskStatus) => {
+    // Atualização otimista
+    setBoardTasks(prev => prev.map(t => t.id === taskId ? { ...t, status: newStatus } : t));
+    try {
+      await taskService.updateTaskStatus(taskId, newStatus);
+    } catch (error) {
+      console.error("Erro ao mover tarefa", error);
+      loadTasks(); // Reverte em caso de erro
+    }
+  };
+
+  const handleConfirmTask = async (taskId: string) => {
+    try {
+      await taskService.confirmTask(taskId);
+      clearEntityNotifications(`${taskId}_awaiting`);
+      queryClient.invalidateQueries({ queryKey: ['myTasksCount'] });
+      toast.success("Tarefa confirmada!");
+      loadTasks();
+    } catch (error) {
+      console.error("Erro ao confirmar tarefa", error);
+      toast.error("Erro ao confirmar tarefa");
+    }
+  };
+
+  const handleConfirmRequestAll = async (requestId: string) => {
+    try {
+      await taskService.confirmRequestAll(requestId);
+      const req = requestedTasks.find(r => r.id === requestId);
+      if (req && req.tasks) {
+        req.tasks.forEach(t => clearEntityNotifications(`${t.id}_awaiting`));
+      }
+      queryClient.invalidateQueries({ queryKey: ['myTasksCount'] });
+      toast.success("Grupo de tarefas confirmado!");
+      loadTasks();
+    } catch (error) {
+      console.error("Erro ao confirmar grupo", error);
+      toast.error("Erro ao confirmar grupo de tarefas");
+    }
+  };
+
+  const handleEditRequestClick = (request: TaskRequest) => {
+    setRequestToEdit(request);
+    setIsEditModalOpen(true);
+  };
+
+  const handleDeleteRequest = async () => {
+    if (!requestToDelete) return;
+    try {
+      await taskService.deleteTask(requestToDelete);
+      toast.success("Solicitação apagada com sucesso!");
+      loadTasks();
+    } catch (error) {
+      console.error("Erro ao apagar solicitação", error);
+      toast.error("Erro ao apagar solicitação");
+    } finally {
+      setRequestToDelete(null);
     }
   };
 
   return (
-    <div className="space-y-8 animate-in fade-in duration-500">
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+    <div className="space-y-6 animate-in fade-in duration-500 flex flex-col w-full max-w-[1250px] mx-auto pb-2">
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 shrink-0">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight text-foreground">Tarefas</h1>
-          <p className="text-muted-foreground mt-2">Gerencie as demandas da equipe de TI.</p>
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground">Gestão de Demandas</h1>
         </div>
-        <Button className="shrink-0">
-          <Plus className="w-4 h-4 mr-2" />
-          Nova Tarefa
-        </Button>
+        {canCreate && (
+          <Button className="w-full sm:w-auto shrink-0 gap-2" onClick={() => setIsCreateModalOpen(true)}>
+            <Plus className="w-4 h-4" />
+            Nova Demanda
+          </Button>
+        )}
       </div>
 
-      <Card>
-        <CardHeader className="pb-4">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <CardTitle>Lista de Tarefas</CardTitle>
-            <div className="relative w-full sm:w-64">
-              <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-              <Input placeholder="Pesquisar..." className="pl-9 bg-muted/50 w-full" />
+      <Tabs value={activeTab} onValueChange={setActiveTab} className="flex flex-col">
+        <TabsList className="mb-6 bg-transparent h-auto p-0 gap-6 border-b rounded-none w-full justify-start overflow-x-auto shrink-0">
+          <TabsTrigger value="board" className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:shadow-none px-2 py-3 gap-2">
+            <LayoutDashboard className="w-4 h-4" />
+            Meu Quadro
+          </TabsTrigger>
+          <TabsTrigger value="requests" className="relative rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:shadow-none px-2 py-3 gap-2">
+            <Send className="w-4 h-4" />
+            <span>Minhas Solicitações</span>
+            {awaitingCount > 0 && (
+              <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-500 text-white shadow-xs">
+                <AlertCircle className="w-3 h-3" />
+                {awaitingCount}
+              </span>
+            )}
+          </TabsTrigger>
+          <TabsTrigger value="history" className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:shadow-none px-2 py-3 gap-2">
+            <Archive className="w-4 h-4" />
+            Histórico
+          </TabsTrigger>
+        </TabsList>
+
+        <div>
+          <TabsContent value="board" className="m-0">
+            <div className="w-full">
+              <KanbanBoard tasks={boardTasks} onTaskMove={handleTaskMove} />
             </div>
-          </div>
-        </CardHeader>
-        <CardContent>
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead className="w-[300px]">Título</TableHead>
-                <TableHead>Responsável</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead>Prioridade</TableHead>
-                <TableHead>Prazo</TableHead>
-                <TableHead className="text-right">Ações</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {MOCK_TASKS.map((task) => (
-                <TableRow key={task.id}>
-                  <TableCell className="font-medium">
-                    {task.title}
-                    <p className="text-xs text-muted-foreground font-normal line-clamp-1 mt-1">{task.description}</p>
-                  </TableCell>
-                  <TableCell>{task.assignee}</TableCell>
-                  <TableCell>{getStatusBadge(task.status)}</TableCell>
-                  <TableCell>{getPriorityBadge(task.priority)}</TableCell>
-                  <TableCell className="text-muted-foreground">
-                    {format(parseISO(task.dueDate), "dd MMM, yyyy", { locale: ptBR })}
-                  </TableCell>
-                  <TableCell className="text-right">
-                    <Button variant="ghost" size="icon">
-                      <MoreHorizontal className="w-4 h-4" />
-                    </Button>
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </CardContent>
-      </Card>
+          </TabsContent>
+
+          <TabsContent value="requests" className="m-0">
+            <div className="w-full">
+              <RequestedTasksTable 
+                requests={requestedTasks} 
+                onConfirmTask={handleConfirmTask} 
+                onConfirmRequestAll={handleConfirmRequestAll}
+                onEdit={canEdit ? handleEditRequestClick : undefined}
+                onDelete={canDelete ? (requestId) => setRequestToDelete(requestId) : undefined}
+              />
+            </div>
+          </TabsContent>
+
+          <TabsContent value="history" className="m-0">
+            <div className="w-full">
+              <HistoryTasksTable 
+                tasks={historyTasks} 
+              />
+            </div>
+          </TabsContent>
+        </div>
+      </Tabs>
+
+      <CreateTaskModal 
+        open={isCreateModalOpen} 
+        onOpenChange={setIsCreateModalOpen}
+        onSuccess={loadTasks}
+      />
+
+      <EditTaskModal 
+        request={requestToEdit}
+        open={isEditModalOpen} 
+        onOpenChange={setIsEditModalOpen}
+        onSuccess={loadTasks}
+      />
+
+      {/* Confirmação de Exclusão de Demanda */}
+      <ConfirmDialog
+        open={!!requestToDelete}
+        onOpenChange={(open) => !open && setRequestToDelete(null)}
+        title="Excluir Solicitação"
+        description="Tem certeza que deseja apagar esta solicitação por completo? Isso apagará a tarefa para todos os técnicos atribuídos."
+        onConfirm={handleDeleteRequest}
+      />
     </div>
   );
 }

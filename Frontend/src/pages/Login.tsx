@@ -1,238 +1,439 @@
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
-import { Server, Lock, Mail, Moon, Sun, Monitor, Network, Database, Shield, Wifi } from "lucide-react";
+import { Server, Lock, Mail, Moon, Sun, Eye, EyeOff, Loader2 } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { motion, useAnimation } from "framer-motion";
 
 import { useAuth } from "@/store/useAuth";
-import { MOCK_USERS } from "@/mocks/db";
+import { api } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useTheme } from "@/components/theme-provider";
+import { toast } from "sonner";
+import { useSettings } from "@/contexts/SettingsContext";
+import { getFileUrl } from "@/lib/utils";
 
 const loginSchema = z.object({
   email: z.string().email("E-mail inválido"),
-  password: z.string().min(6, "A senha deve ter no mínimo 6 caracteres"),
+  password: z.string().min(1, "A senha é obrigatória"),
+});
+
+const changePasswordSchema = z.object({
+  currentPassword: z.string().min(1, "A senha atual é obrigatória"),
+  newPassword: z.string().min(1, "Insira a nova senha"),
+  confirmPassword: z.string().min(1, "A confirmação de senha é obrigatória"),
+}).refine((data) => data.newPassword === data.confirmPassword, {
+  message: "As senhas não coincidem",
+  path: ["confirmPassword"],
 });
 
 type LoginForm = z.infer<typeof loginSchema>;
+type ChangePasswordForm = z.infer<typeof changePasswordSchema>;
 
-const FloatingIcons = () => {
-  const icons = [Monitor, Network, Database, Shield, Server, Wifi];
-  
-  const paths = useMemo(() => {
-    return icons.map(() => {
-      return {
-        x: Array.from({ length: 5 }, () => Math.random() * (typeof window !== "undefined" ? window.innerWidth : 1000)),
-        y: Array.from({ length: 5 }, () => Math.random() * (typeof window !== "undefined" ? window.innerHeight : 1000)),
-        duration: Math.random() * 40 + 40
-      };
-    });
-  }, []);
+const setupSchema = z.object({
+  name: z.string().min(2, "O nome é obrigatório"),
+  email: z.string().email("E-mail inválido"),
+  newPassword: z.string().min(1, "A nova senha é obrigatória"),
+  confirmPassword: z.string().min(1, "A confirmação de senha é obrigatória"),
+}).refine((data) => data.newPassword === data.confirmPassword, {
+  message: "As senhas não coincidem",
+  path: ["confirmPassword"],
+});
 
-  return (
-    <div className="absolute inset-0 overflow-hidden pointer-events-none opacity-30 dark:opacity-10 z-0">
-      {icons.map((Icon, i) => (
-        <motion.div
-          key={i}
-          className="absolute text-primary"
-          initial={{
-            x: paths[i].x[0],
-            y: paths[i].y[0],
-          }}
-          animate={{
-            x: paths[i].x,
-            y: paths[i].y,
-            rotate: [0, 180, 360],
-          }}
-          transition={{
-            x: {
-              duration: paths[i].duration,
-              repeat: Infinity,
-              repeatType: "mirror",
-              ease: "linear",
-            },
-            y: {
-              duration: paths[i].duration,
-              repeat: Infinity,
-              repeatType: "mirror",
-              ease: "linear",
-            },
-            rotate: {
-              duration: paths[i].duration / 2,
-              repeat: Infinity,
-              ease: "linear"
-            }
-          }}
-        >
-          <Icon className="w-12 h-12 opacity-50" />
-        </motion.div>
-      ))}
-    </div>
-  );
-};
+type SetupForm = z.infer<typeof setupSchema>;
+
+type PendingAuth = {
+  user: any;
+  token: string;
+} | null;
 
 export function Login() {
   const [isLoading, setIsLoading] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
+  const [showNewPassword, setShowNewPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const navigate = useNavigate();
   const { login } = useAuth();
-  const { theme, setTheme } = useTheme();
-  
-  const { register, handleSubmit, formState: { errors } } = useForm<LoginForm>({
-    resolver: zodResolver(loginSchema),
-    defaultValues: {
-      email: "admin@serrana.com.br",
-      password: "password123"
-    }
+  const { setTheme, theme } = useTheme();
+  const { companyName, brandLogo } = useSettings();
+
+  const [pendingAuth, setPendingAuth] = useState<PendingAuth>(null);
+  const [rememberMe, setRememberMe] = useState(true);
+  const [requiresSetup, setRequiresSetup] = useState(false);
+
+  useEffect(() => {
+    const checkSetup = async () => {
+      try {
+        const res = await api.get('/auth/setup-status');
+        setRequiresSetup(res.data.requiresSetup);
+      } catch (e) {
+        console.error("Erro ao verificar status de setup", e);
+      }
+    };
+    checkSetup();
+  }, []);
+
+  const {
+    register: registerSetup,
+    handleSubmit: handleSubmitSetup,
+    formState: { errors: errorsSetup }
+  } = useForm<SetupForm>({
+    resolver: zodResolver(setupSchema),
   });
 
-  const onSubmit = (data: LoginForm) => {
+  const onSetupSubmit = async (data: SetupForm) => {
     setIsLoading(true);
-    // Simulate network request
-    setTimeout(() => {
+    try {
+      const response = await api.post('/auth/setup', {
+        name: data.name,
+        email: data.email,
+        newPassword: data.newPassword,
+      });
+
+      const { user, token } = response.data;
+
+      toast.success("Sistema configurado com sucesso!");
+      login({ ...user, avatar: '' }, token, rememberMe);
+      navigate("/");
+    } catch (error: any) {
+      const errorMessage = error.response?.data?.error || "Erro ao configurar sistema";
+      toast.error(errorMessage);
+    } finally {
       setIsLoading(false);
-      // Simulate checking user
-      const user = MOCK_USERS.find(u => u.email === data.email);
-      if (user) {
-        login({
-          ...user,
-          role: user.role as 'Admin' | 'Supervisor' | 'Assistente' | 'Estagiário' | 'Aprendiz',
-          avatar: '' // Limpa o avatar mockado para usar a inicial por padrão
-        });
-        navigate("/");
-      } else {
-        alert("Credenciais inválidas no mock (use admin@serrana.com.br)");
+    }
+  };
+
+  const { register, handleSubmit, setError, formState: { errors } } = useForm<LoginForm>({
+    resolver: zodResolver(loginSchema),
+  });
+
+  const {
+    register: registerChange,
+    handleSubmit: handleSubmitChange,
+    formState: { errors: errorsChange }
+  } = useForm<ChangePasswordForm>({
+    resolver: zodResolver(changePasswordSchema),
+  });
+
+  const onSubmit = async (data: LoginForm) => {
+    setIsLoading(true);
+    try {
+      const response = await api.post('/auth/login', {
+        email: data.email,
+        password: data.password
+      });
+
+      const { user, token } = response.data;
+
+      if (user.mustChangePassword) {
+        setPendingAuth({ user, token });
+        setIsLoading(false);
+        return;
       }
-    }, 1000);
+
+      login({
+        ...user,
+        avatar: ''
+      }, token, rememberMe);
+
+      navigate("/");
+    } catch (error: any) {
+      const errorMessage = error.response?.data?.error;
+
+      if (errorMessage === 'Usuário não cadastrado' || errorMessage === 'Conta inativa. Contate o administrador.') {
+        setError("email", { type: "server", message: errorMessage });
+      } else if (errorMessage === 'Senha incorreta') {
+        setError("password", { type: "server", message: errorMessage });
+      } else if (error.response?.status === 401 || error.response?.status === 403) {
+        setError("password", { type: "server", message: "Credenciais inválidas ou acesso negado" });
+      } else {
+        toast.error("Erro de conexão com o servidor");
+      }
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const onChangePassword = async (data: ChangePasswordForm) => {
+    if (!pendingAuth) return;
+    setIsLoading(true);
+    try {
+      await api.post('/auth/change-password', {
+        currentPassword: data.currentPassword,
+        newPassword: data.newPassword,
+      }, {
+        headers: {
+          Authorization: `Bearer ${pendingAuth.token}`
+        }
+      });
+      toast.success("Senha atualizada com sucesso!");
+      login({
+        ...pendingAuth.user,
+        mustChangePassword: false,
+        avatar: ''
+      }, pendingAuth.token, rememberMe);
+      navigate("/");
+    } catch (error: any) {
+      const errorMessage = error.response?.data?.error;
+      if (errorMessage) {
+        toast.error(errorMessage);
+      } else {
+        toast.error("Erro ao alterar senha. Tente novamente mais tarde.");
+      }
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   return (
-    <div className="min-h-screen bg-background flex flex-col justify-center items-center p-4 relative overflow-hidden">
-      {/* Animated fluid background */}
-      <motion.div 
-        className="absolute w-[60vw] h-[60vw] blur-[120px] pointer-events-none opacity-40 dark:opacity-20"
-        animate={{
-          x: [0, 100, -50, 0],
-          y: [0, -100, 50, 0],
-          backgroundColor: ["#10b981", "#3b82f6", "#8b5cf6", "#10b981"],
-          borderRadius: ["40% 60% 70% 30% / 40% 50% 60% 50%", "60% 40% 30% 70% / 60% 30% 70% 40%", "40% 60% 70% 30% / 40% 50% 60% 50%"]
-        }}
-        transition={{ 
-          x: { duration: 20, repeat: Infinity, ease: "easeInOut" },
-          y: { duration: 25, repeat: Infinity, ease: "easeInOut" },
-          backgroundColor: { duration: 15, repeat: Infinity, ease: "linear" },
-          borderRadius: { duration: 10, repeat: Infinity, ease: "linear" }
-        }}
-      />
-      <motion.div 
-        className="absolute w-[70vw] h-[70vw] blur-[140px] pointer-events-none opacity-30 dark:opacity-15"
-        animate={{
-          x: [0, -80, 60, 0],
-          y: [0, 80, -40, 0],
-          backgroundColor: ["#3b82f6", "#8b5cf6", "#10b981", "#3b82f6"],
-          borderRadius: ["60% 40% 30% 70% / 60% 30% 70% 40%", "40% 60% 70% 30% / 40% 50% 60% 50%", "60% 40% 30% 70% / 60% 30% 70% 40%"]
-        }}
-        transition={{ 
-          x: { duration: 22, repeat: Infinity, ease: "easeInOut" },
-          y: { duration: 18, repeat: Infinity, ease: "easeInOut" },
-          backgroundColor: { duration: 15, repeat: Infinity, ease: "linear" },
-          borderRadius: { duration: 12, repeat: Infinity, ease: "linear" }
-        }}
-      />
-      <motion.div 
-        className="absolute w-[40vw] h-[40vw] blur-[100px] pointer-events-none opacity-40 dark:opacity-20"
-        animate={{
-          x: [0, 50, -30, 0],
-          y: [0, 40, -60, 0],
-          backgroundColor: ["#8b5cf6", "#10b981", "#3b82f6", "#8b5cf6"],
-          borderRadius: ["30% 70% 70% 30% / 30% 30% 70% 70%", "70% 30% 30% 70% / 70% 70% 30% 30%", "30% 70% 70% 30% / 30% 30% 70% 70%"]
-        }}
-        transition={{ 
-          x: { duration: 15, repeat: Infinity, ease: "easeInOut" },
-          y: { duration: 20, repeat: Infinity, ease: "easeInOut" },
-          backgroundColor: { duration: 15, repeat: Infinity, ease: "linear" },
-          borderRadius: { duration: 8, repeat: Infinity, ease: "linear" }
-        }}
-      />
-      
-      <FloatingIcons />
-
+    <div className="min-h-screen bg-background flex flex-col justify-center items-center p-4 relative">
       <div className="absolute top-6 right-6 z-50">
-        <Button 
-          variant="outline" 
-          size="icon" 
-          className="bg-background/50 backdrop-blur-md border-border/50"
+        <Button
+          variant="outline"
+          size="icon"
+          className="bg-card border-border"
           onClick={() => setTheme(theme === "light" ? "dark" : "light")}
+          title={theme === "light" ? "Ativar tema escuro" : "Ativar tema claro"}
         >
-          <Sun className="h-5 w-5 rotate-0 scale-100 transition-all dark:-rotate-90 dark:scale-0" />
-          <Moon className="absolute h-5 w-5 rotate-90 scale-0 transition-all dark:rotate-0 dark:scale-100" />
+          <Sun className="h-4 w-4 block dark:hidden text-muted-foreground" />
+          <Moon className="h-4 w-4 hidden dark:block text-muted-foreground" />
           <span className="sr-only">Alternar tema</span>
         </Button>
       </div>
 
-      <motion.div 
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        className="w-full max-w-md relative z-10"
-      >
-        <div className="bg-card/70 dark:bg-card/60 backdrop-blur-xl rounded-3xl shadow-2xl overflow-hidden border border-white/20 dark:border-white/10">
-          <div className="p-8 text-center border-b border-border/50">
-            <div className="w-16 h-16 bg-primary/20 rounded-xl flex items-center justify-center mx-auto mb-4 shadow-lg shadow-primary/20">
-              <Server className="w-8 h-8 text-primary" />
-            </div>
-            <h1 className="text-2xl font-bold tracking-tight text-foreground">SCTI - <span className="text-primary">Serrana</span></h1>
-            <p className="text-muted-foreground mt-2 text-sm">Faça login para gerenciar os recursos</p>
+      <div className="w-full max-w-md relative z-10">
+        <div className="bg-card rounded-xl overflow-hidden border border-border">
+          <div className="py-6 px-8 text-center bg-primary text-primary-foreground border-b border-border">
+            {brandLogo ? (
+              <div className="flex justify-center">
+                <img src={getFileUrl(brandLogo)} alt="Logo" className="w-56 h-24 object-contain" />
+              </div>
+            ) : (
+              <div className="w-16 h-16 bg-white/15 rounded-xl flex items-center justify-center mx-auto">
+                <Server className="w-8 h-8 text-primary-foreground" />
+              </div>
+            )}
           </div>
-          
-          <div className="p-8">
-            <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
-              <div className="space-y-2">
-                <Label htmlFor="email">E-mail corporativo</Label>
-                <div className="relative">
-                  <Mail className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
-                  <Input 
-                    id="email" 
-                    type="email" 
-                    placeholder="nome@serrana.com.br" 
-                    className="pl-10 bg-background/50 backdrop-blur-sm"
-                    {...register("email")}
-                  />
-                </div>
-                {errors.email && <p className="text-xs text-destructive">{errors.email.message}</p>}
-              </div>
-              
-              <div className="space-y-2">
-                <Label htmlFor="password">Senha</Label>
-                <div className="relative">
-                  <Lock className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
-                  <Input 
-                    id="password" 
-                    type="password" 
-                    placeholder="••••••••" 
-                    className="pl-10 bg-background/50 backdrop-blur-sm"
-                    {...register("password")}
-                  />
-                </div>
-                {errors.password && <p className="text-xs text-destructive">{errors.password.message}</p>}
-              </div>
 
-              <div className="flex items-center space-x-2">
-                <input type="checkbox" id="remember" className="rounded border-input text-primary focus:ring-primary h-4 w-4 bg-background/50" />
-                <label htmlFor="remember" className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70">
-                  Lembrar meu acesso
-                </label>
-              </div>
-              
-              <Button type="submit" className="w-full shadow-lg shadow-primary/25" disabled={isLoading}>
-                {isLoading ? "Entrando..." : "Entrar no sistema"}
-              </Button>
-            </form>
+          <div className="p-6 sm:p-8">
+            <div className="text-center mb-6">
+              <h1 className="text-xl font-semibold tracking-tight text-foreground">{companyName}</h1>
+              <p className="text-muted-foreground mt-1 text-sm">
+                {requiresSetup
+                  ? "Instalação e configuração inicial do sistema"
+                  : pendingAuth
+                  ? "Atualização obrigatória de senha"
+                  : "Acesse sua conta corporativa para gerenciar a TI"}
+              </p>
+            </div>
+
+            {requiresSetup ? (
+              <form onSubmit={handleSubmitSetup(onSetupSubmit)} className="space-y-4" autoComplete="off">
+                <div className="bg-primary/5 border border-primary/20 rounded-lg p-3.5 mb-4 text-sm">
+                  <h3 className="font-semibold text-primary mb-0.5 text-sm">Bem-vindo ao SCTI</h3>
+                  <p className="text-muted-foreground text-xs leading-relaxed">
+                    Este é o primeiro acesso ao sistema. O usuário criado agora será o Administrador Global.
+                  </p>
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label htmlFor="setup-name" className="text-xs font-medium">Nome Completo <span className="text-destructive ml-0.5">*</span></Label>
+                  <Input id="setup-name" placeholder="Seu nome..." className="bg-background" {...registerSetup("name")} />
+                  {errorsSetup.name && <p className="text-xs text-destructive">{errorsSetup.name.message}</p>}
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label htmlFor="setup-email" className="text-xs font-medium">E-mail <span className="text-destructive ml-0.5">*</span></Label>
+                  <div className="relative">
+                    <Mail className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
+                    <Input id="setup-email" type="email" placeholder="admin@empresa.com" className="pl-10 bg-background" {...registerSetup("email")} />
+                  </div>
+                  {errorsSetup.email && <p className="text-xs text-destructive">{errorsSetup.email.message}</p>}
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="space-y-1.5">
+                    <Label htmlFor="setup-new-pwd" className="text-xs font-medium">Nova Senha <span className="text-destructive ml-0.5">*</span></Label>
+                    <div className="relative">
+                      <Lock className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
+                      <Input id="setup-new-pwd" type={showNewPassword ? "text" : "password"} placeholder="Nova senha" className="pl-10 pr-10 bg-background" {...registerSetup("newPassword")} />
+                      <button type="button" onClick={() => setShowNewPassword(!showNewPassword)} className="absolute right-3 top-2.5 text-muted-foreground">
+                        {showNewPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                      </button>
+                    </div>
+                    {errorsSetup.newPassword && <p className="text-xs text-destructive">{errorsSetup.newPassword.message}</p>}
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label htmlFor="setup-confirm-pwd" className="text-xs font-medium">Confirmar Senha <span className="text-destructive ml-0.5">*</span></Label>
+                    <div className="relative">
+                      <Lock className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
+                      <Input id="setup-confirm-pwd" type={showConfirmPassword ? "text" : "password"} placeholder="Repita a senha" className="pl-10 pr-10 bg-background" {...registerSetup("confirmPassword")} />
+                      <button type="button" onClick={() => setShowConfirmPassword(!showConfirmPassword)} className="absolute right-3 top-2.5 text-muted-foreground">
+                        {showConfirmPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                      </button>
+                    </div>
+                    {errorsSetup.confirmPassword && <p className="text-xs text-destructive">{errorsSetup.confirmPassword.message}</p>}
+                  </div>
+                </div>
+
+                <Button type="submit" className="w-full mt-4" disabled={isLoading}>
+                  {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                  {isLoading ? "Configurando..." : "Finalizar Setup"}
+                </Button>
+              </form>
+            ) : !pendingAuth ? (
+              <form onSubmit={handleSubmit(onSubmit)} className="space-y-5">
+                <div className="space-y-1.5">
+                  <Label htmlFor="email" className="text-xs font-medium">E-mail <span className="text-destructive ml-0.5">*</span></Label>
+                  <div className="relative">
+                    <Mail className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
+                    <Input
+                      id="email"
+                      type="email"
+                      autoComplete="email"
+                      placeholder="nome@serrana.com.br"
+                      className={`pl-10 bg-background ${errors.email ? 'border-destructive focus-visible:ring-destructive' : 'border-border'}`}
+                      {...register("email")}
+                    />
+                  </div>
+                  {errors.email && <p className="text-xs text-destructive font-medium mt-1">{errors.email.message}</p>}
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label htmlFor="password" className="text-xs font-medium">Senha <span className="text-destructive ml-0.5">*</span></Label>
+                  <div className="relative">
+                    <Lock className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
+                    <Input
+                      id="password"
+                      type={showPassword ? "text" : "password"}
+                      autoComplete="current-password"
+                      placeholder="••••••••"
+                      className={`pl-10 pr-10 bg-background ${errors.password ? 'border-destructive focus-visible:ring-destructive' : 'border-border'}`}
+                      {...register("password")}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword(!showPassword)}
+                      className="absolute right-3 top-2.5 text-muted-foreground hover:text-foreground transition-colors focus:outline-none"
+                      title={showPassword ? "Ocultar senha" : "Ver senha"}
+                    >
+                      {showPassword ? (
+                        <EyeOff className="h-4 w-4" />
+                      ) : (
+                        <Eye className="h-4 w-4" />
+                      )}
+                    </button>
+                  </div>
+                  {errors.password && <p className="text-xs text-destructive font-medium mt-1">{errors.password.message}</p>}
+                </div>
+
+                <div className="flex items-center space-x-2">
+                  <input
+                    type="checkbox"
+                    id="remember"
+                    checked={rememberMe}
+                    onChange={(e) => setRememberMe(e.target.checked)}
+                    className="rounded border-border text-primary focus:ring-primary h-4 w-4 bg-background"
+                  />
+                  <label htmlFor="remember" className="text-xs font-medium text-muted-foreground cursor-pointer select-none">
+                    Lembrar meu acesso neste dispositivo
+                  </label>
+                </div>
+
+                <Button type="submit" className="w-full" disabled={isLoading}>
+                  {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                  {isLoading ? "Entrando..." : "Entrar no sistema"}
+                </Button>
+              </form>
+            ) : (
+              <form onSubmit={handleSubmitChange(onChangePassword)} className="space-y-5" autoComplete="off">
+                <div className="bg-primary/5 border border-primary/20 rounded-lg p-3 text-xs text-foreground leading-relaxed">
+                  Como este é o seu primeiro acesso (ou sua senha foi redefinida), por segurança você precisa definir uma nova senha definitiva.
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label htmlFor="currentPassword" className="text-xs font-medium">Senha Atual <span className="text-destructive ml-0.5">*</span></Label>
+                  <div className="relative">
+                    <Lock className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
+                    <Input
+                      id="currentPassword"
+                      type={showPassword ? "text" : "password"}
+                      placeholder="Sua senha atual..."
+                      className="pl-10 pr-10 bg-background border-border"
+                      {...registerChange("currentPassword")}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword(!showPassword)}
+                      className="absolute right-3 top-2.5 text-muted-foreground hover:text-foreground transition-colors focus:outline-none"
+                    >
+                      {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                    </button>
+                  </div>
+                  {errorsChange.currentPassword && <p className="text-xs text-destructive">{errorsChange.currentPassword.message}</p>}
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label htmlFor="newPassword" className="text-xs font-medium">Nova Senha <span className="text-destructive ml-0.5">*</span></Label>
+                  <div className="relative">
+                    <Lock className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
+                    <Input
+                      id="newPassword"
+                      type={showNewPassword ? "text" : "password"}
+                      placeholder="Sua senha forte..."
+                      className="pl-10 pr-10 bg-background border-border"
+                      {...registerChange("newPassword")}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowNewPassword(!showNewPassword)}
+                      className="absolute right-3 top-2.5 text-muted-foreground hover:text-foreground transition-colors focus:outline-none"
+                    >
+                      {showNewPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                    </button>
+                  </div>
+                  {errorsChange.newPassword && <p className="text-xs text-destructive">{errorsChange.newPassword.message}</p>}
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label htmlFor="confirmPassword" className="text-xs font-medium">Confirmar Senha <span className="text-destructive ml-0.5">*</span></Label>
+                  <div className="relative">
+                    <Lock className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
+                    <Input
+                      id="confirmPassword"
+                      type={showConfirmPassword ? "text" : "password"}
+                      placeholder="Repita a nova senha..."
+                      className="pl-10 pr-10 bg-background border-border"
+                      {...registerChange("confirmPassword")}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowConfirmPassword(!showConfirmPassword)}
+                      className="absolute right-3 top-2.5 text-muted-foreground hover:text-foreground transition-colors focus:outline-none"
+                    >
+                      {showConfirmPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                    </button>
+                  </div>
+                  {errorsChange.confirmPassword && <p className="text-xs text-destructive">{errorsChange.confirmPassword.message}</p>}
+                </div>
+
+                <div className="flex space-x-3 pt-2">
+                  <Button type="button" variant="outline" className="w-full" onClick={() => setPendingAuth(null)}>
+                    Voltar
+                  </Button>
+                  <Button type="submit" className="w-full" disabled={isLoading}>
+                    {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                    Salvar
+                  </Button>
+                </div>
+              </form>
+            )}
           </div>
         </div>
-      </motion.div>
+      </div>
     </div>
   );
 }

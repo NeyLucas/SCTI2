@@ -1,41 +1,55 @@
 import { useState, useEffect } from "react";
 import { NavLink, useLocation } from "react-router-dom";
-import { cn } from "@/lib/utils";
-import { LayoutDashboard, MessageSquare, CheckSquare, Server, Library, Users, Settings, UserCircle, BellRing, PackageSearch, ChevronLeft, ChevronRight, Mountain, X } from "lucide-react";
+import { cn, getFileUrl } from "@/lib/utils";
+import { LayoutDashboard, MessageSquare, CheckSquare, Server, Library, Users, Settings, UserCircle, BellRing, PackageSearch, ChevronLeft, ChevronRight, Mountain, X, FileSignature } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
+import { useAllPermissions } from "@/hooks/usePermissions";
+import { useSettings } from "@/contexts/SettingsContext";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { messageService } from "@/services/messageService";
+import { taskService } from "@/services/taskService";
+import { getSocket } from "@/lib/socket";
 
 const NAV_ITEMS = [
   { name: 'Dashboard', path: '/', icon: LayoutDashboard },
-  { name: 'Comunicação', path: '/comunicacao', icon: MessageSquare,
+  {
+    name: 'Comunicação', path: '/comunicacao', icon: MessageSquare,
     subItems: [
       { name: 'Avisos', path: '/avisos' },
       { name: 'Recados', path: '/recados' },
     ]
   },
   { name: 'Tarefas', path: '/tarefas', icon: CheckSquare },
-  { name: 'Meu Espaço', path: '/espaco', icon: BellRing,
+  { name: 'Contratos', path: '/contratos', icon: FileSignature, resource: 'contracts' },
+  { name: 'Lembretes', path: '/lembretes', icon: BellRing },
+  {
+    name: 'Recursos', path: '/recursos', icon: Server,
     subItems: [
-      { name: 'Lembretes', path: '/lembretes' },
+      { name: 'Wi-Fis', path: '/wifi', resource: 'wifis' },
+      { name: 'Senhas', path: '/senhas', resource: 'passwords' },
+      { name: 'IPs', path: '/ips', resource: 'network' },
+      { name: 'Rede', path: '/rede', resource: 'network' },
     ]
   },
-  { name: 'Recursos', path: '/recursos', icon: Server,
+  {
+    name: 'Controle', path: '/controle', icon: PackageSearch,
     subItems: [
-      { name: 'Wi-Fis', path: '/wifi' },
-      { name: 'Senhas', path: '/senhas' },
-      { name: 'IPs', path: '/ips' },
-      { name: 'Rede', path: '/rede' },
-      { name: 'Inventário', path: '/inventario' },
+      { name: 'Inventário', path: '/inventario', resource: 'inventory' },
+      { name: 'Celulares & Tablets', path: '/controle/celulares', resource: 'devices' },
+      { name: 'Coletores', path: '/controle/coletores', resource: 'collectors' },
+      { name: 'Computadores', path: '/controle/notebooks', resource: 'notebooks' },
     ]
   },
-  { name: 'Biblioteca', path: '/biblioteca', icon: Library,
+  {
+    name: 'Biblioteca', path: '/biblioteca', icon: Library,
     subItems: [
-      { name: 'Links', path: '/links' },
-      { name: 'Arquivos', path: '/arquivos' },
-      { name: 'Ferramentas', path: '/ferramentas' },
-      { name: 'Base de Conhecimento', path: '/conhecimento' },
+      { name: 'Links', path: '/links', resource: 'links' },
+      { name: 'Arquivos', path: '/arquivos', resource: 'files' },
+      { name: 'Ferramentas', path: '/ferramentas', resource: 'tools' },
+      { name: 'Base de Conhecimento', path: '/conhecimento', resource: 'knowledge' },
     ]
   },
-  { name: 'Usuários', path: '/usuarios', icon: Users },
+  { name: 'Usuários', path: '/usuarios', icon: Users, resource: 'users' },
   { name: 'Configurações', path: '/configuracoes', icon: Settings },
 ];
 
@@ -48,8 +62,66 @@ export function Sidebar({ isMobileOpen = false, onMobileClose }: SidebarProps) {
   const [isCollapsed, setIsCollapsed] = useState(false);
   const [expandedMenus, setExpandedMenus] = useState<string[]>(NAV_ITEMS.map(i => i.name));
   const location = useLocation();
+  const { checkPermission } = useAllPermissions();
+  const { brandLogo } = useSettings();
+  const queryClient = useQueryClient();
 
-  // Close mobile menu on route change
+  const { data: unreadData } = useQuery({
+    queryKey: ['unreadMessagesCount'],
+    queryFn: messageService.getUnreadCount,
+    refetchInterval: 30000,
+  });
+
+  const { data: myTasksData } = useQuery({
+    queryKey: ['myTasksCount'],
+    queryFn: taskService.getMyTasksCount,
+    refetchInterval: 30000,
+  });
+
+  const unreadCount = unreadData?.total || 0;
+  const myTasksCount = (myTasksData?.count || 0) + (myTasksData?.awaitingApprovalCount || 0);
+  const awaitingApprovalCount = myTasksData?.awaitingApprovalCount || 0;
+
+  useEffect(() => {
+    const socket = getSocket();
+    if (!socket) return;
+
+    const handleNewMessage = () => {
+      queryClient.invalidateQueries({ queryKey: ['unreadMessagesCount'] });
+    };
+
+    const handleMessagesRead = () => {
+      queryClient.invalidateQueries({ queryKey: ['unreadMessagesCount'] });
+    };
+
+    const handleTaskChange = () => {
+      queryClient.invalidateQueries({ queryKey: ['myTasksCount'] });
+    };
+
+    socket.on('newMessage', handleNewMessage);
+    socket.on('messagesRead', handleMessagesRead);
+    socket.on('taskCreated', handleTaskChange);
+    socket.on('taskUpdated', handleTaskChange);
+
+    return () => {
+      socket.off('newMessage', handleNewMessage);
+      socket.off('messagesRead', handleMessagesRead);
+      socket.off('taskCreated', handleTaskChange);
+      socket.off('taskUpdated', handleTaskChange);
+    };
+  }, [queryClient]);
+
+  const getItemBadgeCount = (itemName: string) => {
+    if (itemName === 'Comunicação') return unreadCount;
+    if (itemName === 'Tarefas') return myTasksCount;
+    return 0;
+  };
+
+  const getSubItemBadgeCount = (subItemName: string) => {
+    if (subItemName === 'Recados') return unreadCount;
+    return 0;
+  };
+
   useEffect(() => {
     if (onMobileClose) {
       onMobileClose();
@@ -73,60 +145,101 @@ export function Sidebar({ isMobileOpen = false, onMobileClose }: SidebarProps) {
 
   const sidebarContent = (
     <>
-      <button 
+      <button
         onClick={() => setIsCollapsed(!isCollapsed)}
-        className="absolute -right-3 top-8 w-6 h-6 rounded-full bg-white text-primary hidden md:flex items-center justify-center shadow-md z-30 border border-border cursor-pointer hover:bg-muted transition-colors"
+        className="absolute -right-3 top-7 w-6 h-6 rounded-full bg-card text-primary hidden md:flex items-center justify-center z-30 border border-border cursor-pointer hover:bg-muted transition-colors"
+        title={isCollapsed ? "Expandir menu" : "Recolher menu"}
       >
-        {isCollapsed ? <ChevronRight className="w-4 h-4" /> : <ChevronLeft className="w-4 h-4" />}
+        {isCollapsed ? <ChevronRight className="w-3.5 h-3.5" /> : <ChevronLeft className="w-3.5 h-3.5" />}
       </button>
-      
+
       {isMobileOpen && onMobileClose && (
-        <button 
+        <button
           onClick={onMobileClose}
-          className="absolute right-4 top-6 md:hidden w-8 h-8 flex items-center justify-center text-white/70 hover:text-white"
+          className="absolute right-3 top-5 md:hidden w-8 h-8 flex items-center justify-center text-white/80 hover:text-white"
         >
           <X className="w-5 h-5" />
         </button>
       )}
 
-      <div className={cn("p-6 flex items-center", isCollapsed ? "justify-center px-0" : "gap-3")}>
-        <div className="w-10 h-10 rounded-xl bg-white/20 flex items-center justify-center shadow-lg shadow-black/10 shrink-0">
-          <Mountain className="w-5 h-5 text-white" />
-        </div>
-        {!isCollapsed && (
-          <motion.span 
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="font-bold text-lg text-white tracking-tight whitespace-nowrap overflow-hidden"
-          >
-            SCTI - Serrana
-          </motion.span>
+      <div className={cn("p-4 border-b border-white/10 flex flex-col items-center justify-center gap-2 shrink-0", isCollapsed ? "px-2" : "")}>
+        {brandLogo ? (
+          <img src={getFileUrl(brandLogo)} alt="Logo" className={cn("shrink-0 object-contain transition-opacity duration-200", isCollapsed ? "w-9 h-9" : "w-full max-w-[9.5rem] h-12")} />
+        ) : (
+          <div className={cn("rounded-lg bg-white/15 flex items-center justify-center shrink-0", isCollapsed ? "w-9 h-9" : "w-12 h-12")}>
+            <Mountain className={cn("text-white", isCollapsed ? "w-5 h-5" : "w-6 h-6")} />
+          </div>
         )}
       </div>
-      
-      <div className="flex-1 overflow-y-auto overflow-x-hidden py-4 px-3 space-y-1">
+
+      <div className="flex-1 overflow-y-auto overflow-x-hidden py-3 px-2.5 space-y-0.5 sidebar-scroll">
         {NAV_ITEMS.map((item) => {
+          let canViewItem = true;
+          let allowedSubItems = item.subItems;
+
+          if (item.resource && !checkPermission(item.resource, 'view')) {
+            canViewItem = false;
+          }
+
+          if ((item as any).resources) {
+            const hasAnyPermission = (item as any).resources.some((res: string) => checkPermission(res, 'view'));
+            if (!hasAnyPermission) {
+              canViewItem = false;
+            }
+          }
+
+          if (item.subItems) {
+            allowedSubItems = item.subItems.filter(sub => {
+              if ((sub as any).resource && !checkPermission((sub as any).resource, 'view')) return false;
+              return true;
+            });
+            if (allowedSubItems.length === 0) {
+              canViewItem = false;
+            }
+          }
+
+          if (!canViewItem) return null;
+
           const isExpanded = expandedMenus.includes(item.name);
-          const hasSubItems = !!item.subItems;
-          
+          const hasSubItems = allowedSubItems && allowedSubItems.length > 0;
+          const badgeCount = getItemBadgeCount(item.name);
+          const isAwaitingItem = item.name === 'Tarefas' && awaitingApprovalCount > 0;
+
           return (
             <div key={item.name}>
               {hasSubItems ? (
                 <button
                   onClick={() => handleMenuClick(item.name, hasSubItems)}
                   className={cn(
-                    "w-full flex items-center justify-between px-3 py-2.5 rounded-lg text-sm font-medium transition-colors mb-1",
-                    "text-white/70 hover:bg-white/5 hover:text-white cursor-pointer"
+                    "w-full flex items-center justify-between px-3 py-2 rounded-lg text-sm font-medium transition-colors mb-0.5",
+                    "text-white/75 hover:bg-white/10 hover:text-white cursor-pointer"
                   )}
                   title={isCollapsed ? item.name : undefined}
                 >
                   <div className={cn("flex items-center gap-3", isCollapsed && "w-full justify-center")}>
-                    <item.icon className="w-5 h-5 shrink-0" />
+                    <div className="relative flex items-center justify-center shrink-0">
+                      <item.icon className="w-4 h-4 shrink-0" />
+                      {isCollapsed && badgeCount > 0 && (
+                        <span className={cn(
+                          "absolute -top-1 -right-1 w-2 h-2 rounded-full ring-2 ring-sidebar",
+                          isAwaitingItem ? "bg-amber-500" : "bg-rose-500"
+                        )} />
+                      )}
+                    </div>
                     {!isCollapsed && <span className="whitespace-nowrap">{item.name}</span>}
                   </div>
                   {!isCollapsed && (
-                    <ChevronRight className={cn("w-4 h-4 transition-transform", isExpanded && "rotate-90")} />
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      {badgeCount > 0 && (
+                        <span className={cn(
+                          "px-1.5 py-0.5 text-[10px] font-semibold text-white rounded-full min-w-[18px] text-center tabular-nums",
+                          isAwaitingItem ? "bg-amber-500" : "bg-rose-500"
+                        )}>
+                          {badgeCount}
+                        </span>
+                      )}
+                      <ChevronRight className={cn("w-3.5 h-3.5 transition-transform shrink-0 opacity-70", isExpanded && "rotate-90")} />
+                    </div>
                   )}
                 </button>
               ) : (
@@ -135,41 +248,69 @@ export function Sidebar({ isMobileOpen = false, onMobileClose }: SidebarProps) {
                   end={item.path === '/'}
                   title={isCollapsed ? item.name : undefined}
                   className={({ isActive }) => cn(
-                    "flex items-center px-3 py-2.5 rounded-lg text-sm font-medium transition-colors mb-1",
-                    isActive ? "bg-white/10 text-white shadow-sm" : "text-white/70 hover:bg-white/5 hover:text-white",
+                    "flex items-center px-3 py-2 rounded-lg text-sm font-medium transition-colors mb-0.5",
+                    isActive ? "bg-white/15 text-white font-semibold" : "text-white/75 hover:bg-white/10 hover:text-white",
                     isCollapsed ? "justify-center" : "gap-3"
                   )}
                   onClick={() => {
                     if (isCollapsed) setIsCollapsed(false);
                   }}
                 >
-                  <item.icon className="w-5 h-5 shrink-0" />
-                  {!isCollapsed && <span className="whitespace-nowrap">{item.name}</span>}
+                  <div className="relative flex items-center justify-center shrink-0">
+                    <item.icon className="w-4 h-4 shrink-0" />
+                    {isCollapsed && badgeCount > 0 && (
+                      <span className={cn(
+                        "absolute -top-1 -right-1 w-2 h-2 rounded-full ring-2 ring-primary",
+                        isAwaitingItem ? "bg-amber-500" : "bg-rose-500"
+                      )} />
+                    )}
+                  </div>
+                  {!isCollapsed && (
+                    <>
+                      <span className="whitespace-nowrap">{item.name}</span>
+                      {badgeCount > 0 && (
+                        <span className={cn(
+                          "ml-auto px-1.5 py-0.5 text-[10px] font-semibold text-white rounded-full min-w-[18px] text-center tabular-nums",
+                          isAwaitingItem ? "bg-amber-500" : "bg-rose-500"
+                        )}>
+                          {badgeCount}
+                        </span>
+                      )}
+                    </>
+                  )}
                 </NavLink>
               )}
-              
+
               <AnimatePresence>
                 {!isCollapsed && hasSubItems && isExpanded && (
                   <motion.div
                     initial={{ height: 0, opacity: 0 }}
                     animate={{ height: "auto", opacity: 1 }}
                     exit={{ height: 0, opacity: 0 }}
-                    transition={{ duration: 0.2 }}
+                    transition={{ duration: 0.18 }}
                     className="overflow-hidden"
                   >
-                    <div className="ml-9 mt-1 mb-2 space-y-1 border-l border-white/10 pl-2">
-                      {item.subItems!.map((subItem) => (
-                        <NavLink
-                          key={subItem.name}
-                          to={subItem.path}
-                          className={({ isActive }) => cn(
-                            "flex items-center gap-2 px-3 py-1.5 rounded-md text-sm transition-colors whitespace-nowrap",
-                            isActive ? "bg-white/10 text-white font-medium" : "text-white/60 hover:bg-white/5 hover:text-white"
-                          )}
-                        >
-                          {subItem.name}
-                        </NavLink>
-                      ))}
+                    <div className="ml-6 mt-0.5 mb-1.5 space-y-0.5 border-l border-white/15 pl-2.5">
+                      {allowedSubItems!.map((subItem) => {
+                        const subBadge = getSubItemBadgeCount(subItem.name);
+                        return (
+                          <NavLink
+                            key={subItem.name}
+                            to={subItem.path}
+                            className={({ isActive }) => cn(
+                              "flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-md text-xs transition-colors whitespace-nowrap",
+                              isActive ? "bg-white/15 text-white font-semibold" : "text-white/65 hover:bg-white/10 hover:text-white"
+                            )}
+                          >
+                            <span className="truncate">{subItem.name}</span>
+                            {subBadge > 0 && (
+                              <span className="ml-auto px-1.5 py-0.5 text-[10px] font-semibold bg-rose-500 text-white rounded-full min-w-[18px] text-center tabular-nums">
+                                {subBadge}
+                              </span>
+                            )}
+                          </NavLink>
+                        );
+                      })}
                     </div>
                   </motion.div>
                 )}
@@ -178,8 +319,8 @@ export function Sidebar({ isMobileOpen = false, onMobileClose }: SidebarProps) {
           );
         })}
       </div>
-      
-      <div className="p-4 border-t border-white/10 bg-black/10 mt-auto shrink-0">
+
+      <div className="p-3 border-t border-white/10 bg-black/10 mt-auto shrink-0">
         <NavLink
           to="/perfil"
           title={isCollapsed ? "Meu Perfil" : undefined}
@@ -187,12 +328,12 @@ export function Sidebar({ isMobileOpen = false, onMobileClose }: SidebarProps) {
             if (isCollapsed) setIsCollapsed(false);
           }}
           className={({ isActive }) => cn(
-            "flex items-center px-3 py-2.5 rounded-lg text-sm font-medium transition-colors",
-            isActive ? "bg-white/10 text-white" : "text-white/70 hover:bg-white/5 hover:text-white",
+            "flex items-center px-3 py-2 rounded-lg text-sm font-medium transition-colors",
+            isActive ? "bg-white/15 text-white font-semibold" : "text-white/75 hover:bg-white/10 hover:text-white",
             isCollapsed ? "justify-center" : "gap-3"
           )}
         >
-          <UserCircle className="w-5 h-5 shrink-0" />
+          <UserCircle className="w-4 h-4 shrink-0" />
           {!isCollapsed && <span className="whitespace-nowrap">Meu Perfil</span>}
         </NavLink>
       </div>
@@ -201,7 +342,6 @@ export function Sidebar({ isMobileOpen = false, onMobileClose }: SidebarProps) {
 
   return (
     <>
-      {/* Mobile Backdrop */}
       <AnimatePresence>
         {isMobileOpen && (
           <motion.div
@@ -209,21 +349,20 @@ export function Sidebar({ isMobileOpen = false, onMobileClose }: SidebarProps) {
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             onClick={onMobileClose}
-            className="fixed inset-0 bg-background/80 backdrop-blur-sm z-40 md:hidden"
+            className="fixed inset-0 bg-black/50 z-40 md:hidden"
           />
         )}
       </AnimatePresence>
 
-      {/* Sidebar */}
-      <motion.aside 
+      <motion.aside
         initial={false}
-        animate={{ 
-          width: isCollapsed ? 80 : 256,
-          x: isMobileOpen ? 0 : (window.innerWidth < 768 ? -256 : 0) // Hide off-screen on mobile when closed
+        animate={{
+          width: isCollapsed ? 72 : 240,
+          x: isMobileOpen ? 0 : (typeof window !== 'undefined' && window.innerWidth < 768 ? -240 : 0)
         }}
-        transition={{ type: "spring", bounce: 0, duration: 0.3 }}
+        transition={{ type: "spring", bounce: 0, duration: 0.25 }}
         className={cn(
-          "bg-primary border-r border-primary-hover h-full flex-col shadow-xl z-50 fixed md:relative md:translate-x-0 flex",
+          "bg-sidebar border-r border-sidebar-border h-full flex-col z-50 fixed md:relative md:translate-x-0 flex",
           isMobileOpen ? "translate-x-0" : "-translate-x-full md:translate-x-0"
         )}
       >

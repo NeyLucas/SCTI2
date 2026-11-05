@@ -1,33 +1,220 @@
-import { Plus, Search, MoreHorizontal, UserCheck, UserX } from "lucide-react";
+import { useState, useEffect } from "react";
+import { useSearchParams } from "react-router-dom";
+import { Plus, Edit, Trash, Search, MoreHorizontal, UserCheck, UserX, KeyRound, ShieldAlert, Filter } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { MOCK_USERS } from "@/mocks/db";
+import { getAvatarColor, getAvatarUrl } from "@/lib/utils";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { api } from "@/lib/api";
+import { atomicCache } from "@/lib/cacheUtils";
+import { toast } from "sonner";
+import { UserModal } from "@/components/users/UserModal";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { useAuth } from "@/store/useAuth";
+import { usePermissions } from "@/hooks/usePermissions";
+import { DetailsModal } from "@/components/ui/details-modal";
 
 export function Users() {
+  const queryClient = useQueryClient();
+  const { user: currentUser } = useAuth();
+  const [searchTerm, setSearchTerm] = useState("");
+  const [filterRole, setFilterRole] = useState("ALL");
+  const [filterStatus, setFilterStatus] = useState("ALL");
+  const [filterAdmin, setFilterAdmin] = useState("ALL");
+  const [showAdvancedFilters, setShowAdvancedFilters] = useState(false);
+
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [selectedUser, setSelectedUser] = useState<any>(null);
+
+  const [userToDelete, setUserToDelete] = useState<any>(null);
+  const [userToReset, setUserToReset] = useState<any>(null);
+  const [userToToggleStatus, setUserToToggleStatus] = useState<any>(null);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [detailsModalOpen, setDetailsModalOpen] = useState(false);
+  const [selectedUserDetails, setSelectedUserDetails] = useState<any>(null);
+
+  const { data: usersData = [], isLoading: usersLoading } = useQuery({
+    queryKey: ['users'],
+    queryFn: async () => {
+      const response = await api.get('/users');
+      return response.data.users;
+    }
+  });
+
+  useEffect(() => {
+    const viewId = searchParams.get('view');
+    if (viewId && usersData.length > 0) {
+      const user = usersData.find((u: any) => u.id === viewId);
+      if (user) {
+        setSelectedUser(user);
+        setIsModalOpen(true);
+        searchParams.delete('view');
+        setSearchParams(searchParams, { replace: true });
+      }
+    }
+  }, [searchParams, usersData, setSearchParams]);
+
+  const { canCreate, canEdit, canDelete } = usePermissions("users");
+
+  const deleteMutation = useMutation({
+    mutationFn: async (id: string) => {
+      await api.delete(`/users/${id}`);
+      return id;
+    },
+    onSuccess: (deletedId) => {
+      atomicCache.removeItem(queryClient, ['users'], deletedId);
+      toast.success("Usuário excluído com sucesso");
+      setUserToDelete(null);
+    },
+    onError: (error: any) => {
+      toast.error(error.response?.data?.error || "Erro ao excluir usuário");
+      setUserToDelete(null);
+    }
+  });
+
+  const resetPasswordMutation = useMutation({
+    mutationFn: async (id: string) => {
+      await api.patch(`/users/${id}/password-reset`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['users'] });
+      toast.success("Senha redefinida para o padrão com sucesso");
+      setUserToReset(null);
+    },
+    onError: (error: any) => {
+      toast.error(error.response?.data?.error || "Erro ao redefinir senha");
+      setUserToReset(null);
+    }
+  });
+
+  const toggleStatusMutation = useMutation({
+    mutationFn: async ({ id, status }: { id: string, status: string }) => {
+      await api.put(`/users/${id}`, { status });
+      return { id, status };
+    },
+    onSuccess: ({ id, status }, variables) => {
+      atomicCache.patchItem(queryClient, ['users'], id, { status });
+      toast.success(variables.status === 'ACTIVE' ? "Usuário ativado com sucesso" : "Usuário desativado com sucesso");
+      setUserToToggleStatus(null);
+    },
+    onError: (error: any) => {
+      toast.error(error.response?.data?.error || "Erro ao alterar status do usuário");
+      setUserToToggleStatus(null);
+    }
+  });
+
+  const handleCreate = () => {
+    setSelectedUser(null);
+    setIsModalOpen(true);
+  };
+
+  const handleEdit = (user: any) => {
+    setSelectedUser(user);
+    setIsModalOpen(true);
+  };
+
+  const filteredUsers = (usersData || []).filter((user: any) => {
+    if (!user || typeof user !== 'object') return false;
+    const name = (user.name || "").toLowerCase();
+    const email = (user.email || "").toLowerCase();
+    const term = (searchTerm || "").toLowerCase();
+    const matchesSearch = name.includes(term) || email.includes(term);
+    
+    const matchesRole = filterRole === "ALL" || user.role === filterRole;
+    const matchesStatus = filterStatus === "ALL" || user.status === filterStatus;
+    const matchesAdmin = filterAdmin === "ALL" || 
+                        (filterAdmin === "ADMIN" && user.isAdmin) || 
+                        (filterAdmin === "DEFAULT" && !user.isAdmin);
+
+    return matchesSearch && matchesRole && matchesStatus && matchesAdmin;
+  });
+
   return (
-    <div className="space-y-8 animate-in fade-in duration-500">
+    <div className="space-y-8 animate-in fade-in duration-500 max-w-5xl mx-auto">
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight text-foreground">Usuários do Sistema</h1>
-          <p className="text-muted-foreground mt-2">Gerencie os acessos e perfis da equipe.</p>
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground">Usuários do Sistema</h1>
         </div>
-        <Button className="shrink-0">
-          <Plus className="w-4 h-4 mr-2" />
-          Novo Usuário
-        </Button>
+        {canCreate && (
+          <Button className="w-full sm:w-auto shrink-0" onClick={handleCreate}>
+            <Plus className="w-4 h-4 mr-2" /> Novo Usuário
+          </Button>
+        )}
       </div>
 
       <Card>
         <CardHeader className="pb-4">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <CardTitle>Equipe</CardTitle>
-            <div className="relative w-full sm:w-64">
-              <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-              <Input placeholder="Buscar usuário..." className="pl-9 bg-muted/50 w-full" />
+          <div className="flex flex-col gap-4">
+            <div className="flex items-center justify-between">
+              <CardTitle className="text-base font-semibold">Equipe</CardTitle>
+            </div>
+            
+            <div className="flex flex-col gap-3">
+              <div className="flex items-center gap-3">
+                <div className="relative flex-1">
+                  <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+                  <Input 
+                    placeholder="Buscar usuário..." 
+                    className="pl-9 w-full bg-background border-border" 
+                    value={searchTerm}
+                    onChange={(e) => setSearchTerm(e.target.value)}
+                  />
+                </div>
+                <Button 
+                  variant="outline" 
+                  className="flex items-center gap-2"
+                  onClick={() => setShowAdvancedFilters(!showAdvancedFilters)}
+                >
+                  <Filter className="w-4 h-4" />
+                  <span className="hidden sm:inline">Filtros Avançados</span>
+                </Button>
+              </div>
+
+              {showAdvancedFilters && (
+                <div className="flex flex-wrap sm:flex-nowrap gap-2 animate-in slide-in-from-top-2 pt-1">
+                  <Select value={filterRole} onValueChange={setFilterRole}>
+                    <SelectTrigger className="w-[160px] bg-background">
+                      <SelectValue placeholder="Papel" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="ALL">Todos os Papéis</SelectItem>
+                      <SelectItem value="SUPERVISOR">Supervisor</SelectItem>
+                      <SelectItem value="ASSISTENTE">Assistente</SelectItem>
+                      <SelectItem value="AUXILIAR">Auxiliar</SelectItem>
+                      <SelectItem value="ESTAGIARIO">Estagiário</SelectItem>
+                      <SelectItem value="APRENDIZ">Aprendiz</SelectItem>
+                    </SelectContent>
+                  </Select>
+
+                  <Select value={filterAdmin} onValueChange={setFilterAdmin}>
+                    <SelectTrigger className="w-[180px] bg-background">
+                      <SelectValue placeholder="Privilégios" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="ALL">Qualquer Privilégio</SelectItem>
+                      <SelectItem value="ADMIN">Admin</SelectItem>
+                      <SelectItem value="DEFAULT">Padrão</SelectItem>
+                    </SelectContent>
+                  </Select>
+
+                  <Select value={filterStatus} onValueChange={setFilterStatus}>
+                    <SelectTrigger className="w-[160px] bg-background">
+                      <SelectValue placeholder="Status" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="ALL">Qualquer Status</SelectItem>
+                      <SelectItem value="ACTIVE">Ativos</SelectItem>
+                      <SelectItem value="INACTIVE">Inativos</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+              )}
             </div>
           </div>
         </CardHeader>
@@ -36,51 +223,221 @@ export function Users() {
             <TableHeader>
               <TableRow>
                 <TableHead>Usuário</TableHead>
-                <TableHead>Papel</TableHead>
+                <TableHead className="hidden sm:table-cell">Papel</TableHead>
+                <TableHead className="hidden sm:table-cell">Privilégios</TableHead>
                 <TableHead>Status</TableHead>
                 <TableHead className="text-right">Ações</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
-              {MOCK_USERS.map((user) => (
-                <TableRow key={user.id}>
-                  <TableCell className="font-medium">
-                    <div className="flex items-center gap-3">
-                      <Avatar>
-                        <AvatarImage src={`https://api.dicebear.com/7.x/avataaars/svg?seed=${user.name}`} />
-                        <AvatarFallback>{user.name.charAt(0)}</AvatarFallback>
-                      </Avatar>
-                      <div>
-                        <div className="font-semibold">{user.name}</div>
-                        <div className="text-xs text-muted-foreground">{user.email}</div>
-                      </div>
-                    </div>
-                  </TableCell>
-                  <TableCell>
-                    <Badge variant="outline" className="bg-background">{user.role}</Badge>
-                  </TableCell>
-                  <TableCell>
-                    {user.status === 'Ativo' ? (
-                      <Badge variant="success" className="text-[10px] uppercase gap-1 bg-success/20 text-success hover:bg-success/30 border-transparent">
-                        <UserCheck className="w-3 h-3" /> Ativo
-                      </Badge>
-                    ) : (
-                      <Badge variant="secondary" className="text-[10px] uppercase gap-1 text-muted-foreground">
-                        <UserX className="w-3 h-3" /> Inativo
-                      </Badge>
-                    )}
-                  </TableCell>
-                  <TableCell className="text-right">
-                    <Button variant="ghost" size="icon">
-                      <MoreHorizontal className="w-4 h-4" />
-                    </Button>
+              {usersLoading ? (
+                <TableRow>
+                  <TableCell colSpan={5} className="text-center py-8 text-muted-foreground">
+                    Carregando usuários...
                   </TableCell>
                 </TableRow>
-              ))}
+              ) : filteredUsers.length === 0 ? (
+                <TableRow>
+                  <TableCell colSpan={5} className="text-center py-8 text-muted-foreground">
+                    Nenhum usuário encontrado.
+                  </TableCell>
+                </TableRow>
+              ) : (
+                filteredUsers.map((user: any) => (
+                  <TableRow 
+                    key={user.id}
+                    className="cursor-pointer hover:bg-muted/50 transition-colors"
+                    onClick={(e) => {
+                      const target = e.target as HTMLElement;
+                      if (target.closest('button, a, input, [role="menuitem"], .no-row-click')) return;
+                      setSelectedUserDetails(user);
+                      setDetailsModalOpen(true);
+                    }}
+                  >
+                    <TableCell className="font-medium">
+                      <div className="flex items-center gap-3">
+                        <Avatar>
+                          <AvatarImage src={getAvatarUrl(user.avatar)} className="object-cover" />
+                          <AvatarFallback className={`${getAvatarColor(user.name || '')} text-white`}>
+                            {(user.name || 'U').charAt(0).toUpperCase()}
+                          </AvatarFallback>
+                        </Avatar>
+                        <div>
+                          <div className="font-semibold flex items-center gap-2">
+                            {user.name || 'Sem nome'} {currentUser?.id === user.id && "(Você)"}
+                            {user.isGlobalAdmin && (
+                              <Badge variant="default" className="text-[10px] px-1.5 py-0 h-4 uppercase">Global</Badge>
+                            )}
+                          </div>
+                          <div className="text-xs text-muted-foreground">{user.email || ''}</div>
+                        </div>
+                      </div>
+                    </TableCell>
+                    <TableCell className="hidden sm:table-cell">
+                      <Badge variant="outline" className="bg-background">{user.role}</Badge>
+                    </TableCell>
+                    <TableCell className="hidden sm:table-cell">
+                      {user.isAdmin ? (
+                        <Badge variant="destructive" className="bg-destructive/10 text-destructive border-transparent text-[10px] gap-1 hover:bg-destructive/20">
+                          <ShieldAlert className="w-3 h-3" /> Admin
+                        </Badge>
+                      ) : (
+                        <span className="text-muted-foreground text-xs italic">Padrão</span>
+                      )}
+                    </TableCell>
+                    <TableCell>
+                      {user.status === 'ACTIVE' ? (
+                        <Badge variant="success" className="text-[10px] uppercase gap-1 bg-success/20 text-success hover:bg-success/30 border-transparent">
+                          <UserCheck className="w-3 h-3" /> Ativo
+                        </Badge>
+                      ) : (
+                        <Badge variant="secondary" className="text-[10px] uppercase gap-1 text-muted-foreground">
+                          <UserX className="w-3 h-3" /> Inativo
+                        </Badge>
+                      )}
+                    </TableCell>
+                    <TableCell className="text-right no-row-click" onClick={e => e.stopPropagation()}>
+                      {(canEdit || canDelete) && (
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <Button variant="ghost" size="icon">
+                              <MoreHorizontal className="w-4 h-4" />
+                            </Button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="end">
+                            {canEdit && !(user as any).isGlobalAdmin && (
+                              <>
+                                <DropdownMenuItem className="cursor-pointer" onClick={() => handleEdit(user)}>
+                                  <Edit className="w-4 h-4 mr-2" /> Editar
+                                </DropdownMenuItem>
+                                <DropdownMenuItem className="cursor-pointer text-amber-500 focus:bg-amber-500/10 focus:text-amber-500" onClick={() => setUserToReset(user)}>
+                                  <KeyRound className="w-4 h-4 mr-2" /> Redefinir Senha
+                                </DropdownMenuItem>
+                                <DropdownMenuItem 
+                                  className={`cursor-pointer ${user.status === 'ACTIVE' ? 'text-orange-500 focus:bg-orange-500/10 focus:text-orange-500' : 'text-success focus:bg-success/10 focus:text-success'}`}
+                                  onClick={() => setUserToToggleStatus(user)}
+                                >
+                                  {user.status === 'ACTIVE' ? (
+                                    <><UserX className="w-4 h-4 mr-2" /> Desativar Usuário</>
+                                  ) : (
+                                    <><UserCheck className="w-4 h-4 mr-2" /> Ativar Usuário</>
+                                  )}
+                                </DropdownMenuItem>
+                              </>
+                            )}
+                            
+                            {canDelete && !(user as any).isGlobalAdmin && (
+                              <>
+                                {canEdit && <DropdownMenuSeparator />}
+                                <DropdownMenuItem 
+                                  className="cursor-pointer text-destructive focus:bg-destructive/10 focus:text-destructive" 
+                                  onClick={() => setUserToDelete(user)}
+                                  disabled={currentUser?.id === user.id}
+                                >
+                                  <Trash className="w-4 h-4 mr-2" /> Excluir
+                                </DropdownMenuItem>
+                              </>
+                            )}
+                          </DropdownMenuContent>
+                        </DropdownMenu>
+                      )}
+                    </TableCell>
+                  </TableRow>
+                ))
+              )}
             </TableBody>
           </Table>
         </CardContent>
       </Card>
+
+      <UserModal 
+        isOpen={isModalOpen} 
+        onClose={() => setIsModalOpen(false)} 
+        onSuccess={() => queryClient.invalidateQueries({ queryKey: ['users'] })}
+        user={selectedUser}
+      />
+
+      <ConfirmDialog
+        open={!!userToDelete}
+        onOpenChange={(open) => !open && setUserToDelete(null)}
+        title="Excluir Usuário"
+        description={`Tem certeza que deseja excluir o usuário ${userToDelete?.name}? Essa ação não poderá ser desfeita e todos os dados vinculados a ele poderão ser afetados.`}
+        confirmText="Excluir"
+        variant="destructive"
+        isLoading={deleteMutation.isPending}
+        onConfirm={() => userToDelete && deleteMutation.mutate(userToDelete.id)}
+      />
+
+      <ConfirmDialog
+        open={!!userToReset}
+        onOpenChange={(open) => !open && setUserToReset(null)}
+        title="Redefinir Senha"
+        description={`Tem certeza que deseja redefinir a senha de ${userToReset?.name}? A senha dele voltará para o padrão do sistema e ele será obrigado a criar uma nova senha no próximo login.`}
+        confirmText="Redefinir Senha"
+        variant="destructive"
+        isLoading={resetPasswordMutation.isPending}
+        onConfirm={() => userToReset && resetPasswordMutation.mutate(userToReset.id)}
+      />
+
+      <ConfirmDialog
+        open={!!userToToggleStatus}
+        onOpenChange={(open) => !open && setUserToToggleStatus(null)}
+        title={userToToggleStatus?.status === 'ACTIVE' ? "Desativar Usuário" : "Ativar Usuário"}
+        description={
+          userToToggleStatus?.status === 'ACTIVE'
+            ? `Tem certeza que deseja desativar o acesso de ${userToToggleStatus?.name}? Ele não poderá mais fazer login no sistema.`
+            : `Tem certeza que deseja reativar o acesso de ${userToToggleStatus?.name}? Ele voltará a ter acesso ao sistema.`
+        }
+        confirmText={userToToggleStatus?.status === 'ACTIVE' ? "Desativar" : "Ativar"}
+        variant={userToToggleStatus?.status === 'ACTIVE' ? "destructive" : "default"}
+        isLoading={toggleStatusMutation.isPending}
+        onConfirm={() => userToToggleStatus && toggleStatusMutation.mutate({ 
+          id: userToToggleStatus.id, 
+          status: userToToggleStatus.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE' 
+        })}
+      />
+
+      {selectedUserDetails && (
+        <DetailsModal
+          isOpen={detailsModalOpen}
+          onClose={() => setDetailsModalOpen(false)}
+          headerPrefix={
+            <Avatar className="w-12 h-12 border border-border shrink-0">
+              <AvatarImage src={getAvatarUrl(selectedUserDetails.avatar)} className="object-cover" />
+              <AvatarFallback className={`${getAvatarColor(selectedUserDetails.name)} text-white font-bold text-lg`}>
+                {selectedUserDetails.name.charAt(0).toUpperCase()}
+              </AvatarFallback>
+            </Avatar>
+          }
+          title={selectedUserDetails.name}
+          description={selectedUserDetails.email}
+          details={[
+            { label: "Papel", value: <Badge variant="outline" className="bg-background">{selectedUserDetails.role}</Badge> },
+            { 
+              label: "Privilégios", 
+              value: selectedUserDetails.isAdmin ? (
+                <Badge variant="destructive" className="bg-destructive/10 text-destructive border-transparent text-[10px] gap-1 hover:bg-destructive/20">
+                  <ShieldAlert className="w-3 h-3" /> Admin
+                </Badge>
+              ) : (
+                <span className="text-muted-foreground text-xs italic">Padrão</span>
+              ) 
+            },
+            { 
+              label: "Status", 
+              value: selectedUserDetails.status === 'ACTIVE' ? (
+                <Badge variant="success" className="text-[10px] uppercase gap-1 bg-success/20 text-success hover:bg-success/30 border-transparent">
+                  <UserCheck className="w-3 h-3" /> Ativo
+                </Badge>
+              ) : (
+                <Badge variant="secondary" className="text-[10px] uppercase gap-1 text-muted-foreground">
+                  <UserX className="w-3 h-3" /> Inativo
+                </Badge>
+              )
+            }
+          ]}
+        />
+      )}
     </div>
   );
 }

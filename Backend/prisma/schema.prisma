@@ -1,0 +1,705 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum UserStatus {
+  ACTIVE
+  INACTIVE
+}
+
+model User {
+  id                 String     @id @default(uuid())
+  name               String
+  email              String     @unique
+  password           String
+  role               Role       @default(APRENDIZ)
+  status             UserStatus @default(ACTIVE)
+  isAdmin            Boolean    @default(false)
+  mustChangePassword Boolean    @default(true)
+  avatar             String?
+  createdAt          DateTime   @default(now())
+  updatedAt          DateTime   @updatedAt
+
+  requestedTasks TaskRequest[] @relation("RequestedTasks")
+  assignedTasks  Task[]        @relation("AssignedTasks")
+  inventoryTransactions InventoryTransaction[]
+  reminders      Reminder[]
+  notices        Notice[]
+  sentMessages   Message[]     @relation("SentMessages")
+  receivedMessages Message[]   @relation("ReceivedMessages")
+  authoredArticles KnowledgeArticle[] @relation("AuthoredArticles")
+  uploadedFiles    SharedFile[]       @relation("UploadedFiles")
+  notifications    Notification[]     @relation("UserNotifications")
+  allocatedInventory InventoryAllocation[] @relation("AllocatedByUser")
+  returnedInventory  InventoryAllocation[] @relation("ReturnedToUser")
+  issuedTerms        ResponsibilityTerm[]  @relation("TechnicianTerms")
+  signedTermsUploaded ResponsibilityTerm[] @relation("SignedTermUploads")
+  createdContracts   Contract[]            @relation("CreatedContracts")
+  auditLogs          AuditLog[]            @relation("UserAuditLogs")
+}
+
+model AppSetting {
+  id          String   @id @default(uuid())
+  key         String   @unique
+  value       String
+  description String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+enum NotificationType {
+  INFO
+  SUCCESS
+  WARNING
+  ERROR
+  MESSAGE
+}
+
+model Notification {
+  id        String           @id @default(uuid())
+  userId    String
+  title     String
+  content   String
+  type      NotificationType @default(INFO)
+  read      Boolean          @default(false)
+  link      String?
+  entityId  String?          // Para evitar notificações duplicadas (ex: ID da Task)
+  createdAt DateTime         @default(now())
+
+  user User @relation("UserNotifications", fields: [userId], references: [id], onDelete: Cascade)
+}
+
+enum TaskStatus {
+  TODO
+  IN_PROGRESS
+  AWAITING_CONFIRMATION
+  DONE
+  ARCHIVED
+}
+
+model TaskPrioritySla {
+  id        String   @id @default(uuid())
+  name      String   @unique
+  color     String   @default("#808080")
+  createdAt DateTime @default(now())
+
+  tasks     TaskRequest[]
+}
+
+model NoticePriority {
+  id        String   @id @default(uuid())
+  name      String   @unique
+  color     String   @default("#808080")
+  createdAt DateTime @default(now())
+
+  notices   Notice[]
+}
+
+model TaskRequest {
+  id          String       @id @default(uuid())
+  title       String
+  description String?
+  priorityId  String
+
+  priority    TaskPrioritySla @relation(fields: [priorityId], references: [id])
+
+  requesterId String
+  requestedAt      DateTime  @default(now())
+  editedAt         DateTime?
+  groupCompletedAt DateTime?
+  updatedAt        DateTime  @updatedAt
+
+  requester   User             @relation("RequestedTasks", fields: [requesterId], references: [id])
+  tasks       Task[]
+  attachments TaskAttachment[]
+}
+
+model Task {
+  id              String       @id @default(uuid())
+  status          TaskStatus   @default(TODO)
+  
+  requestId       String
+  assigneeId      String
+
+  statusUpdatedAt DateTime  @default(now())
+  completedAt     DateTime?
+
+  request  TaskRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  assignee User        @relation("AssignedTasks", fields: [assigneeId], references: [id])
+}
+
+model TaskAttachment {
+  id        String   @id @default(uuid())
+  requestId String
+  fileUrl   String
+  fileName  String
+  createdAt DateTime @default(now())
+
+  request TaskRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+}
+
+model Reminder {
+  id        String   @id @default(uuid())
+  title     String
+  date      DateTime
+  done      Boolean  @default(false)
+  userId    String
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+enum Role {
+  ADMIN
+  SUPERVISOR
+  ASSISTENTE
+  AUXILIAR
+  ESTAGIARIO
+  APRENDIZ
+}
+
+model Notice {
+  id               String       @id @default(uuid())
+  title            String
+  content          String
+  priorityId       String
+  
+  priority         NoticePriority @relation(fields: [priorityId], references: [id])
+  pinned           Boolean      @default(false)
+  authorId         String
+  createdAt        DateTime     @default(now())
+  updatedAt        DateTime     @updatedAt
+  expiresAt        DateTime
+  historyExpiresAt DateTime
+
+  author      User               @relation(fields: [authorId], references: [id])
+  attachments NoticeAttachment[]
+}
+
+model NoticeAttachment {
+  id        String   @id @default(uuid())
+  noticeId  String
+  fileUrl   String
+  fileName  String
+  createdAt DateTime @default(now())
+
+  notice Notice @relation(fields: [noticeId], references: [id], onDelete: Cascade)
+}
+
+model Message {
+  id               String   @id @default(uuid())
+  content          String
+  senderId         String
+  receiverId       String
+  read             Boolean  @default(false)
+  pinnedBySender   Boolean  @default(false)
+  pinnedByReceiver Boolean  @default(false)
+  createdAt        DateTime @default(now())
+
+  sender   User @relation("SentMessages", fields: [senderId], references: [id])
+  receiver User @relation("ReceivedMessages", fields: [receiverId], references: [id])
+  attachments MessageAttachment[]
+}
+
+model MessageAttachment {
+  id        String   @id @default(uuid())
+  messageId String
+  fileUrl   String
+  fileName  String
+  createdAt DateTime @default(now())
+
+  message Message @relation(fields: [messageId], references: [id], onDelete: Cascade)
+}
+
+// =========================================================================
+// FASE 5: RECURSOS DE TI & INVENTÁRIO
+// =========================================================================
+
+// --- TABELAS AUXILIARES (PAINEL ADMIN) ---
+
+model Branch {
+  id        String   @id @default(uuid())
+  name      String   @unique
+  createdAt DateTime @default(now())
+
+  // Relações
+  wifis           Wifi[]
+  ipAddresses     IpAddress[]
+  mobileDevices   MobileDevice[]
+  dataCollectors  DataCollector[]
+  notebooks       Notebook[]
+  allocations     InventoryAllocation[]
+  terms           ResponsibilityTerm[]
+}
+
+model PasswordCategory {
+  id        String   @id @default(uuid())
+  name      String   @unique
+  createdAt DateTime @default(now())
+
+  passwords Password[]
+}
+
+model IpType {
+  id        String   @id @default(uuid())
+  name      String   @unique
+  createdAt DateTime @default(now())
+
+  ipAddresses IpAddress[]
+}
+
+model InventoryCategory {
+  id        String   @id @default(uuid())
+  name      String   @unique
+  createdAt DateTime @default(now())
+
+  items InventoryItem[]
+}
+
+
+// --- MÓDULOS PRINCIPAIS DE TI ---
+
+model Wifi {
+  id        String   @id @default(uuid())
+  ssid      String
+  password  String   // Armazenado de forma criptografada
+  sector    String
+  notes     String?
+  branchId  String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  branch    Branch   @relation(fields: [branchId], references: [id])
+}
+
+model Password {
+  id          String   @id @default(uuid())
+  title       String
+  username    String?
+  password    String   // Armazenado de forma criptografada
+  url         String?
+  notes       String?
+  categoryId  String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  category    PasswordCategory @relation(fields: [categoryId], references: [id])
+}
+
+model IpAddress {
+  id          String   @id @default(uuid())
+  ip          String   @unique
+  device      String
+  macAddress  String?
+  branchId    String
+  typeId      String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  branch      Branch  @relation(fields: [branchId], references: [id])
+  type        IpType  @relation(fields: [typeId], references: [id])
+}
+
+model NetworkResource {
+  id          String   @id @default(uuid())
+  name        String
+  path        String
+  description String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model InventoryItem {
+  id              String   @id @default(uuid())
+  name            String
+  description     String?
+  qtyTotal        Int      @default(0) // Patrimônio total da empresa
+  qtyAvailable    Int      @default(0) // Livres em estoque
+  qtyInUse        Int      @default(0) // Alocados/Em uso
+  qtyDefective    Int      @default(0) // Quebrados/Manutenção
+  categoryId      String
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  category        InventoryCategory @relation(fields: [categoryId], references: [id])
+  transactions    InventoryTransaction[]
+  allocations     InventoryAllocation[]
+}
+
+enum TransactionType {
+  IN
+  OUT
+}
+
+model InventoryTransaction {
+  id          String   @id @default(uuid())
+  type        TransactionType
+  quantity    Int
+  reason      String?
+  batchId     String?  // ID to group batch transactions
+  isDefective Boolean  @default(false)
+  isTransfer  Boolean  @default(false)
+  
+  itemId      String
+  item        InventoryItem @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  
+  userId      String
+  user        User @relation(fields: [userId], references: [id])
+  
+  createdAt   DateTime @default(now())
+}
+
+enum AllocationStatus {
+  IN_USE
+  PARTIALLY_RETURNED
+  RETURNED
+}
+
+model InventoryAllocation {
+  id               String           @id @default(uuid())
+  itemId           String
+  quantity         Int              // Quantidade total entregue
+  returnedQuantity Int              @default(0) // Quantidade já devolvida
+  recipient        String           // Com quem está (Colaborador / Setor / Terceiro)
+  branchId         String?          // Filial vinculada (opcional)
+  checkoutDate     DateTime         @default(now()) // Data da entrega/saída
+  returnDate       DateTime?        // Data em que a devolução foi concluída
+  status           AllocationStatus @default(IN_USE)
+  notes            String?          // Observação / Chamado
+  isDefective      Boolean          @default(false) // Se saiu item com avaria
+
+  userId           String           // Usuário da TI que registrou a saída
+  user             User             @relation("AllocatedByUser", fields: [userId], references: [id])
+
+  returnedByUserId String?          // Usuário da TI que registrou a devolução
+  returnedByUser   User?            @relation("ReturnedToUser", fields: [returnedByUserId], references: [id])
+
+  item             InventoryItem    @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  branch           Branch?          @relation(fields: [branchId], references: [id])
+
+  term             ResponsibilityTerm?
+
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
+
+  @@index([itemId])
+  @@index([status])
+  @@index([recipient])
+}
+
+// --- DISPOSITIVOS ALOCÁVEIS ---
+
+enum MobileType {
+  CELULAR
+  TABLET
+}
+
+model MobileDevice {
+  id             String     @id @default(uuid())
+  name           String
+  type           MobileType @default(CELULAR)
+  userName       String
+  rca            String?    // Nome de quem está com o aparelho e RCA associado
+  email          String
+  emailPassword  String    // Armazenado de forma criptografada
+  number         String?
+  isDefective    Boolean    @default(false)
+  branchId       String
+  createdAt      DateTime   @default(now())
+  updatedAt      DateTime   @updatedAt
+
+  branch         Branch     @relation(fields: [branchId], references: [id])
+  terms          ResponsibilityTerm[]
+}
+
+model DataCollector {
+  id             String   @id @default(uuid())
+  name           String
+  remoteUser     String
+  email          String
+  emailPassword  String  // Armazenado de forma criptografada
+  isDefective    Boolean  @default(false)
+  branchId       String
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  branch         Branch   @relation(fields: [branchId], references: [id])
+  terms          ResponsibilityTerm[]
+}
+
+enum ComputerType {
+  NOTEBOOK
+  PC
+}
+
+model Notebook {
+  id          String   @id @default(uuid())
+  name        String
+  type        ComputerType @default(NOTEBOOK)
+  userName    String
+  isDefective Boolean  @default(false)
+  notes       String?
+  branchId    String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  branch      Branch   @relation(fields: [branchId], references: [id])
+  terms       ResponsibilityTerm[]
+}
+
+enum TermStatus {
+  ACTIVE
+  RETURNED
+  CANCELED
+}
+
+model ResponsibilityTerm {
+  id                  String      @id @default(uuid())
+  termNumber          Int         @default(autoincrement())
+  authCode            String      @unique // Código de autenticação digital da TI (ex: SCTI-TR-2026-A7F2)
+  category            String      // CELULAR, TABLET, NOTEBOOK, PC, COLETOR, OUTRO
+  recipientName       String
+  recipientCpf        String
+  recipientRole       String?     // Cargo
+  recipientSector     String?     // Setor
+  recipientEmail      String?
+  recipientPhone      String?
+  deviceName          String      // Ex: "Samsung Galaxy A15"
+  serialOrImei        String      // IMEI, Serial, Código de Barras
+  deviceValue         Float?      // Valor em R$
+  chipNumber          String?
+  deviceEmail         String?     // E-mail configurado no aparelho/equipamento
+  accessories         String[]    @default([]) // ["Carregador", "Cabo USB", "Capa"]
+  deliveryCondition   String?     // "Novo", "Excelente", "Bom estado", etc.
+  deliveryDate        DateTime    @default(now())
+  expectedReturnDate  DateTime?
+  returnDate          DateTime?
+  returnCondition     String?     // Condição na devolução
+  status              TermStatus  @default(ACTIVE)
+  notes               String?
+
+  branchId            String
+  branch              Branch      @relation(fields: [branchId], references: [id])
+
+  technicianId        String
+  technician          User        @relation("TechnicianTerms", fields: [technicianId], references: [id])
+
+  // Vínculos opcionais com inventário e controles
+  allocationId        String?     @unique
+  allocation          InventoryAllocation? @relation(fields: [allocationId], references: [id], onDelete: SetNull)
+
+  mobileDeviceId      String?
+  mobileDevice        MobileDevice?        @relation(fields: [mobileDeviceId], references: [id], onDelete: SetNull)
+
+  notebookId          String?
+  notebook            Notebook?            @relation(fields: [notebookId], references: [id], onDelete: SetNull)
+
+  dataCollectorId     String?
+  dataCollector       DataCollector?       @relation(fields: [dataCollectorId], references: [id], onDelete: SetNull)
+
+  // Anexo do Termo Assinado pelo Colaborador (Guarda Permanente)
+  signedFileUrl       String?
+  signedFileName      String?
+  signedFileSize      Int?
+  signedMimeType      String?
+  signedUploadedAt    DateTime?
+  signedNotes         String?
+  signedUploadedById  String?
+  signedUploadedBy    User?       @relation("SignedTermUploads", fields: [signedUploadedById], references: [id], onDelete: SetNull)
+
+  createdAt           DateTime    @default(now())
+  updatedAt           DateTime    @updatedAt
+
+  @@index([recipientCpf])
+  @@index([serialOrImei])
+  @@index([status])
+  @@index([branchId])
+  @@index([authCode])
+  @@index([signedUploadedAt])
+}
+
+// =========================================================================
+// FASE 6: BASE DE CONHECIMENTO & LINKS
+// =========================================================================
+
+model LinkCategory {
+  id        String   @id @default(uuid())
+  name      String   @unique
+  createdAt DateTime @default(now())
+
+  links  QuickLink[]
+}
+
+model ToolCategory {
+  id        String   @id @default(uuid())
+  name      String   @unique
+  createdAt DateTime @default(now())
+
+  tools  InternalTool[]
+}
+
+model FileCategory {
+  id        String   @id @default(uuid())
+  name      String   @unique
+  createdAt DateTime @default(now())
+
+  files  SharedFile[]
+}
+
+model KnowledgeCategory {
+  id        String   @id @default(uuid())
+  name      String   @unique
+  createdAt DateTime @default(now())
+
+  articles  KnowledgeArticle[]
+}
+
+model KnowledgeArticle {
+  id          String   @id @default(uuid())
+  title       String
+  content     String   // Texto rico ou Markdown com o procedimento
+  tags        String[] @default([])
+  views       Int      @default(0)
+  categoryId  String
+  authorId    String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  category    KnowledgeCategory     @relation(fields: [categoryId], references: [id])
+  author      User                  @relation("AuthoredArticles", fields: [authorId], references: [id])
+  attachments KnowledgeAttachment[]
+}
+
+model KnowledgeAttachment {
+  id        String   @id @default(uuid())
+  articleId String
+  fileUrl   String
+  fileName  String
+  createdAt DateTime @default(now())
+
+  article   KnowledgeArticle @relation(fields: [articleId], references: [id], onDelete: Cascade)
+}
+
+model QuickLink {
+  id          String   @id @default(uuid())
+  title       String
+  url         String
+  categoryId  String
+  category    LinkCategory @relation(fields: [categoryId], references: [id])
+  description String?
+  isFavorite  Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model InternalTool {
+  id          String   @id @default(uuid())
+  name        String
+  description String?
+  categoryId  String
+  category    ToolCategory @relation(fields: [categoryId], references: [id])
+  version     String?
+  fileUrl     String?
+  fileName    String?
+  externalUrl String?
+  fileSize    String?
+  isFavorite  Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model SharedFile {
+  id           String   @id @default(uuid())
+  name         String
+  originalName String
+  fileUrl      String
+  fileSize     String
+  fileType     String   @default("other")
+  categoryId  String
+  category    FileCategory @relation(fields: [categoryId], references: [id])
+  description  String?
+  isFavorite   Boolean  @default(false)
+  uploadedById String
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  uploadedBy   User     @relation("UploadedFiles", fields: [uploadedById], references: [id])
+}
+
+// =========================================================================
+// FASE 7: CONTRATOS & AUDITORIA DA TI
+// =========================================================================
+
+enum BillingCycle {
+  MONTHLY
+  YEARLY
+}
+
+enum ContractStatus {
+  ACTIVE
+  EXPIRING
+  EXPIRED
+  CANCELED
+}
+
+model ContractCategory {
+  id        String   @id @default(uuid())
+  name      String   @unique
+  createdAt DateTime @default(now())
+}
+
+model Contract {
+  id             String         @id @default(uuid())
+  title          String
+  provider       String
+  contractNumber String?
+  category       String?
+  billingCycle   BillingCycle   @default(MONTHLY)
+  amount         Float
+  monthlyAmount  Float
+  yearlyAmount   Float
+  startDate      DateTime
+  endDate        DateTime?
+  status         ContractStatus @default(ACTIVE)
+  notes          String?
+  fileUrl        String?
+  fileName       String?
+  fileSize       Int?
+  fileType       String?
+  createdById    String?
+  createdBy      User?          @relation("CreatedContracts", fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+
+  logs           AuditLog[]
+
+  @@index([status])
+  @@index([startDate])
+  @@index([endDate])
+  @@index([provider])
+}
+
+model AuditLog {
+  id          String    @id @default(uuid())
+  action      String
+  entity      String
+  entityId    String?
+  details     String?
+  contractId  String?
+  contract    Contract? @relation(fields: [contractId], references: [id], onDelete: SetNull)
+  userId      String?
+  user        User?     @relation("UserAuditLogs", fields: [userId], references: [id], onDelete: SetNull)
+  ipAddress   String?
+  createdAt   DateTime  @default(now())
+
+  @@index([entity])
+  @@index([entityId])
+  @@index([createdAt])
+}
+
+
+

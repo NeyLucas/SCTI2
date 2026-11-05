@@ -1,86 +1,132 @@
-# SCTI 2 - Serrana Distribuidora
+# SCTI - Sistema de Controle da TI
 
-Sistema para organização e controle da equipe de TI da Serrana Distribuidora.
+O **SCTI** (Sistema de Controle da TI) é uma plataforma Full-Stack corporativa desenvolvida para centralizar a gestão de ativos, controle patrimonial, chamados, termos de posse e processos operacionais da equipe de Tecnologia da Informação do **Grupo Serrana**.
 
-## Arquitetura do Sistema
+---
 
-- **Frontend & Backend:** Node.js, NPM, React, TypeScript, Vite e Express.js (API REST e WebSockets para tempo real), com Prisma ORM.
-- **Banco de Dados:** PostgreSQL.
-- **Armazenamento de Arquivos:** Sistema de arquivos local (arquivos físicos são salvos em pasta, o banco guarda apenas o link/caminho).
+## ✨ Funcionalidades
 
-## Requisitos de Ambiente (Linux - Bazzite)
+- **Gestão de Ativos & Inventário:** Controle de estoque geral (`Total`, `Disponível`, `Disp. c/ Avaria`, `Em Uso`), movimentações e custódia nominal com histórico de devoluções.
+- **Controle Específico de Dispositivos:** Módulos dedicados para Celulares & Tablets, Coletores de Dados e Computadores/Notebooks sincronizados com o inventário.
+- **Termos de Responsabilidade e Posse (STRS Integrado):** Emissão automática de termos com chancela eletrônica de fé pública da TI, validação por código de autenticidade, checklist de acessórios e layout formal.
+- **Relatórios Corporativos:** Exportação instantânea em PDF e planilhas Excel (.xlsx) com filtros dinâmicos de filial, status e categoria.
+- **Comunicação em Tempo Real:** Mural de Avisos corporativo e Chat de Recados (efêmero) com WebSockets.
+- **Produtividade & Operações:** Gestão de Tarefas em formato Kanban, prazos SLA e mural de Lembretes.
+- **Recursos de Infraestrutura:** Gestão de Senhas Seguras (criptografia AES-256), Endereços IP e MACs, Wi-Fi e Recursos de Rede.
+- **Base de Conhecimento & Repositório:** Documentação técnica com editor Rich Text, atalhos úteis, ferramentas internas para download e repositório de arquivos.
+- **Administração & Segurança:** Controle de Acesso Baseado em Papéis (RBAC Dinâmico), gestão de filiais e parâmetros do sistema.
 
-> **Nota para Windows Server / Windows 10/11:** Pule para a seção de Windows logo abaixo se for rodar o ambiente no seu trabalho.
+---
 
-O projeto será desenvolvido utilizando um ambiente Linux com Bazzite OS (Imutável). Para não poluir o sistema base, utilizaremos contêineres e Distrobox.
+## 🛠️ Tecnologias
 
-### 1. Distrobox
-Recomendamos criar uma box baseada no Ubuntu 24.04, que possui pacotes estáveis e atualizados.
+- **Frontend:** React 19, TypeScript, Vite, TailwindCSS, Radix UI, TanStack Query, Framer Motion, Lucide Icons, jsPDF, ExcelJS.
+- **Backend:** Node.js, Express, TypeScript, Prisma ORM, PostgreSQL, Socket.io, Node-Cache, Multer, Zod, Helmet, BCrypt, JWT.
 
+---
+
+## 🚀 Como Rodar o Projeto Localmente
+
+### 1. Pré-requisitos
+- [Node.js](https://nodejs.org/) (v20 LTS ou superior)
+- [Git](https://git-scm.com/)
+- [Docker](https://www.docker.com/) e Docker Compose *(Opcional, para rodar o PostgreSQL de forma rápida)* ou uma instância do PostgreSQL instalada.
+
+### 2. Clonar o Repositório e Instalar Dependências
 ```bash
-# Criar a distrobox
-distrobox create --name scti-dev --image ubuntu:24.04
+git clone https://github.com/seu-usuario/scti.git
+cd scti
 
-# Entrar na distrobox
-distrobox enter scti-dev
+# Instala as dependências da raiz, do Backend e do Frontend
+npm run install:all
 ```
 
-### 2. Ferramentas Necessárias dentro do Distrobox
-Dentro da sua distrobox, instale as seguintes ferramentas:
+### 3. Configurar as Variáveis de Ambiente
+Acesse a pasta `Backend/` e crie um arquivo `.env`:
 
-```bash
-# Atualizar repositórios
-sudo apt update && sudo apt upgrade -y
-
-# Instalar Git e Curl
-sudo apt install git curl -y
-
-# Instalar Node.js (via NVM recomendado)
-curl -o- https://raw.githubusercontent.com/nvm-sh/nvm/v0.39.7/install.sh | bash
-source ~/.bashrc
-nvm install 20
-nvm use 20
+```env
+PORT=3000
+DATABASE_URL="postgresql://usuario:senha@localhost:5432/nome_do_banco?schema=public"
+JWT_SECRET="sua-chave-secreta-jwt-aqui"
+ENCRYPTION_KEY="sua-chave-de-criptografia-aes256-aqui"
 ```
 
-### 3. Banco de Dados (PostgreSQL via Compose)
-Para rodar o banco de dados de forma simples e segura, criamos um arquivo `compose.yaml`. Por segurança, as credenciais não ficam mais no código.
+> 💡 *Dica:* Para gerar chaves criptográficas seguras, execute no terminal:  
+> `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`
 
-1. Faça uma cópia do arquivo `.env.example` renomeando-o para `.env` na raiz do projeto.
-2. Troque a senha lá dentro para algo seguro.
-3. Suba o banco (o Compose vai ler o `.env` automaticamente):
+### 4. Subir o Banco de Dados
 
+**Via Docker (Recomendado):**
+Crie um arquivo `.env` na raiz do projeto contendo as credenciais do banco:
+```env
+POSTGRES_USER=usuario
+POSTGRES_PASSWORD=senha
+POSTGRES_DB=nome_do_banco
+```
+Em seguida, execute:
 ```bash
-# Iniciar o banco de dados em background
-podman-compose up -d
-# (ou docker-compose up -d)
+docker compose up -d
 ```
 
-Para visualizar e gerenciar o banco de dados, recomendamos a utilização do **DBeaver** (conecte no `localhost:5432` usando as credenciais que você colocou no arquivo `.env`).
+**Via PostgreSQL Nativo:**  
+Basta criar uma base de dados vazia no seu PostgreSQL e apontar a `DATABASE_URL` no `Backend/.env`.
 
-## Requisitos de Ambiente (Windows - Trabalho)
-
-Para rodar este mesmo ambiente no Windows Server ou Windows da sua empresa, o processo é bem semelhante e ainda mais fácil usando as ferramentas oficiais:
-
-### 1. Node.js
-Baixe o instalador oficial do Node.js (versão 20 LTS) diretamente do site [nodejs.org](https://nodejs.org). Instale-o normalmente (Next, Next, Install). Isso também instalará o `npm`.
-
-### 2. Banco de Dados
-A maneira mais recomendada para Windows (sem Docker) é:
-- Baixar o instalador oficial do [PostgreSQL para Windows](https://www.postgresql.org/download/windows/).
-- Durante a instalação, ele pedirá para definir a senha do superusuário (`postgres`). Anote-a bem.
-- **DBeaver:** Baixe o instalador do [DBeaver](https://dbeaver.io/) para gerenciar seu banco graficamente.
-- Abra o DBeaver, conecte-se no PostgreSQL e crie um banco chamado `scti_db`.
-
-*(Alternativa com Docker)*: Se o Windows tiver Docker Desktop instalado, você só precisa renomear o `.env.example` para `.env` e rodar `docker-compose up -d` no PowerShell/CMD, igualzinho no Linux.
-
-### 3. Repositório e Variáveis
-Após clonar o repositório pelo Git:
-- Crie a pasta `uploads` na raiz do projeto: `mkdir uploads`
-- Copie `.env.example` para `.env` e ajuste com as senhas que você configurou no Postgres.
-
-### 4. Pasta de Uploads (Desenvolvimento)
-Como decidimos armazenar os uploads fisicamente no disco e não no banco, você precisará ter um diretório local para simular a pasta de produção. Você pode criá-la agora na raiz do projeto:
-
+### 5. Executar as Migrações e Inicializar os Dados (Seed)
+Acesse a pasta `Backend/`:
 ```bash
-mkdir uploads
+cd Backend
+
+# Gera o cliente do Prisma
+npx prisma generate
+
+# Executa as migrações para criar as tabelas
+npx prisma migrate deploy
+
+# Popula o banco com as configurações base, RBAC e categorias iniciais
+npx prisma db seed
 ```
+
+### 6. Iniciar a Aplicação em Modo Desenvolvimento
+Volte para a **raiz do projeto** e execute:
+```bash
+npm run dev
+```
+
+- **Frontend:** [http://localhost:5173](http://localhost:5173)
+- **Backend API:** [http://localhost:3000](http://localhost:3000)
+
+> Ao acessar pela primeira vez, o sistema detectará o banco novo e abrirá o assistente em `/setup` para criar o primeiro usuário Administrador Geral.
+
+---
+
+## 📜 Scripts Disponíveis
+
+| Comando | Descrição |
+| :--- | :--- |
+| `npm run dev` | Inicia o Frontend e o Backend simultaneamente em desenvolvimento com hot-reload. |
+| `npm run build` | Compila o Frontend (Vite) e o Backend (TypeScript) para produção. |
+| `npm run start` | Inicia o servidor unificado em produção (serve a API e a SPA do React). |
+| `npm run install:all` | Instala as dependências de todos os pacotes (Raiz, Backend e Frontend). |
+| `npm run db:studio` | Abre o Prisma Studio para visualização interativa do banco de dados. |
+
+---
+
+## 📁 Estrutura de Pastas
+
+```text
+├── Backend/                 # Servidor Express, Prisma ORM, WebSockets e APIs
+│   ├── prisma/              # Modelagem do banco, migrações e seed
+│   ├── src/                 # Controllers, middlewares, rotas e serviços
+│   └── uploads/             # Diretório de armazenamento físico de arquivos
+├── Frontend/                # Aplicação cliente React (Vite)
+│   ├── src/                 # Componentes, páginas, contextos e hooks
+│   └── public/              # Ativos estáticos e logotipos oficiais
+├── docker-compose.yaml      # Configuração do PostgreSQL conteinerizado
+└── package.json             # Scripts unificados de orquestração do projeto
+```
+
+---
+
+## 📄 Licença
+
+Este projeto é de uso interno e exclusivo da equipe de Tecnologia da Informação do **Grupo Serrana**.
