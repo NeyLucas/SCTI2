@@ -348,7 +348,7 @@ Este arquivo contém todas as decisões-chave do projeto SCTI (Sistema de Contro
   - Adotada a direção **`accent-ladder`** (`kind: smb-admin`, registrada em `.taste-skill/direction.json`) para todas as telas da aplicação, seguindo as diretrizes anti-slop da skill `design-taste-frontend`.
   - **Cores Primárias Obrigatórias Preservadas:**
     - Modo Claro (Light Mode): `--color-primary: #2F2B8C`
-    - Modo Escuro (Dark Mode): `--color-primary: #047857`
+    - Modo Escuro (Dark Mode): `--color-primary: #10b981` (ajustado de `#047857` para acessibilidade e alto contraste)
   - **Tokens de Superfície e Contraste (`Frontend/src/index.css`):**
     - Fundo principal (`background`): `#f8f9fb` (Light) / `#090d16` (Dark).
     - Superfície de cards/painéis (`card`): `#ffffff` (Light) / `#111827` (Dark) com bordas estruturais de `1px solid` (`#e2e8f0` Light / `#1f2937` Dark), sem sombras em repouso (`shadow-none`) e sem blobs decorativos ou gradientes.
@@ -382,3 +382,34 @@ Este arquivo contém todas as decisões-chave do projeto SCTI (Sistema de Contro
 - **Cores e Contraste:**
   - Light Mode (:root): `--color-border` escurecido de `#e2e8f0` para `#cbd5e1`; `--color-input` escurecido de `#cbd5e1` para `#94a3b8`.
   - Dark Mode (.dark): `--color-border` calibrado de `#1f2937` para `#374151`; `--color-input` calibrado de `#334155` para `#475569`.
+
+### 24. Refinamento de Contraste no Modo Escuro e Ícones de Alternância de Tema
+- **Contraste Verde no Modo Escuro (`Frontend/src/index.css`):**
+  - `--color-primary` no `.dark` atualizado de `#047857` (emerald-700, contraste ~2.2:1) para `#10b981` (emerald-500, contraste > 5.8:1 contra fundos `#111827` / `#090d16`), tornando abas ativas, botões primários, ícones e badges destacados e legíveis.
+  - `--color-primary-hover` no `.dark` definido como `#059669`.
+  - `--color-success` no `.dark` atualizado para `#10b981`.
+- **Célula "Atenção e Vencimento" em `/contratos` (`Frontend/src/pages/Contracts.tsx`):**
+  - Fundo atualizado para `attentionCount > 0 && "bg-amber-500/10 dark:bg-amber-500/20"`, substituindo a opacidade imperceptível de 3% (`bg-amber-500/[0.03]`).
+  - Textos secundários da célula calibrados com `cn("...", attentionCount > 0 ? "text-amber-800/80 dark:text-amber-300/80" : "text-muted-foreground")` para harmonização cromática com o badge de alerta.
+- **Botão de Alternância de Tema (`Frontend/src/components/layout/Header.tsx`):**
+  - Ícones invertidos conforme convenção intuitiva de destino do usuário:
+    - Modo claro: exibe ícone de Lua (`Moon`) para indicar a ação de mudar para o modo escuro (`title="Mudar para modo escuro"`).
+    - Modo escuro: exibe ícone de Sol (`Sun`) para indicar a ação de mudar para o modo claro (`title="Mudar para modo claro"`).
+
+### 25. Isolamento Semântico da Sidebar e Preservação de Botões Primários com Texto Branco
+- **Diretriz de Design Refinada com o Product Owner:**
+  - A barra lateral de navegação (Sidebar) mantém a cor verde corporativa profunda original (`#047857`) no modo escuro, isolada do restante do tema.
+  - Os botões primários de ação ("Novo...", "Salvar", "Confirmar"), abas ativas e badges adotam a cor primária vibrante `--color-primary: #10b981` (hover `#059669`) no modo escuro.
+  - O texto dos botões permanece branco puro (`--color-primary-foreground: #ffffff`), preferência confirmada pelo PO, com reforço tipográfico `font-semibold` para solidez e nitidez visual sobre o fundo verde.
+- **Tokens Semânticos Dedicados (`Frontend/src/index.css`):**
+  - **Sidebar (`--color-sidebar`):**
+    - Modo Claro (Light Mode): `--color-sidebar: #2F2B8C;` / `--color-sidebar-border: #252273;` / `--color-sidebar-foreground: #ffffff;`
+    - Modo Escuro (Dark Mode): `--color-sidebar: #047857;` / `--color-sidebar-border: #065f46;` / `--color-sidebar-foreground: #ffffff;`
+  - **Texto Primário dos Botões (`--color-primary-foreground`):**
+    - Modo Claro (Light Mode): `--color-primary-foreground: #ffffff;`
+    - Modo Escuro (Dark Mode): `--color-primary-foreground: #ffffff;`
+- **Componentes (`Frontend/src/components/layout/Sidebar.tsx` e `button.tsx`):**
+  - O container da barra lateral utiliza `bg-sidebar border-r border-sidebar-border` e `ring-sidebar`.
+  - A variante `default` em `buttonVariants` adota `"bg-primary text-primary-foreground hover:bg-primary-hover font-semibold"`, maximizando a legibilidade das letras brancas no botão primário.
+- **Higienização de Rótulos de Modais:**
+  - Removidas aspas simples literais (`'Salvar'`) dos botões de submissão nas páginas `/ips`, `/avisos`, `/senhas` e `/wifi`, restaurando o rótulo puro `Salvar`.

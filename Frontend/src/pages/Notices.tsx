@@ -453,7 +453,7 @@ export function Notices() {
                 <DialogFooter className="pt-4">
                   <Button type="button" variant="ghost" onClick={() => setIsDialogOpen(false)}>Cancelar</Button>
                   <Button type="submit" disabled={createMutation.isPending || updateMutation.isPending}>
-                    'Salvar'
+                    Salvar
                   </Button>
                 </DialogFooter>
               </form>

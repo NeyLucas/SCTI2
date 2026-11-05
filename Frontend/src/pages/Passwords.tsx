@@ -459,7 +459,7 @@ export function Passwords() {
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => setIsModalOpen(false)}>Cancelar</Button>
               <Button type="submit" disabled={createMutation.isPending || updateMutation.isPending}>
-                'Salvar'
+                Salvar
               </Button>
             </DialogFooter>
           </form>

@@ -5,6 +5,10 @@
 @theme {
   --default-border-width: 1.5px;
 
+  --color-sidebar: var(--color-sidebar);
+  --color-sidebar-foreground: var(--color-sidebar-foreground);
+  --color-sidebar-border: var(--color-sidebar-border);
+
   --color-primary: var(--color-primary);
   --color-primary-foreground: var(--color-primary-foreground);
   --color-primary-hover: var(--color-primary-hover);
@@ -39,6 +43,10 @@
 
 @layer base {
   :root {
+    --color-sidebar: #2F2B8C;
+    --color-sidebar-foreground: #ffffff;
+    --color-sidebar-border: #252273;
+
     --color-primary: #2F2B8C;
     --color-primary-foreground: #ffffff;
     --color-primary-hover: #252273;
@@ -72,11 +80,15 @@
   }
 
   .dark {
-    --color-primary: #047857;
+    --color-sidebar: #047857;
+    --color-sidebar-foreground: #ffffff;
+    --color-sidebar-border: #065f46;
+
+    --color-primary: #10b981;
     --color-primary-foreground: #ffffff;
-    --color-primary-hover: #065f46;
+    --color-primary-hover: #059669;
     
-    --color-success: #059669;
+    --color-success: #10b981;
     --color-success-foreground: #ffffff;
     
     --color-warning: #d97706;

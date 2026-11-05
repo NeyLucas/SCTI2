@@ -221,7 +221,7 @@ export function Sidebar({ isMobileOpen = false, onMobileClose }: SidebarProps) {
                       <item.icon className="w-4 h-4 shrink-0" />
                       {isCollapsed && badgeCount > 0 && (
                         <span className={cn(
-                          "absolute -top-1 -right-1 w-2 h-2 rounded-full ring-2 ring-primary",
+                          "absolute -top-1 -right-1 w-2 h-2 rounded-full ring-2 ring-sidebar",
                           isAwaitingItem ? "bg-amber-500" : "bg-rose-500"
                         )} />
                       )}
@@ -362,7 +362,7 @@ export function Sidebar({ isMobileOpen = false, onMobileClose }: SidebarProps) {
         }}
         transition={{ type: "spring", bounce: 0, duration: 0.25 }}
         className={cn(
-          "bg-primary border-r border-primary-hover h-full flex-col z-50 fixed md:relative md:translate-x-0 flex",
+          "bg-sidebar border-r border-sidebar-border h-full flex-col z-50 fixed md:relative md:translate-x-0 flex",
           isMobileOpen ? "translate-x-0" : "-translate-x-full md:translate-x-0"
         )}
       >

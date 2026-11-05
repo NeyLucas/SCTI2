@@ -328,18 +328,18 @@ export function Contracts() {
         </div>
 
         {/* Célula 4: Atenção & Vencimento */}
-        <div className={cn("p-5 flex flex-col justify-between", attentionCount > 0 && "bg-amber-500/[0.03]")}>
-          <span className="text-xs font-medium text-muted-foreground">
+        <div className={cn("p-5 flex flex-col justify-between", attentionCount > 0 && "bg-amber-500/10 dark:bg-amber-500/20")}>
+          <span className={cn("text-xs font-medium", attentionCount > 0 ? "text-amber-800/80 dark:text-amber-300/80" : "text-muted-foreground")}>
             Atenção e vencimento
           </span>
           <div className="mt-2">
             <div className={cn("text-2xl font-semibold tracking-tight tabular-nums", attentionCount > 0 ? "text-amber-600 dark:text-amber-400" : "text-foreground")}>
               {attentionCount}
-              <span className="text-xs font-normal text-muted-foreground ml-1.5">
+              <span className={cn("text-xs font-normal ml-1.5", attentionCount > 0 ? "text-amber-800/80 dark:text-amber-300/80" : "text-muted-foreground")}>
                 requerem ação
               </span>
             </div>
-            <p className="text-xs text-muted-foreground mt-1 tabular-nums">
+            <p className={cn("text-xs mt-1 tabular-nums", attentionCount > 0 ? "text-amber-800/80 dark:text-amber-300/80" : "text-muted-foreground")}>
               {stats?.expiringCount || 0} vencendo em 30d • {stats?.expiredCount || 0} vencidos
             </p>
           </div>

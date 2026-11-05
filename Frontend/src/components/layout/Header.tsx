@@ -71,10 +71,10 @@ export function Header({ onMenuClick }: HeaderProps) {
           variant="ghost" 
           size="icon" 
           onClick={() => setTheme(theme === "light" ? "dark" : "light")}
-          title={theme === "light" ? "Ativar tema escuro" : "Ativar tema claro"}
+          title={theme === "light" ? "Mudar para modo escuro" : "Mudar para modo claro"}
         >
-          <Sun className="h-4 w-4 block dark:hidden text-muted-foreground" />
-          <Moon className="h-4 w-4 hidden dark:block text-muted-foreground" />
+          <Moon className="h-4 w-4 block dark:hidden text-muted-foreground" />
+          <Sun className="h-4 w-4 hidden dark:block text-muted-foreground" />
           <span className="sr-only">Alternar tema</span>
         </Button>
         

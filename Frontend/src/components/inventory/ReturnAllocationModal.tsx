@@ -236,7 +236,7 @@ export function ReturnAllocationModal({
           <Button variant="outline" onClick={onClose} disabled={isLoading}>
             Cancelar
           </Button>
-          <Button onClick={handleReturn} disabled={isLoading} className="bg-primary">
+          <Button onClick={handleReturn} disabled={isLoading}>
             {isLoading ? (
               <>
                 <Loader2 className="w-4 h-4 mr-2 animate-spin" />
