@@ -20,8 +20,8 @@ const activeUploads = new Map<string, UploadProgressState>();
 
 export class ShareController {
   static async getUploadProgress(req: Request, res: Response) {
-    const { webfolderId } = req.params;
-    const state = activeUploads.get(webfolderId);
+    const webfolderId = Array.isArray(req.params.webfolderId) ? req.params.webfolderId[0] : req.params.webfolderId;
+    const state = webfolderId ? activeUploads.get(webfolderId) : undefined;
 
     if (!state) {
       return res.json({
