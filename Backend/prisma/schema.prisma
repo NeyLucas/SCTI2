@@ -646,6 +646,12 @@ enum ContractStatus {
   CANCELED
 }
 
+model ContractCategory {
+  id        String   @id @default(uuid())
+  name      String   @unique
+  createdAt DateTime @default(now())
+}
+
 model Contract {
   id             String         @id @default(uuid())
   title          String

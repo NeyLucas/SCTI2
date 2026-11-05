@@ -358,3 +358,27 @@ Este arquivo contém todas as decisões-chave do projeto SCTI (Sistema de Contro
     - Eliminadas micro-labels em caixa alta com espaçamento expandido (`uppercase tracking-wider`), substituídas por *sentence case* (`text-xs font-medium text-muted-foreground`).
     - Aplicado `font-variant-numeric: tabular-nums` (`tabular-nums`) em todos os KPIs, contadores, badges numéricos, valores financeiros e células de tabelas.
     - Mantido o formato em blocos/cards nas páginas `/ferramentas`, `/arquivos`, `/links` e `/conhecimento`, e preservada a estabilidade vertical (`690px` / `670px`) no Dashboard, Recados e Kanban de Demandas.
+
+### 22. Centralização de Layout e Gestão Dinâmica de Categorias de Contratos
+- **Centralização Responsiva (Dashboard e Recados):**
+  - `<main>` em `AppLayout.tsx` preservado como container de bloco puro (`flex-1 overflow-y-auto p-4 md:p-6 lg:p-8`), garantindo que nenhuma página com `mx-auto` sofra colapso de largura cruzada no Flexbox (`fit-content`).
+  - `Dashboard.tsx` e `Messages.tsx` utilizam `min-h-[calc(100vh-120px)] w-full flex flex-col` diretamente em seus nós raízes.
+  - Títulos de página ("Dashboard" e "Recados") permanecem fixados no topo esquerdo (`shrink-0 mb-4`).
+  - Blocos de conteúdo (Avisos/Recursos/Métricas e Contatos/Chat) envolvidos em `flex-1 flex flex-col justify-center my-auto w-full`, centralizados horizontalmente (`max-w-[1420px] 2xl:max-w-[1480px] mx-auto`) e verticalmente no espaço livre entre o título e a base da janela, sem quebra de rolagem em viewports reduzidos.
+- **Categorias Dinâmicas de Contratos (`ContractCategory`):**
+  - Model `ContractCategory` adicionado ao Prisma com migration SQL idempotente (`20261105000000_add_contract_categories`).
+  - Endpoints REST em `/contract-categories` (CRUD completo com RBAC `base_categories`) e em `/contracts/categories` (com RBAC `contracts`).
+  - Cadastros Base em Configurações (`BaseRegisters.tsx`) exibe a tabela de "Categorias de Contratos" com sincronização atômica de cache.
+  - No `ContractModal.tsx`, as categorias são consumidas dinamicamente; caso não haja nenhuma cadastrada, o campo adota por padrão um `Input` para cadastro imediato; havendo categorias, exibe `Select` com botão de alternância "Criar Nova" / "Selecionar Existente", criando a categoria automaticamente no salvamento.
+- **Formulário de Contrato (Período e Observações):**
+  - Asterisco de campo obrigatório (`*`) movido para o cabeçalho "Período de Vigência *", removido de "Data de Início".
+  - Grade 1x3 (`grid-cols-1 sm:grid-cols-3 gap-4 items-end`) nivelando "Data de Início", "Data de Término" e o seletor "Tempo indeterminado" na mesma linha horizontal.
+  - Textarea de "Observações / Cláusulas Chave" calibrado com `min-h-[38px] h-[38px] resize-y py-2 text-sm` para nivelar perfeitamente com o seletor "Situação Cadastral" quando vazio.
+
+### 23. Refinamento de Bordas e Contraste Tátil (1.5px e Tons Escurecidos)
+- **Propósito:** Atender solicitação de identidade visual com bordas mais definidas, táteis e visíveis em todos os componentes da interface sem quebras estruturais.
+- **Espessura de Borda (1.5px):**
+  - Configurado `--default-border-width: 1.5px;` nativo em `@theme` no Tailwind CSS v4 (`Frontend/src/index.css`), compilando todas as classes utilitárias de borda (`border`, `border-t`, `border-b`, `border-l`, `border-r`, `border-x`, `border-y`) na ordem correta de especificidade e cascade, sem conflitos com `border-0`/`border-r-0` nem vazamentos em seletores `divide-y`/`divide-x`.
+- **Cores e Contraste:**
+  - Light Mode (:root): `--color-border` escurecido de `#e2e8f0` para `#cbd5e1`; `--color-input` escurecido de `#cbd5e1` para `#94a3b8`.
+  - Dark Mode (.dark): `--color-border` calibrado de `#1f2937` para `#374151`; `--color-input` calibrado de `#334155` para `#475569`.

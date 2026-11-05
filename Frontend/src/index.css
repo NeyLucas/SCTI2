@@ -3,6 +3,8 @@
 @import "./components/knowledge/knowledge-editor.css";
 
 @theme {
+  --default-border-width: 1.5px;
+
   --color-primary: var(--color-primary);
   --color-primary-foreground: var(--color-primary-foreground);
   --color-primary-hover: var(--color-primary-hover);
@@ -56,8 +58,8 @@
     --color-card: #ffffff;
     --color-card-foreground: #0f172a;
     
-    --color-border: #e2e8f0;
-    --color-input: #cbd5e1;
+    --color-border: #cbd5e1;
+    --color-input: #94a3b8;
     
     --color-muted: #f1f5f9;
     --color-muted-foreground: #475569;
@@ -89,8 +91,8 @@
     --color-card: #111827;
     --color-card-foreground: #f1f5f9;
     
-    --color-border: #1f2937;
-    --color-input: #334155;
+    --color-border: #374151;
+    --color-input: #475569;
     
     --color-muted: #1e293b;
     --color-muted-foreground: #94a3b8;
@@ -113,6 +115,7 @@
     font-variant-numeric: tabular-nums;
   }
 }
+
 
 /* ==========================================================================
    CUSTOM SCROLLBAR (MODERNA, ELEGANTE E DISCRETA)

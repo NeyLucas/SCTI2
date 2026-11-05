@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Dialog,
   DialogContent,
@@ -19,7 +20,13 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { maskCurrency, parseCurrency } from '@/lib/masks';
-import { Contract, BillingCycle, ContractStatus } from '@/services/contractService';
+import {
+  Contract,
+  BillingCycle,
+  ContractStatus,
+  ContractCategory,
+  contractService,
+} from '@/services/contractService';
 import {
   FileText,
   Upload,
@@ -38,24 +45,20 @@ interface ContractModalProps {
   contract?: Contract | null;
 }
 
-const CATEGORIES = [
-  'Links & Telefonia',
-  'Softwares & Licenças',
-  'Infraestrutura & Nuvem',
-  'Suporte & Manutenção',
-  'Impressão & Outsourcing',
-  'Segurança & CFTV',
-  'Desenvolvimento & Sistemas',
-  'Outros Serviços de TI',
-];
-
 export function ContractModal({ isOpen, onClose, onSave, contract }: ContractModalProps) {
   const isEditing = !!contract;
+  const queryClient = useQueryClient();
+
+  const { data: categories = [] } = useQuery<ContractCategory[]>({
+    queryKey: ['contract-categories'],
+    queryFn: contractService.getCategories,
+  });
 
   const [title, setTitle] = useState('');
   const [provider, setProvider] = useState('');
   const [contractNumber, setContractNumber] = useState('');
   const [category, setCategory] = useState('');
+  const [isCustomCategory, setIsCustomCategory] = useState(false);
   const [billingCycle, setBillingCycle] = useState<BillingCycle>('MONTHLY');
   const [amountInput, setAmountInput] = useState('');
   const [startDate, setStartDate] = useState('');
@@ -68,11 +71,22 @@ export function ContractModal({ isOpen, onClose, onSave, contract }: ContractMod
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   useEffect(() => {
+    if (!isOpen) return;
+
     if (contract) {
       setTitle(contract.title || '');
       setProvider(contract.provider || '');
       setContractNumber(contract.contractNumber || '');
-      setCategory(contract.category || '');
+      const cat = contract.category || '';
+      setCategory(cat);
+      if (cat && categories.length > 0) {
+        const exists = categories.some(c => c.name.toLowerCase() === cat.toLowerCase());
+        setIsCustomCategory(!exists);
+      } else if (categories.length === 0) {
+        setIsCustomCategory(true);
+      } else {
+        setIsCustomCategory(false);
+      }
       setBillingCycle(contract.billingCycle || 'MONTHLY');
       setAmountInput(contract.amount ? maskCurrency(contract.amount) : '');
       
@@ -96,6 +110,7 @@ export function ContractModal({ isOpen, onClose, onSave, contract }: ContractMod
       setProvider('');
       setContractNumber('');
       setCategory('');
+      setIsCustomCategory(categories.length === 0);
       setBillingCycle('MONTHLY');
       setAmountInput('');
       setStartDate(new Date().toISOString().split('T')[0]);
@@ -106,7 +121,7 @@ export function ContractModal({ isOpen, onClose, onSave, contract }: ContractMod
       setSelectedFile(null);
       setRemoveFile(false);
     }
-  }, [contract, isOpen]);
+  }, [contract, isOpen, categories.length]);
 
   const numericAmount = parseCurrency(amountInput);
   const calculatedMonthly = billingCycle === 'YEARLY'
@@ -151,11 +166,25 @@ export function ContractModal({ isOpen, onClose, onSave, contract }: ContractMod
 
     try {
       setIsSubmitting(true);
+
+      const trimmedCategory = category.trim();
+      if (trimmedCategory) {
+        const exists = categories.some(c => c.name.toLowerCase() === trimmedCategory.toLowerCase());
+        if (!exists) {
+          try {
+            await contractService.createCategory(trimmedCategory);
+            queryClient.invalidateQueries({ queryKey: ['contract-categories'] });
+          } catch (catErr: any) {
+            console.warn('Erro ao criar categoria:', catErr);
+          }
+        }
+      }
+
       const formData = new FormData();
       formData.append('title', title.trim());
       formData.append('provider', provider.trim());
       formData.append('contractNumber', contractNumber.trim());
-      formData.append('category', category.trim());
+      formData.append('category', trimmedCategory);
       formData.append('billingCycle', billingCycle);
       formData.append('amount', String(numericAmount));
       formData.append('startDate', startDate);
@@ -241,21 +270,48 @@ export function ContractModal({ isOpen, onClose, onSave, contract }: ContractMod
             </div>
 
             <div className="space-y-1.5">
-              <Label className="text-xs font-medium text-foreground">
-                Categoria
-              </Label>
-              <Select value={category} onValueChange={setCategory} disabled={isSubmitting}>
-                <SelectTrigger>
-                  <SelectValue placeholder="Selecione uma categoria..." />
-                </SelectTrigger>
-                <SelectContent>
-                  {CATEGORIES.map(cat => (
-                    <SelectItem key={cat} value={cat}>
-                      {cat}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              <div className="flex items-center justify-between">
+                <Label className="text-xs font-medium text-foreground">
+                  Categoria
+                </Label>
+                {categories.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsCustomCategory(!isCustomCategory);
+                      if (!isCustomCategory) {
+                        setCategory('');
+                      }
+                    }}
+                    className="text-[11px] font-medium text-primary hover:underline cursor-pointer"
+                    disabled={isSubmitting}
+                  >
+                    {isCustomCategory ? 'Selecionar Existente' : '+ Criar Nova'}
+                  </button>
+                )}
+              </div>
+
+              {isCustomCategory || categories.length === 0 ? (
+                <Input
+                  placeholder="Digite o nome da nova categoria..."
+                  value={category}
+                  onChange={e => setCategory(e.target.value)}
+                  disabled={isSubmitting}
+                />
+              ) : (
+                <Select value={category} onValueChange={setCategory} disabled={isSubmitting}>
+                  <SelectTrigger>
+                    <SelectValue placeholder="Selecione uma categoria..." />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {categories.map(cat => (
+                      <SelectItem key={cat.id} value={cat.name}>
+                        {cat.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              )}
             </div>
           </div>
 
@@ -330,29 +386,13 @@ export function ContractModal({ isOpen, onClose, onSave, contract }: ContractMod
           </div>
 
           <div className="space-y-2">
-            <div className="flex items-center justify-between">
-              <Label className="text-xs font-medium text-foreground">
-                Período de Vigência
-              </Label>
-              <div className="flex items-center gap-2">
-                <Switch
-                  id="indeterminate"
-                  checked={isIndeterminate}
-                  onCheckedChange={checked => {
-                    setIsIndeterminate(checked);
-                    if (checked) setEndDate('');
-                  }}
-                  disabled={isSubmitting}
-                />
-                <Label htmlFor="indeterminate" className="text-xs cursor-pointer text-muted-foreground">
-                  Tempo indeterminado
-                </Label>
-              </div>
-            </div>
+            <Label className="text-xs font-medium text-foreground">
+              Período de Vigência <span className="text-destructive">*</span>
+            </Label>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div className="space-y-1">
-                <span className="text-xs text-muted-foreground">Data de Início <span className="text-destructive ml-0.5">*</span></span>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 items-end">
+              <div className="space-y-1.5">
+                <span className="text-xs text-muted-foreground">Data de Início</span>
                 <Input
                   type="date"
                   value={startDate}
@@ -362,7 +402,7 @@ export function ContractModal({ isOpen, onClose, onSave, contract }: ContractMod
                 />
               </div>
 
-              <div className="space-y-1">
+              <div className="space-y-1.5">
                 <span className="text-xs text-muted-foreground">
                   Data de Término
                 </span>
@@ -371,8 +411,23 @@ export function ContractModal({ isOpen, onClose, onSave, contract }: ContractMod
                   value={endDate}
                   onChange={e => setEndDate(e.target.value)}
                   disabled={isSubmitting || isIndeterminate}
-                  placeholder={isIndeterminate ? 'Vigência indeterminada' : ''}
+                  placeholder={isIndeterminate ? 'Tempo indeterminado' : ''}
                 />
+              </div>
+
+              <div className="flex items-center gap-2 h-10 pb-2 sm:pb-0">
+                <Switch
+                  id="indeterminate"
+                  checked={isIndeterminate}
+                  onCheckedChange={checked => {
+                    setIsIndeterminate(checked);
+                    if (checked) setEndDate('');
+                  }}
+                  disabled={isSubmitting}
+                />
+                <Label htmlFor="indeterminate" className="text-xs cursor-pointer text-muted-foreground whitespace-nowrap">
+                  Tempo indeterminado
+                </Label>
               </div>
             </div>
           </div>
@@ -406,7 +461,8 @@ export function ContractModal({ isOpen, onClose, onSave, contract }: ContractMod
                 value={notes}
                 onChange={e => setNotes(e.target.value)}
                 disabled={isSubmitting}
-                rows={2}
+                rows={1}
+                className="min-h-[38px] h-[38px] resize-y py-2 text-sm"
               />
             </div>
           </div>

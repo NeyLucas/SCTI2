@@ -11,7 +11,8 @@ import {
   getLinkCategories, createLinkCategory, updateLinkCategory, deleteLinkCategory,
   getFileCategories, createFileCategory, updateFileCategory, deleteFileCategory,
   getToolCategories, createToolCategory, updateToolCategory, deleteToolCategory,
-  getKnowledgeCategories, createKnowledgeCategory, updateKnowledgeCategory, deleteKnowledgeCategory
+  getKnowledgeCategories, createKnowledgeCategory, updateKnowledgeCategory, deleteKnowledgeCategory,
+  getContractCategories, createContractCategory, updateContractCategory, deleteContractCategory
 } from '../controllers/auxiliaryController';
 
 const router = Router();
@@ -77,5 +78,11 @@ router.get('/knowledge-categories', getKnowledgeCategories);
 router.post('/knowledge-categories', requirePermission('base_categories', 'create'), createKnowledgeCategory);
 router.put('/knowledge-categories/:id', requirePermission('base_categories', 'edit'), updateKnowledgeCategory);
 router.delete('/knowledge-categories/:id', requirePermission('base_categories', 'delete'), deleteKnowledgeCategory);
+
+// Contract Categories
+router.get('/contract-categories', getContractCategories);
+router.post('/contract-categories', requirePermission('base_categories', 'create'), createContractCategory);
+router.put('/contract-categories/:id', requirePermission('base_categories', 'edit'), updateContractCategory);
+router.delete('/contract-categories/:id', requirePermission('base_categories', 'delete'), deleteContractCategory);
 
 export default router;

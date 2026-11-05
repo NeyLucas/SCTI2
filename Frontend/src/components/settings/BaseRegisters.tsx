@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { Plus, Trash, Edit, Network, Building2, Package, KeyRound, Flag, Link, Folder, Wrench, BookOpen, ArrowLeft, LayoutGrid } from "lucide-react";
+import { Plus, Trash, Edit, Network, Building2, Package, KeyRound, Flag, Link, Folder, Wrench, BookOpen, ArrowLeft, LayoutGrid, FileSignature } from "lucide-react";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { usePermissions } from "@/hooks/usePermissions";
 import { cn } from "@/lib/utils";
@@ -91,6 +91,13 @@ export function BaseRegisters() {
                   >
                     <Package className="w-4 h-4 mr-2 shrink-0" /> Categorias de Inventário
                   </Button>
+                  <Button 
+                    variant={activeTab === "contract-categories" ? "secondary" : "ghost"} 
+                    className="justify-start whitespace-normal h-auto py-2 text-left"
+                    onClick={() => setActiveTab("contract-categories")}
+                  >
+                    <FileSignature className="w-4 h-4 mr-2 shrink-0" /> Categorias de Contratos
+                  </Button>
                 </>
               )}
               {canViewPriority && (
@@ -133,6 +140,7 @@ export function BaseRegisters() {
             {activeTab === "file-categories" && canViewCategories && <RegisterTable title="Categorias de Arquivos" endpoint="/file-categories" queryKey="file-categories" canCreate={canCreateCategories} canEdit={canEditCategories} canDelete={canDeleteCategories} onBack={() => setActiveTab(null)} />}
             {activeTab === "tool-categories" && canViewCategories && <RegisterTable title="Categorias de Utilitários" endpoint="/tool-categories" queryKey="tool-categories" canCreate={canCreateCategories} canEdit={canEditCategories} canDelete={canDeleteCategories} onBack={() => setActiveTab(null)} />}
             {activeTab === "knowledge-categories" && canViewCategories && <RegisterTable title="Categorias da Base de Conhecimento" endpoint="/knowledge-categories" queryKey="knowledge-categories" canCreate={canCreateCategories} canEdit={canEditCategories} canDelete={canDeleteCategories} onBack={() => setActiveTab(null)} />}
+            {activeTab === "contract-categories" && canViewCategories && <RegisterTable title="Categorias de Contratos" endpoint="/contract-categories" queryKey="contract-categories" canCreate={canCreateCategories} canEdit={canEditCategories} canDelete={canDeleteCategories} onBack={() => setActiveTab(null)} />}
             
             {activeTab === "task-priorities" && canViewPriority && <PriorityTable title="Prioridades (Tarefas)" endpoint="/task-priorities" queryKey="taskPriorities" canCreate={canCreatePriority} canEdit={canEditPriority} canDelete={canDeletePriority} onBack={() => setActiveTab(null)} />}
             {activeTab === "notice-priorities" && canViewPriority && <PriorityTable title="Prioridades (Avisos)" endpoint="/notice-priorities" queryKey="noticePriorities" canCreate={canCreatePriority} canEdit={canEditPriority} canDelete={canDeletePriority} onBack={() => setActiveTab(null)} />}
@@ -175,7 +183,7 @@ function PriorityTable({ title, endpoint, queryKey, canCreate, canEdit, canDelet
       setNewColor("#64748b");
       toast.success(`${title} criado com sucesso!`);
     },
-    onError: () => toast.error("Erro ao criar registro.")
+    onError: (error: any) => toast.error(error.response?.data?.error || "Erro ao criar registro.")
   });
 
   const updateMutation = useMutation({
@@ -188,7 +196,7 @@ function PriorityTable({ title, endpoint, queryKey, canCreate, canEdit, canDelet
       setEditingId(null);
       toast.success("Registro atualizado com sucesso!");
     },
-    onError: () => toast.error("Erro ao atualizar registro.")
+    onError: (error: any) => toast.error(error.response?.data?.error || "Erro ao atualizar registro.")
   });
 
   const deleteMutation = useMutation({
@@ -373,7 +381,7 @@ function RegisterTable({ title, endpoint, queryKey, canCreate, canEdit, canDelet
       setNewValue("");
       toast.success(`${title} criado com sucesso!`);
     },
-    onError: () => toast.error("Erro ao criar registro.")
+    onError: (error: any) => toast.error(error.response?.data?.error || "Erro ao criar registro.")
   });
 
   const updateMutation = useMutation({
@@ -386,7 +394,7 @@ function RegisterTable({ title, endpoint, queryKey, canCreate, canEdit, canDelet
       setEditingId(null);
       toast.success("Registro atualizado com sucesso!");
     },
-    onError: () => toast.error("Erro ao atualizar registro.")
+    onError: (error: any) => toast.error(error.response?.data?.error || "Erro ao atualizar registro.")
   });
 
   const deleteMutation = useMutation({

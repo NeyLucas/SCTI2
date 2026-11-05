@@ -33,41 +33,43 @@ export function Dashboard() {
   }, [queryClient]);
 
   return (
-    <div className="space-y-6 flex flex-col pb-2 max-w-[1420px] 2xl:max-w-[1480px] mx-auto w-full">
-      <div className="shrink-0">
+    <div className="flex flex-col w-full max-w-[1420px] 2xl:max-w-[1480px] mx-auto min-h-[calc(100vh-120px)]">
+      <div className="shrink-0 mb-4">
         <h1 className="text-2xl font-semibold tracking-tight text-foreground">Dashboard</h1>
       </div>
       
-      <NotificationPromptBanner />
+      <div className="flex-1 flex flex-col justify-center my-auto w-full space-y-6">
+        <NotificationPromptBanner />
 
-      <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_370px_185px] gap-6 items-start">
-        {/* Painel Esquerdo: Avisos */}
-        <div className="flex flex-col order-1">
-          <NoticeBoard />
-        </div>
-
-        {/* Painel Central: Recursos e Recado */}
-        <div className="flex flex-col gap-6 order-3 xl:order-2 w-full xl:w-[370px]">
-          <QuickResources />
-          <QuickMessage />
-        </div>
-
-        {/* Painel Direito: Estatísticas */}
-        {isLoading ? (
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 xl:flex xl:flex-col gap-3 order-2 xl:order-3 w-full xl:w-[185px]">
-            {[1, 2, 3, 4, 5].map(i => (
-              <div key={i} className="bg-card border border-border rounded-xl h-[110px] xl:h-[128px] w-full shrink-0" />
-            ))}
+        <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_370px_185px] gap-6 items-start">
+          {/* Painel Esquerdo: Avisos */}
+          <div className="flex flex-col order-1">
+            <NoticeBoard />
           </div>
-        ) : (
-          <StatsCards 
-            tasksCount={stats?.tasksCount || 0}
-            remindersCount={stats?.remindersCount || 0}
-            articlesCount={stats?.articlesCount || 0}
-            inventoryCount={stats?.inventoryCount || 0}
-            contractsCount={stats?.contractsCount || 0}
-          />
-        )}
+
+          {/* Painel Central: Recursos e Recado */}
+          <div className="flex flex-col gap-6 order-3 xl:order-2 w-full xl:w-[370px]">
+            <QuickResources />
+            <QuickMessage />
+          </div>
+
+          {/* Painel Direito: Estatísticas */}
+          {isLoading ? (
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 xl:flex xl:flex-col gap-3 order-2 xl:order-3 w-full xl:w-[185px]">
+              {[1, 2, 3, 4, 5].map(i => (
+                <div key={i} className="bg-card border border-border rounded-xl h-[110px] xl:h-[128px] w-full shrink-0" />
+              ))}
+            </div>
+          ) : (
+            <StatsCards 
+              tasksCount={stats?.tasksCount || 0}
+              remindersCount={stats?.remindersCount || 0}
+              articlesCount={stats?.articlesCount || 0}
+              inventoryCount={stats?.inventoryCount || 0}
+              contractsCount={stats?.contractsCount || 0}
+            />
+          )}
+        </div>
       </div>
     </div>
   );

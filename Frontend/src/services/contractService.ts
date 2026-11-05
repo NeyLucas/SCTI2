@@ -77,7 +77,23 @@ export interface GetContractsParams {
   category?: string;
 }
 
+export interface ContractCategory {
+  id: string;
+  name: string;
+  createdAt: string;
+}
+
 export const contractService = {
+  getCategories: async (): Promise<ContractCategory[]> => {
+    const response = await api.get('/contract-categories');
+    return response.data;
+  },
+
+  createCategory: async (name: string): Promise<ContractCategory> => {
+    const response = await api.post('/contract-categories', { name });
+    return response.data;
+  },
+
   getContracts: async (params?: GetContractsParams): Promise<Contract[]> => {
     const response = await api.get('/contracts', { params });
     return response.data;

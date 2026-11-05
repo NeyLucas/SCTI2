@@ -412,12 +412,13 @@ export function Messages() {
   const pinnedMessages = messages.filter(m => isPinnedByMe(m));
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-500 flex flex-col w-full max-w-[1420px] 2xl:max-w-[1480px] mx-auto pb-2">
-      <div className="shrink-0">
+    <div className="flex flex-col w-full max-w-[1420px] 2xl:max-w-[1480px] mx-auto min-h-[calc(100vh-120px)] animate-in fade-in duration-500">
+      <div className="shrink-0 mb-4">
         <h1 className="text-2xl font-semibold tracking-tight text-foreground">Recados</h1>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-12 gap-6 h-[690px]">
+      <div className="flex-1 flex flex-col justify-center my-auto w-full">
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-6 h-[690px]">
         {/* Contatos */}
         <Card className={`md:col-span-4 lg:col-span-3 h-[690px] flex-col ${selectedUserId ? 'hidden md:flex' : 'flex'}`}>
           <CardHeader className="shrink-0 pb-3 border-b border-border bg-card">
@@ -848,9 +849,7 @@ export function Messages() {
             </div>
           )}
         </Card>
-
-
-
+      </div>
       </div>
     </div>
   );

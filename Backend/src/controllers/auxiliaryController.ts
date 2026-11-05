@@ -242,7 +242,7 @@ export const getTaskPriorities = async (req: Request, res: Response) => {
     return res.json(items);
   } catch (error) {
     console.error('getTaskPriorities error:', error);
-    return res.status(500).json({ error: 'Erro ao buscar: ' + String(error) });
+    return res.status(500).json({ error: 'Erro ao buscar prioridades' });
   }
 };
 export const createTaskPriority = async (req: Request, res: Response) => {
@@ -287,7 +287,7 @@ export const getNoticePriorities = async (req: Request, res: Response) => {
     return res.json(items);
   } catch (error) {
     console.error('getNoticePriorities error:', error);
-    return res.status(500).json({ error: 'Erro ao buscar: ' + String(error) });
+    return res.status(500).json({ error: 'Erro ao buscar prioridades' });
   }
 };
 export const createNoticePriority = async (req: Request, res: Response) => {
@@ -414,6 +414,135 @@ export const deleteToolCategory = async (req: Request, res: Response) => {
     await prisma.toolCategory.delete({ where: { id: String(req.params.id) } });
     return res.json({ message: 'Excluído com sucesso' });
   } catch (error) { return res.status(500).json({ error: 'Erro ao excluir categoria' }); }
+};
+
+// ==========================================
+// Contract Categories
+// ==========================================
+const ensureContractCategoryTable = async () => {
+  await prisma.$executeRawUnsafe(`
+    CREATE TABLE IF NOT EXISTS "ContractCategory" (
+        "id" TEXT NOT NULL,
+        "name" TEXT NOT NULL,
+        "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+        CONSTRAINT "ContractCategory_pkey" PRIMARY KEY ("id")
+    );
+    CREATE UNIQUE INDEX IF NOT EXISTS "ContractCategory_name_key" ON "ContractCategory"("name");
+  `);
+};
+
+const isContractCategoryMissingError = (error: any) => {
+  const msg = String(error?.message || '').toLowerCase();
+  return (
+    error?.code === 'P2021' ||
+    msg.includes('contractcategory') ||
+    msg.includes('does not exist') ||
+    msg.includes('não existe')
+  );
+};
+export const getContractCategories = async (req: Request, res: Response) => {
+  try {
+    const data = await prisma.contractCategory.findMany({ orderBy: { name: 'asc' } });
+    return res.json(data);
+  } catch (error: any) {
+    if (isContractCategoryMissingError(error)) {
+      try {
+        await ensureContractCategoryTable();
+        const data = await prisma.contractCategory.findMany({ orderBy: { name: 'asc' } });
+        return res.json(data);
+      } catch (retryError: any) {
+        console.error('Detalhe interno:', retryError);
+        return res.status(500).json({ error: 'Erro ao processar categoria de contrato' });
+      }
+    }
+    console.error('Detalhe interno:', error);
+    return res.status(500).json({ error: 'Erro ao processar categoria de contrato' });
+  }
+};
+
+export const createContractCategory = async (req: Request, res: Response) => {
+  try {
+    const { name } = req.body;
+    if (!name || typeof name !== 'string' || !name.trim()) {
+      return res.status(400).json({ error: 'O nome é obrigatório' });
+    }
+    if (name.trim().length > 100) return res.status(400).json({ error: 'O nome deve ter no máximo 100 caracteres' });
+    const data = await prisma.contractCategory.create({ data: { name: name.trim() } });
+    return res.status(201).json(data);
+  } catch (error: any) {
+    if (error.code === 'P2002') {
+      return res.status(400).json({ error: 'Categoria já cadastrada' });
+    }
+    if (isContractCategoryMissingError(error)) {
+      try {
+        await ensureContractCategoryTable();
+        const { name } = req.body;
+        const data = await prisma.contractCategory.create({ data: { name: name.trim() } });
+        return res.status(201).json(data);
+      } catch (retryError: any) {
+        if (retryError.code === 'P2002') {
+          return res.status(400).json({ error: 'Categoria já cadastrada' });
+        }
+        console.error('Detalhe interno:', retryError);
+        return res.status(500).json({ error: 'Erro ao processar categoria de contrato' });
+      }
+    }
+    console.error('Detalhe interno:', error);
+    return res.status(500).json({ error: 'Erro ao processar categoria de contrato' });
+  }
+};
+
+export const updateContractCategory = async (req: Request, res: Response) => {
+  try {
+    const { name } = req.body;
+    if (!name || typeof name !== 'string' || !name.trim()) {
+      return res.status(400).json({ error: 'O nome é obrigatório' });
+    }
+    if (name.trim().length > 100) return res.status(400).json({ error: 'O nome deve ter no máximo 100 caracteres' });
+    const data = await prisma.contractCategory.update({ where: { id: String(req.params.id) }, data: { name: name.trim() } });
+    return res.json(data);
+  } catch (error: any) {
+    if (error.code === 'P2002') {
+      return res.status(400).json({ error: 'Categoria já cadastrada' });
+    }
+    if (isContractCategoryMissingError(error)) {
+      try {
+        await ensureContractCategoryTable();
+        const { name } = req.body;
+        const data = await prisma.contractCategory.update({ where: { id: String(req.params.id) }, data: { name: name.trim() } });
+        return res.json(data);
+      } catch (retryError: any) {
+        if (retryError.code === 'P2002') {
+          return res.status(400).json({ error: 'Categoria já cadastrada' });
+        }
+        console.error('Detalhe interno:', retryError);
+        return res.status(500).json({ error: 'Erro ao processar categoria de contrato' });
+      }
+    }
+    console.error('Detalhe interno:', error);
+    return res.status(500).json({ error: 'Erro ao processar categoria de contrato' });
+  }
+};
+
+export const deleteContractCategory = async (req: Request, res: Response) => {
+  try {
+    await prisma.contractCategory.delete({ where: { id: String(req.params.id) } });
+    return res.json({ message: 'Excluído com sucesso' });
+  } catch (error: any) {
+    if (isContractCategoryMissingError(error)) {
+      try {
+        await ensureContractCategoryTable();
+        await prisma.contractCategory.delete({ where: { id: String(req.params.id) } });
+        return res.json({ message: 'Excluído com sucesso' });
+      } catch (retryError: any) {
+        console.error('Detalhe interno:', retryError);
+        return res.status(500).json({ error: 'Erro ao processar categoria de contrato' });
+      }
+    }
+    console.error('Detalhe interno:', error);
+    return res.status(500).json({ error: 'Erro ao processar categoria de contrato' });
+  }
 };
 
 // ==========================================

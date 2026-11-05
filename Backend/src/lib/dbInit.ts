@@ -174,7 +174,17 @@ BEGIN
         CONSTRAINT "AuditLog_pkey" PRIMARY KEY ("id")
     );
 
-    -- 8. Índices
+    -- 8. Tabela ContractCategory
+    CREATE TABLE IF NOT EXISTS "ContractCategory" (
+        "id" TEXT NOT NULL,
+        "name" TEXT NOT NULL,
+        "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+        CONSTRAINT "ContractCategory_pkey" PRIMARY KEY ("id")
+    );
+    CREATE UNIQUE INDEX IF NOT EXISTS "ContractCategory_name_key" ON "ContractCategory"("name");
+
+    -- 9. Índices
     CREATE INDEX IF NOT EXISTS "InventoryAllocation_itemId_idx" ON "InventoryAllocation"("itemId");
     CREATE INDEX IF NOT EXISTS "InventoryAllocation_status_idx" ON "InventoryAllocation"("status");
     CREATE INDEX IF NOT EXISTS "InventoryAllocation_recipient_idx" ON "InventoryAllocation"("recipient");
@@ -197,7 +207,7 @@ BEGIN
     CREATE INDEX IF NOT EXISTS "AuditLog_entityId_idx" ON "AuditLog"("entityId");
     CREATE INDEX IF NOT EXISTS "AuditLog_createdAt_idx" ON "AuditLog"("createdAt");
 
-    -- 9. Foreign Keys (Idempotentes)
+    -- 10. Foreign Keys (Idempotentes)
     IF EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'InventoryItem')
        AND NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'InventoryTransaction_itemId_fkey') THEN
         ALTER TABLE "InventoryTransaction" ADD CONSTRAINT "InventoryTransaction_itemId_fkey" FOREIGN KEY ("itemId") REFERENCES "InventoryItem"("id") ON DELETE CASCADE ON UPDATE CASCADE;
