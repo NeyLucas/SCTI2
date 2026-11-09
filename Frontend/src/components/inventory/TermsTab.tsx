@@ -1,6 +1,24 @@
 import React, { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { FileText, Search, Filter, Download, RotateCcw, Edit, Trash2, CheckCircle2, Clock, Smartphone, Laptop, ScanBarcode, Box, UploadCloud, FileCheck, X, Loader2, MoreHorizontal } from 'lucide-react';
+import { 
+  FileText, 
+  Search, 
+  Download, 
+  RotateCcw, 
+  Edit, 
+  Trash2, 
+  Smartphone, 
+  Laptop, 
+  ScanBarcode, 
+  Box, 
+  UploadCloud, 
+  FileCheck, 
+  X, 
+  Loader2, 
+  MoreHorizontal,
+  Package,
+  Clock
+} from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -13,13 +31,15 @@ import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { DetailsModal } from '@/components/ui/details-modal';
 import { toast } from 'sonner';
 import { api } from '@/lib/api';
-import { generateResponsibilityTermPdf } from '@/services/reportService';
+import { generateResponsibilityTermPdf, exportTermsReport } from '@/services/reportService';
+import { ExportReportModal, FilterOptions } from '@/components/reports/ExportReportModal';
+import { ReturnAllocationModal } from './ReturnAllocationModal';
 import { isValidCpf, isValidEmail, isValidPhone } from '@/lib/masks';
 import { format } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 import { downloadFile } from '@/lib/utils';
-
 import { usePermissions } from '@/hooks/usePermissions';
+import { useAuth } from '@/store/useAuth';
 
 interface TermsTabProps {
   branches?: any[];
@@ -28,12 +48,22 @@ interface TermsTabProps {
 
 export function TermsTab({ branches = [], categories = [] }: TermsTabProps) {
   const { canEdit, canDelete } = usePermissions("inventory");
+  const { user } = useAuth();
   const queryClient = useQueryClient();
+
+  // Filtros
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [branchFilter, setBranchFilter] = useState('ALL');
   const [categoryFilter, setCategoryFilter] = useState('ALL');
   const [signatureFilter, setSignatureFilter] = useState('ALL');
+  const [itemFilter, setItemFilter] = useState('ALL');
+
+  // Modal de devolução unificado via ReturnAllocationModal
+  const [allocationToReturn, setAllocationToReturn] = useState<any | null>(null);
+
+  // Modal de exportação
+  const [isExportModalOpen, setIsExportModalOpen] = useState(false);
 
   // Busca filiais da API caso não venham via props
   const { data: fetchedBranches = [] } = useQuery<any[]>({
@@ -55,20 +85,22 @@ export function TermsTab({ branches = [], categories = [] }: TermsTabProps) {
     enabled: categories.length === 0,
   });
 
+  // Busca itens de inventário para o filtro de Dispositivo
+  const { data: inventoryItems = [] } = useQuery<any[]>({
+    queryKey: ['inventoryItems'],
+    queryFn: async () => {
+      const res = await api.get('/inventory/items');
+      return res.data;
+    },
+  });
+
   const branchList = branches.length > 0 ? branches : fetchedBranches;
   const categoryList = categories.length > 0 ? categories : fetchedCategories;
 
-  // Ordena alfabeticamente para melhor visualização
   const sortedBranches = [...branchList].sort((a, b) => (a.name || '').localeCompare(b.name || ''));
   const sortedCategories = [...categoryList].sort((a, b) => (a.name || '').localeCompare(b.name || ''));
 
-  // Modais
-  const [returnModalOpen, setReturnModalOpen] = useState(false);
-  const [termToReturn, setTermToReturn] = useState<any | null>(null);
-  const [returnCondition, setReturnCondition] = useState('Devolvido em perfeito estado');
-  const [returnDate, setReturnDate] = useState(new Date().toISOString().split('T')[0]);
-  const [isSubmittingReturn, setIsSubmittingReturn] = useState(false);
-
+  // Modais de Edição e Exclusão
   const [termToDelete, setTermToDelete] = useState<string | null>(null);
   const [editModalOpen, setEditModalOpen] = useState(false);
   const [termToEdit, setTermToEdit] = useState<any | null>(null);
@@ -103,6 +135,20 @@ export function TermsTab({ branches = [], categories = [] }: TermsTabProps) {
       });
       return res.data;
     },
+  });
+
+  // Filtra localmente por Dispositivo (Item)
+  const filteredTerms = terms.filter((term: any) => {
+    if (itemFilter !== 'ALL') {
+      if (term.allocation?.itemId && term.allocation.itemId !== itemFilter) return false;
+      if (!term.allocation?.itemId && term.deviceName) {
+        const matchingItem = inventoryItems.find((it: any) => it.id === itemFilter);
+        if (matchingItem && !term.deviceName.toLowerCase().includes(matchingItem.name.toLowerCase())) {
+          return false;
+        }
+      }
+    }
+    return true;
   });
 
   const handleDownloadPdf = async (term: any) => {
@@ -187,33 +233,23 @@ export function TermsTab({ branches = [], categories = [] }: TermsTabProps) {
     }
   };
 
+  // Ao clicar em Devolver, abre o ReturnAllocationModal para a alocação vinculada
   const handleOpenReturnModal = (term: any) => {
-    setTermToReturn(term);
-    setReturnCondition('Devolvido em perfeito estado');
-    setReturnDate(new Date().toISOString().split('T')[0]);
-    setReturnModalOpen(true);
-  };
-
-  const handleConfirmReturn = async () => {
-    if (!termToReturn) return;
-    try {
-      setIsSubmittingReturn(true);
-      await api.post(`/terms/${termToReturn.id}/return`, {
-        returnCondition,
-        returnDate,
-      });
-      toast.success('Devolução registrada com sucesso!');
-      queryClient.invalidateQueries({ queryKey: ['responsibilityTerms'] });
-      queryClient.invalidateQueries({ queryKey: ['inventoryAllocations'] });
-      queryClient.invalidateQueries({ queryKey: ['inventoryItems'] });
-      setReturnModalOpen(false);
-      setTermToReturn(null);
-    } catch (error: any) {
-      console.error(error);
-      toast.error(error.response?.data?.error || 'Erro ao registrar devolução');
-    } finally {
-      setIsSubmittingReturn(false);
-    }
+    const alloc = term.allocation ? {
+      ...term.allocation,
+      branch: term.allocation.branch || term.branch,
+      isTermOnly: false,
+    } : {
+      id: term.id,
+      item: { name: term.deviceName },
+      recipient: term.recipientName,
+      branch: term.branch,
+      quantity: term.quantity || 1,
+      returnedQuantity: term.status === 'RETURNED' ? (term.quantity || 1) : 0,
+      isDefective: false,
+      isTermOnly: true,
+    };
+    setAllocationToReturn(alloc);
   };
 
   const handleOpenEditModal = (term: any) => {
@@ -264,11 +300,14 @@ export function TermsTab({ branches = [], categories = [] }: TermsTabProps) {
       toast.error('E-mail do aparelho inválido!');
       return;
     }
+
     try {
       setIsSubmittingEdit(true);
       await api.put(`/terms/${termToEdit.id}`, editFormData);
       toast.success('Termo atualizado com sucesso!');
       queryClient.invalidateQueries({ queryKey: ['responsibilityTerms'] });
+      queryClient.invalidateQueries({ queryKey: ['inventoryAllocations'] });
+      queryClient.invalidateQueries({ queryKey: ['inventoryItems'] });
       setEditModalOpen(false);
       setTermToEdit(null);
     } catch (error: any) {
@@ -285,11 +324,65 @@ export function TermsTab({ branches = [], categories = [] }: TermsTabProps) {
       await api.delete(`/terms/${termToDelete}`);
       toast.success('Termo excluído com sucesso');
       queryClient.invalidateQueries({ queryKey: ['responsibilityTerms'] });
+      queryClient.invalidateQueries({ queryKey: ['inventoryAllocations'] });
+      queryClient.invalidateQueries({ queryKey: ['inventoryItems'] });
       setTermToDelete(null);
     } catch (error: any) {
       console.error(error);
-      toast.error('Erro ao excluir termo');
+      toast.error(error.response?.data?.error || 'Erro ao excluir termo');
     }
+  };
+
+  const handleExportTerms = async (formatType: "pdf" | "excel", filters: FilterOptions) => {
+    let target = [...terms];
+
+    if (filters.search) {
+      const termStr = filters.search.toLowerCase();
+      target = target.filter(t =>
+        (t.recipientName || "").toLowerCase().includes(termStr) ||
+        (t.deviceName || "").toLowerCase().includes(termStr) ||
+        (t.serialOrImei || "").toLowerCase().includes(termStr) ||
+        (t.authCode || "").toLowerCase().includes(termStr)
+      );
+    }
+    if (filters.branchId && filters.branchId !== "ALL") {
+      target = target.filter(t => t.branchId === filters.branchId);
+    }
+    if (filters.status && filters.status !== "ALL") {
+      target = target.filter(t => t.status === filters.status);
+    }
+    if (filters.signatureStatus && filters.signatureStatus !== "ALL") {
+      if (filters.signatureStatus === "SIGNED") target = target.filter(t => Boolean(t.signedFileUrl));
+      else if (filters.signatureStatus === "PENDING") target = target.filter(t => !t.signedFileUrl);
+    }
+    if (filters.typeOrCategory && filters.typeOrCategory !== "ALL") {
+      target = target.filter(t => (t.category || "").toLowerCase() === filters.typeOrCategory?.toLowerCase());
+    }
+
+    const summaryParts: string[] = [];
+    if (filters.branchId && filters.branchId !== "ALL") {
+      const b = branchList.find((br: any) => br.id === filters.branchId);
+      summaryParts.push(`Filial: ${b?.name || filters.branchId}`);
+    }
+    if (filters.status && filters.status !== "ALL") {
+      summaryParts.push(`Situação: ${filters.status === "ACTIVE" ? "Em Posse" : "Devolvidos"}`);
+    }
+    if (filters.signatureStatus && filters.signatureStatus !== "ALL") {
+      summaryParts.push(`Assinatura: ${filters.signatureStatus === "SIGNED" ? "Assinado" : "Pendente"}`);
+    }
+    if (filters.typeOrCategory && filters.typeOrCategory !== "ALL") {
+      summaryParts.push(`Categoria: ${filters.typeOrCategory}`);
+    }
+    if (filters.search) {
+      summaryParts.push(`Busca: "${filters.search}"`);
+    }
+
+    await exportTermsReport({
+      terms: target,
+      filtersSummary: summaryParts.join(" | "),
+      currentUser: user,
+      format: formatType,
+    });
   };
 
   const formatCpf = (cpf?: string) => {
@@ -318,71 +411,109 @@ export function TermsTab({ branches = [], categories = [] }: TermsTabProps) {
   return (
     <div className="space-y-4">
       {/* Barra de Filtros e Busca */}
-      <div className="flex flex-col sm:flex-row gap-3 items-center justify-between">
-        <div className="relative w-full sm:w-80">
-          <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
-          <Input
-            placeholder="Buscar por colaborador, CPF, IMEI ou autenticação..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="pl-9 text-xs sm:text-sm h-9"
-          />
+      <div className="flex flex-col gap-3 bg-card p-3 rounded-lg border">
+        <div className="flex flex-col sm:flex-row gap-2.5 items-stretch sm:items-center justify-between">
+          <div className="relative flex-1">
+            <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
+            <Input
+              placeholder="Buscar por colaborador, CPF, IMEI ou autenticação..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="pl-9 text-xs sm:text-sm h-9"
+            />
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              className="h-9 text-xs flex items-center gap-2 shrink-0"
+              onClick={() => setIsExportModalOpen(true)}
+            >
+              <Download className="w-3.5 h-3.5 text-primary" />
+              <span>Exportar</span>
+            </Button>
+          </div>
         </div>
 
-        <div className="flex flex-wrap gap-2 w-full sm:w-auto items-center justify-end">
+        {/* Linha de Seletores de Filtro */}
+        <div className="flex flex-wrap items-center gap-2 pt-1">
+          {/* Filtro Dispositivo */}
+          <div className="flex-1 min-w-[150px]">
+            <Select value={itemFilter} onValueChange={setItemFilter}>
+              <SelectTrigger className="h-8 text-xs bg-background">
+                <SelectValue placeholder="Dispositivo" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="ALL">Todos os Dispositivos</SelectItem>
+                {inventoryItems.map((item: any) => (
+                  <SelectItem key={item.id} value={item.id}>{item.name}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+
           {/* Filtro Status */}
-          <Select value={statusFilter} onValueChange={setStatusFilter}>
-            <SelectTrigger className="w-[140px] h-9 text-xs">
-              <SelectValue placeholder="Status" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="ALL">Todos os Status</SelectItem>
-              <SelectItem value="ACTIVE">Ativo / Em Posse</SelectItem>
-              <SelectItem value="RETURNED">Devolvido</SelectItem>
-            </SelectContent>
-          </Select>
+          <div className="flex-1 min-w-[130px]">
+            <Select value={statusFilter} onValueChange={setStatusFilter}>
+              <SelectTrigger className="h-8 text-xs bg-background">
+                <SelectValue placeholder="Status" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="ALL">Todos os Status</SelectItem>
+                <SelectItem value="ACTIVE">Ativo / Em Posse</SelectItem>
+                <SelectItem value="RETURNED">Devolvido</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
 
           {/* Filtro Assinatura */}
-          <Select value={signatureFilter} onValueChange={setSignatureFilter}>
-            <SelectTrigger className="w-[145px] h-9 text-xs">
-              <SelectValue placeholder="Assinatura" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="ALL">Todas Assinaturas</SelectItem>
-              <SelectItem value="SIGNED">Assinado / Anexado</SelectItem>
-              <SelectItem value="PENDING">Pendente de Anexo</SelectItem>
-            </SelectContent>
-          </Select>
+          <div className="flex-1 min-w-[140px]">
+            <Select value={signatureFilter} onValueChange={setSignatureFilter}>
+              <SelectTrigger className="h-8 text-xs bg-background">
+                <SelectValue placeholder="Assinatura" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="ALL">Todas Assinaturas</SelectItem>
+                <SelectItem value="SIGNED">Assinado / Anexado</SelectItem>
+                <SelectItem value="PENDING">Pendente de Anexo</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
 
           {/* Filtro Categoria */}
-          <Select value={categoryFilter} onValueChange={setCategoryFilter}>
-            <SelectTrigger className="w-[140px] sm:w-[160px] h-9 text-xs">
-              <SelectValue placeholder="Categoria" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="ALL">Todas Categorias</SelectItem>
-              {sortedCategories.map((cat: any) => (
-                <SelectItem key={cat.id} value={cat.name}>
-                  {cat.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          <div className="flex-1 min-w-[140px]">
+            <Select value={categoryFilter} onValueChange={setCategoryFilter}>
+              <SelectTrigger className="h-8 text-xs bg-background">
+                <SelectValue placeholder="Categoria" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="ALL">Todas Categorias</SelectItem>
+                {sortedCategories.map((cat: any) => (
+                  <SelectItem key={cat.id} value={cat.name}>
+                    {cat.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
 
           {/* Filtro Filial */}
-          <Select value={branchFilter} onValueChange={setBranchFilter}>
-            <SelectTrigger className="w-[150px] sm:w-[170px] h-9 text-xs">
-              <SelectValue placeholder="Filial" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="ALL">Todas as Filiais</SelectItem>
-              {sortedBranches.map((b: any) => (
-                <SelectItem key={b.id} value={b.id}>
-                  {b.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          <div className="flex-1 min-w-[140px]">
+            <Select value={branchFilter} onValueChange={setBranchFilter}>
+              <SelectTrigger className="h-8 text-xs bg-background">
+                <SelectValue placeholder="Filial" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="ALL">Todas as Filiais</SelectItem>
+                {sortedBranches.map((b: any) => (
+                  <SelectItem key={b.id} value={b.id}>
+                    {b.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
         </div>
       </div>
 
@@ -391,10 +522,11 @@ export function TermsTab({ branches = [], categories = [] }: TermsTabProps) {
         <Table>
           <TableHeader>
             <TableRow className="bg-muted/40 hover:bg-muted/40">
-              <TableHead className="w-[150px] text-xs font-semibold">Código</TableHead>
+              <TableHead className="w-[140px] text-xs font-semibold">Código</TableHead>
               <TableHead className="text-xs font-semibold">Colaborador</TableHead>
               <TableHead className="text-xs font-semibold">Dispositivo</TableHead>
               <TableHead className="text-xs font-semibold">Filial</TableHead>
+              <TableHead className="text-center text-xs font-semibold">Quantidade</TableHead>
               <TableHead className="text-xs font-semibold">Condição</TableHead>
               <TableHead className="text-xs font-semibold">Entrega</TableHead>
               <TableHead className="text-xs font-semibold">Situação</TableHead>
@@ -405,19 +537,23 @@ export function TermsTab({ branches = [], categories = [] }: TermsTabProps) {
           <TableBody>
             {isLoading ? (
               <TableRow>
-                <TableCell colSpan={9} className="text-center py-8 text-muted-foreground text-xs">
+                <TableCell colSpan={10} className="text-center py-8 text-muted-foreground text-xs">
                   Carregando termos de responsabilidade...
                 </TableCell>
               </TableRow>
-            ) : terms.length === 0 ? (
+            ) : filteredTerms.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={9} className="text-center py-12 text-muted-foreground text-xs">
+                <TableCell colSpan={10} className="text-center py-12 text-muted-foreground text-xs">
                   Nenhum termo de responsabilidade encontrado.
                 </TableCell>
               </TableRow>
             ) : (
-              terms.map((term: any) => {
+              filteredTerms.map((term: any) => {
                 const isActive = term.status === 'ACTIVE';
+                const totalQty = term.quantity || term.allocation?.quantity || 1;
+                const returnedQty = term.allocation?.returnedQuantity || (term.status === 'RETURNED' ? totalQty : 0);
+                const pendingQty = Math.max(0, totalQty - returnedQty);
+
                 return (
                   <TableRow
                     key={term.id}
@@ -452,6 +588,32 @@ export function TermsTab({ branches = [], categories = [] }: TermsTabProps) {
 
                     <TableCell className="text-xs text-foreground whitespace-nowrap">
                       {term.branch?.name || 'Geral'}
+                    </TableCell>
+
+                    {/* Exibição da Quantidade */}
+                    <TableCell className="text-center text-xs whitespace-nowrap">
+                      {term.status === 'RETURNED' || pendingQty === 0 ? (
+                        <span className="text-muted-foreground font-medium">
+                          {totalQty} un
+                        </span>
+                      ) : (
+                        <div className="flex flex-col items-center">
+                          {term.allocation ? (
+                            <>
+                              <span className="font-bold text-blue-600 dark:text-blue-400">
+                                {pendingQty} {pendingQty === 1 ? 'pendente' : 'pendentes'}
+                              </span>
+                              <span className="text-[10px] text-muted-foreground">
+                                / {totalQty} un
+                              </span>
+                            </>
+                          ) : (
+                            <span className="font-bold text-blue-600 dark:text-blue-400">
+                              {totalQty} un em posse
+                            </span>
+                          )}
+                        </div>
+                      )}
                     </TableCell>
 
                     <TableCell className="text-xs text-muted-foreground whitespace-nowrap">
@@ -495,7 +657,7 @@ export function TermsTab({ branches = [], categories = [] }: TermsTabProps) {
                       )}
                     </TableCell>
 
-                    {/* Status Assinatura (Clicável para baixar o termo assinado) */}
+                    {/* Status Assinatura */}
                     <TableCell onClick={(e) => e.stopPropagation()}>
                       {term.signedFileUrl ? (
                         <button
@@ -586,78 +748,39 @@ export function TermsTab({ branches = [], categories = [] }: TermsTabProps) {
         </Table>
       </div>
 
-      {/* Modal de Devolução (Baixa) */}
-      <Dialog open={returnModalOpen} onOpenChange={setReturnModalOpen}>
-        <DialogContent className="max-w-md rounded-xl">
-          <DialogHeader>
-            <DialogTitle className="text-base font-bold flex items-center gap-2">
-              <RotateCcw className="w-4 h-4 text-amber-600" />
-              Registrar Devolução de Equipamento
-            </DialogTitle>
-          </DialogHeader>
+      {/* Modal de Devolução Unificado (Reutiliza ReturnAllocationModal) */}
+      {allocationToReturn && (
+        <ReturnAllocationModal
+          isOpen={!!allocationToReturn}
+          onClose={() => setAllocationToReturn(null)}
+          allocation={allocationToReturn}
+          onSuccess={() => {
+            refetch();
+            queryClient.invalidateQueries({ queryKey: ['responsibilityTerms'] });
+            queryClient.invalidateQueries({ queryKey: ['inventoryAllocations'] });
+            queryClient.invalidateQueries({ queryKey: ['inventoryItems'] });
+          }}
+        />
+      )}
 
-          {termToReturn && (
-            <div className="space-y-4 py-2">
-              <div className="p-3 bg-muted/40 rounded-xl border text-xs space-y-1">
-                <div>
-                  <span className="font-semibold text-muted-foreground">Colaborador: </span>
-                  <span className="font-medium text-foreground">{termToReturn.recipientName}</span>
-                </div>
-                <div>
-                  <span className="font-semibold text-muted-foreground">Equipamento: </span>
-                  <span className="font-medium text-foreground">{termToReturn.deviceName}</span>
-                </div>
-              </div>
-
-              <div className="space-y-1.5">
-                <Label className="text-xs">Data da Devolução <span className="text-destructive ml-0.5">*</span></Label>
-                <Input
-                  type="date"
-                  value={returnDate}
-                  onChange={(e) => setReturnDate(e.target.value)}
-                  className="h-9 text-xs rounded-xl"
-                />
-              </div>
-
-              <div className="space-y-1.5">
-                <Label className="text-xs">Condição <span className="text-destructive ml-0.5">*</span></Label>
-                <Select value={returnCondition} onValueChange={setReturnCondition}>
-                  <SelectTrigger className="h-9 text-xs rounded-xl">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="Devolvido em perfeito estado">Devolvido em perfeito estado</SelectItem>
-                    <SelectItem value="Devolvido com desgaste natural">Devolvido com desgaste natural de uso</SelectItem>
-                    <SelectItem value="Devolvido com avaria / defeito">Devolvido com avaria / defeito</SelectItem>
-                    <SelectItem value="Extraviado / Não devolvido">Extraviado / Não devolvido</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
-          )}
-
-          <DialogFooter className="gap-2.5 pt-4 border-t mt-2 flex flex-row justify-end">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => setReturnModalOpen(false)}
-              className="rounded-xl"
-            >
-              Cancelar
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              disabled={isSubmittingReturn}
-              onClick={handleConfirmReturn}
-              className="rounded-xl bg-amber-600 hover:bg-amber-700 text-white"
-            >
-              {isSubmittingReturn ? 'Salvando...' : 'Confirmar'}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      {/* Modal de Exportação de Termos */}
+      <ExportReportModal
+        isOpen={isExportModalOpen}
+        onClose={() => setIsExportModalOpen(false)}
+        module="terms"
+        title="Exportar Termos de Responsabilidade"
+        branches={branchList}
+        categories={categoryList}
+        initialFilters={{
+          branchId: branchFilter,
+          status: statusFilter,
+          typeOrCategory: categoryFilter,
+          signatureStatus: signatureFilter,
+          search: search,
+        }}
+        onExport={handleExportTerms}
+        filteredCount={filteredTerms.length}
+      />
 
       {/* Modal de Edição de Termo */}
       <Dialog open={editModalOpen} onOpenChange={setEditModalOpen}>
@@ -669,131 +792,190 @@ export function TermsTab({ branches = [], categories = [] }: TermsTabProps) {
             </DialogTitle>
           </DialogHeader>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 py-2">
-            <div className="space-y-1.5 sm:col-span-2">
-              <Label className="text-xs">Nome do Colaborador <span className="text-destructive ml-0.5">*</span></Label>
-              <Input
-                value={editFormData.recipientName || ''}
-                onChange={(e) => setEditFormData({ ...editFormData, recipientName: e.target.value })}
-                className="h-9 text-xs rounded-xl"
-              />
-            </div>
+          {termToEdit && (
+            <div className="space-y-4 py-2">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="space-y-1 sm:col-span-2">
+                  <Label className="text-xs">Nome do Colaborador <span className="text-destructive ml-0.5">*</span></Label>
+                  <Input
+                    value={editFormData.recipientName}
+                    onChange={(e) => setEditFormData({ ...editFormData, recipientName: e.target.value })}
+                    className="h-9 text-xs rounded-xl"
+                    placeholder="Nome completo..."
+                    required
+                  />
+                </div>
 
-            <div className="space-y-1.5">
-              <Label className="text-xs">CPF <span className="text-destructive ml-0.5">*</span></Label>
-              <Input
-                mask="cpf"
-                value={editFormData.recipientCpf || ''}
-                onChange={(e) => setEditFormData({ ...editFormData, recipientCpf: e.target.value })}
-                className="h-9 text-xs rounded-xl"
-              />
-            </div>
+                <div className="space-y-1">
+                  <Label className="text-xs">CPF <span className="text-destructive ml-0.5">*</span></Label>
+                  <Input
+                    mask="cpf"
+                    value={editFormData.recipientCpf}
+                    onChange={(e) => setEditFormData({ ...editFormData, recipientCpf: e.target.value })}
+                    className="h-9 text-xs rounded-xl"
+                    placeholder="000.000.000-00"
+                    required
+                  />
+                </div>
 
-            <div className="space-y-1.5">
-              <Label className="text-xs">Cargo / Função</Label>
-              <Input
-                value={editFormData.recipientRole || ''}
-                onChange={(e) => setEditFormData({ ...editFormData, recipientRole: e.target.value })}
-                className="h-9 text-xs rounded-xl"
-              />
-            </div>
+                <div className="space-y-1">
+                  <Label className="text-xs">Cargo / Função</Label>
+                  <Input
+                    value={editFormData.recipientRole}
+                    onChange={(e) => setEditFormData({ ...editFormData, recipientRole: e.target.value })}
+                    className="h-9 text-xs rounded-xl"
+                    placeholder="Ex: Motorista, Supervisor..."
+                  />
+                </div>
 
-            <div className="space-y-1.5">
-              <Label className="text-xs">E-mail do Colaborador <span className="text-destructive ml-0.5">*</span></Label>
-              <Input
-                value={editFormData.recipientEmail || ''}
-                onChange={(e) => setEditFormData({ ...editFormData, recipientEmail: e.target.value })}
-                className="h-9 text-xs rounded-xl"
-              />
-            </div>
+                <div className="space-y-1">
+                  <Label className="text-xs">Setor / Departamento</Label>
+                  <Input
+                    value={editFormData.recipientSector}
+                    onChange={(e) => setEditFormData({ ...editFormData, recipientSector: e.target.value })}
+                    className="h-9 text-xs rounded-xl"
+                    placeholder="Ex: Logística, Vendas..."
+                  />
+                </div>
 
-            <div className="space-y-1.5">
-              <Label className="text-xs">Telefone / Contato do Colaborador <span className="text-destructive ml-0.5">*</span></Label>
-              <Input
-                mask="phone"
-                value={editFormData.recipientPhone || ''}
-                onChange={(e) => setEditFormData({ ...editFormData, recipientPhone: e.target.value })}
-                className="h-9 text-xs rounded-xl"
-              />
-            </div>
+                <div className="space-y-1">
+                  <Label className="text-xs">Filial</Label>
+                  <Select
+                    value={editFormData.branchId}
+                    onValueChange={(val) => setEditFormData({ ...editFormData, branchId: val })}
+                  >
+                    <SelectTrigger className="h-9 text-xs rounded-xl">
+                      <SelectValue placeholder="Selecione..." />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {sortedBranches.map((b: any) => (
+                        <SelectItem key={b.id} value={b.id}>{b.name}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
 
-            <div className="space-y-1.5">
-              <Label className="text-xs">Dispositivo <span className="text-destructive ml-0.5">*</span></Label>
-              <Input
-                value={editFormData.deviceName || ''}
-                onChange={(e) => setEditFormData({ ...editFormData, deviceName: e.target.value })}
-                className="h-9 text-xs rounded-xl"
-              />
-            </div>
+                <div className="space-y-1">
+                  <Label className="text-xs">Telefone / Contato <span className="text-destructive ml-0.5">*</span></Label>
+                  <Input
+                    mask="phone"
+                    value={editFormData.recipientPhone}
+                    onChange={(e) => setEditFormData({ ...editFormData, recipientPhone: e.target.value })}
+                    className="h-9 text-xs rounded-xl"
+                    placeholder="(86) 99999-9999"
+                    required
+                  />
+                </div>
 
-            <div className="space-y-1.5">
-              <Label className="text-xs">Serial / IMEI / Cód. Barras <span className="text-destructive ml-0.5">*</span></Label>
-              <Input
-                value={editFormData.serialOrImei || ''}
-                onChange={(e) => setEditFormData({ ...editFormData, serialOrImei: e.target.value })}
-                className="h-9 text-xs rounded-xl"
-              />
-            </div>
+                <div className="space-y-1">
+                  <Label className="text-xs">E-mail do Colaborador <span className="text-destructive ml-0.5">*</span></Label>
+                  <Input
+                    type="email"
+                    value={editFormData.recipientEmail}
+                    onChange={(e) => setEditFormData({ ...editFormData, recipientEmail: e.target.value })}
+                    className="h-9 text-xs rounded-xl"
+                    placeholder="colaborador@serrana.agr.br"
+                    required
+                  />
+                </div>
 
-            <div className="space-y-1.5">
-              <Label className="text-xs">Valor do Equipamento</Label>
-              <Input
-                type="number"
-                step="0.01"
-                value={editFormData.deviceValue || ''}
-                onChange={(e) => setEditFormData({ ...editFormData, deviceValue: e.target.value })}
-                className="h-9 text-xs rounded-xl"
-              />
-            </div>
+                <div className="space-y-1 sm:col-span-2">
+                  <Label className="text-xs">Identificação do Equipamento <span className="text-destructive ml-0.5">*</span></Label>
+                  <Input
+                    value={editFormData.deviceName}
+                    onChange={(e) => setEditFormData({ ...editFormData, deviceName: e.target.value })}
+                    className="h-9 text-xs rounded-xl"
+                    placeholder="Ex: Smartphone Samsung Galaxy A15..."
+                    required
+                  />
+                </div>
 
-            <div className="space-y-1.5">
-              <Label className="text-xs">Número do Chip / Linha do Aparelho</Label>
-              <Input
-                mask="phone"
-                value={editFormData.chipNumber || ''}
-                onChange={(e) => setEditFormData({ ...editFormData, chipNumber: e.target.value })}
-                className="h-9 text-xs rounded-xl"
-              />
-            </div>
+                <div className="space-y-1">
+                  <Label className="text-xs">Nº de Série / IMEI <span className="text-destructive ml-0.5">*</span></Label>
+                  <Input
+                    value={editFormData.serialOrImei}
+                    onChange={(e) => setEditFormData({ ...editFormData, serialOrImei: e.target.value })}
+                    className="h-9 text-xs rounded-xl"
+                    placeholder="IMEI ou serial..."
+                    required
+                  />
+                </div>
 
-            <div className="space-y-1.5">
-              <Label className="text-xs">E-mail do Aparelho</Label>
-              <Input
-                value={editFormData.deviceEmail || ''}
-                onChange={(e) => setEditFormData({ ...editFormData, deviceEmail: e.target.value })}
-                className="h-9 text-xs rounded-xl"
-              />
-            </div>
+                <div className="space-y-1">
+                  <Label className="text-xs">Valor do Equipamento (R$)</Label>
+                  <Input
+                    type="number"
+                    step="0.01"
+                    value={editFormData.deviceValue}
+                    onChange={(e) => setEditFormData({ ...editFormData, deviceValue: e.target.value })}
+                    className="h-9 text-xs rounded-xl"
+                    placeholder="Ex: 1200.00"
+                  />
+                </div>
 
-            <div className="space-y-1.5">
-              <Label className="text-xs">Condição de Entrega</Label>
-              <Input
-                value={editFormData.deliveryCondition || ''}
-                onChange={(e) => setEditFormData({ ...editFormData, deliveryCondition: e.target.value })}
-                className="h-9 text-xs rounded-xl"
-              />
-            </div>
+                <div className="space-y-1">
+                  <Label className="text-xs">Linha / Chip Vinculado</Label>
+                  <Input
+                    mask="phone"
+                    value={editFormData.chipNumber}
+                    onChange={(e) => setEditFormData({ ...editFormData, chipNumber: e.target.value })}
+                    className="h-9 text-xs rounded-xl"
+                    placeholder="(86) 99999-9999"
+                  />
+                </div>
 
-            <div className="space-y-1.5">
-              <Label className="text-xs">Previsão de Devolução</Label>
-              <Input
-                type="date"
-                value={editFormData.expectedReturnDate || ''}
-                onChange={(e) => setEditFormData({ ...editFormData, expectedReturnDate: e.target.value })}
-                className="h-9 text-xs rounded-xl"
-              />
-            </div>
+                <div className="space-y-1">
+                  <Label className="text-xs">E-mail do Aparelho</Label>
+                  <Input
+                    type="email"
+                    value={editFormData.deviceEmail}
+                    onChange={(e) => setEditFormData({ ...editFormData, deviceEmail: e.target.value })}
+                    className="h-9 text-xs rounded-xl"
+                    placeholder="aparelho@serrana.agr.br"
+                  />
+                </div>
 
-            <div className="space-y-1.5 sm:col-span-2">
-              <Label className="text-xs">Observações do Termo</Label>
-              <Textarea
-                value={editFormData.notes || ''}
-                onChange={(e) => setEditFormData({ ...editFormData, notes: e.target.value })}
-                className="text-xs rounded-xl"
-                rows={2}
-              />
+                <div className="space-y-1">
+                  <Label className="text-xs">Condição de Entrega</Label>
+                  <Select
+                    value={editFormData.deliveryCondition}
+                    onValueChange={(val) => setEditFormData({ ...editFormData, deliveryCondition: val })}
+                  >
+                    <SelectTrigger className="h-9 text-xs rounded-xl">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="Novo / Lacrado">Novo / Lacrado</SelectItem>
+                      <SelectItem value="Excelente estado">Excelente estado</SelectItem>
+                      <SelectItem value="Bom estado">Bom estado</SelectItem>
+                      <SelectItem value="Com avaria leve">Com avaria leve</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <div className="space-y-1">
+                  <Label className="text-xs">Previsão de Devolução</Label>
+                  <Input
+                    type="date"
+                    value={editFormData.expectedReturnDate}
+                    onChange={(e) => setEditFormData({ ...editFormData, expectedReturnDate: e.target.value })}
+                    className="h-9 text-xs rounded-xl"
+                  />
+                </div>
+
+                <div className="space-y-1 sm:col-span-2">
+                  <Label className="text-xs">Observações</Label>
+                  <Textarea
+                    value={editFormData.notes}
+                    onChange={(e) => setEditFormData({ ...editFormData, notes: e.target.value })}
+                    className="text-xs rounded-xl resize-none"
+                    rows={2}
+                    placeholder="Observações complementares..."
+                  />
+                </div>
+              </div>
             </div>
-          </div>
+          )}
 
           <DialogFooter className="gap-2.5 pt-4 border-t mt-2 flex flex-row justify-end">
             <Button
@@ -830,7 +1012,6 @@ export function TermsTab({ branches = [], categories = [] }: TermsTabProps) {
 
           {termToUpload && (
             <form onSubmit={handleUploadSignedTerm} className="space-y-4 py-2">
-              {/* Card Resumo do Termo */}
               <div className="p-3 bg-muted/40 rounded-xl border border-border/60 text-xs space-y-1.5">
                 <div className="flex items-center justify-between">
                   <span className="font-semibold text-muted-foreground">Autenticação:</span>
@@ -860,7 +1041,6 @@ export function TermsTab({ branches = [], categories = [] }: TermsTabProps) {
                 )}
               </div>
 
-              {/* Área de Seleção de Arquivo / Drag and Drop */}
               <div className="space-y-1.5">
                 <Label className="text-xs font-semibold">Documento Assinado <span className="text-destructive ml-0.5">*</span></Label>
                 <div
@@ -932,13 +1112,11 @@ export function TermsTab({ branches = [], categories = [] }: TermsTabProps) {
                       <div className="text-xs font-medium text-foreground">
                         Clique para escolher ou arraste o arquivo aqui
                       </div>
-                      
                     </div>
                   )}
                 </div>
               </div>
 
-              {/* Observações */}
               <div className="space-y-1.5">
                 <Label className="text-xs font-semibold">Observações</Label>
                 <Textarea
@@ -1025,6 +1203,7 @@ export function TermsTab({ branches = [], categories = [] }: TermsTabProps) {
             { label: "CPF", value: formatCpf(selectedTermDetails.recipientCpf) },
             { label: "Cargo / Setor", value: [selectedTermDetails.recipientRole, selectedTermDetails.recipientSector].filter(Boolean).join(" • ") || "-" },
             { label: "Contato", value: [selectedTermDetails.recipientPhone, selectedTermDetails.recipientEmail].filter(Boolean).join(" • ") || "-" },
+            { label: "Quantidade", value: `${selectedTermDetails.quantity || 1} un` },
             { label: "Serial / IMEI", value: selectedTermDetails.serialOrImei || "-" },
             { label: "Filial", value: selectedTermDetails.branch?.name || "Geral" },
             { label: "Condição de Entrega", value: selectedTermDetails.deliveryCondition || "-" },

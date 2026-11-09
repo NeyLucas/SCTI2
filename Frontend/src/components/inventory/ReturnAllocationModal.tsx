@@ -49,20 +49,29 @@ export function ReturnAllocationModal({
 
     try {
       setIsLoading(true);
-      await api.post(`/inventory/allocations/${allocation.id}/return`, {
-        quantity: numQty,
-        condition,
-        notes: notes.trim() || undefined
-      });
+      if (allocation.isTermOnly) {
+        await api.post(`/terms/${allocation.id}/return`, {
+          quantity: numQty,
+          returnCondition: condition === 'DEFECTIVE' ? 'Devolvido com avaria' : 'Devolvido em bom estado',
+          notes: notes.trim() || undefined
+        });
+      } else {
+        await api.post(`/inventory/allocations/${allocation.id}/return`, {
+          quantity: numQty,
+          condition,
+          notes: notes.trim() || undefined
+        });
+      }
 
       toast.success(
         condition === 'GOOD' 
-          ? `${numQty}x ${allocation.item?.name} devolvido(s) ao estoque disponível!`
-          : `${numQty}x ${allocation.item?.name} devolvido(s) como avariado/defeito.`
+          ? `${numQty}x ${allocation.item?.name || 'Equipamento'} devolvido(s) ao estoque disponível!`
+          : `${numQty}x ${allocation.item?.name || 'Equipamento'} devolvido(s) como avariado/defeito.`
       );
 
       queryClient.invalidateQueries({ queryKey: ['inventoryItems'] });
       queryClient.invalidateQueries({ queryKey: ['inventoryAllocations'] });
+      queryClient.invalidateQueries({ queryKey: ['responsibilityTerms'] });
       
       if (onSuccess) onSuccess();
       onClose();

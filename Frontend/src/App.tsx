@@ -14,9 +14,6 @@ import { Passwords } from './pages/Passwords';
 import { IPs } from './pages/IPs';
 import { Network } from './pages/Network';
 import { Inventory } from './pages/Inventory';
-import { Mobiles } from './pages/Mobiles';
-import { Collectors } from './pages/Collectors';
-import { Notebooks } from './pages/Notebooks';
 import { Links } from './pages/Links';
 import { Files } from './pages/Files';
 import { Tools } from './pages/Tools';
@@ -69,11 +66,9 @@ export default function App() {
             <Route path="/ips" element={<ProtectedRoute resource="network"><IPs /></ProtectedRoute>} />
             <Route path="/rede" element={<ProtectedRoute resource="network"><Network /></ProtectedRoute>} />
 
-            <Route path="/controle" element={<Navigate to="/inventario" replace />} />
             <Route path="/inventario" element={<ProtectedRoute resource="inventory"><Inventory /></ProtectedRoute>} />
-            <Route path="/controle/celulares" element={<ProtectedRoute resource="devices"><Mobiles /></ProtectedRoute>} />
-            <Route path="/controle/coletores" element={<ProtectedRoute resource="collectors"><Collectors /></ProtectedRoute>} />
-            <Route path="/controle/notebooks" element={<ProtectedRoute resource="notebooks"><Notebooks /></ProtectedRoute>} />
+            <Route path="/controle" element={<Navigate to="/inventario" replace />} />
+            <Route path="/controle/*" element={<Navigate to="/inventario" replace />} />
 
             <Route path="/biblioteca" element={<Navigate to="/links" replace />} />
             <Route path="/links" element={<ProtectedRoute resource="links"><Links /></ProtectedRoute>} />

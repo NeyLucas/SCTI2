@@ -35,9 +35,7 @@ BEGIN
     END;
 
     -- 2. Colunas adicionadas em tabelas pré-existentes
-    IF EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'Notebook') THEN
-        ALTER TABLE "Notebook" ADD COLUMN IF NOT EXISTS "type" "ComputerType" NOT NULL DEFAULT 'NOTEBOOK';
-    END IF;
+    -- (Tabela Notebook foi descontinuada)
 
     -- 3. Tabela InventoryTransaction
     CREATE TABLE IF NOT EXISTS "InventoryTransaction" (
@@ -72,6 +70,12 @@ BEGIN
         "status" "AllocationStatus" NOT NULL DEFAULT 'IN_USE',
         "notes" TEXT,
         "isDefective" BOOLEAN NOT NULL DEFAULT false,
+        "allocationType" TEXT NOT NULL DEFAULT 'OUTROS',
+        "rca" TEXT,
+        "phoneNumber" TEXT,
+        "deviceEmail" TEXT,
+        "devicePassword" TEXT,
+        "remoteUser" TEXT,
         "userId" TEXT NOT NULL,
         "returnedByUserId" TEXT,
         "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -79,6 +83,13 @@ BEGIN
 
         CONSTRAINT "InventoryAllocation_pkey" PRIMARY KEY ("id")
     );
+
+    ALTER TABLE "InventoryAllocation" ADD COLUMN IF NOT EXISTS "allocationType" TEXT NOT NULL DEFAULT 'OUTROS';
+    ALTER TABLE "InventoryAllocation" ADD COLUMN IF NOT EXISTS "rca" TEXT;
+    ALTER TABLE "InventoryAllocation" ADD COLUMN IF NOT EXISTS "phoneNumber" TEXT;
+    ALTER TABLE "InventoryAllocation" ADD COLUMN IF NOT EXISTS "deviceEmail" TEXT;
+    ALTER TABLE "InventoryAllocation" ADD COLUMN IF NOT EXISTS "devicePassword" TEXT;
+    ALTER TABLE "InventoryAllocation" ADD COLUMN IF NOT EXISTS "remoteUser" TEXT;
 
     -- 5. Tabela ResponsibilityTerm
     CREATE TABLE IF NOT EXISTS "ResponsibilityTerm" (
@@ -105,12 +116,10 @@ BEGIN
         "returnCondition" TEXT,
         "status" "TermStatus" NOT NULL DEFAULT 'ACTIVE',
         "notes" TEXT,
+        "quantity" INTEGER NOT NULL DEFAULT 1,
         "branchId" TEXT NOT NULL,
         "technicianId" TEXT NOT NULL,
         "allocationId" TEXT,
-        "mobileDeviceId" TEXT,
-        "notebookId" TEXT,
-        "dataCollectorId" TEXT,
         "signedFileUrl" TEXT,
         "signedFileName" TEXT,
         "signedFileSize" INTEGER,
@@ -124,6 +133,7 @@ BEGIN
         CONSTRAINT "ResponsibilityTerm_pkey" PRIMARY KEY ("id")
     );
 
+    ALTER TABLE "ResponsibilityTerm" ADD COLUMN IF NOT EXISTS "quantity" INTEGER NOT NULL DEFAULT 1;
     ALTER TABLE "ResponsibilityTerm" ADD COLUMN IF NOT EXISTS "deviceEmail" TEXT;
     ALTER TABLE "ResponsibilityTerm" ADD COLUMN IF NOT EXISTS "signedFileUrl" TEXT;
     ALTER TABLE "ResponsibilityTerm" ADD COLUMN IF NOT EXISTS "signedFileName" TEXT;
@@ -188,6 +198,7 @@ BEGIN
     CREATE INDEX IF NOT EXISTS "InventoryAllocation_itemId_idx" ON "InventoryAllocation"("itemId");
     CREATE INDEX IF NOT EXISTS "InventoryAllocation_status_idx" ON "InventoryAllocation"("status");
     CREATE INDEX IF NOT EXISTS "InventoryAllocation_recipient_idx" ON "InventoryAllocation"("recipient");
+    CREATE INDEX IF NOT EXISTS "InventoryAllocation_allocationType_idx" ON "InventoryAllocation"("allocationType");
 
     CREATE UNIQUE INDEX IF NOT EXISTS "ResponsibilityTerm_authCode_key" ON "ResponsibilityTerm"("authCode");
     CREATE UNIQUE INDEX IF NOT EXISTS "ResponsibilityTerm_allocationId_key" ON "ResponsibilityTerm"("allocationId");
@@ -252,20 +263,7 @@ BEGIN
         ALTER TABLE "ResponsibilityTerm" ADD CONSTRAINT "ResponsibilityTerm_allocationId_fkey" FOREIGN KEY ("allocationId") REFERENCES "InventoryAllocation"("id") ON DELETE SET NULL ON UPDATE CASCADE;
     END IF;
 
-    IF EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'MobileDevice')
-       AND NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'ResponsibilityTerm_mobileDeviceId_fkey') THEN
-        ALTER TABLE "ResponsibilityTerm" ADD CONSTRAINT "ResponsibilityTerm_mobileDeviceId_fkey" FOREIGN KEY ("mobileDeviceId") REFERENCES "MobileDevice"("id") ON DELETE SET NULL ON UPDATE CASCADE;
-    END IF;
-
-    IF EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'Notebook')
-       AND NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'ResponsibilityTerm_notebookId_fkey') THEN
-        ALTER TABLE "ResponsibilityTerm" ADD CONSTRAINT "ResponsibilityTerm_notebookId_fkey" FOREIGN KEY ("notebookId") REFERENCES "Notebook"("id") ON DELETE SET NULL ON UPDATE CASCADE;
-    END IF;
-
-    IF EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'DataCollector')
-       AND NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'ResponsibilityTerm_dataCollectorId_fkey') THEN
-        ALTER TABLE "ResponsibilityTerm" ADD CONSTRAINT "ResponsibilityTerm_dataCollectorId_fkey" FOREIGN KEY ("dataCollectorId") REFERENCES "DataCollector"("id") ON DELETE SET NULL ON UPDATE CASCADE;
-    END IF;
+    -- FKs legadas de MobileDevice, Notebook e DataCollector descontinuadas
 
     IF EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'User')
        AND NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'ResponsibilityTerm_signedUploadedById_fkey') THEN

@@ -5,14 +5,11 @@ import {
   Package, 
   Wifi, 
   KeyRound, 
-  Smartphone, 
   BookOpen, 
   Link, 
   Wrench, 
   FolderSync, 
   Settings, 
-  Laptop, 
-  ScanLine, 
   Building2, 
   Flag, 
   Activity, 
@@ -51,9 +48,6 @@ export const MODULE_GROUPS = [
     label: "Inventário & Equipamentos",
     modules: [
       { id: "inventory", label: "Inventário Geral", icon: Package, actions: ["view", "create", "edit", "delete"] },
-      { id: "devices", label: "Celulares e Tablets", icon: Smartphone, actions: ["view", "create", "edit", "delete"] },
-      { id: "collectors", label: "Coletores", icon: ScanLine, actions: ["view", "create", "edit", "delete"] },
-      { id: "notebooks", label: "Computadores", icon: Laptop, actions: ["view", "create", "edit", "delete"] },
     ]
   },
   {
@@ -81,7 +75,6 @@ export const MODULE_GROUPS = [
     modules: [
       { id: "settings_identity", label: "Identidade", icon: Settings, actions: ["view", "edit"] },
       { id: "settings_policies", label: "Políticas", icon: ShieldAlert, actions: ["view", "edit"] },
-      { id: "inventory_integration", label: "Integração (Inventário)", icon: FolderSync, actions: ["view", "edit"] },
       { id: "settings", label: "Controle de Acessos", icon: ShieldAlert, actions: ["view", "edit"] },
       {
         id: "base_registers",

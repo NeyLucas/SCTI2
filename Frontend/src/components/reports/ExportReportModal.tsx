@@ -16,7 +16,7 @@ import { FileText, Sheet, Download, Loader2, Check } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 
-export type ReportModule = "inventory" | "mobiles" | "collectors" | "notebooks";
+export type ReportModule = "inventory" | "allocations" | "terms" | "mobiles" | "collectors" | "notebooks";
 
 export interface FilterOptions {
   branchId?: string;
@@ -24,6 +24,7 @@ export interface FilterOptions {
   typeOrCategory?: string;
   search?: string;
   includeCustody?: boolean;
+  signatureStatus?: string;
 }
 
 interface ExportReportModalProps {
@@ -53,6 +54,7 @@ export function ExportReportModal({
   const [branchId, setBranchId] = useState<string>(initialFilters.branchId || "ALL");
   const [status, setStatus] = useState<string>(initialFilters.status || "ALL");
   const [typeOrCategory, setTypeOrCategory] = useState<string>(initialFilters.typeOrCategory || "ALL");
+  const [signatureStatus, setSignatureStatus] = useState<string>(initialFilters.signatureStatus || "ALL");
   const [search, setSearch] = useState<string>(initialFilters.search || "");
   const [includeCustody, setIncludeCustody] = useState<boolean>(initialFilters.includeCustody || false);
   const [isExporting, setIsExporting] = useState(false);
@@ -62,6 +64,7 @@ export function ExportReportModal({
       setBranchId(initialFilters.branchId || "ALL");
       setStatus(initialFilters.status || "ALL");
       setTypeOrCategory(initialFilters.typeOrCategory || "ALL");
+      setSignatureStatus(initialFilters.signatureStatus || "ALL");
       setSearch(initialFilters.search || "");
       setIncludeCustody(initialFilters.includeCustody || false);
     }
@@ -74,6 +77,7 @@ export function ExportReportModal({
         branchId,
         status,
         typeOrCategory,
+        signatureStatus,
         search,
         includeCustody,
       });
@@ -179,7 +183,7 @@ export function ExportReportModal({
               </div>
             )}
 
-            {module === "inventory" && categories.length > 0 && (
+            {(module === "inventory" || module === "allocations" || module === "terms") && categories.length > 0 && (
               <div className="space-y-1">
                 <Label className="text-xs">Categoria</Label>
                 <Select value={typeOrCategory} onValueChange={setTypeOrCategory}>
@@ -189,7 +193,7 @@ export function ExportReportModal({
                   <SelectContent>
                     <SelectItem value="ALL">Todas as Categorias</SelectItem>
                     {categories.map((c) => (
-                      <SelectItem key={c.id} value={c.id}>
+                      <SelectItem key={c.id} value={module === "terms" ? c.name : c.id}>
                         {c.name}
                       </SelectItem>
                     ))}
@@ -198,52 +202,52 @@ export function ExportReportModal({
               </div>
             )}
 
-            {module === "mobiles" && (
+            {module === "allocations" && (
               <div className="space-y-1">
-                <Label className="text-xs">Tipo de Aparelho</Label>
-                <Select value={typeOrCategory} onValueChange={setTypeOrCategory}>
-                  <SelectTrigger className="h-8 text-xs bg-background">
-                    <SelectValue placeholder="Todos os Tipos" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="ALL">Todos</SelectItem>
-                    <SelectItem value="CELULAR">Somente Celulares</SelectItem>
-                    <SelectItem value="TABLET">Somente Tablets</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-            )}
-
-            {module === "notebooks" && (
-              <div className="space-y-1">
-                <Label className="text-xs">Tipo de Equipamento</Label>
-                <Select value={typeOrCategory} onValueChange={setTypeOrCategory}>
-                  <SelectTrigger className="h-8 text-xs bg-background">
-                    <SelectValue placeholder="Todos os Tipos" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="ALL">Todos</SelectItem>
-                    <SelectItem value="NOTEBOOK">Somente Notebooks</SelectItem>
-                    <SelectItem value="PC">Desktops</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-            )}
-
-            {module !== "inventory" && (
-              <div className="space-y-1">
-                <Label className="text-xs">Situação do Item</Label>
+                <Label className="text-xs">Situação da Alocação</Label>
                 <Select value={status} onValueChange={setStatus}>
                   <SelectTrigger className="h-8 text-xs bg-background">
                     <SelectValue placeholder="Todas as Situações" />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="ALL">Todos os Itens</SelectItem>
-                    <SelectItem value="NORMAL">Somente Normais / Sem Avaria</SelectItem>
-                    <SelectItem value="DEFECTIVE">Somente Com Avaria</SelectItem>
+                    <SelectItem value="ALL">Todas as Alocações</SelectItem>
+                    <SelectItem value="IN_USE">Somente Em Uso / Em Aberto</SelectItem>
+                    <SelectItem value="RETURNED">Somente Devolvidos</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
+            )}
+
+            {module === "terms" && (
+              <>
+                <div className="space-y-1">
+                  <Label className="text-xs">Situação do Termo</Label>
+                  <Select value={status} onValueChange={setStatus}>
+                    <SelectTrigger className="h-8 text-xs bg-background">
+                      <SelectValue placeholder="Todos os Status" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="ALL">Todos os Status</SelectItem>
+                      <SelectItem value="ACTIVE">Somente Ativos (Em Posse)</SelectItem>
+                      <SelectItem value="RETURNED">Somente Devolvidos</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <div className="space-y-1">
+                  <Label className="text-xs">Status da Assinatura</Label>
+                  <Select value={signatureStatus} onValueChange={setSignatureStatus}>
+                    <SelectTrigger className="h-8 text-xs bg-background">
+                      <SelectValue placeholder="Todas as Assinaturas" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="ALL">Todas</SelectItem>
+                      <SelectItem value="SIGNED">Assinado / Anexado</SelectItem>
+                      <SelectItem value="PENDING">Pendente de Assinatura</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+              </>
             )}
 
             {module === "inventory" && (

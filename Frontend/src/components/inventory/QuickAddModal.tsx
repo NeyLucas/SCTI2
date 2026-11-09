@@ -14,7 +14,7 @@ import { api } from "@/lib/api";
 import { toast } from "sonner";
 import { useQueryClient, useQuery } from "@tanstack/react-query";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { ArrowDownToLine, ArrowUpFromLine, Minus, Plus, X, User, FileText, Check, ChevronDown } from "lucide-react";
+import { ArrowDownToLine, ArrowUpFromLine, Minus, Plus, X, User, FileText, Check, ChevronDown, Smartphone, Laptop, ScanBarcode, Box, Eye, EyeOff } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Checkbox } from "@/components/ui/checkbox";
 import { generateResponsibilityTermPdf } from "@/services/reportService";
@@ -50,6 +50,15 @@ export function QuickAddModal({
   const [isLoading, setIsLoading] = useState(false);
   const queryClient = useQueryClient();
 
+  // Estados dos Tipos e Campos de Alocação
+  const [allocationType, setAllocationType] = useState<'CELULAR_TABLET' | 'NOTEBOOK_DESKTOP' | 'COLETOR' | 'OUTROS'>('OUTROS');
+  const [rca, setRca] = useState("");
+  const [phoneNumber, setPhoneNumber] = useState("");
+  const [deviceEmail, setDeviceEmail] = useState("");
+  const [devicePassword, setDevicePassword] = useState("");
+  const [remoteUser, setRemoteUser] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+
   // Estados do Termo de Responsabilidade
   const [generateTerm, setGenerateTerm] = useState(false);
   const [termCpf, setTermCpf] = useState("");
@@ -61,8 +70,6 @@ export function QuickAddModal({
   const [termValue, setTermValue] = useState("");
   const [termCondition, setTermCondition] = useState("Bom estado");
   const [termReturnDate, setTermReturnDate] = useState("");
-  const [termChipNumber, setTermChipNumber] = useState("");
-  const [termDeviceEmail, setTermDeviceEmail] = useState("");
   const [selectedAccessories, setSelectedAccessories] = useState<string[]>([]);
   const [customAccessory, setCustomAccessory] = useState("");
   const [isAccessoriesOpen, setIsAccessoriesOpen] = useState(false);
@@ -106,6 +113,13 @@ export function QuickAddModal({
     setRecipient("");
     setBranchId("none");
     setCheckoutDate(format(new Date(), "yyyy-MM-dd'T'HH:mm"));
+    setAllocationType('OUTROS');
+    setRca("");
+    setPhoneNumber("");
+    setDeviceEmail("");
+    setDevicePassword("");
+    setRemoteUser("");
+    setShowPassword(false);
     setGenerateTerm(false);
     setTermCpf("");
     setTermRole("");
@@ -116,8 +130,6 @@ export function QuickAddModal({
     setTermValue("");
     setTermCondition("Bom estado");
     setTermReturnDate("");
-    setTermChipNumber("");
-    setTermDeviceEmail("");
     setSelectedAccessories([]);
     setCustomAccessory("");
     setIsAccessoriesOpen(false);
@@ -155,12 +167,22 @@ export function QuickAddModal({
         toast.error(`Quantidade insuficiente em estoque. Disponível: ${selectedItem.qtyAvailable}`);
         return;
       }
-      if (isTransfer && !recipient.trim()) {
-        toast.error("Informe com quem está o item (destinatário)!");
-        return;
+      if (isTransfer) {
+        if (!recipient.trim()) {
+          toast.error("Informe com quem está o item (destinatário)!");
+          return;
+        }
+        if (allocationType === 'CELULAR_TABLET' && phoneNumber.trim() && !isValidPhone(phoneNumber)) {
+          toast.error("O número de linha/chip informado é inválido!");
+          return;
+        }
+        if ((allocationType === 'CELULAR_TABLET' || allocationType === 'COLETOR') && deviceEmail.trim() && !isValidEmail(deviceEmail)) {
+          toast.error("O E-mail do aparelho informado é inválido!");
+          return;
+        }
       }
       if (isTransfer && generateTerm) {
-        if (branchId === "none") {
+        if (branchId === "none" || !branchId) {
           toast.error("A filial é obrigatória ao gerar o termo!");
           return;
         }
@@ -174,14 +196,6 @@ export function QuickAddModal({
         }
         if (!termPhone.trim() || !isValidPhone(termPhone)) {
           toast.error("O Telefone/Contato do colaborador é obrigatório e deve ser válido!");
-          return;
-        }
-        if (termDeviceEmail && !isValidEmail(termDeviceEmail)) {
-          toast.error("O E-mail do aparelho informado é inválido!");
-          return;
-        }
-        if (termChipNumber && !isValidPhone(termChipNumber)) {
-          toast.error("O número de linha/chip informado é inválido!");
           return;
         }
         if (!termSerialOrImei.trim()) {
@@ -208,6 +222,12 @@ export function QuickAddModal({
         recipient: type === 'OUT' && isTransfer ? recipient.trim() : undefined,
         branchId: type === 'OUT' && isTransfer && branchId !== 'none' ? branchId : undefined,
         checkoutDate: type === 'OUT' && isTransfer && checkoutDate ? checkoutDate : undefined,
+        allocationType: type === 'OUT' && isTransfer ? allocationType : undefined,
+        rca: type === 'OUT' && isTransfer && allocationType === 'CELULAR_TABLET' ? rca.trim() || undefined : undefined,
+        phoneNumber: type === 'OUT' && isTransfer && allocationType === 'CELULAR_TABLET' ? phoneNumber.trim() || undefined : undefined,
+        deviceEmail: type === 'OUT' && isTransfer && (allocationType === 'CELULAR_TABLET' || allocationType === 'COLETOR') ? deviceEmail.trim() || undefined : undefined,
+        devicePassword: type === 'OUT' && isTransfer && (allocationType === 'CELULAR_TABLET' || allocationType === 'COLETOR') ? devicePassword.trim() || undefined : undefined,
+        remoteUser: type === 'OUT' && isTransfer && allocationType === 'COLETOR' ? remoteUser.trim() || undefined : undefined,
         termData: type === 'OUT' && isTransfer && generateTerm ? {
           generateTerm: true,
           cpf: termCpf.trim(),
@@ -217,8 +237,8 @@ export function QuickAddModal({
           phone: termPhone.trim(),
           serialOrImei: termSerialOrImei.trim(),
           deviceValue: termValue ? Number(termValue) : undefined,
-          chipNumber: termChipNumber.trim() || undefined,
-          deviceEmail: termDeviceEmail.trim() || undefined,
+          chipNumber: allocationType === 'CELULAR_TABLET' ? phoneNumber.trim() || undefined : undefined,
+          deviceEmail: (allocationType === 'CELULAR_TABLET' || allocationType === 'COLETOR') ? deviceEmail.trim() || undefined : undefined,
           deliveryCondition: termCondition,
           expectedReturnDate: termReturnDate || undefined,
           accessories: selectedAccessories,
@@ -376,7 +396,40 @@ export function QuickAddModal({
                 </div>
 
                 {type === 'OUT' && isTransfer && (
-                  <div className="p-3 bg-primary/5 rounded-lg border border-primary/20 space-y-3 mt-1 animate-in fade-in slide-in-from-top-1 duration-200">
+                  <div className="p-3 bg-primary/5 rounded-lg border border-primary/20 space-y-3.5 mt-1 animate-in fade-in slide-in-from-top-1 duration-200">
+                    {/* Seletor de Tipo de Alocação */}
+                    <div className="space-y-1.5">
+                      <Label className="text-xs font-semibold text-foreground">Tipo de Alocação</Label>
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+                        {[
+                          { id: 'CELULAR_TABLET', label: 'Celular / Tablet', icon: Smartphone },
+                          { id: 'NOTEBOOK_DESKTOP', label: 'Notebook / PC', icon: Laptop },
+                          { id: 'COLETOR', label: 'Coletor', icon: ScanBarcode },
+                          { id: 'OUTROS', label: 'Outros', icon: Box },
+                        ].map((opt) => {
+                          const IconComp = opt.icon;
+                          const isSelected = allocationType === opt.id;
+                          return (
+                            <button
+                              key={opt.id}
+                              type="button"
+                              onClick={() => setAllocationType(opt.id as any)}
+                              className={cn(
+                                "flex flex-col items-center justify-center p-2 rounded-lg border text-center transition-all cursor-pointer gap-1",
+                                isSelected
+                                  ? "bg-primary/10 border-primary text-primary font-semibold shadow-xs"
+                                  : "bg-background border-border text-muted-foreground hover:bg-muted/50 hover:text-foreground"
+                              )}
+                            >
+                              <IconComp className={cn("w-4 h-4", isSelected ? "text-primary" : "text-muted-foreground")} />
+                              <span className="text-[11px] leading-tight">{opt.label}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    {/* Campos Padrão (Sempre Visíveis) */}
                     <div className="space-y-1">
                       <Label htmlFor="quickRecipient" className="text-xs font-semibold text-primary flex items-center gap-1">
                         <User className="w-3.5 h-3.5" />
@@ -418,6 +471,104 @@ export function QuickAddModal({
                         />
                       </div>
                     </div>
+
+                    {/* Campos Dinâmicos: Celular / Tablet */}
+                    {allocationType === 'CELULAR_TABLET' && (
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 p-3 rounded-lg bg-background border border-border">
+                        <div className="space-y-1">
+                          <Label className="text-xs font-medium">RCA</Label>
+                          <Input
+                            placeholder="Ex: 1234"
+                            value={rca}
+                            onChange={(e) => setRca(e.target.value)}
+                            className="h-8 text-xs bg-background"
+                          />
+                        </div>
+                        <div className="space-y-1">
+                          <Label className="text-xs font-medium">Linha / Chip do Aparelho</Label>
+                          <Input
+                            mask="phone"
+                            placeholder="(86) 99999-9999"
+                            value={phoneNumber}
+                            onChange={(e) => setPhoneNumber(e.target.value)}
+                            className="h-8 text-xs bg-background"
+                          />
+                        </div>
+                        <div className="space-y-1">
+                          <Label className="text-xs font-medium">E-mail do Aparelho</Label>
+                          <Input
+                            type="email"
+                            placeholder="aparelho@serrana.agr.br"
+                            value={deviceEmail}
+                            onChange={(e) => setDeviceEmail(e.target.value)}
+                            className="h-8 text-xs bg-background"
+                          />
+                        </div>
+                        <div className="space-y-1">
+                          <Label className="text-xs font-medium">Senha do E-mail</Label>
+                          <div className="relative">
+                            <Input
+                              type={showPassword ? "text" : "password"}
+                              placeholder="Senha do e-mail..."
+                              value={devicePassword}
+                              onChange={(e) => setDevicePassword(e.target.value)}
+                              className="h-8 text-xs pr-8 bg-background"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => setShowPassword(!showPassword)}
+                              className="absolute right-2 top-2 text-muted-foreground hover:text-foreground"
+                            >
+                              {showPassword ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Campos Dinâmicos: Coletor */}
+                    {allocationType === 'COLETOR' && (
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 p-3 rounded-lg bg-background border border-border">
+                        <div className="space-y-1 sm:col-span-2">
+                          <Label className="text-xs font-medium">Usuário Remoto</Label>
+                          <Input
+                            placeholder="Ex: coletor01, user.remote..."
+                            value={remoteUser}
+                            onChange={(e) => setRemoteUser(e.target.value)}
+                            className="h-8 text-xs bg-background"
+                          />
+                        </div>
+                        <div className="space-y-1">
+                          <Label className="text-xs font-medium">E-mail do Coletor</Label>
+                          <Input
+                            type="email"
+                            placeholder="coletor@serrana.agr.br"
+                            value={deviceEmail}
+                            onChange={(e) => setDeviceEmail(e.target.value)}
+                            className="h-8 text-xs bg-background"
+                          />
+                        </div>
+                        <div className="space-y-1">
+                          <Label className="text-xs font-medium">Senha do E-mail</Label>
+                          <div className="relative">
+                            <Input
+                              type={showPassword ? "text" : "password"}
+                              placeholder="Senha do e-mail..."
+                              value={devicePassword}
+                              onChange={(e) => setDevicePassword(e.target.value)}
+                              className="h-8 text-xs pr-8 bg-background"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => setShowPassword(!showPassword)}
+                              className="absolute right-2 top-2 text-muted-foreground hover:text-foreground"
+                            >
+                              {showPassword ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    )}
 
                     {/* Opção para Gerar Termo de Responsabilidade */}
                     <div className="pt-2 border-t border-primary/20 space-y-3">
@@ -492,26 +643,7 @@ export function QuickAddModal({
                               />
                             </div>
 
-                            <div className="space-y-1">
-                              <Label className="text-[11px] font-semibold">Linha / Chip do Aparelho</Label>
-                              <Input
-                                mask="phone"
-                                placeholder="Ex: (86) 98888-8888"
-                                value={termChipNumber}
-                                onChange={(e) => setTermChipNumber(e.target.value)}
-                                className="h-8 text-xs bg-background"
-                              />
-                            </div>
 
-                            <div className="space-y-1">
-                              <Label className="text-[11px] font-semibold">E-mail do Aparelho</Label>
-                              <Input
-                                placeholder="aparelho@serrana.agr.br"
-                                value={termDeviceEmail}
-                                onChange={(e) => setTermDeviceEmail(e.target.value)}
-                                className="h-8 text-xs bg-background"
-                              />
-                            </div>
 
                             <div className="space-y-1">
                               <Label className="text-[11px] font-semibold">Nº de Série / IMEI / Cód. Barras <span className="text-destructive ml-0.5">*</span></Label>

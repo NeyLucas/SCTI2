@@ -11,6 +11,13 @@ Este arquivo contém todas as decisões-chave do projeto SCTI (Sistema de Contro
 - **Banco de Dados:** PostgreSQL com Prisma ORM rodando via Podman (no desenvolvimento via Bazzite).
 - **Execução de Comandos (Distrobox):** Toda execução de comandos Node/NPM/Prisma deve ser feita DENTRO do ambiente isolado (Distrobox `scti-dev`), utilizando o comando `distrobox enter scti-dev -- <comando>` ou similar, visto que o host imutável não possui essas ferramentas globais (exceto Git e Podman).
 - **Gestão de Versão (Git):** Realizar commits frequentemente, sempre após finalizar um pacote de mudanças significativas ou concluir a implementação de uma funcionalidade relevante solicitada pelo usuário. Não deixar acumular muitas alterações sem commitar.
+- **Unificação do Inventário e Controles de Dispositivos (Fase 1):**
+  - Descontinuadas e removidas as tabelas legadas isoladas (`MobileDevice`, `Notebook`, `DataCollector`) e suas rotas específicas.
+  - Toda gestão de dispositivos e equipamentos é unificada sob `InventoryItem` e suas saídas nominais sob `InventoryAllocation`.
+  - `InventoryAllocation` recebeu atributos operacionais de TI: `allocationType` (CELULAR_TABLET, NOTEBOOK_DESKTOP, COLETOR, OUTROS), `rca`, `phoneNumber` (linha/chip), `deviceEmail`, `devicePassword` (criptografado com AES-256-CBC) e `remoteUser`.
+  - `ResponsibilityTerm` recebeu `quantity: Int @default(1)` e teve seus vínculos isolados legados removidos, mantendo a relação 1-para-1 direta com `InventoryAllocation`.
+  - Na exclusão do termo (`deleteTerm`), se houver alocação ativa vinculada, o saldo pendente é devolvido ao estoque com registro de auditoria contábil (`InventoryTransaction`) e a alocação é removida em transação atômica.
+  - Na devolução do termo (`returnTerm`) ou da alocação (`returnInventoryAllocation`), aceita-se devolução total ou parcial, e o termo de responsabilidade somente é marcado como `RETURNED` quando a quantidade devolvida atinge a totalidade alocada.
 - **Inventário e Controle de Dispositivos:**
   - O estoque é subdividido em: `Total = Disponível + Disp. c/ Avaria + Em Uso`.
   - Itens cadastrados no controle (Celulares/Tablets, Coletores, Notebooks) selecionam modelos existentes na categoria vinculada do inventário.
@@ -413,3 +420,19 @@ Este arquivo contém todas as decisões-chave do projeto SCTI (Sistema de Contro
   - A variante `default` em `buttonVariants` adota `"bg-primary text-primary-foreground hover:bg-primary-hover font-semibold"`, maximizando a legibilidade das letras brancas no botão primário.
 - **Higienização de Rótulos de Modais:**
   - Removidas aspas simples literais (`'Salvar'`) dos botões de submissão nas páginas `/ips`, `/avisos`, `/senhas` e `/wifi`, restaurando o rótulo puro `Salvar`.
+
+
+### 26. Unificação Estrutural de Inventário e Controle de Dispositivos
+- **Problema Resolvido:** Eliminação de 3 silos isolados (`MobileDevice`, `Notebook`, `DataCollector`) e da frágil integração de categorias em Configurações. Todos os dispositivos agora seguem a trilha canônica de ativo: `InventoryItem` -> `InventoryAllocation` -> `ResponsibilityTerm`.
+- **Banco de Dados e Backend:**
+  - `InventoryAllocation` expandido com campos tipados: `allocationType` (`CELULAR_TABLET`, `NOTEBOOK_DESKTOP`, `COLETOR`, `OUTROS`), `rca`, `phoneNumber`, `deviceEmail`, `devicePassword` (criptografado em AES-256-CBC) e `remoteUser`.
+  - `ResponsibilityTerm` expandido com `quantity` (Int @default(1)) e vínculo direto `allocationId`.
+  - Remoção completa dos modelos e rotas legadas de `MobileDevice`, `Notebook` e `DataCollector`.
+  - Sincronização atômica em cascata: exclusão de termo estorna estoque e remove alocação; devolução parcial/total unificada via `ReturnAllocationModal`; conclusão de termo vinculada à liquidação total da quantidade entregue.
+- **Frontend e Interface:**
+  - `Sidebar.tsx`: menu "Controle" extinto. "Inventário" promovido a item de primeiro nível na raiz.
+  - `QuickResources.tsx`: aba "Controle" removida; "Infraestrutura" e "Biblioteca" alinhadas em grade simétrica 1x2 (50% cada).
+  - `Settings.tsx` & `PermissionMatrix.tsx`: aba de integração de inventário e permissões obsoletas (`devices`, `collectors`, `notebooks`, `inventory_integration`) expurgadas do RBAC.
+  - `QuickAddModal.tsx`: seletor de 4 tipos de alocação com campos dinâmicos, remoção de dados redundantes no termo e toggle de visualização de senha.
+  - `Inventory.tsx`: "Novo Item" restrito a "Disponível" e "Com Avaria" (proibido cadastrar direto como "Em Uso"). Botão global de exportar realocado para a toolbar de "Estoque Geral".
+  - `AllocationsTable.tsx` & `TermsTab.tsx`: filtros de dispositivo/categoria, exportação em Excel/PDF integrada ao `ExportReportModal`, modal de detalhes completo e devolução unificada.

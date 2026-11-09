@@ -765,22 +765,38 @@ export async function exportInventoryReport(params: ExportInventoryParams) {
 }
 
 // ==========================================
-// 2. RELATÓRIO DE CELULARES & TABLETS
+// 2. RELATÓRIO DE SAÍDAS & ALOCAÇÕES EM USO
 // ==========================================
 
-export interface ExportMobilesParams {
-  mobiles: any[];
+export interface ExportAllocationsParams {
+  allocations: any[];
+  filters?: any;
   filtersSummary?: string;
+  metadata?: any;
   currentUser?: { name: string; email?: string } | null;
-  format: "pdf" | "excel";
+  format?: "pdf" | "excel";
 }
 
-export async function exportMobilesReport(params: ExportMobilesParams) {
-  const { mobiles, filtersSummary, currentUser, format: exportFormat } = params;
+export async function exportAllocationsReport(params: ExportAllocationsParams) {
+  const { allocations, filtersSummary, currentUser, format: exportFormat = "pdf" } = params;
   const filenameDate = format(new Date(), "yyyyMMdd_HHmm");
   const systemName = await getSystemName();
-  const title = "Controle de Celulares e Tablets Corporativos";
+  const title = "Relatório de Saídas e Custódia de Equipamentos";
   const now = new Date();
+
+  const formatDateTime = (dateStr: string | null) => {
+    if (!dateStr) return "-";
+    try {
+      const str = String(dateStr).trim();
+      if (/^\d{4}-\d{2}-\d{2}T00:00:00/.test(str)) {
+        const [y, m, d] = str.substring(0, 10).split('-').map(Number);
+        return `${String(d).padStart(2, '0')}/${String(m).padStart(2, '0')}/${y}`;
+      }
+      return format(new Date(dateStr), "dd/MM/yyyy HH:mm", { locale: ptBR });
+    } catch {
+      return dateStr;
+    }
+  };
 
   if (exportFormat === "pdf") {
     const doc = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
@@ -789,40 +805,74 @@ export async function exportMobilesReport(params: ExportMobilesParams) {
       doc,
       {
         title,
+        subTitle: "GRUPO SERRANA  ·  CONTROLE DE EQUIPAMENTOS EM USO E CUSTÓDIA",
         currentUser,
         filtersSummary,
-        totalRecords: mobiles.length,
+        totalRecords: allocations.length,
       },
       logos
     );
 
-    const totalPhones = mobiles.filter((m) => m.type !== "TABLET").length;
-    const totalTablets = mobiles.filter((m) => m.type === "TABLET").length;
-    const totalDefective = mobiles.filter((m) => m.isDefective).length;
-    const totalNormal = mobiles.length - totalDefective;
+    const activeAllocations = allocations.filter((a) => a.status !== "RETURNED");
+    const returnedAllocations = allocations.filter((a) => a.status === "RETURNED");
+    const totalPendingQty = activeAllocations.reduce((acc, a) => {
+      const pending = Math.max(0, (Number(a.quantity) || 0) - (Number(a.returnedQuantity) || 0));
+      return acc + pending;
+    }, 0);
 
     currentY = renderKpiStrip(
       doc,
       [
-        { label: "Total de Dispositivos", value: mobiles.length, tone: "primary" },
-        { label: "Smartphones (Celulares)", value: totalPhones, tone: "primary" },
-        { label: "Tablets", value: totalTablets, tone: "neutral" },
-        { label: "Operacionais / Com Avaria", value: `${totalNormal} / ${totalDefective}`, tone: totalDefective > 0 ? "amber" : "emerald" },
+        { label: "Total de Registros", value: allocations.length, tone: "primary" },
+        { label: "Saídas em Aberto / Em Uso", value: activeAllocations.length, tone: "primary" },
+        { label: "Unidades Sob Custódia", value: totalPendingQty, tone: "amber" },
+        { label: "Totalmente Devolvidos", value: returnedAllocations.length, tone: "emerald" },
       ],
       currentY
     );
 
-    const head = [["Modelo / Aparelho", "Tipo", "Colaborador / Usuário", "Linha / Telefone", "RCA", "E-mail Vinculado", "Filial", "Situação"]];
-    const body = mobiles.map((m) => [
-      m.name,
-      m.type === "TABLET" ? "Tablet" : "Celular",
-      m.userName || "-",
-      m.number || "-",
-      m.rca || "-",
-      m.email || "-",
-      m.branch?.name || "Não definida",
-      m.isDefective ? "Com Avaria" : "Operacional",
-    ]);
+    const head = [["Equipamento / Item", "Destinatário", "Filial", "Tipo", "Identificação / Acessos", "Data Saída", "Qtd", "Status"]];
+    const body = allocations.map((alloc) => {
+      const pendingQty = Math.max(0, (alloc.quantity || 0) - (alloc.returnedQuantity || 0));
+      const statusLabel = alloc.status === "RETURNED" || pendingQty === 0
+        ? "Devolvido"
+        : alloc.returnedQuantity > 0
+        ? "Parcial"
+        : "Em Uso";
+
+      let details = "-";
+      if (alloc.allocationType === "CELULAR_TABLET") {
+        const parts = [];
+        if (alloc.rca) parts.push(`RCA: ${alloc.rca}`);
+        if (alloc.phoneNumber) parts.push(`Tel: ${alloc.phoneNumber}`);
+        if (alloc.deviceEmail) parts.push(`Email: ${alloc.deviceEmail}`);
+        details = parts.length > 0 ? parts.join(" | ") : "Celular/Tablet";
+      } else if (alloc.allocationType === "COLETOR") {
+        const parts = [];
+        if (alloc.remoteUser) parts.push(`Remoto: ${alloc.remoteUser}`);
+        if (alloc.deviceEmail) parts.push(`Email: ${alloc.deviceEmail}`);
+        details = parts.length > 0 ? parts.join(" | ") : "Coletor";
+      } else if (alloc.term) {
+        details = `Termo ${alloc.term.authCode || `TR-${alloc.term.termNumber}`}`;
+      } else if (alloc.notes) {
+        details = alloc.notes;
+      }
+
+      const qtyDisplay = alloc.status === "RETURNED" || pendingQty === 0
+        ? `${alloc.quantity} un`
+        : `${pendingQty} / ${alloc.quantity} un`;
+
+      return [
+        alloc.item?.name || "Item não identificado",
+        alloc.recipient || "-",
+        alloc.branch?.name || "Geral",
+        alloc.allocationType === "CELULAR_TABLET" ? "Celular/Tablet" : alloc.allocationType === "COLETOR" ? "Coletor" : alloc.allocationType === "NOTEBOOK_DESKTOP" ? "Notebook/PC" : "Outros",
+        details,
+        formatDateTime(alloc.checkoutDate),
+        qtyDisplay,
+        statusLabel,
+      ];
+    });
 
     const tableCfg = getEditorialTableConfig();
 
@@ -830,42 +880,48 @@ export async function exportMobilesReport(params: ExportMobilesParams) {
       ...tableCfg,
       startY: currentY,
       head,
-      body: body.length > 0 ? body : [["Nenhum celular ou tablet encontrado para os filtros selecionados.", "", "", "", "", "", "", ""]],
+      body: body.length > 0 ? body : [["Nenhuma alocação encontrada para os filtros selecionados.", "", "", "", "", "", "", ""]],
       columnStyles: {
-        0: { cellWidth: 42, fontStyle: "bold", textColor: PDF_THEME.ink },
-        1: { cellWidth: 20, halign: "center" },
-        2: { cellWidth: 42 },
-        3: { cellWidth: 30, halign: "center" },
-        4: { cellWidth: 16, halign: "center" },
-        5: { cellWidth: 48 },
-        6: { cellWidth: 36 },
-        7: { cellWidth: 30, halign: "center", fontStyle: "bold" },
+        0: { cellWidth: 44, fontStyle: "bold", textColor: PDF_THEME.ink },
+        1: { cellWidth: 38 },
+        2: { cellWidth: 26 },
+        3: { cellWidth: 24, halign: "center" },
+        4: { cellWidth: "auto" },
+        5: { cellWidth: 28, halign: "center" },
+        6: { cellWidth: 24, halign: "center", fontStyle: "bold" },
+        7: { cellWidth: 22, halign: "center", fontStyle: "bold" },
       },
       didParseCell: (data) => {
-        if (data.section === "head" && [1, 3, 4, 7].includes(data.column.index)) {
+        if (data.section === "head" && [3, 5, 6, 7].includes(data.column.index)) {
           data.cell.styles.halign = "center";
         }
         if (data.section === "body" && data.column.index === 7) {
-          data.cell.styles.textColor =
-            data.cell.raw === "Com Avaria" ? PDF_THEME.rose : PDF_THEME.emerald;
+          const val = String(data.cell.raw);
+          if (val === "Devolvido") {
+            data.cell.styles.textColor = PDF_THEME.emerald;
+          } else if (val === "Parcial") {
+            data.cell.styles.textColor = PDF_THEME.amber;
+          } else {
+            data.cell.styles.textColor = PDF_THEME.primary;
+          }
         }
       },
       margin: { left: 14, right: 14 },
     });
 
     setupPdfFooter(doc, systemName);
-    doc.save(`Relatorio_Celulares_Tablets_${filenameDate}.pdf`);
+    doc.save(`Relatorio_Saidas_Alocacoes_${filenameDate}.pdf`);
     return;
   }
 
   // EXCEL
   const workbook = new ExcelJS.Workbook();
   workbook.creator = currentUser?.name || systemName;
-  const sheet = workbook.addWorksheet("Celulares e Tablets", { views: [{ showGridLines: true }] });
+  const sheet = workbook.addWorksheet("Saídas e Em Uso", { views: [{ showGridLines: true }] });
 
   sheet.mergeCells("A1:H1");
   const titleCell = sheet.getCell("A1");
-  titleCell.value = "GRUPO SERRANA - CONTROLE DE CELULARES & TABLETS";
+  titleCell.value = "GRUPO SERRANA - CONTROLE DE SAÍDAS E CUSTÓDIA DE EQUIPAMENTOS";
   titleCell.font = { name: "Arial", size: 12, bold: true, color: { argb: "FFFFFFFF" } };
   titleCell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF2F2B8C" } };
   titleCell.alignment = { vertical: "middle", horizontal: "center" };
@@ -881,13 +937,13 @@ export async function exportMobilesReport(params: ExportMobilesParams) {
 
   const headerRow = sheet.getRow(4);
   headerRow.values = [
-    "Modelo / Identificação",
-    "Tipo",
-    "Usuário / Colaborador",
-    "Linha / Telefone",
-    "RCA",
-    "E-mail",
+    "Equipamento / Item",
+    "Destinatário",
     "Filial",
+    "Tipo de Alocação",
+    "Identificação / Acessos",
+    "Data da Saída",
+    "Quantidade",
     "Situação",
   ];
   headerRow.height = 24;
@@ -897,245 +953,153 @@ export async function exportMobilesReport(params: ExportMobilesParams) {
     cell.alignment = { vertical: "middle", horizontal: "center" };
   });
   headerRow.getCell(1).alignment = { vertical: "middle", horizontal: "left" };
-  headerRow.getCell(3).alignment = { vertical: "middle", horizontal: "left" };
+  headerRow.getCell(2).alignment = { vertical: "middle", horizontal: "left" };
+  headerRow.getCell(5).alignment = { vertical: "middle", horizontal: "left" };
 
-  mobiles.forEach((m) => {
+  allocations.forEach((alloc) => {
+    const pendingQty = Math.max(0, (alloc.quantity || 0) - (alloc.returnedQuantity || 0));
+    const statusLabel = alloc.status === "RETURNED" || pendingQty === 0
+      ? "Devolvido"
+      : alloc.returnedQuantity > 0
+      ? "Parcial"
+      : "Em Uso";
+
+    let details = "-";
+    if (alloc.allocationType === "CELULAR_TABLET") {
+      const parts = [];
+      if (alloc.rca) parts.push(`RCA: ${alloc.rca}`);
+      if (alloc.phoneNumber) parts.push(`Tel: ${alloc.phoneNumber}`);
+      if (alloc.deviceEmail) parts.push(`Email: ${alloc.deviceEmail}`);
+      details = parts.length > 0 ? parts.join(" | ") : "Celular/Tablet";
+    } else if (alloc.allocationType === "COLETOR") {
+      const parts = [];
+      if (alloc.remoteUser) parts.push(`Remoto: ${alloc.remoteUser}`);
+      if (alloc.deviceEmail) parts.push(`Email: ${alloc.deviceEmail}`);
+      details = parts.length > 0 ? parts.join(" | ") : "Coletor";
+    } else if (alloc.term) {
+      details = `Termo ${alloc.term.authCode || `TR-${alloc.term.termNumber}`}`;
+    } else if (alloc.notes) {
+      details = alloc.notes;
+    }
+
+    const qtyDisplay = alloc.status === "RETURNED" || pendingQty === 0
+      ? alloc.quantity
+      : `${pendingQty} pendente (${alloc.quantity} total)`;
+
     const row = sheet.addRow([
-      m.name,
-      m.type === "TABLET" ? "Tablet" : "Celular",
-      m.userName || "-",
-      m.number || "-",
-      m.rca || "-",
-      m.email || "-",
-      m.branch?.name || "Não definida",
-      m.isDefective ? "Com Avaria" : "Normal",
+      alloc.item?.name || "Item não identificado",
+      alloc.recipient || "-",
+      alloc.branch?.name || "Geral",
+      alloc.allocationType || "OUTROS",
+      details,
+      formatDateTime(alloc.checkoutDate),
+      qtyDisplay,
+      statusLabel,
     ]);
     row.height = 20;
-    row.getCell(2).alignment = { horizontal: "center" };
+    row.getCell(3).alignment = { horizontal: "center" };
     row.getCell(4).alignment = { horizontal: "center" };
-    row.getCell(5).alignment = { horizontal: "center" };
+    row.getCell(6).alignment = { horizontal: "center" };
+    row.getCell(7).alignment = { horizontal: "center" };
     row.getCell(8).alignment = { horizontal: "center" };
   });
 
   sheet.columns = [
-    { width: 30 },
-    { width: 14 },
-    { width: 28 },
-    { width: 18 },
-    { width: 12 },
+    { width: 34 },
     { width: 30 },
     { width: 22 },
-    { width: 16 },
-  ];
-
-  const buffer = await workbook.xlsx.writeBuffer();
-  triggerDownload(
-    new Blob([buffer], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }),
-    `Relatorio_Celulares_Tablets_${filenameDate}.xlsx`
-  );
-}
-
-// ==========================================
-// 3. RELATÓRIO DE COLETORES DE DADOS
-// ==========================================
-
-export interface ExportCollectorsParams {
-  collectors: any[];
-  filtersSummary?: string;
-  currentUser?: { name: string; email?: string } | null;
-  format: "pdf" | "excel";
-}
-
-export async function exportCollectorsReport(params: ExportCollectorsParams) {
-  const { collectors, filtersSummary, currentUser, format: exportFormat } = params;
-  const filenameDate = format(new Date(), "yyyyMMdd_HHmm");
-  const systemName = await getSystemName();
-  const title = "Controle de Coletores de Dados da TI";
-  const now = new Date();
-
-  if (exportFormat === "pdf") {
-    const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
-    const logos = await getGroupLogosBase64();
-    let currentY = renderPdfHeader(
-      doc,
-      {
-        title,
-        currentUser,
-        filtersSummary,
-        totalRecords: collectors.length,
-      },
-      logos
-    );
-
-    const totalDefective = collectors.filter((c) => c.isDefective).length;
-    const totalNormal = collectors.length - totalDefective;
-    const distinctBranches = new Set(collectors.map((c) => c.branch?.name).filter(Boolean)).size;
-
-    currentY = renderKpiStrip(
-      doc,
-      [
-        { label: "Total de Coletores", value: collectors.length, tone: "primary" },
-        { label: "Em Operação Normal", value: totalNormal, tone: "emerald" },
-        { label: "Com Avaria / Manutenção", value: totalDefective, tone: totalDefective > 0 ? "rose" : "neutral" },
-        { label: "Filiais Atendidas", value: distinctBranches || 1, tone: "neutral" },
-      ],
-      currentY
-    );
-
-    const head = [["Identificação / Modelo", "Usuário Remoto", "Filial", "E-mail de Acesso", "Situação"]];
-    const body = collectors.map((c) => [
-      c.name,
-      c.remoteUser || "-",
-      c.branch?.name || "Não definida",
-      c.email || "-",
-      c.isDefective ? "Com Avaria" : "Operacional",
-    ]);
-
-    const tableCfg = getEditorialTableConfig();
-
-    autoTable(doc, {
-      ...tableCfg,
-      startY: currentY,
-      head,
-      body: body.length > 0 ? body : [["Nenhum coletor encontrado para os filtros selecionados.", "", "", "", ""]],
-      columnStyles: {
-        0: { cellWidth: "auto", fontStyle: "bold", textColor: PDF_THEME.ink },
-        1: { cellWidth: 38 },
-        2: { cellWidth: 34 },
-        3: { cellWidth: 44 },
-        4: { cellWidth: 28, halign: "center", fontStyle: "bold" },
-      },
-      didParseCell: (data) => {
-        if (data.section === "head" && data.column.index === 4) {
-          data.cell.styles.halign = "center";
-        }
-        if (data.section === "body" && data.column.index === 4) {
-          data.cell.styles.textColor =
-            data.cell.raw === "Com Avaria" ? PDF_THEME.rose : PDF_THEME.emerald;
-        }
-      },
-      margin: { left: 14, right: 14 },
-    });
-
-    setupPdfFooter(doc, systemName);
-    doc.save(`Relatorio_Coletores_${filenameDate}.pdf`);
-    return;
-  }
-
-  // EXCEL
-  const workbook = new ExcelJS.Workbook();
-  workbook.creator = currentUser?.name || systemName;
-  const sheet = workbook.addWorksheet("Coletores", { views: [{ showGridLines: true }] });
-
-  sheet.mergeCells("A1:E1");
-  const titleCell = sheet.getCell("A1");
-  titleCell.value = "GRUPO SERRANA - CONTROLE DE COLETORES DE DADOS";
-  titleCell.font = { name: "Arial", size: 12, bold: true, color: { argb: "FFFFFFFF" } };
-  titleCell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF2F2B8C" } };
-  titleCell.alignment = { vertical: "middle", horizontal: "center" };
-  sheet.getRow(1).height = 28;
-
-  sheet.mergeCells("A2:E2");
-  const subCell = sheet.getCell("A2");
-  subCell.value = `Relatório Emitido em: ${format(now, "dd/MM/yyyy HH:mm")} | Filtros: ${filtersSummary || "Todos os registros"} | Emitido por: ${currentUser?.name || "Operador"}`;
-  subCell.font = { name: "Arial", size: 9, italic: true, color: { argb: "FF475569" } };
-  subCell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFF1F5F9" } };
-  subCell.alignment = { vertical: "middle", horizontal: "center" };
-  sheet.getRow(2).height = 20;
-
-  const headerRow = sheet.getRow(4);
-  headerRow.values = ["Identificação / Modelo", "Usuário Remoto", "Filial", "E-mail de Acesso", "Situação"];
-  headerRow.height = 24;
-  headerRow.eachCell((cell) => {
-    cell.font = { name: "Arial", size: 10, bold: true, color: { argb: "FFFFFFFF" } };
-    cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF1E293B" } };
-    cell.alignment = { vertical: "middle", horizontal: "center" };
-  });
-  headerRow.getCell(1).alignment = { vertical: "middle", horizontal: "left" };
-
-  collectors.forEach((c) => {
-    const row = sheet.addRow([
-      c.name,
-      c.remoteUser || "-",
-      c.branch?.name || "Não definida",
-      c.email || "-",
-      c.isDefective ? "Com Avaria" : "Normal",
-    ]);
-    row.height = 20;
-    row.getCell(5).alignment = { horizontal: "center" };
-  });
-
-  sheet.columns = [
-    { width: 34 },
-    { width: 28 },
-    { width: 24 },
-    { width: 30 },
+    { width: 22 },
+    { width: 36 },
+    { width: 22 },
+    { width: 20 },
     { width: 18 },
   ];
 
   const buffer = await workbook.xlsx.writeBuffer();
   triggerDownload(
     new Blob([buffer], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }),
-    `Relatorio_Coletores_${filenameDate}.xlsx`
+    `Relatorio_Saidas_Alocacoes_${filenameDate}.xlsx`
   );
 }
 
 // ==========================================
-// 4. RELATÓRIO DE COMPUTADORES & NOTEBOOKS
+// 3. RELATÓRIO DE TERMOS DE RESPONSABILIDADE
 // ==========================================
 
-export interface ExportNotebooksParams {
-  notebooks: any[];
+export interface ExportTermsParams {
+  terms: any[];
+  filters?: any;
   filtersSummary?: string;
+  metadata?: any;
   currentUser?: { name: string; email?: string } | null;
-  format: "pdf" | "excel";
+  format?: "pdf" | "excel";
 }
 
-export async function exportNotebooksReport(params: ExportNotebooksParams) {
-  const { notebooks, filtersSummary, currentUser, format: exportFormat } = params;
+export async function exportTermsReport(params: ExportTermsParams) {
+  const { terms, filtersSummary, currentUser, format: exportFormat = "pdf" } = params;
   const filenameDate = format(new Date(), "yyyyMMdd_HHmm");
   const systemName = await getSystemName();
-  const title = "Controle de Computadores e Notebooks da TI";
+  const title = "Relatório de Termos de Responsabilidade e Posse";
   const now = new Date();
 
+  const formatCpf = (cpf?: string) => {
+    if (!cpf) return "-";
+    const c = cpf.replace(/\D/g, "");
+    if (c.length === 11) return c.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, "$1.$2.$3-$4");
+    return cpf;
+  };
+
+  const formatDate = (dateStr: string | null) => {
+    if (!dateStr) return "-";
+    try {
+      return format(new Date(dateStr), "dd/MM/yyyy", { locale: ptBR });
+    } catch {
+      return dateStr;
+    }
+  };
+
   if (exportFormat === "pdf") {
-    const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
+    const doc = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
     const logos = await getGroupLogosBase64();
     let currentY = renderPdfHeader(
       doc,
       {
         title,
+        subTitle: "GRUPO SERRANA  ·  GESTÃO DE TERMOS DE RESPONSABILIDADE E POSSE",
         currentUser,
         filtersSummary,
-        totalRecords: notebooks.length,
+        totalRecords: terms.length,
       },
       logos
     );
 
-    const totalLaptops = notebooks.filter((n) => n.type !== "PC").length;
-    const totalPcs = notebooks.filter((n) => n.type === "PC").length;
-    const totalDefective = notebooks.filter((n) => n.isDefective).length;
-    const totalNormal = notebooks.length - totalDefective;
+    const activeTerms = terms.filter((t) => t.status === "ACTIVE");
+    const returnedTerms = terms.filter((t) => t.status === "RETURNED");
+    const signedTerms = terms.filter((t) => Boolean(t.signedFileUrl));
 
     currentY = renderKpiStrip(
       doc,
       [
-        { label: "Total de Máquinas", value: notebooks.length, tone: "primary" },
-        { label: "Notebooks", value: totalLaptops, tone: "primary" },
-        { label: "Desktops (PC)", value: totalPcs, tone: "neutral" },
-        { label: "Operacionais / Avaria", value: `${totalNormal} / ${totalDefective}`, tone: totalDefective > 0 ? "rose" : "emerald" },
+        { label: "Total de Termos", value: terms.length, tone: "primary" },
+        { label: "Em Posse (Ativos)", value: activeTerms.length, tone: "emerald" },
+        { label: "Devolvidos / Baixados", value: returnedTerms.length, tone: "neutral" },
+        { label: "Assinados Anexados", value: `${signedTerms.length} / ${terms.length}`, tone: signedTerms.length === terms.length ? "emerald" : "amber" },
       ],
       currentY
     );
 
-    const head = [["Identificação / Modelo", "Tipo", "Usuário / Setor", "Filial", "Situação", "Observações"]];
-    const body = notebooks.map((n) => [
-      n.name,
-      n.type === "PC" ? "Desktop (PC)" : "Notebook",
-      n.userName || "-",
-      n.branch?.name || "Não definida",
-      n.isDefective ? "Com Avaria" : "Operacional",
-      n.notes || "-",
+    const head = [["Código TR", "Colaborador", "CPF", "Equipamento", "Serial / IMEI", "Filial", "Data Entrega", "Qtd", "Situação", "Assinatura"]];
+    const body = terms.map((term) => [
+      term.authCode || `TR-${term.termNumber}`,
+      term.recipientName || "-",
+      formatCpf(term.recipientCpf),
+      term.deviceName || "-",
+      term.serialOrImei || "-",
+      term.branch?.name || "Geral",
+      formatDate(term.deliveryDate),
+      `${term.quantity || 1} un`,
+      term.status === "ACTIVE" ? "Em Posse" : "Devolvido",
+      term.signedFileUrl ? "Assinado" : "Pendente",
     ]);
 
     const tableCfg = getEditorialTableConfig();
@@ -1144,46 +1108,54 @@ export async function exportNotebooksReport(params: ExportNotebooksParams) {
       ...tableCfg,
       startY: currentY,
       head,
-      body: body.length > 0 ? body : [["Nenhum computador ou notebook encontrado para os filtros selecionados.", "", "", "", "", ""]],
+      body: body.length > 0 ? body : [["Nenhum termo de responsabilidade encontrado para os filtros selecionados.", "", "", "", "", "", "", "", "", ""]],
       columnStyles: {
-        0: { cellWidth: 38, fontStyle: "bold", textColor: PDF_THEME.ink },
-        1: { cellWidth: 24, halign: "center" },
-        2: { cellWidth: 34 },
-        3: { cellWidth: 26 },
-        4: { cellWidth: 24, halign: "center", fontStyle: "bold" },
-        5: { cellWidth: "auto" },
+        0: { cellWidth: 32, fontStyle: "bold", textColor: PDF_THEME.primary },
+        1: { cellWidth: 38 },
+        2: { cellWidth: 28, halign: "center" },
+        3: { cellWidth: 36, fontStyle: "bold", textColor: PDF_THEME.ink },
+        4: { cellWidth: 30, halign: "center" },
+        5: { cellWidth: 26 },
+        6: { cellWidth: 22, halign: "center" },
+        7: { cellWidth: 16, halign: "center" },
+        8: { cellWidth: 22, halign: "center", fontStyle: "bold" },
+        9: { cellWidth: 20, halign: "center", fontStyle: "bold" },
       },
       didParseCell: (data) => {
-        if (data.section === "head" && (data.column.index === 1 || data.column.index === 4)) {
+        if (data.section === "head" && [2, 4, 6, 7, 8, 9].includes(data.column.index)) {
           data.cell.styles.halign = "center";
         }
-        if (data.section === "body" && data.column.index === 4) {
+        if (data.section === "body" && data.column.index === 8) {
           data.cell.styles.textColor =
-            data.cell.raw === "Com Avaria" ? PDF_THEME.rose : PDF_THEME.emerald;
+            data.cell.raw === "Em Posse" ? PDF_THEME.emerald : PDF_THEME.inkMuted;
+        }
+        if (data.section === "body" && data.column.index === 9) {
+          data.cell.styles.textColor =
+            data.cell.raw === "Assinado" ? PDF_THEME.emerald : PDF_THEME.amber;
         }
       },
       margin: { left: 14, right: 14 },
     });
 
     setupPdfFooter(doc, systemName);
-    doc.save(`Relatorio_Computadores_${filenameDate}.pdf`);
+    doc.save(`Relatorio_Termos_Responsabilidade_${filenameDate}.pdf`);
     return;
   }
 
   // EXCEL
   const workbook = new ExcelJS.Workbook();
   workbook.creator = currentUser?.name || systemName;
-  const sheet = workbook.addWorksheet("Computadores", { views: [{ showGridLines: true }] });
+  const sheet = workbook.addWorksheet("Termos de Responsabilidade", { views: [{ showGridLines: true }] });
 
-  sheet.mergeCells("A1:F1");
+  sheet.mergeCells("A1:J1");
   const titleCell = sheet.getCell("A1");
-  titleCell.value = "GRUPO SERRANA - CONTROLE DE COMPUTADORES & NOTEBOOKS";
+  titleCell.value = "GRUPO SERRANA - RELATÓRIO DE TERMOS DE RESPONSABILIDADE E POSSE";
   titleCell.font = { name: "Arial", size: 12, bold: true, color: { argb: "FFFFFFFF" } };
   titleCell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF2F2B8C" } };
   titleCell.alignment = { vertical: "middle", horizontal: "center" };
   sheet.getRow(1).height = 28;
 
-  sheet.mergeCells("A2:F2");
+  sheet.mergeCells("A2:J2");
   const subCell = sheet.getCell("A2");
   subCell.value = `Relatório Emitido em: ${format(now, "dd/MM/yyyy HH:mm")} | Filtros: ${filtersSummary || "Todos os registros"} | Emitido por: ${currentUser?.name || "Operador"}`;
   subCell.font = { name: "Arial", size: 9, italic: true, color: { argb: "FF475569" } };
@@ -1192,7 +1164,18 @@ export async function exportNotebooksReport(params: ExportNotebooksParams) {
   sheet.getRow(2).height = 20;
 
   const headerRow = sheet.getRow(4);
-  headerRow.values = ["Identificação / Modelo", "Tipo", "Usuário / Setor", "Filial", "Situação", "Observações"];
+  headerRow.values = [
+    "Código TR",
+    "Colaborador",
+    "CPF",
+    "Cargo / Função",
+    "Equipamento / Modelo",
+    "Nº de Série / IMEI",
+    "Filial",
+    "Data de Entrega",
+    "Situação",
+    "Termo Assinado",
+  ];
   headerRow.height = 24;
   headerRow.eachCell((cell) => {
     cell.font = { name: "Arial", size: 10, bold: true, color: { argb: "FFFFFFFF" } };
@@ -1200,37 +1183,52 @@ export async function exportNotebooksReport(params: ExportNotebooksParams) {
     cell.alignment = { vertical: "middle", horizontal: "center" };
   });
   headerRow.getCell(1).alignment = { vertical: "middle", horizontal: "left" };
-  headerRow.getCell(3).alignment = { vertical: "middle", horizontal: "left" };
+  headerRow.getCell(2).alignment = { vertical: "middle", horizontal: "left" };
+  headerRow.getCell(5).alignment = { vertical: "middle", horizontal: "left" };
 
-  notebooks.forEach((n) => {
+  terms.forEach((term) => {
     const row = sheet.addRow([
-      n.name,
-      n.type === "PC" ? "Computador (PC)" : "Notebook",
-      n.userName || "-",
-      n.branch?.name || "Não definida",
-      n.isDefective ? "Com Avaria" : "Normal",
-      n.notes || "-",
+      term.authCode || `TR-${term.termNumber}`,
+      term.recipientName || "-",
+      formatCpf(term.recipientCpf),
+      term.recipientRole || "-",
+      term.deviceName || "-",
+      term.serialOrImei || "-",
+      term.branch?.name || "Geral",
+      formatDate(term.deliveryDate),
+      term.status === "ACTIVE" ? "Em Posse" : "Devolvido",
+      term.signedFileUrl ? "Sim (Anexado)" : "Pendente",
     ]);
     row.height = 20;
-    row.getCell(2).alignment = { horizontal: "center" };
-    row.getCell(5).alignment = { horizontal: "center" };
+    row.getCell(3).alignment = { horizontal: "center" };
+    row.getCell(6).alignment = { horizontal: "center" };
+    row.getCell(7).alignment = { horizontal: "center" };
+    row.getCell(8).alignment = { horizontal: "center" };
+    row.getCell(9).alignment = { horizontal: "center" };
+    row.getCell(10).alignment = { horizontal: "center" };
   });
 
   sheet.columns = [
+    { width: 28 },
     { width: 32 },
     { width: 18 },
-    { width: 28 },
+    { width: 22 },
+    { width: 32 },
     { width: 24 },
+    { width: 22 },
+    { width: 18 },
     { width: 16 },
-    { width: 36 },
+    { width: 18 },
   ];
 
   const buffer = await workbook.xlsx.writeBuffer();
   triggerDownload(
     new Blob([buffer], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }),
-    `Relatorio_Computadores_${filenameDate}.xlsx`
+    `Relatorio_Termos_Responsabilidade_${filenameDate}.xlsx`
   );
 }
+
+
 
 // =========================================================================
 // 5. GERAÇÃO DE TERMO DE RESPONSABILIDADE (DESIGN EDITORIAL ACCENT-LADDER)

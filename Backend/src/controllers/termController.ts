@@ -83,9 +83,6 @@ export const getTerms = async (req: Request, res: Response) => {
         allocation: {
           include: { item: true }
         },
-        mobileDevice: true,
-        notebook: true,
-        dataCollector: true,
       },
       orderBy: { createdAt: 'desc' },
     });
@@ -119,9 +116,6 @@ export const getTermById = async (req: Request, res: Response) => {
         allocation: {
           include: { item: true }
         },
-        mobileDevice: true,
-        notebook: true,
-        dataCollector: true,
       }
     });
 
@@ -165,9 +159,7 @@ export const createTerm = async (req: Request, res: Response) => {
       notes,
       branchId,
       allocationId,
-      mobileDeviceId,
-      notebookId,
-      dataCollectorId,
+      quantity,
     } = req.body;
 
     if (!recipientName || !recipientCpf || !recipientEmail || !recipientPhone || !deviceName || !serialOrImei || !branchId) {
@@ -219,12 +211,10 @@ export const createTerm = async (req: Request, res: Response) => {
         deliveryDate: parseLocalDate(deliveryDate),
         expectedReturnDate: expectedReturnDate ? parseLocalDate(expectedReturnDate) : null,
         notes: notes?.trim() || null,
+        quantity: quantity ? Number(quantity) : 1,
         branchId,
         technicianId,
         allocationId: allocationId || null,
-        mobileDeviceId: mobileDeviceId || null,
-        notebookId: notebookId || null,
-        dataCollectorId: dataCollectorId || null,
         status: 'ACTIVE',
       },
       include: {
@@ -265,7 +255,10 @@ export const updateTerm = async (req: Request, res: Response) => {
       branchId,
     } = req.body;
 
-    const existing = await prisma.responsibilityTerm.findUnique({ where: { id } });
+    const existing = await prisma.responsibilityTerm.findUnique({
+      where: { id },
+      include: { allocation: true }
+    });
     if (!existing) {
       return res.status(404).json({ error: 'Termo não encontrado' });
     }
@@ -305,18 +298,41 @@ export const updateTerm = async (req: Request, res: Response) => {
     if (notes !== undefined) dataToUpdate.notes = notes?.trim() || null;
     if (branchId !== undefined) dataToUpdate.branchId = branchId;
 
-    const updated = await prisma.responsibilityTerm.update({
-      where: { id },
-      data: dataToUpdate,
-      include: {
-        branch: true,
-        technician: {
-          select: { id: true, name: true, email: true, role: true }
+    const result = await prisma.$transaction(async (tx) => {
+      const updated = await tx.responsibilityTerm.update({
+        where: { id },
+        data: dataToUpdate,
+        include: {
+          branch: true,
+          technician: {
+            select: { id: true, name: true, email: true, role: true }
+          },
+          allocation: {
+            include: { item: true }
+          }
+        }
+      });
+
+      // Se tiver alocação vinculada, sincroniza com os dados correspondentes
+      if (existing.allocationId) {
+        const allocDataToUpdate: any = {};
+        if (recipientName !== undefined) allocDataToUpdate.recipient = recipientName.trim();
+        if (branchId !== undefined) allocDataToUpdate.branchId = branchId;
+        if (chipNumber !== undefined) allocDataToUpdate.phoneNumber = chipNumber?.trim() || null;
+        if (deviceEmail !== undefined) allocDataToUpdate.deviceEmail = deviceEmail?.trim() || null;
+
+        if (Object.keys(allocDataToUpdate).length > 0) {
+          await tx.inventoryAllocation.update({
+            where: { id: existing.allocationId },
+            data: allocDataToUpdate
+          });
         }
       }
+
+      return updated;
     });
 
-    res.json(updated);
+    res.json(result);
   } catch (error) {
     console.error('Error updating responsibility term:', error);
     res.status(500).json({ error: 'Internal server error' });
@@ -326,7 +342,7 @@ export const updateTerm = async (req: Request, res: Response) => {
 export const returnTerm = async (req: Request, res: Response) => {
   try {
     const id = String(req.params.id);
-    const { returnCondition, returnDate } = req.body;
+    const { returnCondition, returnDate, quantity, notes } = req.body;
     const userId = (req as any).user?.userId;
 
     const term = await prisma.responsibilityTerm.findUnique({
@@ -339,56 +355,106 @@ export const returnTerm = async (req: Request, res: Response) => {
     }
 
     const resolvedReturnDate = returnDate ? parseLocalDate(returnDate) : new Date();
+    const isDefectiveReturn = returnCondition && returnCondition.toLowerCase().includes('avaria');
 
     const result = await prisma.$transaction(async (tx) => {
-      // 1. Atualiza o Termo
-      const updatedTerm = await tx.responsibilityTerm.update({
-        where: { id },
-        data: {
-          status: 'RETURNED',
-          returnDate: resolvedReturnDate,
-          returnCondition: returnCondition?.trim() || 'Devolvido',
-        },
-        include: {
-          branch: true,
-          technician: {
-            select: { id: true, name: true, email: true, role: true }
-          }
-        }
-      });
+      // 1. Se houver alocação vinculada no inventário
+      if (term.allocation) {
+        const pendingQty = term.allocation.quantity - term.allocation.returnedQuantity;
+        const qtyToReturn = quantity !== undefined ? Number(quantity) : pendingQty;
 
-      // 2. Se houver alocação vinculada no inventário que ainda está ativa, fecha-a
-      if (term.allocation && term.allocation.status === 'IN_USE') {
+        if (isNaN(qtyToReturn) || qtyToReturn <= 0) {
+          throw new Error('Quantidade inválida para devolução');
+        }
+        if (qtyToReturn > pendingQty) {
+          throw new Error(`Quantidade maior do que a pendente. Saldo pendente: ${pendingQty}`);
+        }
+
+        const newReturnedQty = term.allocation.returnedQuantity + qtyToReturn;
+        const isFullyReturned = newReturnedQty >= term.allocation.quantity;
+
+        // Atualiza alocação
         await tx.inventoryAllocation.update({
           where: { id: term.allocation.id },
           data: {
-            status: 'RETURNED',
-            returnDate: resolvedReturnDate,
-            returnedQuantity: term.allocation.quantity,
+            returnedQuantity: newReturnedQty,
+            status: isFullyReturned ? 'RETURNED' : 'PARTIALLY_RETURNED',
+            returnDate: isFullyReturned ? resolvedReturnDate : null,
             returnedByUserId: userId || null,
+            notes: notes ? (term.allocation.notes ? `${term.allocation.notes} | Devolução: ${notes}` : `Devolução: ${notes}`) : term.allocation.notes
           }
         });
 
-        // Retorna estoque no item
-        const isDefectiveReturn = returnCondition && returnCondition.toLowerCase().includes('avaria');
+        // Atualiza estoque do item de inventário
         await tx.inventoryItem.update({
           where: { id: term.allocation.itemId },
           data: {
-            qtyInUse: { decrement: term.allocation.quantity },
+            qtyInUse: { decrement: qtyToReturn },
             ...(isDefectiveReturn
-              ? { qtyDefective: { increment: term.allocation.quantity } }
-              : { qtyAvailable: { increment: term.allocation.quantity } }),
+              ? { qtyDefective: { increment: qtyToReturn } }
+              : { qtyAvailable: { increment: qtyToReturn } }),
           }
         });
-      }
 
-      return updatedTerm;
+        // Registra transação contábil
+        await tx.inventoryTransaction.create({
+          data: {
+            itemId: term.allocation.itemId,
+            userId: userId || term.technicianId,
+            type: 'IN',
+            quantity: qtyToReturn,
+            isDefective: Boolean(isDefectiveReturn),
+            isTransfer: true,
+            reason: `Devolução Termo TR-${term.termNumber} (${term.recipientName})${notes ? `: ${notes}` : ''}`
+          }
+        });
+
+        // Atualiza o Termo: status só vira RETURNED se devolução total
+        const updatedTerm = await tx.responsibilityTerm.update({
+          where: { id },
+          data: {
+            status: isFullyReturned ? 'RETURNED' : term.status,
+            returnDate: isFullyReturned ? resolvedReturnDate : term.returnDate,
+            returnCondition: returnCondition?.trim() || (isDefectiveReturn ? 'Devolvido com avaria' : 'Devolvido em bom estado'),
+            notes: notes ? (term.notes ? `${term.notes} | Devolução: ${notes}` : `Devolução: ${notes}`) : term.notes
+          },
+          include: {
+            branch: true,
+            technician: {
+              select: { id: true, name: true, email: true, role: true }
+            },
+            allocation: {
+              include: { item: true }
+            }
+          }
+        });
+
+        return updatedTerm;
+      } else {
+        // Sem alocação vinculada
+        const updatedTerm = await tx.responsibilityTerm.update({
+          where: { id },
+          data: {
+            status: 'RETURNED',
+            returnDate: resolvedReturnDate,
+            returnCondition: returnCondition?.trim() || 'Devolvido',
+          },
+          include: {
+            branch: true,
+            technician: {
+              select: { id: true, name: true, email: true, role: true }
+            }
+          }
+        });
+
+        return updatedTerm;
+      }
     });
 
     res.json(result);
-  } catch (error) {
+  } catch (error: any) {
     console.error('Error returning responsibility term:', error);
-    res.status(500).json({ error: 'Internal server error' });
+    res.status(400).json({ error: error.message || 'Internal server error' });
   }
 };
 
@@ -447,9 +513,6 @@ export const uploadSignedTerm = async (req: Request, res: Response) => {
         allocation: {
           include: { item: true }
         },
-        mobileDevice: true,
-        notebook: true,
-        dataCollector: true,
       }
     });
 
@@ -502,9 +565,6 @@ export const removeSignedTerm = async (req: Request, res: Response) => {
         allocation: {
           include: { item: true }
         },
-        mobileDevice: true,
-        notebook: true,
-        dataCollector: true,
       }
     });
 
@@ -518,8 +578,12 @@ export const removeSignedTerm = async (req: Request, res: Response) => {
 export const deleteTerm = async (req: Request, res: Response) => {
   try {
     const id = String(req.params.id);
+    const userId = (req as any).user?.userId;
 
-    const term = await prisma.responsibilityTerm.findUnique({ where: { id } });
+    const term = await prisma.responsibilityTerm.findUnique({
+      where: { id },
+      include: { allocation: true }
+    });
     if (!term) {
       return res.status(404).json({ error: 'Termo não encontrado' });
     }
@@ -536,7 +600,41 @@ export const deleteTerm = async (req: Request, res: Response) => {
       }
     }
 
-    await prisma.responsibilityTerm.delete({ where: { id } });
+    await prisma.$transaction(async (tx) => {
+      // Se o termo tiver allocationId: localize a alocação, calcule a quantidade restante pendente,
+      // retorne esse saldo ao estoque do InventoryItem, crie a transação de auditoria e delete a alocação.
+      if (term.allocation) {
+        const pendingQty = term.allocation.quantity - term.allocation.returnedQuantity;
+        if (pendingQty > 0) {
+          await tx.inventoryItem.update({
+            where: { id: term.allocation.itemId },
+            data: {
+              qtyInUse: { decrement: pendingQty },
+              ...(term.allocation.isDefective
+                ? { qtyDefective: { increment: pendingQty } }
+                : { qtyAvailable: { increment: pendingQty } })
+            }
+          });
+
+          await tx.inventoryTransaction.create({
+            data: {
+              itemId: term.allocation.itemId,
+              userId: userId || term.technicianId,
+              type: 'IN',
+              quantity: pendingQty,
+              isDefective: term.allocation.isDefective,
+              isTransfer: true,
+              reason: `Cancelamento/Exclusão do Termo TR-${term.termNumber} (${term.recipientName})`
+            }
+          });
+        }
+
+        await tx.inventoryAllocation.delete({ where: { id: term.allocation.id } });
+      }
+
+      await tx.responsibilityTerm.delete({ where: { id } });
+    });
+
     res.json({ success: true });
   } catch (error) {
     console.error('Error deleting responsibility term:', error);

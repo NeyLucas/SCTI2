@@ -208,28 +208,30 @@ export const globalSearch = async (req: AuthRequest, res: Response) => {
       );
     }
 
-    // 7. Inventário: Celulares
-    if (await checkPermission(userRole, isAdmin, 'devices', 'view')) {
+    // 7. Inventário: Alocações / Dispositivos
+    if (await checkPermission(userRole, isAdmin, 'inventory', 'view')) {
       searchPromises.push(
-        prisma.mobileDevice.findMany({
+        prisma.inventoryAllocation.findMany({
           where: {
             OR: [
-              { name: { contains: query, mode: 'insensitive' } },
-              { userName: { contains: query, mode: 'insensitive' } },
-              { email: { contains: query, mode: 'insensitive' } }
+              { recipient: { contains: query, mode: 'insensitive' } },
+              { rca: { contains: query, mode: 'insensitive' } },
+              { remoteUser: { contains: query, mode: 'insensitive' } },
+              { phoneNumber: { contains: query, mode: 'insensitive' } },
+              { item: { name: { contains: query, mode: 'insensitive' } } }
             ]
           },
-          include: { branch: true },
+          include: { branch: true, item: true },
           take: 5
         }).then(items => {
           items.forEach(item => {
             results.push({
               id: item.id,
-              type: 'mobile',
-              path: `TI & Inventário > Celulares / Tablets > ${item.branch.name}`,
-              title: item.name,
-              snippet: `Usuário: ${item.userName} (${item.email})`,
-              link: `/controle/celulares?view=${item.id}`
+              type: 'inventory',
+              path: `TI & Inventário > Alocações${item.branch ? ` > ${item.branch.name}` : ''}`,
+              title: item.item.name,
+              snippet: `Custódia: ${item.recipient}${item.phoneNumber ? ` | Linha: ${item.phoneNumber}` : ''}`,
+              link: `/inventario?allocation=${item.id}`
             });
           });
         })

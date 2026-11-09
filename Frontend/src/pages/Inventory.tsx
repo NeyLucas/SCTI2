@@ -314,10 +314,6 @@ export function Inventory() {
           </h1>
         </div>
         <div className="flex flex-col sm:flex-row sm:flex-wrap w-full sm:w-auto items-stretch sm:items-center gap-2">
-          <Button variant="outline" className="w-full sm:w-auto shrink-0" onClick={() => setIsExportModalOpen(true)}>
-            <Download className="w-4 h-4 mr-2" />
-            Exportar
-          </Button>
           {canCreate && (
             <>
               <Button variant="outline" className="w-full sm:w-auto" onClick={() => setIsBatchAddOpen(true)}>
@@ -381,6 +377,15 @@ export function Inventory() {
           >
             <Filter className="w-3.5 h-3.5" />
             <span className="hidden sm:inline">Filtros Avançados</span>
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            className="h-9 text-xs flex items-center gap-2 shrink-0"
+            onClick={() => setIsExportModalOpen(true)}
+          >
+            <Download className="w-3.5 h-3.5 text-primary" />
+            <span>Exportar</span>
           </Button>
         </div>
 
@@ -578,7 +583,7 @@ export function Inventory() {
               )}
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div className={cn("grid gap-4", formData.id ? "grid-cols-1 sm:grid-cols-3" : "grid-cols-1 sm:grid-cols-2")}>
               <div className="grid gap-2">
                 <Label>Disponível</Label>
                 <Input mask="numeric" value={formData.qtyAvailable} onChange={e => setFormData({...formData, qtyAvailable: parseInt(e.target.value) || 0})} />
@@ -587,10 +592,12 @@ export function Inventory() {
                 <Label>Disp. c/ Avaria</Label>
                 <Input mask="numeric" value={formData.qtyDefective} onChange={e => setFormData({...formData, qtyDefective: parseInt(e.target.value) || 0})} />
               </div>
-              <div className="grid gap-2">
-                <Label>Em Uso</Label>
-                <Input mask="numeric" value={formData.qtyInUse} onChange={e => setFormData({...formData, qtyInUse: parseInt(e.target.value) || 0})} />
-              </div>
+              {formData.id && (
+                <div className="grid gap-2">
+                  <Label>Em Uso</Label>
+                  <Input mask="numeric" disabled value={formData.qtyInUse} className="bg-muted text-muted-foreground cursor-not-allowed" title="A quantidade em uso é gerenciada pelas saídas e devoluções." />
+                </div>
+              )}
             </div>
 
             <div className="grid gap-2 col-span-full">

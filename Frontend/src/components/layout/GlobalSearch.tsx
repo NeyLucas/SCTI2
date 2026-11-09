@@ -25,16 +25,13 @@ const STATIC_ROUTES = [
   { id: 'menu-senhas', type: 'page', path: 'Recursos', title: 'Senhas', link: '/senhas', resource: 'passwords', keywords: ['senhas', 'credenciais', 'logins', 'acessos'] },
   { id: 'menu-ips', type: 'page', path: 'Recursos', title: 'IPs', link: '/ips', resource: 'network', keywords: ['ips', 'enderecos ip', 'rede', 'mapeamento'] },
   { id: 'menu-rede', type: 'page', path: 'Recursos', title: 'Rede', link: '/rede', resource: 'network', keywords: ['rede', 'switches', 'roteadores', 'infraestrutura', 'ativos'] },
-  { id: 'menu-inventario', type: 'page', path: 'Controle', title: 'Inventário Geral', link: '/inventario', resource: 'inventory', keywords: ['inventario', 'equipamentos', 'patrimonio', 'maquinas', 'computadores', 'monitores'] },
-  { id: 'menu-celulares', type: 'page', path: 'Controle', title: 'Celulares & Tablets', link: '/controle/celulares', resource: 'devices', keywords: ['celulares', 'tablets', 'smartphones', 'mobile', 'chips', 'telefonia'] },
-  { id: 'menu-coletores', type: 'page', path: 'Controle', title: 'Coletores', link: '/controle/coletores', resource: 'collectors', keywords: ['coletores', 'dados', 'leitor', 'codigo de barras'] },
-  { id: 'menu-notebooks', type: 'page', path: 'Controle', title: 'Computadores', link: '/controle/notebooks', resource: 'notebooks', keywords: ['notebooks', 'laptops', 'computadores portateis'] },
+  { id: 'menu-inventario', type: 'page', path: 'Inventário', title: 'Inventário Geral', link: '/inventario', resource: 'inventory', keywords: ['inventario', 'equipamentos', 'patrimonio', 'maquinas', 'computadores', 'monitores', 'celulares', 'tablets', 'coletores', 'notebooks'] },
   { id: 'menu-links', type: 'page', path: 'Biblioteca', title: 'Links Úteis', link: '/links', resource: 'links', keywords: ['links', 'atalhos', 'sistemas', 'sites'] },
   { id: 'menu-arquivos', type: 'page', path: 'Biblioteca', title: 'Arquivos', link: '/arquivos', resource: 'files', keywords: ['arquivos', 'documentos', 'pdfs', 'planilhas', 'compartilhados', 'pastas'] },
   { id: 'menu-ferramentas', type: 'page', path: 'Biblioteca', title: 'Ferramentas', link: '/ferramentas', resource: 'tools', keywords: ['ferramentas', 'utilitarios', 'scripts', 'programas', 'executaveis'] },
   { id: 'menu-conhecimento', type: 'page', path: 'Biblioteca', title: 'Base de Conhecimento', link: '/conhecimento', resource: 'knowledge', keywords: ['conhecimento', 'artigos', 'tutoriais', 'manuais', 'kb', 'faq', 'wiki', 'procedimentos'] },
   { id: 'menu-usuarios', type: 'page', path: 'Administração', title: 'Usuários', link: '/usuarios', resource: 'users', keywords: ['usuarios', 'funcionarios', 'contas', 'acessos', 'pessoas', 'equipe'] },
-  { id: 'menu-config', type: 'page', path: 'Administração', title: 'Configurações', link: '/configuracoes', resources: ['settings', 'settings_identity', 'settings_policies', 'inventory_integration', 'base_registers', 'settings_diagnostic'], keywords: ['configuracoes', 'ajustes', 'sistema', 'parametros', 'identidade visual', 'politicas', 'diagnostico'] },
+  { id: 'menu-config', type: 'page', path: 'Administração', title: 'Configurações', link: '/configuracoes', resources: ['settings', 'settings_identity', 'settings_policies', 'base_registers', 'settings_diagnostic'], keywords: ['configuracoes', 'ajustes', 'sistema', 'parametros', 'identidade visual', 'politicas', 'diagnostico'] },
   { id: 'menu-perfil', type: 'page', path: 'Conta', title: 'Meu Perfil', link: '/perfil', keywords: ['perfil', 'minha conta', 'avatar', 'minha senha', 'dados pessoais', 'preferencias'] },
 ];
 

@@ -4,6 +4,7 @@ import { recalculateAllInventory } from '../utils/inventoryHelper';
 import { generateAuthCode } from './termController';
 import { parseLocalDate } from '../utils/dateHelper';
 import { isValidCpf, isValidEmail, isValidPhone, isValidInteger } from '../utils/validators';
+import { encrypt, decrypt } from '../utils/cryptoUtils';
 
 // ==============================
 // CATEGORIES
@@ -184,7 +185,13 @@ export const createInventoryTransaction = async (req: Request, res: Response) =>
       recipient,
       branchId,
       checkoutDate,
-      termData
+      termData,
+      allocationType,
+      rca,
+      phoneNumber,
+      deviceEmail,
+      devicePassword,
+      remoteUser
     } = req.body;
     const userId = (req as any).user.userId;
 
@@ -251,6 +258,8 @@ export const createInventoryTransaction = async (req: Request, res: Response) =>
       let allocation = null;
       let createdTerm = null;
       if (type === 'OUT' && isTransfer && recipient && recipient.trim()) {
+        const encryptedPassword = devicePassword && devicePassword.trim() ? encrypt(devicePassword.trim()) : null;
+
         allocation = await tx.inventoryAllocation.create({
           data: {
             itemId,
@@ -261,12 +270,21 @@ export const createInventoryTransaction = async (req: Request, res: Response) =>
             checkoutDate: parseLocalDate(checkoutDate),
             notes: reason || null,
             isDefective,
-            status: 'IN_USE'
+            status: 'IN_USE',
+            allocationType: allocationType || 'OUTROS',
+            rca: rca?.trim() || null,
+            phoneNumber: phoneNumber?.trim() || null,
+            deviceEmail: deviceEmail?.trim() || null,
+            devicePassword: encryptedPassword,
+            remoteUser: remoteUser?.trim() || null,
           }
         });
 
         // Cria Termo de Responsabilidade se solicitado
         if (termData && termData.generateTerm) {
+          if (!branchId || branchId === 'none') {
+            throw new Error('A filial é obrigatória para emissão do Termo de Responsabilidade.');
+          }
           const authCode = generateAuthCode();
           const cleanCpf = String(termData.cpf || '').replace(/\D/g, '');
           const currentItem = await tx.inventoryItem.findUnique({ where: { id: itemId }, include: { category: true } });
@@ -284,13 +302,14 @@ export const createInventoryTransaction = async (req: Request, res: Response) =>
               deviceName: currentItem?.name || 'Equipamento de Inventário',
               serialOrImei: termData.serialOrImei?.trim() || 'N/A',
               deviceValue: termData.deviceValue ? Number(termData.deviceValue) : null,
-              chipNumber: termData.chipNumber?.trim() || null,
-              deviceEmail: termData.deviceEmail?.trim() || null,
+              chipNumber: phoneNumber?.trim() || termData.chipNumber?.trim() || null,
+              deviceEmail: deviceEmail?.trim() || termData.deviceEmail?.trim() || null,
               accessories: Array.isArray(termData.accessories) ? termData.accessories : [],
               deliveryCondition: termData.deliveryCondition?.trim() || 'Bom estado',
               deliveryDate: parseLocalDate(checkoutDate),
               expectedReturnDate: termData.expectedReturnDate ? parseLocalDate(termData.expectedReturnDate) : null,
               notes: termData.notes?.trim() || reason?.trim() || null,
+              quantity: allocation.quantity,
               branchId: branchId || allocation.branchId,
               technicianId: userId,
               allocationId: allocation.id,
@@ -420,6 +439,8 @@ export const createBatchTransactions = async (req: Request, res: Response) => {
 
         // Se for saída marcada para "Em Uso" e tiver destinatário, cria alocação
         if (type === 'OUT' && isTransfer && itemRecipient) {
+          const encryptedPassword = t.devicePassword && t.devicePassword.trim() ? encrypt(t.devicePassword.trim()) : null;
+
           const allocation = await tx.inventoryAllocation.create({
             data: {
               itemId,
@@ -430,7 +451,13 @@ export const createBatchTransactions = async (req: Request, res: Response) => {
               checkoutDate: parseLocalDate(itemCheckoutDate),
               notes: t.reason || reason || null,
               isDefective,
-              status: 'IN_USE'
+              status: 'IN_USE',
+              allocationType: t.allocationType || 'OUTROS',
+              rca: t.rca?.trim() || null,
+              phoneNumber: t.phoneNumber?.trim() || null,
+              deviceEmail: t.deviceEmail?.trim() || null,
+              devicePassword: encryptedPassword,
+              remoteUser: t.remoteUser?.trim() || null,
             }
           });
           createdAllocations.push(allocation);
@@ -560,9 +587,110 @@ export const getInventoryAllocations = async (req: Request, res: Response) => {
       ]
     });
 
-    res.json(allocations);
+    const formattedAllocations = allocations.map(a => ({
+      ...a,
+      devicePassword: a.devicePassword ? decrypt(a.devicePassword) : null
+    }));
+
+    res.json(formattedAllocations);
   } catch (error) {
     console.error('Error fetching inventory allocations:', error);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+};
+
+export const updateInventoryAllocation = async (req: Request, res: Response) => {
+  try {
+    const id = String(req.params.id);
+    const {
+      recipient,
+      branchId,
+      notes,
+      rca,
+      phoneNumber,
+      deviceEmail,
+      devicePassword,
+      remoteUser,
+      allocationType
+    } = req.body;
+
+    const existing = await prisma.inventoryAllocation.findUnique({
+      where: { id },
+      include: { term: true }
+    });
+
+    if (!existing) {
+      return res.status(404).json({ error: 'Alocação não encontrada' });
+    }
+
+    const dataToUpdate: any = {};
+    if (recipient !== undefined) dataToUpdate.recipient = recipient.trim();
+    if (branchId !== undefined) dataToUpdate.branchId = branchId || null;
+    if (notes !== undefined) dataToUpdate.notes = notes?.trim() || null;
+    if (rca !== undefined) dataToUpdate.rca = rca?.trim() || null;
+    if (phoneNumber !== undefined) dataToUpdate.phoneNumber = phoneNumber?.trim() || null;
+    if (deviceEmail !== undefined) dataToUpdate.deviceEmail = deviceEmail?.trim() || null;
+    if (remoteUser !== undefined) dataToUpdate.remoteUser = remoteUser?.trim() || null;
+    if (allocationType !== undefined) dataToUpdate.allocationType = allocationType;
+
+    if (devicePassword !== undefined) {
+      if (devicePassword && devicePassword.trim()) {
+        dataToUpdate.devicePassword = encrypt(devicePassword.trim());
+      } else {
+        dataToUpdate.devicePassword = null;
+      }
+    }
+
+    const result = await prisma.$transaction(async (tx) => {
+      const updatedAllocation = await tx.inventoryAllocation.update({
+        where: { id },
+        data: dataToUpdate,
+        include: {
+          item: {
+            select: {
+              id: true,
+              name: true,
+              category: { select: { id: true, name: true } }
+            }
+          },
+          branch: {
+            select: { id: true, name: true }
+          },
+          term: true,
+          user: {
+            select: { id: true, name: true, avatar: true }
+          },
+          returnedByUser: {
+            select: { id: true, name: true, avatar: true }
+          }
+        }
+      });
+
+      // Se tiver termo vinculado, atualiza também os dados correspondentes no ResponsibilityTerm
+      if (existing.term) {
+        const termDataToUpdate: any = {};
+        if (recipient !== undefined) termDataToUpdate.recipientName = recipient.trim();
+        if (branchId && branchId !== 'none') termDataToUpdate.branchId = branchId;
+        if (phoneNumber !== undefined) termDataToUpdate.chipNumber = phoneNumber?.trim() || null;
+        if (deviceEmail !== undefined) termDataToUpdate.deviceEmail = deviceEmail?.trim() || null;
+
+        if (Object.keys(termDataToUpdate).length > 0) {
+          await tx.responsibilityTerm.update({
+            where: { id: existing.term.id },
+            data: termDataToUpdate
+          });
+        }
+      }
+
+      return {
+        ...updatedAllocation,
+        devicePassword: updatedAllocation.devicePassword ? decrypt(updatedAllocation.devicePassword) : null
+      };
+    });
+
+    res.json(result);
+  } catch (error) {
+    console.error('Error updating inventory allocation:', error);
     res.status(500).json({ error: 'Internal server error' });
   }
 };

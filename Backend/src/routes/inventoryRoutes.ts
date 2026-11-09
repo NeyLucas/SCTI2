@@ -11,6 +11,7 @@ import {
   createInventoryTransaction,
   createBatchTransactions,
   getInventoryAllocations,
+  updateInventoryAllocation,
   returnInventoryAllocation
 } from '../controllers/inventoryController';
 import { requireAuth } from '../middlewares/authMiddleware';
@@ -36,6 +37,7 @@ router.post('/batch-transaction', requireAuth, requirePermission('inventory', 'e
 
 // Alocações / Custódia (Quem está com o quê)
 router.get('/allocations', requireAuth, requirePermission('inventory', 'view'), getInventoryAllocations);
+router.put('/allocations/:id', requireAuth, requirePermission('inventory', 'edit'), updateInventoryAllocation);
 router.post('/allocations/:id/return', requireAuth, requirePermission('inventory', 'edit'), returnInventoryAllocation);
 
 export default router;

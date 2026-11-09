@@ -72,13 +72,11 @@ export const saveSettings = async (req: Request, res: Response) => {
     // Check permissions dynamically based on keys being saved
     let needsIdentity = false;
     let needsPolicies = false;
-    let needsInventory = false;
     let needsSettings = false;
 
     for (const s of settings) {
       if (['COMPANY_NAME', 'SUPPORT_EMAIL', 'SUPPORT_PHONE'].includes(s.key)) needsIdentity = true;
       if (['MIN_PASSWORD_LENGTH', 'DEFAULT_PASSWORD', 'UPLOAD_LIMIT_MB'].includes(s.key)) needsPolicies = true;
-      if (['INVENTORY_CATEGORY_MOBILE', 'INVENTORY_CATEGORY_TABLET', 'INVENTORY_CATEGORY_COLLECTOR', 'INVENTORY_CATEGORY_NOTEBOOK', 'INVENTORY_CATEGORY_PC'].includes(s.key)) needsInventory = true;
       if (s.key === 'RBAC_MATRIX') needsSettings = true;
 
       // Validação estrita dos valores
@@ -119,9 +117,6 @@ export const saveSettings = async (req: Request, res: Response) => {
     }
     if (needsPolicies && !(await checkPermission(userRole, userIsAdmin, 'settings_policies', 'edit'))) {
       return res.status(403).json({ error: 'Acesso negado. Privilégios insuficientes para editar Políticas.' });
-    }
-    if (needsInventory && !(await checkPermission(userRole, userIsAdmin, 'inventory_integration', 'edit'))) {
-      return res.status(403).json({ error: 'Acesso negado. Privilégios insuficientes para editar Integração de Inventário.' });
     }
     if (needsSettings && !(await checkPermission(userRole, userIsAdmin, 'settings', 'edit'))) {
       return res.status(403).json({ error: 'Acesso negado. Privilégios insuficientes para editar Controle de Acessos.' });

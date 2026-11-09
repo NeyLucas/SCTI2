@@ -31,15 +31,7 @@ const NAV_ITEMS = [
       { name: 'Rede', path: '/rede', resource: 'network' },
     ]
   },
-  {
-    name: 'Controle', path: '/controle', icon: PackageSearch,
-    subItems: [
-      { name: 'Inventário', path: '/inventario', resource: 'inventory' },
-      { name: 'Celulares & Tablets', path: '/controle/celulares', resource: 'devices' },
-      { name: 'Coletores', path: '/controle/coletores', resource: 'collectors' },
-      { name: 'Computadores', path: '/controle/notebooks', resource: 'notebooks' },
-    ]
-  },
+  { name: 'Inventário', path: '/inventario', icon: PackageSearch, resource: 'inventory' },
   {
     name: 'Biblioteca', path: '/biblioteca', icon: Library,
     subItems: [

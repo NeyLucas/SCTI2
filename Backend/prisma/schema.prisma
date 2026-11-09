@@ -229,9 +229,6 @@ model Branch {
   // Relações
   wifis           Wifi[]
   ipAddresses     IpAddress[]
-  mobileDevices   MobileDevice[]
-  dataCollectors  DataCollector[]
-  notebooks       Notebook[]
   allocations     InventoryAllocation[]
   terms           ResponsibilityTerm[]
 }
@@ -372,6 +369,13 @@ model InventoryAllocation {
   notes            String?          // Observação / Chamado
   isDefective      Boolean          @default(false) // Se saiu item com avaria
 
+  allocationType   String           @default("OUTROS") // Valores: "CELULAR_TABLET", "NOTEBOOK_DESKTOP", "COLETOR", "OUTROS"
+  rca              String?
+  phoneNumber      String?          // Linha / Chip
+  deviceEmail      String?
+  devicePassword   String?          // Armazenado criptografado
+  remoteUser       String?
+
   userId           String           // Usuário da TI que registrou a saída
   user             User             @relation("AllocatedByUser", fields: [userId], references: [id])
 
@@ -389,66 +393,7 @@ model InventoryAllocation {
   @@index([itemId])
   @@index([status])
   @@index([recipient])
-}
-
-// --- DISPOSITIVOS ALOCÁVEIS ---
-
-enum MobileType {
-  CELULAR
-  TABLET
-}
-
-model MobileDevice {
-  id             String     @id @default(uuid())
-  name           String
-  type           MobileType @default(CELULAR)
-  userName       String
-  rca            String?    // Nome de quem está com o aparelho e RCA associado
-  email          String
-  emailPassword  String    // Armazenado de forma criptografada
-  number         String?
-  isDefective    Boolean    @default(false)
-  branchId       String
-  createdAt      DateTime   @default(now())
-  updatedAt      DateTime   @updatedAt
-
-  branch         Branch     @relation(fields: [branchId], references: [id])
-  terms          ResponsibilityTerm[]
-}
-
-model DataCollector {
-  id             String   @id @default(uuid())
-  name           String
-  remoteUser     String
-  email          String
-  emailPassword  String  // Armazenado de forma criptografada
-  isDefective    Boolean  @default(false)
-  branchId       String
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
-
-  branch         Branch   @relation(fields: [branchId], references: [id])
-  terms          ResponsibilityTerm[]
-}
-
-enum ComputerType {
-  NOTEBOOK
-  PC
-}
-
-model Notebook {
-  id          String   @id @default(uuid())
-  name        String
-  type        ComputerType @default(NOTEBOOK)
-  userName    String
-  isDefective Boolean  @default(false)
-  notes       String?
-  branchId    String
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
-
-  branch      Branch   @relation(fields: [branchId], references: [id])
-  terms       ResponsibilityTerm[]
+  @@index([allocationType])
 }
 
 enum TermStatus {
@@ -481,6 +426,7 @@ model ResponsibilityTerm {
   returnCondition     String?     // Condição na devolução
   status              TermStatus  @default(ACTIVE)
   notes               String?
+  quantity            Int         @default(1)
 
   branchId            String
   branch              Branch      @relation(fields: [branchId], references: [id])
@@ -488,18 +434,9 @@ model ResponsibilityTerm {
   technicianId        String
   technician          User        @relation("TechnicianTerms", fields: [technicianId], references: [id])
 
-  // Vínculos opcionais com inventário e controles
+  // Vínculos opcionais com inventário
   allocationId        String?     @unique
   allocation          InventoryAllocation? @relation(fields: [allocationId], references: [id], onDelete: SetNull)
-
-  mobileDeviceId      String?
-  mobileDevice        MobileDevice?        @relation(fields: [mobileDeviceId], references: [id], onDelete: SetNull)
-
-  notebookId          String?
-  notebook            Notebook?            @relation(fields: [notebookId], references: [id], onDelete: SetNull)
-
-  dataCollectorId     String?
-  dataCollector       DataCollector?       @relation(fields: [dataCollectorId], references: [id], onDelete: SetNull)
 
   // Anexo do Termo Assinado pelo Colaborador (Guarda Permanente)
   signedFileUrl       String?

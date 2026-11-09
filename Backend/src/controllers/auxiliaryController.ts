@@ -62,9 +62,8 @@ export const deleteBranch = async (req: Request, res: Response) => {
           select: {
             wifis: true,
             ipAddresses: true,
-            mobileDevices: true,
-            dataCollectors: true,
-            notebooks: true
+            allocations: true,
+            terms: true
           }
         }
       }
@@ -75,7 +74,7 @@ export const deleteBranch = async (req: Request, res: Response) => {
     }
 
     const { _count } = branchInfo;
-    const inUse = _count.wifis > 0 || _count.ipAddresses > 0 || _count.mobileDevices > 0 || _count.dataCollectors > 0 || _count.notebooks > 0;
+    const inUse = _count.wifis > 0 || _count.ipAddresses > 0 || _count.allocations > 0 || _count.terms > 0;
 
     if (inUse) {
       return res.status(400).json({ error: 'A filial está vinculada a um ou mais registros e não pode ser excluída.' });
