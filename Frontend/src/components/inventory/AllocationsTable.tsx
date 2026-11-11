@@ -25,6 +25,7 @@ import {
   Calendar,
   FileText,
   Download,
+  Filter,
   Info,
   Edit,
   Eye,
@@ -58,6 +59,7 @@ export function AllocationsTable({ initialItemId }: AllocationsTableProps) {
   const [branchFilter, setBranchFilter] = useState("ALL");
   const [categoryFilter, setCategoryFilter] = useState("ALL");
   const [itemFilter, setItemFilter] = useState(initialItemId || "ALL");
+  const [showAdvancedFilters, setShowAdvancedFilters] = useState(false);
 
   // Modais
   const [selectedAllocationForReturn, setSelectedAllocationForReturn] = useState<any>(null);
@@ -70,7 +72,7 @@ export function AllocationsTable({ initialItemId }: AllocationsTableProps) {
   // Estados do formulário de edição de alocação
   const [editFormData, setEditFormData] = useState({
     recipient: '',
-    branchId: 'none',
+    branchId: '',
     notes: '',
     allocationType: 'OUTROS' as 'CELULAR_TABLET' | 'NOTEBOOK_DESKTOP' | 'COLETOR' | 'OUTROS',
     rca: '',
@@ -132,10 +134,16 @@ export function AllocationsTable({ initialItemId }: AllocationsTableProps) {
     return true;
   });
 
-  const handleDownloadTermPdf = async (term: any) => {
+  const handleDownloadTermPdf = async (term: any, allocFallback?: any) => {
     try {
       toast.loading('Gerando PDF...', { id: 'alloc-term-pdf' });
-      await generateResponsibilityTermPdf(term);
+      const termPayload = {
+        ...term,
+        branch: term?.branch || allocFallback?.branch,
+        allocation: term?.allocation || allocFallback,
+        quantity: term?.quantity || allocFallback?.quantity,
+      };
+      await generateResponsibilityTermPdf(termPayload);
       toast.success('PDF baixado com sucesso!', { id: 'alloc-term-pdf' });
     } catch (err) {
       console.error(err);
@@ -164,7 +172,7 @@ export function AllocationsTable({ initialItemId }: AllocationsTableProps) {
     setShowEditPassword(false);
     setEditFormData({
       recipient: alloc.recipient || '',
-      branchId: alloc.branchId || 'none',
+      branchId: alloc.branchId || '',
       notes: alloc.notes || '',
       allocationType: alloc.allocationType || 'OUTROS',
       rca: alloc.rca || '',
@@ -181,6 +189,10 @@ export function AllocationsTable({ initialItemId }: AllocationsTableProps) {
       toast.error("O destinatário é obrigatório!");
       return;
     }
+    if (!editFormData.branchId || editFormData.branchId === 'none') {
+      toast.error("A filial é obrigatória!");
+      return;
+    }
     if (editFormData.allocationType === 'CELULAR_TABLET' && editFormData.phoneNumber.trim() && !isValidPhone(editFormData.phoneNumber)) {
       toast.error("O telefone/chip informado é inválido!");
       return;
@@ -194,7 +206,7 @@ export function AllocationsTable({ initialItemId }: AllocationsTableProps) {
       setIsSavingEdit(true);
       const res = await api.put(`/inventory/allocations/${selectedAllocationForDetails.id}`, {
         recipient: editFormData.recipient.trim(),
-        branchId: editFormData.branchId !== 'none' ? editFormData.branchId : null,
+        branchId: editFormData.branchId,
         notes: editFormData.notes.trim() || null,
         allocationType: editFormData.allocationType,
         rca: editFormData.allocationType === 'CELULAR_TABLET' ? editFormData.rca.trim() || null : null,
@@ -292,6 +304,15 @@ export function AllocationsTable({ initialItemId }: AllocationsTableProps) {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            <Button 
+              variant="outline" 
+              size="sm" 
+              className="h-9 text-xs flex items-center gap-2 shrink-0"
+              onClick={() => setShowAdvancedFilters(!showAdvancedFilters)}
+            >
+              <Filter className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">Filtros Avançados</span>
+            </Button>
             <Button
               variant="outline"
               size="sm"
@@ -305,66 +326,68 @@ export function AllocationsTable({ initialItemId }: AllocationsTableProps) {
         </div>
 
         {/* Linha de Seletores de Filtro */}
-        <div className="flex flex-wrap items-center gap-2 pt-1">
-          {/* Filtro Dispositivo / Item */}
-          <div className="flex-1 min-w-[160px]">
-            <Select value={itemFilter} onValueChange={setItemFilter}>
-              <SelectTrigger className="h-8 text-xs bg-background">
-                <SelectValue placeholder="Dispositivo" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="ALL">Todos os Dispositivos</SelectItem>
-                {inventoryItems.map((item: any) => (
-                  <SelectItem key={item.id} value={item.id}>{item.name}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
+        {showAdvancedFilters && (
+          <div className="flex flex-wrap items-center gap-2 pt-1 animate-in slide-in-from-top-2">
+            {/* Filtro Dispositivo / Item */}
+            <div className="flex-1 min-w-[160px]">
+              <Select value={itemFilter} onValueChange={setItemFilter}>
+                <SelectTrigger className="h-8 text-xs bg-background">
+                  <SelectValue placeholder="Dispositivo" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="ALL">Todos os Dispositivos</SelectItem>
+                  {inventoryItems.map((item: any) => (
+                    <SelectItem key={item.id} value={item.id}>{item.name}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
 
-          {/* Filtro Categoria */}
-          <div className="flex-1 min-w-[150px]">
-            <Select value={categoryFilter} onValueChange={setCategoryFilter}>
-              <SelectTrigger className="h-8 text-xs bg-background">
-                <SelectValue placeholder="Categoria" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="ALL">Todas as Categorias</SelectItem>
-                {categories.map((c: any) => (
-                  <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
+            {/* Filtro Categoria */}
+            <div className="flex-1 min-w-[150px]">
+              <Select value={categoryFilter} onValueChange={setCategoryFilter}>
+                <SelectTrigger className="h-8 text-xs bg-background">
+                  <SelectValue placeholder="Categoria" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="ALL">Todas as Categorias</SelectItem>
+                  {categories.map((c: any) => (
+                    <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
 
-          {/* Filtro Filial */}
-          <div className="flex-1 min-w-[140px]">
-            <Select value={branchFilter} onValueChange={setBranchFilter}>
-              <SelectTrigger className="h-8 text-xs bg-background">
-                <SelectValue placeholder="Filial" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="ALL">Todas as Filiais</SelectItem>
-                {branches.map((b: any) => (
-                  <SelectItem key={b.id} value={b.id}>{b.name}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
+            {/* Filtro Filial */}
+            <div className="flex-1 min-w-[140px]">
+              <Select value={branchFilter} onValueChange={setBranchFilter}>
+                <SelectTrigger className="h-8 text-xs bg-background">
+                  <SelectValue placeholder="Filial" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="ALL">Todas as Filiais</SelectItem>
+                  {branches.map((b: any) => (
+                    <SelectItem key={b.id} value={b.id}>{b.name}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
 
-          {/* Filtro Status */}
-          <div className="flex-1 min-w-[130px]">
-            <Select value={statusFilter} onValueChange={setStatusFilter}>
-              <SelectTrigger className="h-8 text-xs bg-background">
-                <SelectValue placeholder="Status" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="IN_USE">Em Uso</SelectItem>
-                <SelectItem value="RETURNED">Devolvidos</SelectItem>
-                <SelectItem value="ALL">Todos os Registros</SelectItem>
-              </SelectContent>
-            </Select>
+            {/* Filtro Status */}
+            <div className="flex-1 min-w-[130px]">
+              <Select value={statusFilter} onValueChange={setStatusFilter}>
+                <SelectTrigger className="h-8 text-xs bg-background">
+                  <SelectValue placeholder="Status" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="IN_USE">Em Uso</SelectItem>
+                  <SelectItem value="RETURNED">Devolvidos</SelectItem>
+                  <SelectItem value="ALL">Todos os Registros</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
           </div>
-        </div>
+        )}
       </div>
 
       {/* Tabela de Alocações */}
@@ -468,7 +491,7 @@ export function AllocationsTable({ initialItemId }: AllocationsTableProps) {
                           {alloc.branch.name}
                         </span>
                       ) : (
-                        <span className="text-muted-foreground/60 italic">Geral</span>
+                        <span className="text-muted-foreground/60 italic">Não informado</span>
                       )}
                     </TableCell>
 
@@ -528,42 +551,30 @@ export function AllocationsTable({ initialItemId }: AllocationsTableProps) {
                       )}
                     </TableCell>
 
-                    <TableCell className="text-right" onClick={(e) => e.stopPropagation()}>
-                      <div className="flex items-center justify-end gap-1.5">
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => openDetailsModal(alloc)}
-                          className="h-8 px-2 text-xs gap-1 text-muted-foreground hover:text-foreground"
-                          title="Ver detalhes da alocação"
-                        >
-                          <Info className="w-3.5 h-3.5 text-primary" />
-                          Detalhes
-                        </Button>
+                    <TableCell className="text-right pr-4" onClick={(e) => e.stopPropagation()}>
+                      <div className="flex items-center justify-end gap-1">
                         {alloc.term && (
                           <Button
                             type="button"
-                            variant="outline"
-                            size="sm"
-                            onClick={() => handleDownloadTermPdf(alloc.term)}
-                            className="h-8 px-2 text-xs gap-1 border-primary/30 hover:bg-primary/5 hover:text-primary"
-                            title="Baixar Termo de Responsabilidade em PDF"
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => handleDownloadTermPdf({ ...alloc.term, branch: alloc.term.branch || alloc.branch, allocation: alloc }, alloc)}
+                            className="h-8 w-8 text-muted-foreground hover:text-primary"
+                            title="Baixar Termo de Responsabilidade (PDF)"
                           >
-                            <FileText className="w-3.5 h-3.5 text-primary" />
-                            Termo
+                            <FileText className="w-4 h-4" />
                           </Button>
                         )}
                         {!isFullyReturned && canEdit && (
                           <Button
                             type="button"
-                            variant="outline"
-                            size="sm"
+                            variant="ghost"
+                            size="icon"
                             onClick={() => setSelectedAllocationForReturn(alloc)}
-                            className="h-8 border-primary/40 text-primary hover:bg-primary/10 hover:text-primary transition-colors text-xs font-medium"
+                            className="h-8 w-8 text-muted-foreground hover:text-primary"
+                            title="Registrar Devolução"
                           >
-                            <RotateCcw className="w-3.5 h-3.5 mr-1" />
-                            Devolver
+                            <RotateCcw className="w-4 h-4" />
                           </Button>
                         )}
                       </div>
@@ -632,7 +643,11 @@ export function AllocationsTable({ initialItemId }: AllocationsTableProps) {
                       type="button"
                       variant="outline"
                       size="sm"
-                      onClick={() => handleDownloadTermPdf(selectedAllocationForDetails.term)}
+                      onClick={() => handleDownloadTermPdf({
+                        ...selectedAllocationForDetails.term,
+                        branch: selectedAllocationForDetails.term.branch || selectedAllocationForDetails.branch,
+                        allocation: selectedAllocationForDetails
+                      }, selectedAllocationForDetails)}
                       className="h-8 text-xs gap-1.5 border-primary/40 text-primary hover:bg-primary/10"
                     >
                       <Download className="w-3.5 h-3.5" />
@@ -649,7 +664,7 @@ export function AllocationsTable({ initialItemId }: AllocationsTableProps) {
                   </div>
                   <div className="flex justify-between items-center">
                     <span className="text-muted-foreground">Filial:</span>
-                    <span className="font-medium text-foreground">{selectedAllocationForDetails.branch?.name || "Geral"}</span>
+                    <span className="font-medium text-foreground">{selectedAllocationForDetails.branch?.name || "Não informado"}</span>
                   </div>
                   <div className="flex justify-between items-center">
                     <span className="text-muted-foreground">Data da Saída:</span>
@@ -785,16 +800,15 @@ export function AllocationsTable({ initialItemId }: AllocationsTableProps) {
 
                 <div className="grid grid-cols-2 gap-2">
                   <div className="space-y-1">
-                    <Label className="text-xs">Filial</Label>
+                    <Label className="text-xs">Filial <span className="text-destructive ml-0.5">*</span></Label>
                     <Select 
                       value={editFormData.branchId} 
                       onValueChange={(v) => setEditFormData({ ...editFormData, branchId: v })}
                     >
                       <SelectTrigger className="h-8 text-xs bg-background">
-                        <SelectValue placeholder="Selecione..." />
+                        <SelectValue placeholder="Selecione uma filial..." />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="none">Geral / Sem Filial</SelectItem>
                         {branches.map((b: any) => (
                           <SelectItem key={b.id} value={b.id}>{b.name}</SelectItem>
                         ))}

@@ -865,7 +865,7 @@ export async function exportAllocationsReport(params: ExportAllocationsParams) {
       return [
         alloc.item?.name || "Item não identificado",
         alloc.recipient || "-",
-        alloc.branch?.name || "Geral",
+        alloc.branch?.name || "Não informado",
         alloc.allocationType === "CELULAR_TABLET" ? "Celular/Tablet" : alloc.allocationType === "COLETOR" ? "Coletor" : alloc.allocationType === "NOTEBOOK_DESKTOP" ? "Notebook/PC" : "Outros",
         details,
         formatDateTime(alloc.checkoutDate),
@@ -989,7 +989,7 @@ export async function exportAllocationsReport(params: ExportAllocationsParams) {
     const row = sheet.addRow([
       alloc.item?.name || "Item não identificado",
       alloc.recipient || "-",
-      alloc.branch?.name || "Geral",
+      alloc.branch?.name || "Não informado",
       alloc.allocationType || "OUTROS",
       details,
       formatDateTime(alloc.checkoutDate),
@@ -1095,7 +1095,7 @@ export async function exportTermsReport(params: ExportTermsParams) {
       formatCpf(term.recipientCpf),
       term.deviceName || "-",
       term.serialOrImei || "-",
-      term.branch?.name || "Geral",
+      term.branch?.name || term.allocation?.branch?.name || "Não informado",
       formatDate(term.deliveryDate),
       `${term.quantity || 1} un`,
       term.status === "ACTIVE" ? "Em Posse" : "Devolvido",
@@ -1194,7 +1194,7 @@ export async function exportTermsReport(params: ExportTermsParams) {
       term.recipientRole || "-",
       term.deviceName || "-",
       term.serialOrImei || "-",
-      term.branch?.name || "Geral",
+      term.branch?.name || term.allocation?.branch?.name || "Não informado",
       formatDate(term.deliveryDate),
       term.status === "ACTIVE" ? "Em Posse" : "Devolvido",
       term.signedFileUrl ? "Sim (Anexado)" : "Pendente",
@@ -1373,7 +1373,7 @@ export async function generateResponsibilityTermPdf(term: any) {
     },
     body: [
       ["Colaborador", term.recipientName || "-", "CPF", formatCpf(term.recipientCpf)],
-      ["Cargo / Função", term.recipientRole || "Não informado", "Filial", term.branch?.name || "Geral"],
+      ["Cargo / Função", term.recipientRole || "Não informado", "Filial", term.branch?.name || term.allocation?.branch?.name || "Não informado"],
       ["E-mail", term.recipientEmail || "-", "Telefone", term.recipientPhone || "-"],
     ],
     didDrawCell: (data) => {
@@ -1393,6 +1393,11 @@ export async function generateResponsibilityTermPdf(term: any) {
   const rawValue = term.deviceValue !== undefined && term.deviceValue !== null ? term.deviceValue : null;
   const formattedValue = formatCurrency(rawValue);
 
+  const totalQty = term.quantity || term.allocation?.quantity || 1;
+  const returnedQty = term.allocation?.returnedQuantity || (isReturned ? totalQty : 0);
+  const pendingQty = Math.max(0, totalQty - returnedQty);
+  const quantityFormatted = `${pendingQty}/${totalQty} un`;
+
   autoTable(doc, {
     startY: currentY,
     margin: { left: margin, right: margin },
@@ -1406,14 +1411,15 @@ export async function generateResponsibilityTermPdf(term: any) {
     },
     body: [
       ["Categoria", term.category || "Equipamento", "Dispositivo", term.deviceName || "-"],
-      ["Nº Série / IMEI", term.serialOrImei || "-", "Valor Estimado", formattedValue],
-      ["Condição Entrega", term.deliveryCondition || "Bom estado", "Linha / Chip", term.chipNumber || "Nenhum"],
+      ["Quantidade", quantityFormatted, "Nº Série / IMEI", term.serialOrImei || "-"],
+      ["Valor Estimado", formattedValue, "Linha / Chip", term.chipNumber || "Nenhum"],
       [
-        "E-mail Aparelho",
-        term.deviceEmail || "-",
+        "Condição Entrega",
+        term.deliveryCondition || "Bom estado",
         "Situação da Posse",
         isReturned ? term.returnCondition || "Devolvido" : "Em posse ativa",
       ],
+      ...(term.deviceEmail ? [["E-mail Aparelho", term.deviceEmail, "", ""]] : []),
     ],
     didDrawCell: (data) => {
       if (data.section === "body") {

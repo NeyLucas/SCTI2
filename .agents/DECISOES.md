@@ -436,3 +436,22 @@ Este arquivo contém todas as decisões-chave do projeto SCTI (Sistema de Contro
   - `QuickAddModal.tsx`: seletor de 4 tipos de alocação com campos dinâmicos, remoção de dados redundantes no termo e toggle de visualização de senha.
   - `Inventory.tsx`: "Novo Item" restrito a "Disponível" e "Com Avaria" (proibido cadastrar direto como "Em Uso"). Botão global de exportar realocado para a toolbar de "Estoque Geral".
   - `AllocationsTable.tsx` & `TermsTab.tsx`: filtros de dispositivo/categoria, exportação em Excel/PDF integrada ao `ExportReportModal`, modal de detalhes completo e devolução unificada.
+
+
+### 27. Refinamentos Visuais e Operacionais em Termos e Saídas
+- **Padronização de Quantidade:**
+  - Aba de Termos de Posse (`TermsTab.tsx`) exibe quantidade no formato conciso `(pendente)/(total) un` (ex: `3/3 un`, `1/3 un`, `0/3 un`).
+  - Geração de PDF do Termo (`reportService.ts`) inclui o campo de especificação técnica "Quantidade" com o mesmo formato.
+- **Higienização de Filial:**
+  - Removido mock `Geral / Sem Filial` (`value="none"`) em `QuickAddModal.tsx`. Filial passa a ser estritamente obrigatória ao dar saída com custódia (`isTransfer`).
+  - `inventoryController.ts` busca termo com include de `branch` e `technician`.
+  - Fallback do gerador de PDF atualizado para `term.branch?.name || term.allocation?.branch?.name || "Não informado"` (zero "Geral").
+- **Ações e Coerência Visual:**
+  - Botão "Detalhes" removido de `AllocationsTable.tsx` (clique direto na linha já abre o modal).
+  - Botões de ação em `AllocationsTable.tsx` e `TermsTab.tsx` unificados como botões de ícone `ghost` (`h-8 w-8 text-muted-foreground hover:text-primary`):
+    - Termo: `<FileText className="w-4 h-4" />` (folha).
+    - Devolução: `<RotateCcw className="w-4 h-4" />` (seta em loop).
+    - Upload de termo assinado: `<UploadCloud className="w-4 h-4" />`.
+  - Botão de devolução em `TermsTab.tsx` realocado para a barra de ações inline ao lado de upload do termo.
+- **Filtros Avançados:**
+  - Em `AllocationsTable.tsx` e `TermsTab.tsx`, seletores avançados ficam colapsados por padrão (`showAdvancedFilters: false`), expandindo sob demanda via botão "Filtros Avançados" com ícone `Filter`, idêntico ao padrão da aba de Estoque Geral.

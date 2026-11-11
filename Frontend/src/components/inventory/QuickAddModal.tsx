@@ -111,7 +111,7 @@ export function QuickAddModal({
     setIsDefective(false);
     setIsTransfer(false);
     setRecipient("");
-    setBranchId("none");
+    setBranchId("");
     setCheckoutDate(format(new Date(), "yyyy-MM-dd'T'HH:mm"));
     setAllocationType('OUTROS');
     setRca("");
@@ -170,6 +170,10 @@ export function QuickAddModal({
       if (isTransfer) {
         if (!recipient.trim()) {
           toast.error("Informe com quem está o item (destinatário)!");
+          return;
+        }
+        if (!branchId || branchId === "none") {
+          toast.error("A filial é obrigatória!");
           return;
         }
         if (allocationType === 'CELULAR_TABLET' && phoneNumber.trim() && !isValidPhone(phoneNumber)) {
@@ -447,13 +451,12 @@ export function QuickAddModal({
 
                     <div className="grid grid-cols-2 gap-2">
                       <div className="space-y-1">
-                        <Label className="text-xs">Filial {generateTerm && <span className="text-destructive ml-0.5">*</span>}</Label>
+                        <Label className="text-xs">Filial <span className="text-destructive ml-0.5">*</span></Label>
                         <Select value={branchId} onValueChange={setBranchId}>
                           <SelectTrigger className="h-8 text-xs bg-background">
-                            <SelectValue placeholder="Selecione..." />
+                            <SelectValue placeholder="Selecione uma filial..." />
                           </SelectTrigger>
                           <SelectContent>
-                            <SelectItem value="none">Geral / Sem Filial</SelectItem>
                             {branches.map((b: any) => (
                               <SelectItem key={b.id} value={b.id}>{b.name}</SelectItem>
                             ))}

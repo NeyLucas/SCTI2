@@ -4,6 +4,7 @@ import {
   FileText, 
   Search, 
   Download, 
+  Filter,
   RotateCcw, 
   Edit, 
   Trash2, 
@@ -58,6 +59,7 @@ export function TermsTab({ branches = [], categories = [] }: TermsTabProps) {
   const [categoryFilter, setCategoryFilter] = useState('ALL');
   const [signatureFilter, setSignatureFilter] = useState('ALL');
   const [itemFilter, setItemFilter] = useState('ALL');
+  const [showAdvancedFilters, setShowAdvancedFilters] = useState(false);
 
   // Modal de devolução unificado via ReturnAllocationModal
   const [allocationToReturn, setAllocationToReturn] = useState<any | null>(null);
@@ -280,6 +282,10 @@ export function TermsTab({ branches = [], categories = [] }: TermsTabProps) {
       toast.error('Preencha os campos obrigatórios: Nome, CPF, E-mail, Telefone, Dispositivo e Serial/IMEI.');
       return;
     }
+    if (!editFormData.branchId) {
+      toast.error('Selecione a filial!');
+      return;
+    }
     if (!isValidCpf(editFormData.recipientCpf)) {
       toast.error('CPF do colaborador inválido!');
       return;
@@ -424,6 +430,15 @@ export function TermsTab({ branches = [], categories = [] }: TermsTabProps) {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            <Button 
+              variant="outline" 
+              size="sm" 
+              className="h-9 text-xs flex items-center gap-2 shrink-0"
+              onClick={() => setShowAdvancedFilters(!showAdvancedFilters)}
+            >
+              <Filter className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">Filtros Avançados</span>
+            </Button>
             <Button
               variant="outline"
               size="sm"
@@ -437,84 +452,86 @@ export function TermsTab({ branches = [], categories = [] }: TermsTabProps) {
         </div>
 
         {/* Linha de Seletores de Filtro */}
-        <div className="flex flex-wrap items-center gap-2 pt-1">
-          {/* Filtro Dispositivo */}
-          <div className="flex-1 min-w-[150px]">
-            <Select value={itemFilter} onValueChange={setItemFilter}>
-              <SelectTrigger className="h-8 text-xs bg-background">
-                <SelectValue placeholder="Dispositivo" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="ALL">Todos os Dispositivos</SelectItem>
-                {inventoryItems.map((item: any) => (
-                  <SelectItem key={item.id} value={item.id}>{item.name}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
+        {showAdvancedFilters && (
+          <div className="flex flex-wrap items-center gap-2 pt-1 animate-in slide-in-from-top-2">
+            {/* Filtro Dispositivo */}
+            <div className="flex-1 min-w-[150px]">
+              <Select value={itemFilter} onValueChange={setItemFilter}>
+                <SelectTrigger className="h-8 text-xs bg-background">
+                  <SelectValue placeholder="Dispositivo" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="ALL">Todos os Dispositivos</SelectItem>
+                  {inventoryItems.map((item: any) => (
+                    <SelectItem key={item.id} value={item.id}>{item.name}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
 
-          {/* Filtro Status */}
-          <div className="flex-1 min-w-[130px]">
-            <Select value={statusFilter} onValueChange={setStatusFilter}>
-              <SelectTrigger className="h-8 text-xs bg-background">
-                <SelectValue placeholder="Status" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="ALL">Todos os Status</SelectItem>
-                <SelectItem value="ACTIVE">Ativo / Em Posse</SelectItem>
-                <SelectItem value="RETURNED">Devolvido</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
+            {/* Filtro Status */}
+            <div className="flex-1 min-w-[130px]">
+              <Select value={statusFilter} onValueChange={setStatusFilter}>
+                <SelectTrigger className="h-8 text-xs bg-background">
+                  <SelectValue placeholder="Status" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="ALL">Todos os Status</SelectItem>
+                  <SelectItem value="ACTIVE">Ativo / Em Posse</SelectItem>
+                  <SelectItem value="RETURNED">Devolvido</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
 
-          {/* Filtro Assinatura */}
-          <div className="flex-1 min-w-[140px]">
-            <Select value={signatureFilter} onValueChange={setSignatureFilter}>
-              <SelectTrigger className="h-8 text-xs bg-background">
-                <SelectValue placeholder="Assinatura" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="ALL">Todas Assinaturas</SelectItem>
-                <SelectItem value="SIGNED">Assinado / Anexado</SelectItem>
-                <SelectItem value="PENDING">Pendente de Anexo</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
+            {/* Filtro Assinatura */}
+            <div className="flex-1 min-w-[140px]">
+              <Select value={signatureFilter} onValueChange={setSignatureFilter}>
+                <SelectTrigger className="h-8 text-xs bg-background">
+                  <SelectValue placeholder="Assinatura" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="ALL">Todas Assinaturas</SelectItem>
+                  <SelectItem value="SIGNED">Assinado / Anexado</SelectItem>
+                  <SelectItem value="PENDING">Pendente de Anexo</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
 
-          {/* Filtro Categoria */}
-          <div className="flex-1 min-w-[140px]">
-            <Select value={categoryFilter} onValueChange={setCategoryFilter}>
-              <SelectTrigger className="h-8 text-xs bg-background">
-                <SelectValue placeholder="Categoria" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="ALL">Todas Categorias</SelectItem>
-                {sortedCategories.map((cat: any) => (
-                  <SelectItem key={cat.id} value={cat.name}>
-                    {cat.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
+            {/* Filtro Categoria */}
+            <div className="flex-1 min-w-[140px]">
+              <Select value={categoryFilter} onValueChange={setCategoryFilter}>
+                <SelectTrigger className="h-8 text-xs bg-background">
+                  <SelectValue placeholder="Categoria" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="ALL">Todas Categorias</SelectItem>
+                  {sortedCategories.map((cat: any) => (
+                    <SelectItem key={cat.id} value={cat.name}>
+                      {cat.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
 
-          {/* Filtro Filial */}
-          <div className="flex-1 min-w-[140px]">
-            <Select value={branchFilter} onValueChange={setBranchFilter}>
-              <SelectTrigger className="h-8 text-xs bg-background">
-                <SelectValue placeholder="Filial" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="ALL">Todas as Filiais</SelectItem>
-                {sortedBranches.map((b: any) => (
-                  <SelectItem key={b.id} value={b.id}>
-                    {b.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            {/* Filtro Filial */}
+            <div className="flex-1 min-w-[140px]">
+              <Select value={branchFilter} onValueChange={setBranchFilter}>
+                <SelectTrigger className="h-8 text-xs bg-background">
+                  <SelectValue placeholder="Filial" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="ALL">Todas as Filiais</SelectItem>
+                  {sortedBranches.map((b: any) => (
+                    <SelectItem key={b.id} value={b.id}>
+                      {b.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
           </div>
-        </div>
+        )}
       </div>
 
       {/* Tabela de Termos */}
@@ -587,33 +604,14 @@ export function TermsTab({ branches = [], categories = [] }: TermsTabProps) {
                     </TableCell>
 
                     <TableCell className="text-xs text-foreground whitespace-nowrap">
-                      {term.branch?.name || 'Geral'}
+                      {term.branch?.name || term.allocation?.branch?.name || 'Não informado'}
                     </TableCell>
 
                     {/* Exibição da Quantidade */}
-                    <TableCell className="text-center text-xs whitespace-nowrap">
-                      {term.status === 'RETURNED' || pendingQty === 0 ? (
-                        <span className="text-muted-foreground font-medium">
-                          {totalQty} un
-                        </span>
-                      ) : (
-                        <div className="flex flex-col items-center">
-                          {term.allocation ? (
-                            <>
-                              <span className="font-bold text-blue-600 dark:text-blue-400">
-                                {pendingQty} {pendingQty === 1 ? 'pendente' : 'pendentes'}
-                              </span>
-                              <span className="text-[10px] text-muted-foreground">
-                                / {totalQty} un
-                              </span>
-                            </>
-                          ) : (
-                            <span className="font-bold text-blue-600 dark:text-blue-400">
-                              {totalQty} un em posse
-                            </span>
-                          )}
-                        </div>
-                      )}
+                    <TableCell className="text-center text-xs whitespace-nowrap font-medium">
+                      <span className={pendingQty > 0 ? "font-bold text-blue-600 dark:text-blue-400" : "text-muted-foreground"}>
+                        {pendingQty}/{totalQty} un
+                      </span>
                     </TableCell>
 
                     <TableCell className="text-xs text-muted-foreground whitespace-nowrap">
@@ -679,16 +677,16 @@ export function TermsTab({ branches = [], categories = [] }: TermsTabProps) {
 
                     <TableCell className="text-right pr-4" onClick={(e) => e.stopPropagation()}>
                       <div className="flex items-center justify-end gap-1">
-                        {/* Baixar PDF Original (Modelo do Termo) */}
+                        {/* Baixar Termo de Responsabilidade (PDF) */}
                         <Button
                           type="button"
                           variant="ghost"
                           size="icon"
                           onClick={() => handleDownloadPdf(term)}
                           className="h-8 w-8 text-muted-foreground hover:text-primary"
-                          title="Baixar Termo Gerado (PDF)"
+                          title="Baixar Termo de Responsabilidade (PDF)"
                         >
-                          <Download className="w-4 h-4" />
+                          <FileText className="w-4 h-4" />
                         </Button>
 
                         {/* Anexar ou Substituir Termo Assinado */}
@@ -705,6 +703,20 @@ export function TermsTab({ branches = [], categories = [] }: TermsTabProps) {
                           </Button>
                         )}
 
+                        {/* Registrar Devolução */}
+                        {isActive && canEdit && (
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => handleOpenReturnModal(term)}
+                            className="h-8 w-8 text-muted-foreground hover:text-primary"
+                            title="Registrar Devolução"
+                          >
+                            <RotateCcw className="w-4 h-4" />
+                          </Button>
+                        )}
+
                         {/* Menu de Ações (...) */}
                         {(canEdit || canDelete) && (
                           <DropdownMenu>
@@ -714,12 +726,6 @@ export function TermsTab({ branches = [], categories = [] }: TermsTabProps) {
                               </Button>
                             </DropdownMenuTrigger>
                             <DropdownMenuContent align="end">
-                              {isActive && canEdit && (
-                                <DropdownMenuItem onClick={() => handleOpenReturnModal(term)} className="cursor-pointer">
-                                  <RotateCcw className="w-4 h-4 mr-2 text-amber-600" />
-                                  Registrar Devolução
-                                </DropdownMenuItem>
-                              )}
                               {canEdit && (
                                 <DropdownMenuItem onClick={() => handleOpenEditModal(term)} className="cursor-pointer">
                                   <Edit className="w-4 h-4 mr-2" />
@@ -839,13 +845,13 @@ export function TermsTab({ branches = [], categories = [] }: TermsTabProps) {
                 </div>
 
                 <div className="space-y-1">
-                  <Label className="text-xs">Filial</Label>
+                  <Label className="text-xs">Filial <span className="text-destructive ml-0.5">*</span></Label>
                   <Select
                     value={editFormData.branchId}
                     onValueChange={(val) => setEditFormData({ ...editFormData, branchId: val })}
                   >
                     <SelectTrigger className="h-9 text-xs rounded-xl">
-                      <SelectValue placeholder="Selecione..." />
+                      <SelectValue placeholder="Selecione uma filial..." />
                     </SelectTrigger>
                     <SelectContent>
                       {sortedBranches.map((b: any) => (
@@ -1203,9 +1209,14 @@ export function TermsTab({ branches = [], categories = [] }: TermsTabProps) {
             { label: "CPF", value: formatCpf(selectedTermDetails.recipientCpf) },
             { label: "Cargo / Setor", value: [selectedTermDetails.recipientRole, selectedTermDetails.recipientSector].filter(Boolean).join(" • ") || "-" },
             { label: "Contato", value: [selectedTermDetails.recipientPhone, selectedTermDetails.recipientEmail].filter(Boolean).join(" • ") || "-" },
-            { label: "Quantidade", value: `${selectedTermDetails.quantity || 1} un` },
+            { label: "Quantidade", value: (() => {
+              const tQty = selectedTermDetails.quantity || selectedTermDetails.allocation?.quantity || 1;
+              const rQty = selectedTermDetails.allocation?.returnedQuantity || (selectedTermDetails.status === 'RETURNED' ? tQty : 0);
+              const pQty = Math.max(0, tQty - rQty);
+              return `${pQty}/${tQty} un`;
+            })() },
             { label: "Serial / IMEI", value: selectedTermDetails.serialOrImei || "-" },
-            { label: "Filial", value: selectedTermDetails.branch?.name || "Geral" },
+            { label: "Filial", value: selectedTermDetails.branch?.name || selectedTermDetails.allocation?.branch?.name || "Não informado" },
             { label: "Condição de Entrega", value: selectedTermDetails.deliveryCondition || "-" },
             { label: "Valor Estimado", value: selectedTermDetails.deviceValue ? Number(selectedTermDetails.deviceValue).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }) : "-" },
             { label: "Data de Entrega", value: selectedTermDetails.deliveryDate ? format(new Date(selectedTermDetails.deliveryDate), "dd/MM/yyyy", { locale: ptBR }) : "-" },

@@ -573,7 +573,12 @@ export const getInventoryAllocations = async (req: Request, res: Response) => {
         branch: {
           select: { id: true, name: true }
         },
-        term: true,
+        term: {
+          include: {
+            branch: { select: { id: true, name: true } },
+            technician: { select: { id: true, name: true, email: true, role: true } }
+          }
+        },
         user: {
           select: { id: true, name: true, avatar: true }
         },
@@ -625,7 +630,7 @@ export const updateInventoryAllocation = async (req: Request, res: Response) => 
 
     const dataToUpdate: any = {};
     if (recipient !== undefined) dataToUpdate.recipient = recipient.trim();
-    if (branchId !== undefined) dataToUpdate.branchId = branchId || null;
+    if (branchId !== undefined) dataToUpdate.branchId = (branchId && branchId !== 'none') ? branchId : null;
     if (notes !== undefined) dataToUpdate.notes = notes?.trim() || null;
     if (rca !== undefined) dataToUpdate.rca = rca?.trim() || null;
     if (phoneNumber !== undefined) dataToUpdate.phoneNumber = phoneNumber?.trim() || null;
@@ -642,30 +647,6 @@ export const updateInventoryAllocation = async (req: Request, res: Response) => 
     }
 
     const result = await prisma.$transaction(async (tx) => {
-      const updatedAllocation = await tx.inventoryAllocation.update({
-        where: { id },
-        data: dataToUpdate,
-        include: {
-          item: {
-            select: {
-              id: true,
-              name: true,
-              category: { select: { id: true, name: true } }
-            }
-          },
-          branch: {
-            select: { id: true, name: true }
-          },
-          term: true,
-          user: {
-            select: { id: true, name: true, avatar: true }
-          },
-          returnedByUser: {
-            select: { id: true, name: true, avatar: true }
-          }
-        }
-      });
-
       // Se tiver termo vinculado, atualiza também os dados correspondentes no ResponsibilityTerm
       if (existing.term) {
         const termDataToUpdate: any = {};
@@ -681,6 +662,35 @@ export const updateInventoryAllocation = async (req: Request, res: Response) => 
           });
         }
       }
+
+      const updatedAllocation = await tx.inventoryAllocation.update({
+        where: { id },
+        data: dataToUpdate,
+        include: {
+          item: {
+            select: {
+              id: true,
+              name: true,
+              category: { select: { id: true, name: true } }
+            }
+          },
+          branch: {
+            select: { id: true, name: true }
+          },
+          term: {
+            include: {
+              branch: { select: { id: true, name: true } },
+              technician: { select: { id: true, name: true, email: true, role: true } }
+            }
+          },
+          user: {
+            select: { id: true, name: true, avatar: true }
+          },
+          returnedByUser: {
+            select: { id: true, name: true, avatar: true }
+          }
+        }
+      });
 
       return {
         ...updatedAllocation,
