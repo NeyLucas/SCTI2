@@ -17,6 +17,7 @@ import RequestDetailsModal from './RequestDetailsModal';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { getAvatarUrl, getAvatarColor, cn } from '@/lib/utils';
 import { copyToClipboard } from '@/lib/clipboard';
+import { DataTablePagination, usePagination } from '@/components/common/DataTablePagination';
 
 interface RequestedTasksTableProps {
   requests: TaskRequest[];
@@ -40,10 +41,6 @@ export default function RequestedTasksTable({ requests, onConfirmTask, onConfirm
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
   const [showAdvancedFilters, setShowAdvancedFilters] = useState(false);
-
-  // Pagination State
-  const [currentPage, setCurrentPage] = useState(1);
-  const [pageSize, setPageSize] = useState(5);
 
   const toggleRow = (id: string) => {
     setExpandedRows(prev => ({ ...prev, [id]: !prev[id] }));
@@ -171,14 +168,7 @@ export default function RequestedTasksTable({ requests, onConfirmTask, onConfirm
   });
 
   // Pagination Logic
-  const totalPages = Math.ceil(sortedRequests.length / pageSize);
-  const startIndex = (currentPage - 1) * pageSize;
-  const paginatedRequests = sortedRequests.slice(startIndex, startIndex + pageSize);
-
-  // Reset page when filters change
-  React.useEffect(() => {
-    setCurrentPage(1);
-  }, [search, priorityFilter, statusFilter, assigneeFilter, startDate, endDate, pageSize]);
+  const { paginatedItems: paginatedRequests, ...pagination } = usePagination(sortedRequests, 10);
 
   return (
     <div className="space-y-4 w-full">
@@ -498,51 +488,7 @@ export default function RequestedTasksTable({ requests, onConfirmTask, onConfirm
       </Card>
 
       {/* Pagination Controls */}
-      {totalPages > 1 && (
-        <div className="flex items-center justify-between bg-card px-4 py-3 rounded-lg border">
-          <div className="flex items-center gap-2 text-xs text-muted-foreground">
-            <span>Mostrar</span>
-            <Select value={pageSize.toString()} onValueChange={(v) => setPageSize(Number(v))}>
-              <SelectTrigger className="h-7 w-[70px] text-xs">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="5">5</SelectItem>
-                <SelectItem value="10">10</SelectItem>
-                <SelectItem value="20">20</SelectItem>
-                <SelectItem value="50">50</SelectItem>
-              </SelectContent>
-            </Select>
-            <span>por página</span>
-          </div>
-
-          <div className="flex items-center gap-2 text-xs">
-            <span className="text-muted-foreground">
-              Página {currentPage} de {totalPages}
-            </span>
-            <div className="flex items-center gap-1">
-              <Button 
-                variant="outline" 
-                size="sm" 
-                className="h-7 px-2" 
-                disabled={currentPage === 1}
-                onClick={() => setCurrentPage(prev => Math.max(1, prev - 1))}
-              >
-                Anterior
-              </Button>
-              <Button 
-                variant="outline" 
-                size="sm" 
-                className="h-7 px-2" 
-                disabled={currentPage === totalPages}
-                onClick={() => setCurrentPage(prev => Math.min(totalPages, prev + 1))}
-              >
-                Próxima
-              </Button>
-            </div>
-          </div>
-        </div>
-      )}
+      <DataTablePagination {...pagination} itemLabel="solicitações" />
 
       <RequestDetailsModal 
         request={selectedRequest} 

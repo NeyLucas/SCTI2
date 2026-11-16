@@ -16,6 +16,7 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { DetailsModal } from "@/components/ui/details-modal";
 import { isValidIp, isValidMac } from "@/lib/masks";
 import { copyToClipboard as copyToClipboardUtil } from "@/lib/clipboard";
+import { DataTablePagination, usePagination } from "@/components/common/DataTablePagination";
 
 export function IPs() {
   const queryClient = useQueryClient();
@@ -157,6 +158,16 @@ export function IPs() {
     return matchesSearch && matchesBranch && matchesType;
   });
 
+  const {
+    currentPage,
+    setCurrentPage,
+    pageSize,
+    setPageSize,
+    totalItems,
+    totalPages,
+    paginatedItems: paginatedIps,
+  } = usePagination(filteredIps, 10);
+
   return (
     <div className="space-y-8 animate-in fade-in duration-500 max-w-6xl mx-auto">
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
@@ -263,7 +274,7 @@ export function IPs() {
                   </TableCell>
                 </TableRow>
               ) : (
-                filteredIps.map((ipEntry: any) => (
+                paginatedIps.map((ipEntry: any) => (
                   <TableRow 
                     key={ipEntry.id}
                     className="cursor-pointer hover:bg-muted/50 transition-colors"
@@ -328,6 +339,16 @@ export function IPs() {
               )}
             </TableBody>
           </Table>
+
+          <DataTablePagination
+            currentPage={currentPage}
+            totalPages={totalPages}
+            pageSize={pageSize}
+            totalItems={totalItems}
+            onPageChange={setCurrentPage}
+            onPageSizeChange={setPageSize}
+            itemLabel="IPs"
+          />
         </CardContent>
       </Card>
 

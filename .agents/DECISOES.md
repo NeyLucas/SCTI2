@@ -487,3 +487,22 @@ Este arquivo contém todas as decisões-chave do projeto SCTI (Sistema de Contro
 - **Reflexo nos Relatórios e Termos Gerados (`reportService.ts`):**
   - **PDF do Termo (`generateResponsibilityTermPdf`):** Lê os dados sincronizados com fallback resiliente para a alocação vinculada (`recipientName || allocation.recipient`, `chipNumber || allocation.phoneNumber`, `deviceEmail || allocation.deviceEmail`, `notes || allocation.notes`).
   - **Relatório de Saídas e Custódia (`exportAllocationsReport` - PDF e Excel):** A coluna de detalhes/acessos inclui agora o Nº de Série / IMEI / Patrimônio para Celular/Tablet, Coletor e Notebook/PC, refletindo fielmente as edições realizadas.
+
+### 30. Paginação Universal nas Tabelas do SCTI
+- **Problema:** Nenhuma das páginas/tabelas do sistema possuía paginação padronizada (ou tinham paginação rudimentar isolada como em Tarefas), fazendo com que listas extensas aumentassem indefinidamente o DOM e prejudicassem a usabilidade e a performance.
+- **Componente Reutilizável (`Frontend/src/components/common/DataTablePagination.tsx`):**
+  - `<DataTablePagination>`: Exibe indicador de registros no padrão solicitado ("Mostrando X a Y de Z [itens]"), seletor de quantidade por página (10, 25, 50, 100), e navegação inteligente com Primeira, Anterior, páginas numeradas com elipses (`1, ..., 4, 5, 6, ..., 20`), Próxima e Última página.
+  - Hook `usePagination<T>(items, defaultPageSize = 10)`: Gerencia corte de array no cliente, reset automático de página ao alterar filtros/tamanho e expõe `currentPage`, `pageSize`, `totalPages`, `totalItems`, `paginatedItems`, `onPageChange` e `onPageSizeChange`.
+- **Implementação em Todas as Tabelas do Sistema (12 tabelas padronizadas):**
+  1. `Passwords.tsx`: Paginação de credenciais com seletor e indicador "Mostrando X a Y de Z credenciais".
+  2. `IPs.tsx`: Paginação de endereços IP ("X a Y de Z IPs").
+  3. `Wifi.tsx`: Paginação de redes sem fio ("X a Y de Z redes Wi-Fi").
+  4. `Network.tsx`: Paginação de recursos de rede ("X a Y de Z recursos").
+  5. `Contracts.tsx`: Paginação de contratos ("X a Y de Z contratos").
+  6. `Knowledge.tsx`: Paginação de artigos na base de conhecimento ("X a Y de Z artigos").
+  7. `Users.tsx`: Paginação de colaboradores / usuários ("X a Y de Z usuários").
+  8. `Inventory.tsx`: Paginação no Estoque Geral ("X a Y de Z itens").
+  9. `AllocationsTable.tsx`: Paginação na aba "Saídas & Em Uso" ("X a Y de Z saídas").
+  10. `TermsTab.tsx`: Paginação na aba "Termos de Posse" ("X a Y de Z termos").
+  11. `RequestedTasksTable.tsx`: Substituição dos controles customizados pelo `DataTablePagination` ("X a Y de Z solicitações").
+  12. `HistoryTasksTable.tsx`: Substituição dos controles legados pelo `DataTablePagination` ("X a Y de Z tarefas concluídas").

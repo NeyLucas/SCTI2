@@ -17,6 +17,7 @@ import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { DetailsModal } from "@/components/ui/details-modal";
 import { copyToClipboard as copyToClipboardUtil } from "@/lib/clipboard";
+import { DataTablePagination, usePagination } from "@/components/common/DataTablePagination";
 
 export function Wifi() {
   const queryClient = useQueryClient();
@@ -163,6 +164,16 @@ export function Wifi() {
     return matchesSearch && matchesBranch;
   });
 
+  const {
+    currentPage,
+    setCurrentPage,
+    pageSize,
+    setPageSize,
+    totalItems,
+    totalPages,
+    paginatedItems: paginatedWifis,
+  } = usePagination(filteredWifis, 10);
+
   return (
     <div className="space-y-8 animate-in fade-in duration-500 max-w-6xl mx-auto">
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
@@ -256,7 +267,7 @@ export function Wifi() {
                   </TableCell>
                 </TableRow>
               ) : (
-                filteredWifis.map((wifi: any) => (
+                paginatedWifis.map((wifi: any) => (
                   <TableRow 
                     key={wifi.id}
                     className="cursor-pointer hover:bg-muted/50 transition-colors"
@@ -328,6 +339,16 @@ export function Wifi() {
               )}
             </TableBody>
           </Table>
+
+          <DataTablePagination
+            currentPage={currentPage}
+            totalPages={totalPages}
+            pageSize={pageSize}
+            totalItems={totalItems}
+            onPageChange={setCurrentPage}
+            onPageSizeChange={setPageSize}
+            itemLabel="redes Wi-Fi"
+          />
         </CardContent>
       </Card>
 

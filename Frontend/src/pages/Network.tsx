@@ -13,6 +13,7 @@ import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { DetailsModal } from "@/components/ui/details-modal";
 import { copyToClipboard as copyToClipboardUtil } from "@/lib/clipboard";
+import { DataTablePagination, usePagination } from "@/components/common/DataTablePagination";
 
 export function Network() {
   const queryClient = useQueryClient();
@@ -113,6 +114,16 @@ export function Network() {
     n.path.toLowerCase().includes(searchTerm.toLowerCase())
   );
 
+  const {
+    currentPage,
+    setCurrentPage,
+    pageSize,
+    setPageSize,
+    totalItems,
+    totalPages,
+    paginatedItems: paginatedNetworks,
+  } = usePagination(filteredNetworks, 10);
+
   return (
     <div className="space-y-8 animate-in fade-in duration-500 max-w-6xl mx-auto">
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
@@ -172,7 +183,7 @@ export function Network() {
                   </TableCell>
                 </TableRow>
               ) : (
-                filteredNetworks.map((n: any) => (
+                paginatedNetworks.map((n: any) => (
                   <TableRow 
                     key={n.id}
                     className="cursor-pointer hover:bg-muted/50 transition-colors"
@@ -237,6 +248,16 @@ export function Network() {
               )}
             </TableBody>
           </Table>
+
+          <DataTablePagination
+            currentPage={currentPage}
+            totalPages={totalPages}
+            pageSize={pageSize}
+            totalItems={totalItems}
+            onPageChange={setCurrentPage}
+            onPageSizeChange={setPageSize}
+            itemLabel="recursos"
+          />
         </CardContent>
       </Card>
 

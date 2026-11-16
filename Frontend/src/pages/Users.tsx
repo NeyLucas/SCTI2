@@ -16,6 +16,7 @@ import { atomicCache } from "@/lib/cacheUtils";
 import { toast } from "sonner";
 import { UserModal } from "@/components/users/UserModal";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { DataTablePagination, usePagination } from "@/components/common/DataTablePagination";
 import { useAuth } from "@/store/useAuth";
 import { usePermissions } from "@/hooks/usePermissions";
 import { DetailsModal } from "@/components/ui/details-modal";
@@ -135,6 +136,16 @@ export function Users() {
     return matchesSearch && matchesRole && matchesStatus && matchesAdmin;
   });
 
+  const {
+    currentPage,
+    setCurrentPage,
+    pageSize,
+    setPageSize,
+    totalItems,
+    totalPages,
+    paginatedItems: paginatedUsers,
+  } = usePagination(filteredUsers, 10);
+
   return (
     <div className="space-y-8 animate-in fade-in duration-500 max-w-5xl mx-auto">
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
@@ -243,7 +254,7 @@ export function Users() {
                   </TableCell>
                 </TableRow>
               ) : (
-                filteredUsers.map((user: any) => (
+                paginatedUsers.map((user: any) => (
                   <TableRow 
                     key={user.id}
                     className="cursor-pointer hover:bg-muted/50 transition-colors"
@@ -347,6 +358,16 @@ export function Users() {
               )}
             </TableBody>
           </Table>
+
+          <DataTablePagination
+            currentPage={currentPage}
+            totalPages={totalPages}
+            pageSize={pageSize}
+            totalItems={totalItems}
+            onPageChange={setCurrentPage}
+            onPageSizeChange={setPageSize}
+            itemLabel="usuários"
+          />
         </CardContent>
       </Card>
 

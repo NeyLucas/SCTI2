@@ -39,6 +39,7 @@ import { isValidCpf, isValidEmail, isValidPhone } from '@/lib/masks';
 import { format } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 import { downloadFile } from '@/lib/utils';
+import { DataTablePagination, usePagination } from '@/components/common/DataTablePagination';
 import { usePermissions } from '@/hooks/usePermissions';
 import { useAuth } from '@/store/useAuth';
 
@@ -152,6 +153,8 @@ export function TermsTab({ branches = [], categories = [] }: TermsTabProps) {
     }
     return true;
   });
+
+  const { paginatedItems: paginatedTerms, ...pagination } = usePagination(filteredTerms, 10);
 
   const handleDownloadPdf = async (term: any) => {
     try {
@@ -565,7 +568,7 @@ export function TermsTab({ branches = [], categories = [] }: TermsTabProps) {
                 </TableCell>
               </TableRow>
             ) : (
-              filteredTerms.map((term: any) => {
+              paginatedTerms.map((term: any) => {
                 const isActive = term.status === 'ACTIVE';
                 const totalQty = term.quantity || term.allocation?.quantity || 1;
                 const returnedQty = term.allocation?.returnedQuantity || (term.status === 'RETURNED' ? totalQty : 0);
@@ -744,6 +747,7 @@ export function TermsTab({ branches = [], categories = [] }: TermsTabProps) {
             )}
           </TableBody>
         </Table>
+        <DataTablePagination {...pagination} itemLabel="termos" />
       </div>
 
       {/* Modal de Devolução Unificado (Reutiliza ReturnAllocationModal) */}

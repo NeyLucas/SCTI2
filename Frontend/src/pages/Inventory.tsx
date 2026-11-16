@@ -26,6 +26,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useAuth } from "@/store/useAuth";
 import { ExportReportModal, FilterOptions } from "@/components/reports/ExportReportModal";
 import { exportInventoryReport } from "@/services/reportService";
+import { DataTablePagination, usePagination } from "@/components/common/DataTablePagination";
 
 export function Inventory() {
   const [activeTab, setActiveTab] = useState<'inventory' | 'allocations' | 'terms'>('inventory');
@@ -230,6 +231,16 @@ export function Inventory() {
     if (a[key] > b[key]) return direction === 'asc' ? 1 : -1;
     return 0;
   });
+
+  const {
+    currentPage,
+    setCurrentPage,
+    pageSize,
+    setPageSize,
+    totalItems,
+    totalPages,
+    paginatedItems,
+  } = usePagination(sortedItems, 10);
 
   const handleExportInventory = async (format: "pdf" | "excel", filters: FilterOptions) => {
     let targetItems = [...items];
@@ -467,7 +478,7 @@ export function Inventory() {
                   </TableCell>
                 </TableRow>
               ) : (
-                sortedItems.map((item) => (
+                paginatedItems.map((item) => (
                   <TableRow 
                     key={item.id} 
                     onClick={(e) => {
@@ -519,6 +530,16 @@ export function Inventory() {
               )}
             </TableBody>
           </Table>
+
+          <DataTablePagination
+            currentPage={currentPage}
+            totalPages={totalPages}
+            pageSize={pageSize}
+            totalItems={totalItems}
+            onPageChange={setCurrentPage}
+            onPageSizeChange={setPageSize}
+            itemLabel="itens"
+          />
         </CardContent>
       </Card>
       </TabsContent>

@@ -14,6 +14,7 @@ import { Button } from '@/components/ui/button';
 import TaskDetailsModal from './TaskDetailsModal';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { getAvatarUrl, getAvatarColor } from '@/lib/utils';
+import { DataTablePagination, usePagination } from '@/components/common/DataTablePagination';
 
 interface HistoryTasksTableProps {
   tasks: Task[];
@@ -28,10 +29,6 @@ export default function HistoryTasksTable({ tasks }: HistoryTasksTableProps) {
   const [selectedTask, setSelectedTask] = useState<Task | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [showAdvancedFilters, setShowAdvancedFilters] = useState(false);
-
-  // Pagination State
-  const [currentPage, setCurrentPage] = useState(1);
-  const [pageSize, setPageSize] = useState(5);
 
   // Extract unique requesters
   const allRequesters = Array.from(new Set(
@@ -73,14 +70,7 @@ export default function HistoryTasksTable({ tasks }: HistoryTasksTableProps) {
   });
 
   // Pagination Logic
-  const totalPages = Math.ceil(filteredTasks.length / pageSize);
-  const startIndex = (currentPage - 1) * pageSize;
-  const paginatedTasks = filteredTasks.slice(startIndex, startIndex + pageSize);
-
-  // Reset page when filters change
-  React.useEffect(() => {
-    setCurrentPage(1);
-  }, [search, priorityFilter, requesterFilter, startDate, endDate, pageSize]);
+  const { paginatedItems: paginatedTasks, ...pagination } = usePagination(filteredTasks, 10);
 
   const getPriorityBadge = (priority?: TaskPrioritySla) => {
     return <span className="font-medium text-xs" style={{ color: priority?.color || '#64748b' }}>{priority?.name || 'Geral'}</span>;
@@ -219,51 +209,7 @@ export default function HistoryTasksTable({ tasks }: HistoryTasksTableProps) {
       </Card>
 
       {/* Pagination Controls */}
-      {totalPages > 1 && (
-        <div className="flex items-center justify-between bg-card px-4 py-3 rounded-lg border">
-          <div className="flex items-center gap-2 text-xs text-muted-foreground">
-            <span>Mostrar</span>
-            <Select value={pageSize.toString()} onValueChange={(v) => setPageSize(Number(v))}>
-              <SelectTrigger className="h-7 w-[70px] text-xs">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="5">5</SelectItem>
-                <SelectItem value="10">10</SelectItem>
-                <SelectItem value="20">20</SelectItem>
-                <SelectItem value="50">50</SelectItem>
-              </SelectContent>
-            </Select>
-            <span>por página</span>
-          </div>
-
-          <div className="flex items-center gap-2 text-xs">
-            <span className="text-muted-foreground">
-              Página {currentPage} de {totalPages}
-            </span>
-            <div className="flex items-center gap-1">
-              <Button 
-                variant="outline" 
-                size="sm" 
-                className="h-7 px-2" 
-                disabled={currentPage === 1}
-                onClick={() => setCurrentPage(prev => Math.max(1, prev - 1))}
-              >
-                Anterior
-              </Button>
-              <Button 
-                variant="outline" 
-                size="sm" 
-                className="h-7 px-2" 
-                disabled={currentPage === totalPages}
-                onClick={() => setCurrentPage(prev => Math.min(totalPages, prev + 1))}
-              >
-                Próxima
-              </Button>
-            </div>
-          </div>
-        </div>
-      )}
+      <DataTablePagination {...pagination} itemLabel="tarefas concluídas" />
 
       <TaskDetailsModal 
         task={selectedTask} 

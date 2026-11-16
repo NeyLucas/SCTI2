@@ -15,6 +15,7 @@ import { api } from "@/lib/api";
 import { atomicCache } from "@/lib/cacheUtils";
 import { toast } from "sonner";
 import { copyToClipboard } from "@/lib/clipboard";
+import { DataTablePagination, usePagination } from "@/components/common/DataTablePagination";
 import { Textarea } from "@/components/ui/textarea";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { DetailsModal } from "@/components/ui/details-modal";
@@ -202,6 +203,16 @@ export function Passwords() {
     return matchesSearch && matchesCategory;
   });
 
+  const {
+    currentPage,
+    setCurrentPage,
+    pageSize,
+    setPageSize,
+    totalItems,
+    totalPages,
+    paginatedItems: paginatedPasswords,
+  } = usePagination(filteredPasswords, 10);
+
   return (
     <div className="space-y-8 animate-in fade-in duration-500 max-w-6xl mx-auto">
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
@@ -296,7 +307,7 @@ export function Passwords() {
                   </TableCell>
                 </TableRow>
               ) : (
-                filteredPasswords.map((pwd: any) => (
+                paginatedPasswords.map((pwd: any) => (
                   <TableRow 
                     key={pwd.id}
                     className="cursor-pointer hover:bg-muted/50 transition-colors"
@@ -439,6 +450,16 @@ export function Passwords() {
               )}
             </TableBody>
           </Table>
+
+          <DataTablePagination
+            currentPage={currentPage}
+            totalPages={totalPages}
+            pageSize={pageSize}
+            totalItems={totalItems}
+            onPageChange={setCurrentPage}
+            onPageSizeChange={setPageSize}
+            itemLabel="credenciais"
+          />
         </CardContent>
       </Card>
 

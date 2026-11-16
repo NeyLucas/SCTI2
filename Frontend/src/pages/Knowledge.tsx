@@ -25,6 +25,7 @@ import { format, parseISO } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 import { toast } from 'sonner';
 import { copyToClipboard } from '@/lib/clipboard';
+import { DataTablePagination, usePagination } from '@/components/common/DataTablePagination';
 
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -254,6 +255,16 @@ export function Knowledge() {
         tag: selectedTag || undefined,
       }),
   });
+
+  const {
+    currentPage,
+    setCurrentPage,
+    pageSize,
+    setPageSize,
+    totalItems,
+    totalPages,
+    paginatedItems: paginatedArticles,
+  } = usePagination(articles, 10);
 
   // Handle URL param for direct viewing
   useEffect(() => {
@@ -699,10 +710,11 @@ export function Knowledge() {
           )}
         </div>
       ) : (
-        <div className="grid gap-4 md:grid-cols-2">
-          {articles.map((article) => (
-            <Card
-              key={article.id}
+        <>
+          <div className="grid gap-4 md:grid-cols-2">
+            {paginatedArticles.map((article) => (
+              <Card
+                key={article.id}
               onClick={(e) => handleCardClick(article, e)}
               className="group relative rounded-lg border bg-card hover:border-primary/40 transition-colors duration-200 cursor-pointer flex flex-col justify-between overflow-hidden"
             >
@@ -840,6 +852,18 @@ export function Knowledge() {
             </Card>
           ))}
         </div>
+
+        <DataTablePagination
+          currentPage={currentPage}
+          totalPages={totalPages}
+          pageSize={pageSize}
+          totalItems={totalItems}
+          onPageChange={setCurrentPage}
+          onPageSizeChange={setPageSize}
+          itemLabel="artigos"
+          className="rounded-lg border bg-card"
+        />
+      </>
       )}
 
       {/* Reader Modal (Dialog) Padrão SCTI */}

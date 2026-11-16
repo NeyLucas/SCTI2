@@ -39,6 +39,7 @@ import { useAllPermissions } from '@/hooks/usePermissions';
 import { maskCurrency } from '@/lib/masks';
 import { downloadFile, cn } from '@/lib/utils';
 import { toast } from 'sonner';
+import { DataTablePagination, usePagination } from '@/components/common/DataTablePagination';
 import {
   FileSignature,
   Plus,
@@ -171,6 +172,16 @@ export function Contracts() {
       return true;
     });
   }, [contracts, search, cycleFilter, statusFilter]);
+
+  const {
+    currentPage,
+    setCurrentPage,
+    pageSize,
+    setPageSize,
+    totalItems,
+    totalPages,
+    paginatedItems: paginatedContracts,
+  } = usePagination(filteredContracts, 10);
 
   const hasActiveFilters = search.trim() !== '' || statusFilter !== 'ALL' || cycleFilter !== 'ALL';
 
@@ -450,7 +461,7 @@ export function Contracts() {
                 </TableCell>
               </TableRow>
             ) : (
-              filteredContracts.map(contract => (
+              paginatedContracts.map(contract => (
                 <TableRow
                   key={contract.id}
                   className="cursor-pointer"
@@ -599,6 +610,16 @@ export function Contracts() {
             )}
           </TableBody>
         </Table>
+
+        <DataTablePagination
+          currentPage={currentPage}
+          totalPages={totalPages}
+          pageSize={pageSize}
+          totalItems={totalItems}
+          onPageChange={setCurrentPage}
+          onPageSizeChange={setPageSize}
+          itemLabel="contratos"
+        />
       </div>
 
       <ContractModal

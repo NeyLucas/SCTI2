@@ -43,6 +43,7 @@ import { toast } from 'sonner';
 import { generateResponsibilityTermPdf } from '@/services/reportService';
 import { cn } from '@/lib/utils';
 import { isValidEmail, isValidPhone, maskCurrency } from '@/lib/masks';
+import { DataTablePagination, usePagination } from '@/components/common/DataTablePagination';
 
 interface AllocationsTableProps {
   initialItemId?: string;
@@ -134,6 +135,8 @@ export function AllocationsTable({ initialItemId }: AllocationsTableProps) {
     }
     return true;
   });
+
+  const { paginatedItems: paginatedAllocations, ...pagination } = usePagination(filteredAllocations, 10);
 
   const handleDownloadTermPdf = async (term: any, allocFallback?: any) => {
     try {
@@ -433,7 +436,7 @@ export function AllocationsTable({ initialItemId }: AllocationsTableProps) {
                 </TableCell>
               </TableRow>
             ) : (
-              filteredAllocations.map((alloc: any) => {
+              paginatedAllocations.map((alloc: any) => {
                 const pendingQty = Math.max(0, alloc.quantity - alloc.returnedQuantity);
                 const isFullyReturned = alloc.status === 'RETURNED' || pendingQty === 0;
                 const typeInfo = getAllocationTypeLabel(alloc.allocationType);
@@ -588,6 +591,7 @@ export function AllocationsTable({ initialItemId }: AllocationsTableProps) {
             )}
           </TableBody>
         </Table>
+        <DataTablePagination {...pagination} itemLabel="saídas" />
       </div>
 
       {/* Modal de Detalhes / Edição de Alocação */}
