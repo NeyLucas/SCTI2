@@ -16,6 +16,7 @@ import {
   Eye,
 } from 'lucide-react';
 import { toast } from 'sonner';
+import { copyToClipboard } from '@/lib/clipboard';
 
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -219,12 +220,16 @@ export function Links() {
     }
   };
 
-  const handleCopy = (e: React.MouseEvent, id: string, url: string) => {
+  const handleCopy = async (e: React.MouseEvent, id: string, url: string) => {
     e.stopPropagation();
-    navigator.clipboard.writeText(url);
-    setCopiedId(id);
-    toast.success('Link copiado para a área de transferência!');
-    setTimeout(() => setCopiedId(null), 2000);
+    const ok = await copyToClipboard(url);
+    if (ok) {
+      setCopiedId(id);
+      toast.success('Link copiado para a área de transferência!');
+      setTimeout(() => setCopiedId(null), 2000);
+    } else {
+      toast.error('Erro ao copiar link.');
+    }
   };
 
   const handleOpenUrl = (url: string) => {

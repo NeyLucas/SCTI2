@@ -16,6 +16,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import RequestDetailsModal from './RequestDetailsModal';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { getAvatarUrl, getAvatarColor, cn } from '@/lib/utils';
+import { copyToClipboard } from '@/lib/clipboard';
 
 interface RequestedTasksTableProps {
   requests: TaskRequest[];
@@ -56,11 +57,13 @@ export default function RequestedTasksTable({ requests, onConfirmTask, onConfirm
     }
   });
 
-  const handleCopyId = (id: string, e: React.MouseEvent) => {
+  const handleCopyId = async (id: string, e: React.MouseEvent) => {
     e.stopPropagation();
-    navigator.clipboard.writeText(id);
-    setCopiedId(id);
-    setTimeout(() => setCopiedId(null), 2000);
+    const ok = await copyToClipboard(id);
+    if (ok) {
+      setCopiedId(id);
+      setTimeout(() => setCopiedId(null), 2000);
+    }
   };
 
   const getStatusBadge = (status: string) => {

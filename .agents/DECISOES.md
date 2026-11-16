@@ -455,3 +455,18 @@ Este arquivo contém todas as decisões-chave do projeto SCTI (Sistema de Contro
   - Botão de devolução em `TermsTab.tsx` realocado para a barra de ações inline ao lado de upload do termo.
 - **Filtros Avançados:**
   - Em `AllocationsTable.tsx` e `TermsTab.tsx`, seletores avançados ficam colapsados por padrão (`showAdvancedFilters: false`), expandindo sob demanda via botão "Filtros Avançados" com ícone `Filter`, idêntico ao padrão da aba de Estoque Geral.
+
+### 28. Cópia Universal Resiliente e Refinamento de Tabelas de Senhas e Termos
+- **Cópia Universal no Frontend (`Frontend/src/lib/clipboard.ts`):**
+  - **Problema:** Em ambientes corporativos acessados via HTTP ou intranet legada, a API nativa `navigator.clipboard` é `undefined` devido à exigência de contexto seguro (HTTPS).
+  - **Solução:** Utilitário global `copyToClipboard(text)` que detecta contexto seguro e utiliza `navigator.clipboard.writeText`, com fallback transparente para textarea temporário oculto (`document.execCommand('copy')`) blindado com bloco `finally` para remoção determinística do DOM (zero memory leak e proteção XSS).
+  - **Varredura Completa:** Substituição de chamadas diretas de `navigator.clipboard` por `copyToClipboard` em 11 componentes do sistema (`Passwords.tsx`, `IPs.tsx`, `Wifi.tsx`, `Network.tsx`, `Links.tsx`, `Knowledge.tsx`, `CustomCodeBlock.tsx`, `ShareModal.tsx`, `RequestDetailsModal.tsx`, `RequestedTasksTable.tsx`, `TaskDetailsModal.tsx`).
+- **Página de Senhas (`Frontend/src/pages/Passwords.tsx`):**
+  - Tabela reestruturada para 7 colunas: `Título` -> `Link` -> `Categoria` -> `Usuário` -> `Senha` -> `Anotações` -> `Ações`.
+  - Coluna **Link**: Exibe URL externa formatada com normalização de protocolo, `target="_blank"`, `rel="noopener noreferrer"` e botão de cópia rápida.
+  - Coluna **Usuário**: Posicionada à esquerda de Senha, com corte responsivo de texto e botão de cópia rápida.
+  - Coluna **Senha**: Adicionado botão de cópia inline ao lado do toggle de visualização de senha (`Eye`/`EyeOff`).
+  - Sincronização de estados vazios e carregamento com `colSpan={7}`.
+- **Tabela de Termos de Posse (`Frontend/src/components/inventory/TermsTab.tsx`):**
+  - Coluna **Código do Termo**: Tipografia compactada (`font-mono text-[11px] font-medium tracking-tight whitespace-nowrap`) para otimizar espaço horizontal da tabela.
+  - Coluna **Colaborador**: Removidos CPF e Cargo da célula da tabela para reduzir densidade visual e ruído, mantendo apenas o nome do colaborador (dados completos continuam acessíveis no modal de detalhes do termo, respeitando a minimização de dados da LGPD).

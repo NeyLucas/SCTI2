@@ -24,6 +24,7 @@ import {
 import { format, parseISO } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 import { toast } from 'sonner';
+import { copyToClipboard } from '@/lib/clipboard';
 
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -158,15 +159,17 @@ const ArticleReaderContent = React.memo(({ content }: ArticleReaderContentProps)
 
         copyBtn.innerHTML = copyIcon;
 
-        copyBtn.addEventListener('click', (e) => {
+        copyBtn.addEventListener('click', async (e) => {
           e.stopPropagation();
           const codeEl = pre.querySelector('code');
           const textToCopy = (codeEl ? codeEl.innerText : pre.innerText).trim();
-          navigator.clipboard.writeText(textToCopy);
-          copyBtn.innerHTML = checkIcon;
-          setTimeout(() => {
-            copyBtn.innerHTML = copyIcon;
-          }, 2000);
+          const ok = await copyToClipboard(textToCopy);
+          if (ok) {
+            copyBtn.innerHTML = checkIcon;
+            setTimeout(() => {
+              copyBtn.innerHTML = copyIcon;
+            }, 2000);
+          }
         });
 
         pre.appendChild(copyBtn);
@@ -465,13 +468,17 @@ export function Knowledge() {
       .trim();
   };
 
-  const handleCopyContent = () => {
+  const handleCopyContent = async () => {
     if (articleToRead) {
       const plainText = htmlToPlainText(articleToRead.content);
-      navigator.clipboard.writeText(`${articleToRead.title}\n\n${plainText}`);
-      setCopiedText(true);
-      toast.success('Conteúdo copiado para a área de transferência!');
-      setTimeout(() => setCopiedText(false), 2000);
+      const ok = await copyToClipboard(`${articleToRead.title}\n\n${plainText}`);
+      if (ok) {
+        setCopiedText(true);
+        toast.success('Conteúdo copiado para a área de transferência!');
+        setTimeout(() => setCopiedText(false), 2000);
+      } else {
+        toast.error('Erro ao copiar conteúdo.');
+      }
     }
   };
 

@@ -2,18 +2,21 @@ import React, { useState } from 'react';
 import { NodeViewWrapper, NodeViewContent, ReactNodeViewRenderer } from '@tiptap/react';
 import CodeBlock from '@tiptap/extension-code-block';
 import { Copy, Check } from 'lucide-react';
+import { copyToClipboard } from '@/lib/clipboard';
 
 export const CustomCodeBlockComponent = (props: any) => {
   const { node } = props;
   const [copied, setCopied] = useState(false);
 
-  const handleCopy = (e: React.MouseEvent) => {
+  const handleCopy = async (e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
     const text = node.textContent;
-    navigator.clipboard.writeText(text);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+    const ok = await copyToClipboard(text);
+    if (ok) {
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    }
   };
 
   return (

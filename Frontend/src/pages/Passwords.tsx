@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { useSearchParams } from "react-router-dom";
-import { Plus, Search, Eye, Copy, MoreVertical, Lock as LockIcon, Edit, Trash, EyeOff, Check, FileText, Filter } from "lucide-react";
+import { Plus, Search, Eye, Copy, MoreVertical, Lock as LockIcon, Edit, Trash, EyeOff, Check, FileText, Filter, ExternalLink } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -14,6 +14,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import { atomicCache } from "@/lib/cacheUtils";
 import { toast } from "sonner";
+import { copyToClipboard } from "@/lib/clipboard";
 import { Textarea } from "@/components/ui/textarea";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { DetailsModal } from "@/components/ui/details-modal";
@@ -178,13 +179,17 @@ export function Passwords() {
     setShowPasswords(prev => ({ ...prev, [id]: !prev[id] }));
   };
 
-  const copyToClipboard = (text: string, id: string) => {
-    navigator.clipboard.writeText(text);
-    setCopiedId(id);
-    toast.success("Senha copiada para a área de transferência!");
-    setTimeout(() => {
-      setCopiedId(null);
-    }, 2000);
+  const handleCopy = async (text: string, id: string, message = "Copiado com sucesso!") => {
+    const ok = await copyToClipboard(text);
+    if (ok) {
+      setCopiedId(id);
+      toast.success(message);
+      setTimeout(() => {
+        setCopiedId(null);
+      }, 2000);
+    } else {
+      toast.error("Erro ao copiar para a área de transferência.");
+    }
   };
 
   const filteredPasswords = passwords.filter((p: any) => {
@@ -269,7 +274,9 @@ export function Passwords() {
             <TableHeader>
               <TableRow>
                 <TableHead>Título</TableHead>
+                <TableHead className="hidden md:table-cell">Link</TableHead>
                 <TableHead className="hidden sm:table-cell">Categoria</TableHead>
+                <TableHead>Usuário</TableHead>
                 <TableHead>Senha</TableHead>
                 <TableHead className="hidden lg:table-cell">Anotações</TableHead>
                 <TableHead className="text-right">Ações</TableHead>
@@ -278,13 +285,13 @@ export function Passwords() {
             <TableBody>
               {isLoading ? (
                 <TableRow>
-                  <TableCell colSpan={5} className="text-center py-8 text-muted-foreground">
+                  <TableCell colSpan={7} className="text-center py-8 text-muted-foreground">
                     Carregando senhas...
                   </TableCell>
                 </TableRow>
               ) : filteredPasswords.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={5} className="text-center py-8 text-muted-foreground">
+                  <TableCell colSpan={7} className="text-center py-8 text-muted-foreground">
                     Nenhuma credencial encontrada.
                   </TableCell>
                 </TableRow>
@@ -302,20 +309,103 @@ export function Passwords() {
                   >
                     <TableCell className="font-medium">
                       <div className="flex items-center gap-2">
-                        <LockIcon className="w-4 h-4 text-primary" />
+                        <LockIcon className="w-4 h-4 text-primary shrink-0" />
                         <div>
                           {pwd.title}
                         </div>
                       </div>
                     </TableCell>
+                    <TableCell className="hidden md:table-cell" onClick={e => e.stopPropagation()}>
+                      {pwd.url ? (
+                        <div className="flex items-center gap-1.5 max-w-[200px]">
+                          <a 
+                            href={pwd.url.startsWith('http://') || pwd.url.startsWith('https://') ? pwd.url : `https://${pwd.url}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="text-xs text-primary hover:underline truncate inline-flex items-center gap-1 max-w-[150px]"
+                            title={pwd.url}
+                          >
+                            <span className="truncate">{pwd.url.replace(/^https?:\/\//i, '')}</span>
+                            <ExternalLink className="w-3 h-3 shrink-0" />
+                          </a>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="h-6 w-6 shrink-0"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleCopy(pwd.url, `url-${pwd.id}`, "Link copiado!");
+                            }}
+                            title="Copiar link"
+                          >
+                            {copiedId === `url-${pwd.id}` ? (
+                              <Check className="w-3 h-3 text-emerald-500" />
+                            ) : (
+                              <Copy className="w-3 h-3 text-muted-foreground" />
+                            )}
+                          </Button>
+                        </div>
+                      ) : (
+                        <span className="text-muted-foreground text-xs">-</span>
+                      )}
+                    </TableCell>
                     <TableCell className="hidden sm:table-cell"><Badge variant="outline">{pwd.category?.name}</Badge></TableCell>
                     <TableCell onClick={e => e.stopPropagation()}>
-                      <div className="flex items-center gap-2">
+                      {pwd.username ? (
+                        <div className="flex items-center gap-1.5">
+                          <span className="text-xs font-medium text-foreground truncate max-w-[140px]" title={pwd.username}>
+                            {pwd.username}
+                          </span>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="h-6 w-6 shrink-0"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleCopy(pwd.username, `user-${pwd.id}`, "Usuário copiado!");
+                            }}
+                            title="Copiar usuário"
+                          >
+                            {copiedId === `user-${pwd.id}` ? (
+                              <Check className="w-3 h-3 text-emerald-500" />
+                            ) : (
+                              <Copy className="w-3 h-3 text-muted-foreground" />
+                            )}
+                          </Button>
+                        </div>
+                      ) : (
+                        <span className="text-muted-foreground text-xs">-</span>
+                      )}
+                    </TableCell>
+                    <TableCell onClick={e => e.stopPropagation()}>
+                      <div className="flex items-center gap-1.5">
                         <span className="font-mono bg-muted px-2 py-1 rounded text-sm w-32 truncate">
                           {showPasswords[pwd.id] ? pwd.password : '••••••••••••'}
                         </span>
-                        <Button variant="ghost" size="icon" className="h-6 w-6" onClick={(e) => { e.stopPropagation(); togglePasswordVisibility(pwd.id); }}>
+                        <Button 
+                          variant="ghost" 
+                          size="icon" 
+                          className="h-6 w-6 shrink-0" 
+                          onClick={(e) => { e.stopPropagation(); togglePasswordVisibility(pwd.id); }}
+                          title={showPasswords[pwd.id] ? "Ocultar senha" : "Ver senha"}
+                        >
                           {showPasswords[pwd.id] ? <EyeOff className="w-3 h-3 text-muted-foreground" /> : <Eye className="w-3 h-3 text-muted-foreground" />}
+                        </Button>
+                        <Button 
+                          variant="ghost" 
+                          size="icon" 
+                          className="h-6 w-6 shrink-0" 
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleCopy(pwd.password, `pwd-${pwd.id}`, "Senha copiada para a área de transferência!");
+                          }}
+                          title="Copiar senha"
+                        >
+                          {copiedId === `pwd-${pwd.id}` ? (
+                            <Check className="w-3 h-3 text-emerald-500" />
+                          ) : (
+                            <Copy className="w-3 h-3 text-muted-foreground" />
+                          )}
                         </Button>
                       </div>
                     </TableCell>
@@ -495,8 +585,14 @@ export function Passwords() {
                   <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => togglePasswordVisibility(selectedPassword.id)}>
                     {showPasswords[selectedPassword.id] ? <EyeOff className="w-3 h-3" /> : <Eye className="w-3 h-3" />}
                   </Button>
-                  <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => copyToClipboard(selectedPassword.password, selectedPassword.id)}>
-                    {copiedId === selectedPassword.id ? <Check className="w-3 h-3 text-green-500" /> : <Copy className="w-3 h-3" />}
+                  <Button 
+                    variant="ghost" 
+                    size="icon" 
+                    className="h-6 w-6" 
+                    onClick={() => handleCopy(selectedPassword.password, `details-${selectedPassword.id}`, "Senha copiada para a área de transferência!")}
+                    title="Copiar senha"
+                  >
+                    {copiedId === `details-${selectedPassword.id}` ? <Check className="w-3 h-3 text-emerald-500" /> : <Copy className="w-3 h-3" />}
                   </Button>
                 </div>
               )
@@ -504,8 +600,14 @@ export function Passwords() {
             { 
               label: "URL/Sistema", 
               value: selectedPassword.url ? (
-                <a href={selectedPassword.url} target="_blank" rel="noreferrer" className="text-primary hover:underline">
+                <a 
+                  href={selectedPassword.url.startsWith('http://') || selectedPassword.url.startsWith('https://') ? selectedPassword.url : `https://${selectedPassword.url}`} 
+                  target="_blank" 
+                  rel="noopener noreferrer" 
+                  className="text-primary hover:underline inline-flex items-center gap-1"
+                >
                   {selectedPassword.url}
+                  <ExternalLink className="w-3 h-3 inline" />
                 </a>
               ) : "Nenhuma" 
             },

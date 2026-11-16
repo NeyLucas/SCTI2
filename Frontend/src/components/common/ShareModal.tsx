@@ -22,6 +22,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
+import { copyToClipboard } from '@/lib/clipboard';
 import { FileKiwiShareResult, shareService } from '@/services/shareService';
 import { cn } from '@/lib/utils';
 
@@ -84,12 +85,16 @@ export const ShareModal: React.FC<ShareModalProps> = ({
     };
   }, [isOpen, result?.webfolderId, uploadStatus]);
 
-  const handleCopy = () => {
+  const handleCopy = async () => {
     if (!result?.webfolderUrl) return;
-    navigator.clipboard.writeText(result.webfolderUrl);
-    setCopied(true);
-    toast.success('Link copiado!');
-    setTimeout(() => setCopied(false), 2500);
+    const ok = await copyToClipboard(result.webfolderUrl);
+    if (ok) {
+      setCopied(true);
+      toast.success('Link copiado!');
+      setTimeout(() => setCopied(false), 2500);
+    } else {
+      toast.error('Não foi possível copiar o link.');
+    }
   };
 
   const handleOpen = () => {

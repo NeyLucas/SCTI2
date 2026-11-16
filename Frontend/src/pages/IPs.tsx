@@ -15,6 +15,7 @@ import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { DetailsModal } from "@/components/ui/details-modal";
 import { isValidIp, isValidMac } from "@/lib/masks";
+import { copyToClipboard as copyToClipboardUtil } from "@/lib/clipboard";
 
 export function IPs() {
   const queryClient = useQueryClient();
@@ -132,13 +133,17 @@ export function IPs() {
     setIsModalOpen(true);
   };
 
-  const copyToClipboard = (text: string, id: string) => {
-    navigator.clipboard.writeText(text);
-    setCopiedId(id);
-    toast.success("Copiado com sucesso!");
-    setTimeout(() => {
-      setCopiedId(null);
-    }, 2000);
+  const copyToClipboard = async (text: string, id: string) => {
+    const ok = await copyToClipboardUtil(text);
+    if (ok) {
+      setCopiedId(id);
+      toast.success("Copiado com sucesso!");
+      setTimeout(() => {
+        setCopiedId(null);
+      }, 2000);
+    } else {
+      toast.error("Erro ao copiar para a área de transferência.");
+    }
   };
 
   const filteredIps = ips.filter((i: any) => {

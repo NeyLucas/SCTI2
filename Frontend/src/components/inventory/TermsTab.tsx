@@ -577,19 +577,11 @@ export function TermsTab({ branches = [], categories = [] }: TermsTabProps) {
                     className="hover:bg-muted/20 transition-colors cursor-pointer"
                     onClick={() => setSelectedTermDetails(term)}
                   >
-                    <TableCell className="font-mono text-xs font-semibold text-primary whitespace-nowrap">
+                    <TableCell className="font-mono text-[11px] font-medium text-primary tracking-tight whitespace-nowrap">
                       {term.authCode || `TR-${term.termNumber}`}
                     </TableCell>
 
-                    <TableCell>
-                      <div className="flex flex-col">
-                        <span className="font-medium text-xs text-foreground">{term.recipientName}</span>
-                        <span className="text-[11px] text-muted-foreground">
-                          {formatCpf(term.recipientCpf)}
-                          {term.recipientRole && ` • ${term.recipientRole}`}
-                        </span>
-                      </div>
-                    </TableCell>
+                    <TableCell><span className="font-medium text-xs text-foreground">{term.recipientName}</span></TableCell>
 
                     <TableCell>
                       <div className="flex items-center gap-2">

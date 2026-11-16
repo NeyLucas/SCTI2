@@ -13,6 +13,7 @@ import { Paperclip, Download, Copy, Check } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { getAvatarUrl, getAvatarColor, getFileUrl } from '@/lib/utils';
+import { copyToClipboard } from '@/lib/clipboard';
 
 interface RequestDetailsModalProps {
   request: TaskRequest | null;
@@ -50,10 +51,12 @@ export default function RequestDetailsModal({ request, open, onOpenChange }: Req
     return <Badge className="bg-amber-500/15 text-amber-700 dark:text-amber-400 border-amber-500/30">Em Andamento</Badge>;
   };
 
-  const handleCopyId = () => {
-    navigator.clipboard.writeText(request.id);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+  const handleCopyId = async () => {
+    const ok = await copyToClipboard(request.id);
+    if (ok) {
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    }
   };
 
   const uniqueAssignees = Array.from(

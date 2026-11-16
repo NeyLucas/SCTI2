@@ -13,6 +13,7 @@ import { Paperclip, Download, Copy, Check } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { getAvatarUrl, getAvatarColor, getFileUrl } from '@/lib/utils';
+import { copyToClipboard } from '@/lib/clipboard';
 
 interface TaskDetailsModalProps {
   task: Task | null;
@@ -42,10 +43,12 @@ export default function TaskDetailsModal({ task, open, onOpenChange }: TaskDetai
     }
   };
 
-  const handleCopyId = () => {
-    navigator.clipboard.writeText(request.id);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+  const handleCopyId = async () => {
+    const ok = await copyToClipboard(request.id);
+    if (ok) {
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    }
   };
 
   const getPriorityColor = (priority?: TaskPrioritySla) => {
