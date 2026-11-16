@@ -470,3 +470,20 @@ Este arquivo contém todas as decisões-chave do projeto SCTI (Sistema de Contro
 - **Tabela de Termos de Posse (`Frontend/src/components/inventory/TermsTab.tsx`):**
   - Coluna **Código do Termo**: Tipografia compactada (`font-mono text-[11px] font-medium tracking-tight whitespace-nowrap`) para otimizar espaço horizontal da tabela.
   - Coluna **Colaborador**: Removidos CPF e Cargo da célula da tabela para reduzir densidade visual e ruído, mantendo apenas o nome do colaborador (dados completos continuam acessíveis no modal de detalhes do termo, respeitando a minimização de dados da LGPD).
+
+### 29. Edição Completa de Alocações em "Saídas / Em Uso" com Sincronização em Termos e Relatórios
+- **Desbloqueio de Edição para Dispositivos com Termo (`AllocationsTable.tsx`):**
+  - **Problema:** A condição `!selectedAllocationForDetails.term && canEdit` impedia a exibição do botão "Editar Alocação" para qualquer saída vinculada a termo (todas as saídas de Celular/Tablet, Notebook/Desktop e Coletor). O botão aparecia exclusivamente quando a alocação era do tipo "Outros" sem termo.
+  - **Solução:** Removida a restrição de termo (`canEdit`), permitindo editar alocações de qualquer tipo diretamente pela aba "Saídas / Em Uso".
+- **Visualização e Edição de Dados dos Dispositivos:**
+  - **Visualização (`openDetailsModal`):**
+    - Celular / Tablet: adicionado IMEI / Nº de Série do termo.
+    - Coletor: adicionado Nº de Série / Patrimônio do termo.
+    - Notebook / PC: criado card dedicado com Nº de Série / Patrimônio, Valor Estimado e Condição de entrega.
+  - **Edição (`handleSaveAllocationEdit`):** Permite alterar Destinatário, Filial, Tipo de Alocação, RCA, Linha/Chip, E-mail do Aparelho, Senha, Usuário Remoto, Observações e Nº de Série / IMEI / Patrimônio.
+- **Sincronização Atômica Bidirecional no Backend (`inventoryController.ts` & `termController.ts`):**
+  - Ao atualizar uma alocação com termo vinculado (`updateInventoryAllocation`), a transação do Prisma atualiza automaticamente no `ResponsibilityTerm`: `recipientName`, `branchId`, `chipNumber`, `deviceEmail`, `notes`, `serialOrImei`, `recipientCpf`, `recipientRole`, `recipientSector`, `recipientEmail`, `recipientPhone`, `deliveryCondition`, `expectedReturnDate`, `deviceValue` e `category`.
+  - Ao atualizar um termo com alocação vinculada (`updateTerm`), a transação atualiza automaticamente no `InventoryAllocation`: `recipient`, `branchId`, `phoneNumber`, `deviceEmail` e `notes`.
+- **Reflexo nos Relatórios e Termos Gerados (`reportService.ts`):**
+  - **PDF do Termo (`generateResponsibilityTermPdf`):** Lê os dados sincronizados com fallback resiliente para a alocação vinculada (`recipientName || allocation.recipient`, `chipNumber || allocation.phoneNumber`, `deviceEmail || allocation.deviceEmail`, `notes || allocation.notes`).
+  - **Relatório de Saídas e Custódia (`exportAllocationsReport` - PDF e Excel):** A coluna de detalhes/acessos inclui agora o Nº de Série / IMEI / Patrimônio para Celular/Tablet, Coletor e Notebook/PC, refletindo fielmente as edições realizadas.

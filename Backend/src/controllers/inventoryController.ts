@@ -616,7 +616,16 @@ export const updateInventoryAllocation = async (req: Request, res: Response) => 
       deviceEmail,
       devicePassword,
       remoteUser,
-      allocationType
+      allocationType,
+      serialOrImei,
+      recipientCpf,
+      recipientRole,
+      recipientSector,
+      recipientEmail,
+      recipientPhone,
+      deliveryCondition,
+      expectedReturnDate,
+      deviceValue,
     } = req.body;
 
     const existing = await prisma.inventoryAllocation.findUnique({
@@ -654,6 +663,23 @@ export const updateInventoryAllocation = async (req: Request, res: Response) => 
         if (branchId && branchId !== 'none') termDataToUpdate.branchId = branchId;
         if (phoneNumber !== undefined) termDataToUpdate.chipNumber = phoneNumber?.trim() || null;
         if (deviceEmail !== undefined) termDataToUpdate.deviceEmail = deviceEmail?.trim() || null;
+        if (notes !== undefined) termDataToUpdate.notes = notes?.trim() || null;
+        if (serialOrImei !== undefined) termDataToUpdate.serialOrImei = serialOrImei?.trim() || null;
+        if (recipientCpf !== undefined) termDataToUpdate.recipientCpf = String(recipientCpf).replace(/\D/g, '');
+        if (recipientRole !== undefined) termDataToUpdate.recipientRole = recipientRole?.trim() || null;
+        if (recipientSector !== undefined) termDataToUpdate.recipientSector = recipientSector?.trim() || null;
+        if (recipientEmail !== undefined) termDataToUpdate.recipientEmail = recipientEmail?.trim() || null;
+        if (recipientPhone !== undefined) termDataToUpdate.recipientPhone = recipientPhone?.trim() || null;
+        if (deliveryCondition !== undefined) termDataToUpdate.deliveryCondition = deliveryCondition?.trim() || null;
+        if (expectedReturnDate !== undefined) termDataToUpdate.expectedReturnDate = expectedReturnDate ? new Date(expectedReturnDate) : null;
+        if (deviceValue !== undefined) termDataToUpdate.deviceValue = deviceValue ? Number(deviceValue) : null;
+
+        if (allocationType !== undefined) {
+          if (allocationType === 'CELULAR_TABLET') termDataToUpdate.category = 'CELULAR';
+          else if (allocationType === 'NOTEBOOK_DESKTOP') termDataToUpdate.category = 'NOTEBOOK';
+          else if (allocationType === 'COLETOR') termDataToUpdate.category = 'COLETOR';
+          else termDataToUpdate.category = 'OUTRO';
+        }
 
         if (Object.keys(termDataToUpdate).length > 0) {
           await tx.responsibilityTerm.update({

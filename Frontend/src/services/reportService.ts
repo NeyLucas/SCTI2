@@ -846,12 +846,19 @@ export async function exportAllocationsReport(params: ExportAllocationsParams) {
         if (alloc.rca) parts.push(`RCA: ${alloc.rca}`);
         if (alloc.phoneNumber) parts.push(`Tel: ${alloc.phoneNumber}`);
         if (alloc.deviceEmail) parts.push(`Email: ${alloc.deviceEmail}`);
+        if (alloc.term?.serialOrImei) parts.push(`Serial/IMEI: ${alloc.term.serialOrImei}`);
         details = parts.length > 0 ? parts.join(" | ") : "Celular/Tablet";
       } else if (alloc.allocationType === "COLETOR") {
         const parts = [];
         if (alloc.remoteUser) parts.push(`Remoto: ${alloc.remoteUser}`);
         if (alloc.deviceEmail) parts.push(`Email: ${alloc.deviceEmail}`);
+        if (alloc.term?.serialOrImei) parts.push(`Serial: ${alloc.term.serialOrImei}`);
         details = parts.length > 0 ? parts.join(" | ") : "Coletor";
+      } else if (alloc.allocationType === "NOTEBOOK_DESKTOP") {
+        const parts = [];
+        if (alloc.term?.serialOrImei) parts.push(`Serial: ${alloc.term.serialOrImei}`);
+        if (alloc.term?.authCode) parts.push(`Termo ${alloc.term.authCode}`);
+        details = parts.length > 0 ? parts.join(" | ") : "Notebook/PC";
       } else if (alloc.term) {
         details = `Termo ${alloc.term.authCode || `TR-${alloc.term.termNumber}`}`;
       } else if (alloc.notes) {
@@ -970,12 +977,19 @@ export async function exportAllocationsReport(params: ExportAllocationsParams) {
       if (alloc.rca) parts.push(`RCA: ${alloc.rca}`);
       if (alloc.phoneNumber) parts.push(`Tel: ${alloc.phoneNumber}`);
       if (alloc.deviceEmail) parts.push(`Email: ${alloc.deviceEmail}`);
+      if (alloc.term?.serialOrImei) parts.push(`Serial/IMEI: ${alloc.term.serialOrImei}`);
       details = parts.length > 0 ? parts.join(" | ") : "Celular/Tablet";
     } else if (alloc.allocationType === "COLETOR") {
       const parts = [];
       if (alloc.remoteUser) parts.push(`Remoto: ${alloc.remoteUser}`);
       if (alloc.deviceEmail) parts.push(`Email: ${alloc.deviceEmail}`);
+      if (alloc.term?.serialOrImei) parts.push(`Serial: ${alloc.term.serialOrImei}`);
       details = parts.length > 0 ? parts.join(" | ") : "Coletor";
+    } else if (alloc.allocationType === "NOTEBOOK_DESKTOP") {
+      const parts = [];
+      if (alloc.term?.serialOrImei) parts.push(`Serial: ${alloc.term.serialOrImei}`);
+      if (alloc.term?.authCode) parts.push(`Termo ${alloc.term.authCode}`);
+      details = parts.length > 0 ? parts.join(" | ") : "Notebook/PC";
     } else if (alloc.term) {
       details = `Termo ${alloc.term.authCode || `TR-${alloc.term.termNumber}`}`;
     } else if (alloc.notes) {
@@ -1372,9 +1386,9 @@ export async function generateResponsibilityTermPdf(term: any) {
       3: { cellWidth: 56 },
     },
     body: [
-      ["Colaborador", term.recipientName || "-", "CPF", formatCpf(term.recipientCpf)],
+      ["Colaborador", term.recipientName || term.allocation?.recipient || "-", "CPF", formatCpf(term.recipientCpf)],
       ["Cargo / Função", term.recipientRole || "Não informado", "Filial", term.branch?.name || term.allocation?.branch?.name || "Não informado"],
-      ["E-mail", term.recipientEmail || "-", "Telefone", term.recipientPhone || "-"],
+      ["E-mail", term.recipientEmail || "-", "Telefone", term.recipientPhone || term.allocation?.phoneNumber || "-"],
     ],
     didDrawCell: (data) => {
       if (data.section === "body") {
@@ -1410,16 +1424,16 @@ export async function generateResponsibilityTermPdf(term: any) {
       3: { cellWidth: 56 },
     },
     body: [
-      ["Categoria", term.category || "Equipamento", "Dispositivo", term.deviceName || "-"],
+      ["Categoria", term.category || (term.allocation?.allocationType === 'CELULAR_TABLET' ? 'CELULAR' : term.allocation?.allocationType === 'COLETOR' ? 'COLETOR' : term.allocation?.allocationType === 'NOTEBOOK_DESKTOP' ? 'NOTEBOOK' : 'Equipamento'), "Dispositivo", term.deviceName || term.allocation?.item?.name || "-"],
       ["Quantidade", quantityFormatted, "Nº Série / IMEI", term.serialOrImei || "-"],
-      ["Valor Estimado", formattedValue, "Linha / Chip", term.chipNumber || "Nenhum"],
+      ["Valor Estimado", formattedValue, "Linha / Chip", term.chipNumber || term.allocation?.phoneNumber || "Nenhum"],
       [
         "Condição Entrega",
         term.deliveryCondition || "Bom estado",
         "Situação da Posse",
         isReturned ? term.returnCondition || "Devolvido" : "Em posse ativa",
       ],
-      ...(term.deviceEmail ? [["E-mail Aparelho", term.deviceEmail, "", ""]] : []),
+      ...((term.deviceEmail || term.allocation?.deviceEmail) ? [["E-mail Aparelho", term.deviceEmail || term.allocation?.deviceEmail, "", ""]] : []),
     ],
     didDrawCell: (data) => {
       if (data.section === "body") {
@@ -1475,7 +1489,7 @@ export async function generateResponsibilityTermPdf(term: any) {
     body: [
       ["Acessórios", accessoriesList],
       ["Datas e Prazos", `Entrega: ${deliveryDateStr}    ·    ${returnFieldStr}`],
-      ["Observações", term.notes || "Sem observações adicionais."],
+      ["Observações", term.notes || term.allocation?.notes || "Sem observações adicionais."],
     ],
     didDrawCell: (data) => {
       if (data.section === "body") {

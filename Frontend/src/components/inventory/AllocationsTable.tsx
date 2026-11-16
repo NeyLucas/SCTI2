@@ -42,7 +42,7 @@ import { usePermissions } from '@/hooks/usePermissions';
 import { toast } from 'sonner';
 import { generateResponsibilityTermPdf } from '@/services/reportService';
 import { cn } from '@/lib/utils';
-import { isValidEmail, isValidPhone } from '@/lib/masks';
+import { isValidEmail, isValidPhone, maskCurrency } from '@/lib/masks';
 
 interface AllocationsTableProps {
   initialItemId?: string;
@@ -80,6 +80,7 @@ export function AllocationsTable({ initialItemId }: AllocationsTableProps) {
     deviceEmail: '',
     devicePassword: '',
     remoteUser: '',
+    serialOrImei: '',
   });
   const [isSavingEdit, setIsSavingEdit] = useState(false);
 
@@ -180,6 +181,7 @@ export function AllocationsTable({ initialItemId }: AllocationsTableProps) {
       deviceEmail: alloc.deviceEmail || '',
       devicePassword: alloc.devicePassword || '',
       remoteUser: alloc.remoteUser || '',
+      serialOrImei: alloc.term?.serialOrImei || '',
     });
   };
 
@@ -214,6 +216,7 @@ export function AllocationsTable({ initialItemId }: AllocationsTableProps) {
         deviceEmail: (editFormData.allocationType === 'CELULAR_TABLET' || editFormData.allocationType === 'COLETOR') ? editFormData.deviceEmail.trim() || null : null,
         devicePassword: (editFormData.allocationType === 'CELULAR_TABLET' || editFormData.allocationType === 'COLETOR') ? editFormData.devicePassword.trim() || null : null,
         remoteUser: editFormData.allocationType === 'COLETOR' ? editFormData.remoteUser.trim() || null : null,
+        serialOrImei: editFormData.serialOrImei ? editFormData.serialOrImei.trim() : null,
       });
 
       toast.success("Alocação atualizada com sucesso!");
@@ -714,6 +717,12 @@ export function AllocationsTable({ initialItemId }: AllocationsTableProps) {
                         <span className="text-muted-foreground block text-[11px]">E-mail do Aparelho:</span>
                         <span className="font-medium">{selectedAllocationForDetails.deviceEmail || "-"}</span>
                       </div>
+                      {selectedAllocationForDetails.term?.serialOrImei && (
+                        <div className="col-span-2">
+                          <span className="text-muted-foreground block text-[11px]">Nº de Série / IMEI:</span>
+                          <span className="font-mono text-xs font-medium">{selectedAllocationForDetails.term.serialOrImei}</span>
+                        </div>
+                      )}
                       {selectedAllocationForDetails.devicePassword && (
                         <div className="col-span-2 flex items-center justify-between bg-background p-2 rounded border">
                           <div>
@@ -753,6 +762,12 @@ export function AllocationsTable({ initialItemId }: AllocationsTableProps) {
                         <span className="text-muted-foreground block text-[11px]">E-mail de Acesso:</span>
                         <span className="font-medium">{selectedAllocationForDetails.deviceEmail || "-"}</span>
                       </div>
+                      {selectedAllocationForDetails.term?.serialOrImei && (
+                        <div className="col-span-2">
+                          <span className="text-muted-foreground block text-[11px]">Nº de Série / Patrimônio:</span>
+                          <span className="font-mono text-xs font-medium">{selectedAllocationForDetails.term.serialOrImei}</span>
+                        </div>
+                      )}
                       {selectedAllocationForDetails.devicePassword && (
                         <div className="col-span-2 flex items-center justify-between bg-background p-2 rounded border">
                           <div>
@@ -770,6 +785,41 @@ export function AllocationsTable({ initialItemId }: AllocationsTableProps) {
                           >
                             {showPasswordInDetails ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
                           </Button>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                )}
+
+                {/* Campos do Dispositivo Notebook / PC */}
+                {selectedAllocationForDetails.allocationType === 'NOTEBOOK_DESKTOP' && (
+                  <div className="p-3 bg-muted/40 rounded-lg border space-y-2">
+                    <span className="font-semibold text-foreground flex items-center gap-1.5 text-xs">
+                      <Laptop className="w-3.5 h-3.5 text-primary" />
+                      Dados do Computador / Notebook
+                    </span>
+                    <div className="grid grid-cols-2 gap-2 pt-1">
+                      {selectedAllocationForDetails.term?.serialOrImei ? (
+                        <div className="col-span-2">
+                          <span className="text-muted-foreground block text-[11px]">Nº de Série / Patrimônio:</span>
+                          <span className="font-mono text-xs font-medium">{selectedAllocationForDetails.term.serialOrImei}</span>
+                        </div>
+                      ) : (
+                        <div className="col-span-2">
+                          <span className="text-muted-foreground block text-[11px]">Equipamento:</span>
+                          <span className="font-medium">{selectedAllocationForDetails.item?.name}</span>
+                        </div>
+                      )}
+                      {selectedAllocationForDetails.term?.deviceValue && (
+                        <div>
+                          <span className="text-muted-foreground block text-[11px]">Valor Estimado:</span>
+                          <span className="font-medium">{maskCurrency(String(selectedAllocationForDetails.term.deviceValue))}</span>
+                        </div>
+                      )}
+                      {selectedAllocationForDetails.term?.deliveryCondition && (
+                        <div>
+                          <span className="text-muted-foreground block text-[11px]">Condição:</span>
+                          <span className="font-medium">{selectedAllocationForDetails.term.deliveryCondition}</span>
                         </div>
                       )}
                     </div>
@@ -933,6 +983,19 @@ export function AllocationsTable({ initialItemId }: AllocationsTableProps) {
                   </div>
                 )}
 
+                {/* Nº de Série / IMEI / Patrimônio para Celular, Coletor, Computador ou item com termo */}
+                {(selectedAllocationForDetails.term || editFormData.allocationType !== 'OUTROS') && (
+                  <div className="space-y-1">
+                    <Label className="text-xs">Nº de Série / IMEI / Patrimônio</Label>
+                    <Input
+                      value={editFormData.serialOrImei}
+                      onChange={(e) => setEditFormData({ ...editFormData, serialOrImei: e.target.value })}
+                      className="h-8 text-xs bg-background font-mono"
+                      placeholder="Ex: IMEI, Service Tag, Serial ou Patrimônio..."
+                    />
+                  </div>
+                )}
+
                 <div className="space-y-1">
                   <Label className="text-xs">Observações</Label>
                   <Textarea
@@ -948,8 +1011,7 @@ export function AllocationsTable({ initialItemId }: AllocationsTableProps) {
             <DialogFooter className="gap-2 pt-3 border-t flex flex-row justify-end">
               {!isEditingAllocation ? (
                 <>
-                  {/* Se NÃO tiver termo vinculado e o usuário puder editar, exibe botão Editar Alocação */}
-                  {!selectedAllocationForDetails.term && canEdit && (
+                  {canEdit && (
                     <Button
                       type="button"
                       variant="outline"

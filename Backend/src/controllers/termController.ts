@@ -320,6 +320,7 @@ export const updateTerm = async (req: Request, res: Response) => {
         if (branchId !== undefined) allocDataToUpdate.branchId = branchId;
         if (chipNumber !== undefined) allocDataToUpdate.phoneNumber = chipNumber?.trim() || null;
         if (deviceEmail !== undefined) allocDataToUpdate.deviceEmail = deviceEmail?.trim() || null;
+        if (notes !== undefined) allocDataToUpdate.notes = notes?.trim() || null;
 
         if (Object.keys(allocDataToUpdate).length > 0) {
           await tx.inventoryAllocation.update({
