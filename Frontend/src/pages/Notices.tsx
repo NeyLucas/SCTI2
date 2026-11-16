@@ -15,13 +15,14 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, Dialog
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Plus, Bell, Calendar, User as UserIcon, Pin, Paperclip, Trash2, Edit3, Download, History, X, UploadCloud } from 'lucide-react';
+import { Plus, Bell, Calendar, User as UserIcon, Pin, Paperclip, Trash2, Edit3, Download, History, X, UploadCloud, Eye } from 'lucide-react';
 import { format, addDays, addMinutes } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 import { toast } from 'sonner';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { getAvatarUrl, getAvatarColor, getFileUrl } from '@/lib/utils';
+import { getAvatarUrl, getAvatarColor, getFileUrl, cn } from '@/lib/utils';
+import { FilePreviewModal } from '@/components/common/FilePreviewModal';
 
 export function Notices() {
   const { user } = useAuth();
@@ -31,6 +32,7 @@ export function Notices() {
   const [editNoticeId, setEditNoticeId] = useState<string | null>(null);
   const [selectedNotice, setSelectedNotice] = useState<Notice | null>(null);
   const [noticeToDelete, setNoticeToDelete] = useState<string | null>(null);
+  const [previewFile, setPreviewFile] = useState<{ url: string; fileName: string; title: string } | null>(null);
 
   // Filters State
   const [searchQuery, setSearchQuery] = useState('');
@@ -611,16 +613,57 @@ export function Notices() {
                       <Paperclip className="w-4 h-4" /> Anexos ({selectedNotice.attachments.length})
                     </h4>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                      {selectedNotice.attachments.map(att => (
-                        <div key={att.id} className="flex items-center justify-between p-3 border rounded-md bg-card">
-                          <span className="text-xs truncate max-w-[200px]" title={att.fileName}>{att.fileName}</span>
-                          <a href={`${getFileUrl(att.fileUrl)}?download=1&filename=${encodeURIComponent(att.fileName)}`} target="_blank" rel="noopener noreferrer">
-                            <Button variant="ghost" size="sm" className="h-8 w-8 p-0">
-                              <Download className="w-4 h-4" />
-                            </Button>
-                          </a>
-                        </div>
-                      ))}
+                      {selectedNotice.attachments.map(att => {
+                        const ext = att.fileName.split('.').pop()?.toLowerCase() || '';
+                        const isPreviewable = ['pdf', 'png', 'jpg', 'jpeg', 'webp', 'gif', 'svg'].includes(ext);
+
+                        return (
+                          <div key={att.id} className="flex items-center justify-between p-3 border rounded-md bg-card">
+                            <span 
+                              className={cn(
+                                "text-xs truncate max-w-[180px]",
+                                isPreviewable && "cursor-pointer hover:underline text-primary font-medium"
+                              )} 
+                              title={att.fileName}
+                              onClick={() => {
+                                if (isPreviewable) {
+                                  setPreviewFile({
+                                    url: att.fileUrl,
+                                    fileName: att.fileName,
+                                    title: att.fileName,
+                                  });
+                                }
+                              }}
+                            >
+                              {att.fileName}
+                            </span>
+                            <div className="flex items-center gap-1">
+                              {isPreviewable && (
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  className="h-8 w-8 p-0 text-muted-foreground hover:text-foreground"
+                                  title="Visualizar anexo"
+                                  onClick={() => {
+                                    setPreviewFile({
+                                      url: att.fileUrl,
+                                      fileName: att.fileName,
+                                      title: att.fileName,
+                                    });
+                                  }}
+                                >
+                                  <Eye className="w-4 h-4" />
+                                </Button>
+                              )}
+                              <a href={`${getFileUrl(att.fileUrl)}?download=1&filename=${encodeURIComponent(att.fileName)}`} target="_blank" rel="noopener noreferrer">
+                                <Button variant="ghost" size="sm" className="h-8 w-8 p-0 text-muted-foreground hover:text-foreground" title="Baixar">
+                                  <Download className="w-4 h-4" />
+                                </Button>
+                              </a>
+                            </div>
+                          </div>
+                        );
+                      })}
                     </div>
                   </div>
                 )}
@@ -642,6 +685,15 @@ export function Notices() {
             setNoticeToDelete(null);
           }
         }}
+      />
+
+      {/* Visualizador Integrado de Anexos de Avisos (PDF / Imagem) */}
+      <FilePreviewModal
+        isOpen={!!previewFile}
+        onClose={() => setPreviewFile(null)}
+        url={previewFile?.url || null}
+        fileName={previewFile?.fileName}
+        title={previewFile?.title}
       />
     </div>
   );

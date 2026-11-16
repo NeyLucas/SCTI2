@@ -1,3 +1,4 @@
+import React, { useState } from 'react';
 import {
   Dialog,
   DialogContent,
@@ -11,6 +12,7 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Contract, contractService } from '@/services/contractService';
 import { maskCurrency } from '@/lib/masks';
 import { downloadFile, getAvatarColor, getAvatarUrl, cn } from '@/lib/utils';
+import { FilePreviewModal } from '@/components/common/FilePreviewModal';
 import {
   Building2,
   Calendar,
@@ -18,6 +20,7 @@ import {
   Download,
   FileText,
   Clock,
+  Eye,
 } from 'lucide-react';
 
 interface ContractDetailsModalProps {
@@ -41,6 +44,7 @@ export function ContractDetailsModal({
   contract,
   onEdit,
 }: ContractDetailsModalProps) {
+  const [isPreviewOpen, setIsPreviewOpen] = useState(false);
   if (!contract) return null;
 
   const handleDownload = async () => {
@@ -239,14 +243,29 @@ export function ContractDetailsModal({
                   </div>
                 </div>
 
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={handleDownload}
-                  className="h-8 w-8 p-0 shrink-0" title="Baixar"
-                >
-                  <Download className="w-4 h-4" />
-                </Button>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => setIsPreviewOpen(true)}
+                    className="h-8 text-xs gap-1.5"
+                    title="Visualizar documento"
+                  >
+                    <Eye className="w-3.5 h-3.5" />
+                    <span>Visualizar</span>
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={handleDownload}
+                    className="h-8 w-8 p-0"
+                    title="Baixar"
+                  >
+                    <Download className="w-4 h-4" />
+                  </Button>
+                </div>
               </div>
             ) : (
               <div className="p-4 rounded-xl border border-dashed border-border text-center text-xs text-muted-foreground bg-muted/10">
@@ -270,6 +289,16 @@ export function ContractDetailsModal({
           )}
           <Button onClick={onClose}>Fechar</Button>
         </DialogFooter>
+
+        {/* Visualizador Integrado de Contrato (PDF / Imagem) */}
+        <FilePreviewModal
+          isOpen={isPreviewOpen}
+          onClose={() => setIsPreviewOpen(false)}
+          url={contract.fileUrl}
+          fileName={contract.fileName || 'contrato.pdf'}
+          title={`Contrato · ${contract.title}`}
+          fileSize={contract.fileSize}
+        />
       </DialogContent>
     </Dialog>
   );

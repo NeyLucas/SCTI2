@@ -44,6 +44,7 @@ import { generateResponsibilityTermPdf } from '@/services/reportService';
 import { cn } from '@/lib/utils';
 import { isValidEmail, isValidPhone, maskCurrency } from '@/lib/masks';
 import { DataTablePagination, usePagination } from '@/components/common/DataTablePagination';
+import { FilePreviewModal } from '@/components/common/FilePreviewModal';
 
 interface AllocationsTableProps {
   initialItemId?: string;
@@ -84,6 +85,15 @@ export function AllocationsTable({ initialItemId }: AllocationsTableProps) {
     serialOrImei: '',
   });
   const [isSavingEdit, setIsSavingEdit] = useState(false);
+
+  // Modal de visualização integrada de PDFs e Imagens
+  const [previewFile, setPreviewFile] = useState<{
+    url: string;
+    fileName: string;
+    title: string;
+    isBlob?: boolean;
+    fileSize?: string;
+  } | null>(null);
 
   // Busca filiais
   const { data: branches = [] } = useQuery({
@@ -138,20 +148,28 @@ export function AllocationsTable({ initialItemId }: AllocationsTableProps) {
 
   const { paginatedItems: paginatedAllocations, ...pagination } = usePagination(filteredAllocations, 10);
 
-  const handleDownloadTermPdf = async (term: any, allocFallback?: any) => {
+  const handlePreviewTermPdf = async (term: any, allocFallback?: any) => {
     try {
-      toast.loading('Gerando PDF...', { id: 'alloc-term-pdf' });
+      toast.loading('Carregando pré-visualização...', { id: 'alloc-term-pdf' });
       const termPayload = {
         ...term,
         branch: term?.branch || allocFallback?.branch,
         allocation: term?.allocation || allocFallback,
         quantity: term?.quantity || allocFallback?.quantity,
       };
-      await generateResponsibilityTermPdf(termPayload);
-      toast.success('PDF baixado com sucesso!', { id: 'alloc-term-pdf' });
+      const result = await generateResponsibilityTermPdf(termPayload, { preview: true });
+      toast.dismiss('alloc-term-pdf');
+      if (result) {
+        setPreviewFile({
+          url: result.blobUrl,
+          fileName: result.filename,
+          title: `Termo de Responsabilidade · ${termPayload.recipientName || allocFallback?.recipient || 'Colaborador'}`,
+          isBlob: true,
+        });
+      }
     } catch (err) {
       console.error(err);
-      toast.error('Erro ao gerar PDF do termo', { id: 'alloc-term-pdf' });
+      toast.error('Erro ao gerar visualização do termo', { id: 'alloc-term-pdf' });
     }
   };
 
@@ -564,9 +582,9 @@ export function AllocationsTable({ initialItemId }: AllocationsTableProps) {
                             type="button"
                             variant="ghost"
                             size="icon"
-                            onClick={() => handleDownloadTermPdf({ ...alloc.term, branch: alloc.term.branch || alloc.branch, allocation: alloc }, alloc)}
+                            onClick={() => handlePreviewTermPdf({ ...alloc.term, branch: alloc.term.branch || alloc.branch, allocation: alloc }, alloc)}
                             className="h-8 w-8 text-muted-foreground hover:text-primary"
-                            title="Baixar Termo de Responsabilidade (PDF)"
+                            title="Visualizar Termo de Responsabilidade (PDF)"
                           >
                             <FileText className="w-4 h-4" />
                           </Button>
@@ -650,15 +668,15 @@ export function AllocationsTable({ initialItemId }: AllocationsTableProps) {
                       type="button"
                       variant="outline"
                       size="sm"
-                      onClick={() => handleDownloadTermPdf({
+                      onClick={() => handlePreviewTermPdf({
                         ...selectedAllocationForDetails.term,
                         branch: selectedAllocationForDetails.term.branch || selectedAllocationForDetails.branch,
                         allocation: selectedAllocationForDetails
                       }, selectedAllocationForDetails)}
                       className="h-8 text-xs gap-1.5 border-primary/40 text-primary hover:bg-primary/10"
                     >
-                      <Download className="w-3.5 h-3.5" />
-                      Baixar PDF
+                      <FileText className="w-3.5 h-3.5" />
+                      Visualizar Termo
                     </Button>
                   </div>
                 )}
@@ -1100,6 +1118,16 @@ export function AllocationsTable({ initialItemId }: AllocationsTableProps) {
           }}
         />
       )}
+
+      {/* Visualizador Integrado de Documentos e Termos (PDF / Imagem) */}
+      <FilePreviewModal
+        isOpen={!!previewFile}
+        onClose={() => setPreviewFile(null)}
+        url={previewFile?.url || null}
+        fileName={previewFile?.fileName}
+        title={previewFile?.title}
+        isBlobCreated={previewFile?.isBlob}
+      />
 
       {/* Modal de Exportação */}
       <ExportReportModal

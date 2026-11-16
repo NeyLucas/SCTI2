@@ -7,6 +7,7 @@ import {
 } from '@/services/contractService';
 import { ContractModal } from '@/components/contracts/ContractModal';
 import { ContractDetailsModal } from '@/components/contracts/ContractDetailsModal';
+import { FilePreviewModal } from '@/components/common/FilePreviewModal';
 import { ExportContractsModal } from '@/components/contracts/ExportContractsModal';
 import { exportContractsReport } from '@/services/reportService';
 import { useAuth } from '@/store/useAuth';
@@ -81,6 +82,7 @@ export function Contracts() {
 
   const [detailsModalOpen, setDetailsModalOpen] = useState(false);
   const [selectedContract, setSelectedContract] = useState<Contract | null>(null);
+  const [previewContract, setPreviewContract] = useState<Contract | null>(null);
   const [exportModalOpen, setExportModalOpen] = useState(false);
 
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
@@ -568,13 +570,22 @@ export function Contracts() {
                         </DropdownMenuItem>
 
                         {contract.fileUrl && (
-                          <DropdownMenuItem
-                            onClick={() => handleDownloadAttachment(contract)}
-                            className="gap-2 cursor-pointer text-xs"
-                          >
-                            <Download className="w-4 h-4 text-muted-foreground" />
-                            Baixar Documento
-                          </DropdownMenuItem>
+                          <>
+                            <DropdownMenuItem
+                              onClick={() => setPreviewContract(contract)}
+                              className="gap-2 cursor-pointer text-xs"
+                            >
+                              <Eye className="w-4 h-4 text-muted-foreground" />
+                              Visualizar Documento
+                            </DropdownMenuItem>
+                            <DropdownMenuItem
+                              onClick={() => handleDownloadAttachment(contract)}
+                              className="gap-2 cursor-pointer text-xs"
+                            >
+                              <Download className="w-4 h-4 text-muted-foreground" />
+                              Baixar Documento
+                            </DropdownMenuItem>
+                          </>
                         )}
 
                         {canEdit && (
@@ -666,6 +677,16 @@ export function Contracts() {
             deleteMutation.mutate(contractToDelete.id);
           }
         }}
+      />
+
+      {/* Visualizador Integrado de Documentos de Contrato (PDF / Imagem) */}
+      <FilePreviewModal
+        isOpen={!!previewContract}
+        onClose={() => setPreviewContract(null)}
+        url={previewContract?.fileUrl || null}
+        fileName={previewContract?.fileName || 'contrato.pdf'}
+        title={`Contrato · ${previewContract?.title}`}
+        fileSize={previewContract?.fileSize}
       />
     </div>
   );

@@ -21,7 +21,7 @@ export function getAvatarColor(name: string = "") {
 
 export function getFileUrl(filePath?: string | null): string {
   if (!filePath) return '';
-  if (filePath.startsWith('http')) return filePath;
+  if (filePath.startsWith('http') || filePath.startsWith('blob:') || filePath.startsWith('data:')) return filePath;
   
   const baseUrl = import.meta.env.VITE_API_URL 
     ? import.meta.env.VITE_API_URL.replace(/\/api\/?$/, '') 

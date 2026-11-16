@@ -9,11 +9,12 @@ import { Task, TaskPrioritySla } from '@/types';
 import { Badge } from '@/components/ui/badge';
 import { format, parseISO, formatDistanceToNow } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
-import { Paperclip, Download, Copy, Check } from 'lucide-react';
+import { Paperclip, Download, Copy, Check, Eye } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { getAvatarUrl, getAvatarColor, getFileUrl } from '@/lib/utils';
+import { getAvatarUrl, getAvatarColor, getFileUrl, cn } from '@/lib/utils';
 import { copyToClipboard } from '@/lib/clipboard';
+import { FilePreviewModal } from '@/components/common/FilePreviewModal';
 
 interface TaskDetailsModalProps {
   task: Task | null;
@@ -23,6 +24,7 @@ interface TaskDetailsModalProps {
 
 export default function TaskDetailsModal({ task, open, onOpenChange }: TaskDetailsModalProps) {
   const [copied, setCopied] = useState(false);
+  const [previewFile, setPreviewFile] = useState<{ url: string; fileName: string; title: string } | null>(null);
 
   if (!task || !task.request) return null;
 
@@ -157,22 +159,72 @@ export default function TaskDetailsModal({ task, open, onOpenChange }: TaskDetai
                 <Paperclip className="w-3.5 h-3.5" /> Anexos
               </span>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                {request.attachments.map(att => (
-                  <div key={att.id} className="flex items-center justify-between p-2.5 border border-border rounded-lg bg-muted/20">
-                    <span className="text-xs font-medium truncate max-w-[200px]" title={att.fileName}>{att.fileName}</span>
-                    {!request.groupCompletedAt && (
-                      <a href={`${getFileUrl(att.fileUrl)}?download=1&filename=${encodeURIComponent(att.fileName)}`} target="_blank" rel="noopener noreferrer">
-                        <Button variant="ghost" size="icon" className="h-7 w-7" title="Baixar">
-                          <Download className="w-3.5 h-3.5" />
-                        </Button>
-                      </a>
-                    )}
-                  </div>
-                ))}
+                {request.attachments.map(att => {
+                  const ext = att.fileName.split('.').pop()?.toLowerCase() || '';
+                  const isPreviewable = ['pdf', 'png', 'jpg', 'jpeg', 'webp', 'gif', 'svg'].includes(ext);
+
+                  return (
+                    <div key={att.id} className="flex items-center justify-between p-2.5 border border-border rounded-lg bg-muted/20">
+                      <span 
+                        className={cn(
+                          "text-xs font-medium truncate max-w-[180px]",
+                          isPreviewable && "cursor-pointer hover:underline text-primary"
+                        )} 
+                        title={att.fileName}
+                        onClick={() => {
+                          if (isPreviewable) {
+                            setPreviewFile({
+                              url: att.fileUrl,
+                              fileName: att.fileName,
+                              title: att.fileName,
+                            });
+                          }
+                        }}
+                      >
+                        {att.fileName}
+                      </span>
+                      <div className="flex items-center gap-1">
+                        {isPreviewable && (
+                          <Button 
+                            variant="ghost" 
+                            size="icon" 
+                            className="h-7 w-7 text-muted-foreground hover:text-foreground" 
+                            title="Visualizar"
+                            onClick={() => {
+                              setPreviewFile({
+                                url: att.fileUrl,
+                                fileName: att.fileName,
+                                title: att.fileName,
+                              });
+                            }}
+                          >
+                            <Eye className="w-3.5 h-3.5" />
+                          </Button>
+                        )}
+                        {!request.groupCompletedAt && (
+                          <a href={`${getFileUrl(att.fileUrl)}?download=1&filename=${encodeURIComponent(att.fileName)}`} target="_blank" rel="noopener noreferrer">
+                            <Button variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground hover:text-foreground" title="Baixar">
+                              <Download className="w-3.5 h-3.5" />
+                            </Button>
+                          </a>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
             </div>
           )}
         </div>
+
+        {/* Visualizador Integrado de Anexo (PDF / Imagem) */}
+        <FilePreviewModal
+          isOpen={!!previewFile}
+          onClose={() => setPreviewFile(null)}
+          url={previewFile?.url || null}
+          fileName={previewFile?.fileName}
+          title={previewFile?.title}
+        />
       </DialogContent>
     </Dialog>
   );

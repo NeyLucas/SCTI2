@@ -16,10 +16,11 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from 
 import { AudioPlayer } from '@/components/AudioPlayer';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { getAvatarUrl, getAvatarColor, getFileUrl, cn } from '@/lib/utils';
-import { Pin, Send, Search, Paperclip, X, FileText, Download, Mic, Square, ImageIcon, FileIcon, Maximize2, ArrowLeft, Trash2, Pause } from 'lucide-react';
+import { Pin, Send, Search, Paperclip, X, FileText, Download, Mic, Square, ImageIcon, FileIcon, Maximize2, ArrowLeft, Trash2, Pause, Eye } from 'lucide-react';
 import { format } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 import { useNotifications } from '@/contexts/NotificationContext';
+import { FilePreviewModal } from '@/components/common/FilePreviewModal';
 
 interface User {
   id: string;
@@ -48,6 +49,7 @@ export function Messages() {
   const [isRecording, setIsRecording] = useState(false);
   const [isPaused, setIsPaused] = useState(false);
   const [recordingTime, setRecordingTime] = useState(0);
+  const [previewFile, setPreviewFile] = useState<{ url: string; fileName: string; title: string } | null>(null);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const mediaStreamRef = useRef<MediaStream | null>(null);
   const audioChunksRef = useRef<Blob[]>([]);
@@ -574,16 +576,27 @@ export function Messages() {
                                 const isVideo = ['mp4', 'webm', 'ogg', 'mov'].includes(ext) && !isAudio;
                                 const url = getFileUrl(att.fileUrl);
                                 
-                                if (isImage || isVideo) {
+                                if (isImage) {
+                                  return (
+                                    <div
+                                      key={att.id || idx}
+                                      onClick={() => setPreviewFile({ url: att.fileUrl, fileName: att.fileName, title: att.fileName })}
+                                      className="relative group cursor-pointer overflow-hidden rounded-lg border border-border bg-background/50 max-w-sm"
+                                    >
+                                      <img src={url} alt={att.fileName} className="max-h-48 w-auto object-cover" />
+                                      <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                                        <Maximize2 className="text-white w-6 h-6" />
+                                      </div>
+                                    </div>
+                                  );
+                                }
+
+                                if (isVideo) {
                                   return (
                                     <Dialog key={att.id || idx}>
                                       <DialogTrigger asChild>
                                         <div className="relative group cursor-pointer overflow-hidden rounded-lg border border-border bg-background/50 max-w-sm">
-                                          {isImage ? (
-                                            <img src={url} alt={att.fileName} className="max-h-48 w-auto object-cover" />
-                                          ) : (
-                                            <video src={url} className="max-h-48 w-auto object-cover" />
-                                          )}
+                                          <video src={url} className="max-h-48 w-auto object-cover" />
                                           <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
                                             <Maximize2 className="text-white w-6 h-6" />
                                           </div>
@@ -591,11 +604,7 @@ export function Messages() {
                                       </DialogTrigger>
                                       <DialogContent className="max-w-4xl p-1 bg-transparent border-none shadow-none flex flex-col items-center justify-center">
                                         <div className="relative w-full flex justify-center">
-                                          {isImage ? (
-                                            <img src={url} alt={att.fileName} className="max-h-[85vh] w-auto object-contain rounded-md" />
-                                          ) : (
-                                            <video src={url} controls className="max-h-[85vh] w-auto object-contain rounded-md" />
-                                          )}
+                                          <video src={url} controls className="max-h-[85vh] w-auto object-contain rounded-md" />
                                         </div>
                                         <div className="absolute bottom-4 right-4 flex gap-2">
                                           <a href={`${url}?download=1&filename=${encodeURIComponent(att.fileName)}`} target="_blank" rel="noopener noreferrer" className="bg-background/80 hover:bg-background p-2 rounded-full text-foreground transition-colors">
@@ -611,13 +620,37 @@ export function Messages() {
                                   return <AudioPlayer key={att.id || idx} src={url} fileName={att.fileName} />;
                                 }
 
+                                const isPdf = ext === 'pdf';
+
                                 return (
                                   <div key={att.id || idx} className="flex items-center gap-2 bg-background/50 p-2 rounded-lg border border-border">
                                     <FileText className="w-5 h-5 text-muted-foreground shrink-0" />
-                                    <a href={url} target="_blank" rel="noopener noreferrer" className="text-sm hover:underline flex-1 truncate font-medium">
-                                      {att.fileName}
-                                    </a>
-                                    <a href={`${url}?download=1&filename=${encodeURIComponent(att.fileName)}`} target="_blank" rel="noopener noreferrer" className="p-1 text-muted-foreground hover:text-foreground shrink-0 transition-colors">
+                                    {isPdf ? (
+                                      <span 
+                                        onClick={() => setPreviewFile({ url: att.fileUrl, fileName: att.fileName, title: att.fileName })}
+                                        className="text-sm hover:underline flex-1 truncate font-medium cursor-pointer text-primary"
+                                        title={att.fileName}
+                                      >
+                                        {att.fileName}
+                                      </span>
+                                    ) : (
+                                      <a href={url} target="_blank" rel="noopener noreferrer" className="text-sm hover:underline flex-1 truncate font-medium">
+                                        {att.fileName}
+                                      </a>
+                                    )}
+                                    {isPdf && (
+                                      <Button
+                                        type="button"
+                                        variant="ghost"
+                                        size="icon"
+                                        className="h-7 w-7 text-muted-foreground hover:text-foreground shrink-0"
+                                        onClick={() => setPreviewFile({ url: att.fileUrl, fileName: att.fileName, title: att.fileName })}
+                                        title="Visualizar documento"
+                                      >
+                                        <Eye className="w-4 h-4" />
+                                      </Button>
+                                    )}
+                                    <a href={`${url}?download=1&filename=${encodeURIComponent(att.fileName)}`} target="_blank" rel="noopener noreferrer" className="p-1 text-muted-foreground hover:text-foreground shrink-0 transition-colors" title="Baixar">
                                       <Download className="w-4 h-4" />
                                     </a>
                                   </div>
@@ -851,6 +884,15 @@ export function Messages() {
         </Card>
       </div>
       </div>
+
+      {/* Visualizador Integrado de Mensagens (PDF / Imagem) */}
+      <FilePreviewModal
+        isOpen={!!previewFile}
+        onClose={() => setPreviewFile(null)}
+        url={previewFile?.url || null}
+        fileName={previewFile?.fileName}
+        title={previewFile?.title}
+      />
     </div>
   );
 }

@@ -506,3 +506,33 @@ Este arquivo contém todas as decisões-chave do projeto SCTI (Sistema de Contro
   10. `TermsTab.tsx`: Paginação na aba "Termos de Posse" ("X a Y de Z termos").
   11. `RequestedTasksTable.tsx`: Substituição dos controles customizados pelo `DataTablePagination` ("X a Y de Z solicitações").
   12. `HistoryTasksTable.tsx`: Substituição dos controles legados pelo `DataTablePagination` ("X a Y de Z tarefas concluídas").
+
+### 31. Visualizador Integrado de Documentos, PDFs e Imagens no SCTI
+- **Problema:** Ao clicar em arquivos anexados ou gerar termos de responsabilidade e relatórios, o navegador forçava o download automático para o disco do usuário, lotando seu computador e impedindo uma visualização rápida e impressão direta na aplicação.
+- **Componente Universal (`Frontend/src/components/common/FilePreviewModal.tsx`):**
+  - Suporte completo a PDFs e Imagens (`png`, `jpg`, `jpeg`, `webp`, `gif`, `svg`).
+  - Suporta tanto URLs remotas do servidor (`/uploads/...`) quanto URLs temporárias em memória (`blob:http...`) com descarte automático (`URL.revokeObjectURL`) no fechamento do modal para eliminação de vazamento de memória (zero memory leak).
+  - **Ações Disponíveis na Toolbar:**
+    - **Imprimir:** Impressão direta nativa via janela de impressão do navegador ou `iframe.contentWindow.print()` em PDFs e renderização otimizada para impressão em imagens.
+    - **Baixar:** Download do documento original com preservação do nome de exibição.
+    - **Controles de Imagem:** Zoom inteligente (+/-), indicador percentual e rotação 90°.
+    - **Fechar:** Descarte seguro do modal e liberação dos recursos.
+- **Integração no Gerador de PDF (`Frontend/src/services/reportService.ts`):**
+  - `generateResponsibilityTermPdf(term, { preview: true })`: Agora retorna `{ blob, blobUrl, filename }` sem acionar `doc.save(filename)`, permitindo pré-visualizar o termo antes ou em vez de baixar para o disco.
+- **Integração nas Páginas e Módulos do Sistema:**
+  1. `TermsTab.tsx`:
+     - O botão de termo (folha) agora gera e abre o PDF em pré-visualização no modal interno com opções de Impressão e Download.
+     - Ao clicar no badge "Assinado" ou no botão de termo assinado do modal de detalhes, abre o documento original assinado diretamente no visualizador integrado.
+  2. `AllocationsTable.tsx`:
+     - O botão de termo na tabela e o botão "Visualizar Termo" no modal de detalhes abrem o termo gerado dinamicamente no visualizador integrado.
+  3. `Files.tsx` (Repositório de Arquivos):
+     - Clicar no card de qualquer arquivo de formato PDF ou Imagem abre instantaneamente no visualizador integrado.
+     - Ações no menu Dropdown e no modal de detalhes receberam o botão dedicado "Visualizar" além do "Baixar".
+  4. `Contracts.tsx` & `ContractDetailsModal.tsx`:
+     - Botão "Visualizar Documento" adicionado no menu Dropdown da tabela e no card de anexo do modal de detalhes.
+  5. `TaskDetailsModal.tsx` & `RequestDetailsModal.tsx` (Tarefas e Solicitações):
+     - Anexos em PDF e imagem agora são clicáveis e possuem botão de olho ("Visualizar") que abre no `FilePreviewModal`.
+  6. `Notices.tsx` (Avisos):
+     - Anexos do mural de avisos com formato PDF ou Imagem possuem pré-visualização integrada e clique direto no nome do anexo.
+  7. `Messages.tsx` (Recados):
+     - Unificação das pré-visualizações de imagens e adição de suporte a PDFs com o modal integrado.

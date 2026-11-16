@@ -40,6 +40,7 @@ import { format } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 import { downloadFile } from '@/lib/utils';
 import { DataTablePagination, usePagination } from '@/components/common/DataTablePagination';
+import { FilePreviewModal } from '@/components/common/FilePreviewModal';
 import { usePermissions } from '@/hooks/usePermissions';
 import { useAuth } from '@/store/useAuth';
 
@@ -64,6 +65,15 @@ export function TermsTab({ branches = [], categories = [] }: TermsTabProps) {
 
   // Modal de devolução unificado via ReturnAllocationModal
   const [allocationToReturn, setAllocationToReturn] = useState<any | null>(null);
+
+  // Modal de visualização integrada de PDFs e Imagens
+  const [previewFile, setPreviewFile] = useState<{
+    url: string;
+    fileName: string;
+    title: string;
+    isBlob?: boolean;
+    fileSize?: string;
+  } | null>(null);
 
   // Modal de exportação
   const [isExportModalOpen, setIsExportModalOpen] = useState(false);
@@ -156,15 +166,34 @@ export function TermsTab({ branches = [], categories = [] }: TermsTabProps) {
 
   const { paginatedItems: paginatedTerms, ...pagination } = usePagination(filteredTerms, 10);
 
-  const handleDownloadPdf = async (term: any) => {
+  const handlePreviewPdf = async (term: any) => {
     try {
-      toast.loading('Gerando PDF...', { id: 'term-pdf' });
-      await generateResponsibilityTermPdf(term);
-      toast.success('PDF baixado com sucesso!', { id: 'term-pdf' });
+      toast.loading('Carregando pré-visualização...', { id: 'term-pdf' });
+      const result = await generateResponsibilityTermPdf(term, { preview: true });
+      toast.dismiss('term-pdf');
+      if (result) {
+        setPreviewFile({
+          url: result.blobUrl,
+          fileName: result.filename,
+          title: `Termo de Responsabilidade · ${term.recipientName || 'Colaborador'}`,
+          isBlob: true,
+        });
+      }
     } catch (error) {
       console.error(error);
-      toast.error('Erro ao gerar PDF do termo.', { id: 'term-pdf' });
+      toast.error('Erro ao gerar visualização do termo.', { id: 'term-pdf' });
     }
+  };
+
+  const handlePreviewSignedTerm = (term: any) => {
+    if (!term.signedFileUrl) return;
+    const cleanName = term.signedFileName || `Termo_Assinado_${term.authCode || term.id}.pdf`;
+    setPreviewFile({
+      url: term.signedFileUrl,
+      fileName: cleanName,
+      title: `Termo Assinado · ${term.recipientName || 'Colaborador'}`,
+      isBlob: false,
+    });
   };
 
   const handleOpenUploadModal = (term: any) => {
@@ -655,11 +684,11 @@ export function TermsTab({ branches = [], categories = [] }: TermsTabProps) {
                       {term.signedFileUrl ? (
                         <button
                           type="button"
-                          onClick={() => handleDownloadSignedTerm(term)}
+                          onClick={() => handlePreviewSignedTerm(term)}
                           className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[11px] font-medium bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20 hover:bg-emerald-500/20 transition-colors whitespace-nowrap"
-                          title={`Clique para baixar o termo assinado (${term.signedFileName || 'PDF'})`}
+                          title={`Visualizar termo assinado (${term.signedFileName || 'PDF'})`}
                         >
-                          <Download className="w-3 h-3" />
+                          <FileCheck className="w-3 h-3" />
                           Assinado
                         </button>
                       ) : (
@@ -672,14 +701,14 @@ export function TermsTab({ branches = [], categories = [] }: TermsTabProps) {
 
                     <TableCell className="text-right pr-4" onClick={(e) => e.stopPropagation()}>
                       <div className="flex items-center justify-end gap-1">
-                        {/* Baixar Termo de Responsabilidade (PDF) */}
+                        {/* Visualizar Termo de Responsabilidade (PDF) */}
                         <Button
                           type="button"
                           variant="ghost"
                           size="icon"
-                          onClick={() => handleDownloadPdf(term)}
+                          onClick={() => handlePreviewPdf(term)}
                           className="h-8 w-8 text-muted-foreground hover:text-primary"
-                          title="Baixar Termo de Responsabilidade (PDF)"
+                          title="Visualizar Termo de Responsabilidade (PDF)"
                         >
                           <FileText className="w-4 h-4" />
                         </Button>
@@ -1218,9 +1247,34 @@ export function TermsTab({ branches = [], categories = [] }: TermsTabProps) {
             { label: "Data de Entrega", value: selectedTermDetails.deliveryDate ? format(new Date(selectedTermDetails.deliveryDate), "dd/MM/yyyy", { locale: ptBR }) : "-" },
             { label: "Situação", value: selectedTermDetails.status === 'ACTIVE' ? "Em Posse" : `Devolvido (${selectedTermDetails.returnCondition || '-'})` },
             { label: "Observações", value: selectedTermDetails.notes || "-" },
+            ...(selectedTermDetails.signedFileUrl ? [{
+              label: "Termo Assinado",
+              value: (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => handlePreviewSignedTerm(selectedTermDetails)}
+                  className="h-7 text-xs gap-1.5"
+                >
+                  <FileCheck className="w-3.5 h-3.5 text-emerald-600" />
+                  Visualizar Termo Assinado
+                </Button>
+              )
+            }] : []),
           ]}
         />
       )}
+
+      {/* Visualizador Integrado de Documentos e Termos (PDF / Imagem) */}
+      <FilePreviewModal
+        isOpen={!!previewFile}
+        onClose={() => setPreviewFile(null)}
+        url={previewFile?.url || null}
+        fileName={previewFile?.fileName}
+        title={previewFile?.title}
+        isBlobCreated={previewFile?.isBlob}
+      />
 
       {/* Diálogo de Confirmação de Exclusão */}
       <ConfirmDialog

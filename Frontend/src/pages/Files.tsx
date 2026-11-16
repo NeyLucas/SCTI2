@@ -56,6 +56,7 @@ import {
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { DetailsModal } from '@/components/ui/details-modal';
 import { ShareModal } from '@/components/common/ShareModal';
+import { FilePreviewModal } from '@/components/common/FilePreviewModal';
 import { fileService, SharedFile } from '@/services/fileService';
 import { shareService, FileKiwiShareResult } from '@/services/shareService';
 import { useSettings } from '@/contexts/SettingsContext';
@@ -93,6 +94,24 @@ export function Files() {
   const [fileToEdit, setFileToEdit] = useState<SharedFile | null>(null);
   const [fileToDelete, setFileToDelete] = useState<string | null>(null);
   const [viewingFile, setViewingFile] = useState<SharedFile | null>(null);
+
+  // Modal de Visualização Integrada (PDFs e Imagens)
+  const [previewFile, setPreviewFile] = useState<{
+    url: string;
+    fileName: string;
+    title: string;
+    fileSize?: string;
+  } | null>(null);
+
+  const isPreviewableFile = (file: SharedFile) => {
+    const ext = (file.originalName || file.name || file.fileUrl || '').split('.').pop()?.toLowerCase();
+    const type = file.fileType?.toLowerCase();
+    return (
+      type === 'pdf' ||
+      type === 'image' ||
+      ['pdf', 'png', 'jpg', 'jpeg', 'webp', 'gif', 'svg'].includes(ext || '')
+    );
+  };
 
   // Batch Selection & FileKiwi Share State
   const [isSelectionMode, setIsSelectionMode] = useState(false);
@@ -336,6 +355,15 @@ export function Files() {
     }
     if (isSelectionMode) {
       handleToggleSelectFile(file.id);
+      return;
+    }
+    if (isPreviewableFile(file) && file.fileUrl) {
+      setPreviewFile({
+        url: file.fileUrl,
+        fileName: file.originalName || file.name,
+        title: file.name,
+        fileSize: file.fileSize,
+      });
       return;
     }
     setViewingFile(file);
@@ -624,8 +652,19 @@ export function Files() {
                       <DropdownMenuContent align="end" className="w-44">
                         <DropdownMenuLabel>Ações</DropdownMenuLabel>
                         <DropdownMenuSeparator />
+                        {isPreviewableFile(file) && file.fileUrl && (
+                          <DropdownMenuItem onClick={() => setPreviewFile({
+                            url: file.fileUrl,
+                            fileName: file.originalName || file.name,
+                            title: file.name,
+                            fileSize: file.fileSize,
+                          })}>
+                            <Eye className="w-4 h-4 mr-2" />
+                            Visualizar
+                          </DropdownMenuItem>
+                        )}
                         <DropdownMenuItem onClick={() => setViewingFile(file)}>
-                          <Eye className="w-4 h-4 mr-2" />
+                          <FileText className="w-4 h-4 mr-2" />
                           Detalhes
                         </DropdownMenuItem>
                         <DropdownMenuItem onClick={() => handleOpenEdit(file)}>
@@ -769,20 +808,42 @@ export function Files() {
                   <span className="text-xs font-mono truncate">
                     {viewingFile.originalName || viewingFile.name}
                   </span>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    className="h-7 text-xs gap-1.5 shrink-0"
-                    onClick={() =>
-                      handleDownload(
-                        viewingFile.fileUrl,
-                        viewingFile.originalName || viewingFile.name
-                      )
-                    }
-                  >
-                    <Download className="w-4 h-4" />
-                  </Button>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    {isPreviewableFile(viewingFile) && viewingFile.fileUrl && (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        className="h-7 text-xs gap-1.5"
+                        onClick={() => {
+                          setPreviewFile({
+                            url: viewingFile.fileUrl,
+                            fileName: viewingFile.originalName || viewingFile.name,
+                            title: viewingFile.name,
+                            fileSize: viewingFile.fileSize,
+                          });
+                        }}
+                      >
+                        <Eye className="w-3.5 h-3.5" />
+                        Visualizar
+                      </Button>
+                    )}
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      className="h-7 text-xs gap-1.5"
+                      onClick={() =>
+                        handleDownload(
+                          viewingFile.fileUrl,
+                          viewingFile.originalName || viewingFile.name
+                        )
+                      }
+                    >
+                      <Download className="w-3.5 h-3.5" />
+                      Baixar
+                    </Button>
+                  </div>
                 </div>
               ),
             },
@@ -1085,6 +1146,16 @@ export function Files() {
         isLoading={isSharing}
         result={shareResult}
         selectedCount={selectedFileIds.length}
+      />
+
+      {/* Visualizador Integrado de Arquivos (PDFs e Imagens) */}
+      <FilePreviewModal
+        isOpen={!!previewFile}
+        onClose={() => setPreviewFile(null)}
+        url={previewFile?.url || null}
+        fileName={previewFile?.fileName}
+        title={previewFile?.title}
+        fileSize={previewFile?.fileSize}
       />
     </div>
   );

@@ -1248,7 +1248,10 @@ export async function exportTermsReport(params: ExportTermsParams) {
 // 5. GERAÇÃO DE TERMO DE RESPONSABILIDADE (DESIGN EDITORIAL ACCENT-LADDER)
 // =========================================================================
 
-export async function generateResponsibilityTermPdf(term: any) {
+export async function generateResponsibilityTermPdf(
+  term: any,
+  options?: { preview?: boolean }
+): Promise<{ blob: Blob; blobUrl: string; filename: string } | void> {
   const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
   const pageWidth = doc.internal.pageSize.getWidth();
   const margin = 14;
@@ -1608,6 +1611,13 @@ export async function generateResponsibilityTermPdf(term: any) {
 
   const cleanName = (term.recipientName || "Colaborador").replace(/\s+/g, "_");
   const filename = `Termo_${cleanName}_${authCodeStr.replace(/[^A-Za-z0-9_-]/g, "")}.pdf`;
+
+  if (options?.preview) {
+    const blob = doc.output("blob");
+    const blobUrl = URL.createObjectURL(blob);
+    return { blob, blobUrl, filename };
+  }
+
   doc.save(filename);
 }
 
