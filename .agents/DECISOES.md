@@ -536,3 +536,16 @@ Este arquivo contém todas as decisões-chave do projeto SCTI (Sistema de Contro
      - Anexos do mural de avisos com formato PDF ou Imagem possuem pré-visualização integrada e clique direto no nome do anexo.
   7. `Messages.tsx` (Recados):
      - Unificação das pré-visualizações de imagens e adição de suporte a PDFs com o modal integrado.
+
+### 32. Paginação nas Páginas em Grade (Links, Arquivos e Ferramentas)
+- **Problema:** As páginas de Links Rápidos, Repositório de Arquivos e Ferramentas Internas utilizam layout de blocos em grade (grid responsivo de até 4 colunas) e não possuíam paginação, gerando rolagem excessiva ao cadastrar muitos registros.
+- **Implementação com `DataTablePagination` e `usePagination`:**
+  1. `Links.tsx` (Links Rápidos):
+     - Aplicado `usePagination(filteredLinks, 12)` com seletor de quantidade `[12, 24, 48, 96]` por página (múltiplos simétricos da grade de 1, 2, 3 e 4 colunas).
+     - Componente `<DataTablePagination itemLabel="links" />` inserido abaixo da grade com espaçamento vertical padronizado `space-y-4`.
+  2. `Files.tsx` (Repositório de Arquivos):
+     - Aplicado `usePagination(filteredFiles, 12)` com seletor `[12, 24, 48, 96]`.
+     - Componente `<DataTablePagination itemLabel="arquivos" />` inserido abaixo da grade com espaçamento `space-y-4`.
+  3. `Tools.tsx` (Ferramentas Internas):
+     - Aplicado `usePagination(filteredTools, 12)` com seletor `[12, 24, 48, 96]`.
+     - Componente `<DataTablePagination itemLabel="ferramentas" />` inserido abaixo da grade com espaçamento `space-y-4`.

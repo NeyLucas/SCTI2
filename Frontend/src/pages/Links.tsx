@@ -50,6 +50,7 @@ import {
 } from '@/components/ui/select';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { DetailsModal } from '@/components/ui/details-modal';
+import { DataTablePagination, usePagination } from '@/components/common/DataTablePagination';
 import { quickLinkService, QuickLink } from '@/services/quickLinkService';
 import { isValidUrl } from '@/lib/masks';
 import { cn } from '@/lib/utils';
@@ -112,6 +113,16 @@ export function Links() {
       })
       .sort((a, b) => Number(b.isFavorite) - Number(a.isFavorite));
   }, [links, search, selectedCategory, favoriteOnly]);
+
+  const {
+    currentPage,
+    setCurrentPage,
+    pageSize,
+    setPageSize,
+    totalItems,
+    totalPages,
+    paginatedItems: paginatedLinks,
+  } = usePagination(filteredLinks, 12);
 
   // Mutations
   const createMutation = useMutation({
@@ -404,8 +415,9 @@ export function Links() {
           )}
         </div>
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-          {filteredLinks.map((link) => (
+        <div className="space-y-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+            {paginatedLinks.map((link) => (
             <Card
               key={link.id}
               onClick={(e) => handleCardClick(link, e)}
@@ -534,6 +546,19 @@ export function Links() {
               </div>
             </Card>
           ))}
+        </div>
+
+          <DataTablePagination
+            currentPage={currentPage}
+            totalPages={totalPages}
+            pageSize={pageSize}
+            totalItems={totalItems}
+            onPageChange={setCurrentPage}
+            onPageSizeChange={setPageSize}
+            pageSizeOptions={[12, 24, 48, 96]}
+            itemLabel="links"
+            className="rounded-lg border bg-card"
+          />
         </div>
       )}
 

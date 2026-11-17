@@ -53,6 +53,7 @@ import {
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { DetailsModal } from '@/components/ui/details-modal';
 import { ShareModal } from '@/components/common/ShareModal';
+import { DataTablePagination, usePagination } from '@/components/common/DataTablePagination';
 import { toolService, InternalTool } from '@/services/toolService';
 import { shareService, FileKiwiShareResult } from '@/services/shareService';
 import { useSettings } from '@/contexts/SettingsContext';
@@ -128,6 +129,16 @@ export function Tools() {
       })
       .sort((a, b) => Number(b.isFavorite) - Number(a.isFavorite));
   }, [tools, search, selectedCategory, favoriteOnly]);
+
+  const {
+    currentPage,
+    setCurrentPage,
+    pageSize,
+    setPageSize,
+    totalItems,
+    totalPages,
+    paginatedItems: paginatedTools,
+  } = usePagination(filteredTools, 12);
 
   // Mutations
   const createMutation = useMutation({
@@ -566,8 +577,9 @@ export function Tools() {
           )}
         </div>
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-          {filteredTools.map((tool) => {
+        <div className="space-y-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+            {paginatedTools.map((tool) => {
             const hasFile = !!tool.fileUrl;
             const hasExternal = !!tool.externalUrl;
             const isSelected = selectedToolIds.includes(tool.id);
@@ -761,6 +773,19 @@ export function Tools() {
               </Card>
             );
           })}
+        </div>
+
+          <DataTablePagination
+            currentPage={currentPage}
+            totalPages={totalPages}
+            pageSize={pageSize}
+            totalItems={totalItems}
+            onPageChange={setCurrentPage}
+            onPageSizeChange={setPageSize}
+            pageSizeOptions={[12, 24, 48, 96]}
+            itemLabel="ferramentas"
+            className="rounded-lg border bg-card"
+          />
         </div>
       )}
 
