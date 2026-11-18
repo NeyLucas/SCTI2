@@ -353,7 +353,7 @@ export function Inventory() {
 
       {/* Abas de Navegação: Estoque Geral vs Saídas & Custódia vs Termos de Posse */}
       <Tabs value={activeTab} onValueChange={(v: any) => setActiveTab(v)} className="w-full space-y-4">
-        <div className="mb-6">
+        <div className="mb-6 overflow-x-hidden">
           <AnimatedTabs
             tabs={[
               { id: 'inventory', label: 'Estoque Geral', icon: <Package className="w-4 h-4" /> },

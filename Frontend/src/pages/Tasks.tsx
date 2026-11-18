@@ -170,7 +170,7 @@ export function Tasks() {
       </div>
 
       <Tabs value={activeTab} onValueChange={setActiveTab} className="flex flex-col">
-        <div className="mb-6">
+        <div className="mb-6 overflow-x-hidden">
           <AnimatedTabs
             tabs={[
               { id: "board", label: "Meu Quadro", icon: <LayoutDashboard className="w-4 h-4" /> },

@@ -89,9 +89,9 @@ export function AnimatedTabs({
   const isSm = size === "sm";
 
   const baseContainerStyles = cn(
-    "relative inline-flex items-center",
-    variant === "underline" && "gap-1 border-border border-b w-full overflow-x-auto scrollbar-none [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]",
-    variant === "pill" && cn("gap-1 bg-muted/60 p-1 overflow-x-auto scrollbar-none [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]", isSm ? "rounded-lg" : "rounded-full"),
+    "relative inline-flex items-center overflow-x-hidden",
+    variant === "underline" && "gap-2 border-border border-b w-full",
+    variant === "pill" && cn("gap-1 bg-muted/60 p-1", isSm ? "rounded-lg" : "rounded-full"),
     variant === "segment" && cn("gap-0 bg-muted/60 p-1", isSm ? "rounded-md" : "rounded-lg"),
   );
 
@@ -125,7 +125,7 @@ export function AnimatedTabs({
   const getIndicatorStyles = () =>
     cn(
       "absolute",
-      variant === "underline" && "right-0 -bottom-px left-0 h-0.5 bg-primary",
+      variant === "underline" && "right-0 bottom-0 left-0 h-0.5 bg-primary",
       variant === "pill" && [
         isSm ? "rounded-md" : "rounded-full",
         "inset-0 border border-border bg-background shadow-xs",

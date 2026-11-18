@@ -492,7 +492,7 @@ export function Notices() {
       </div>
 
       <Tabs value={noticeTab} onValueChange={(val) => setNoticeTab(val as 'active' | 'history')} className="w-full">
-        <div className="mb-6">
+        <div className="mb-6 overflow-x-hidden">
           <AnimatedTabs
             tabs={[
               { id: 'active', label: 'Avisos Ativos', icon: <Bell className="w-4 h-4" /> },

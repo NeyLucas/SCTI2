@@ -457,8 +457,6 @@ export function AllocationsTable({ initialItemId }: AllocationsTableProps) {
               paginatedAllocations.map((alloc: any) => {
                 const pendingQty = Math.max(0, alloc.quantity - alloc.returnedQuantity);
                 const isFullyReturned = alloc.status === 'RETURNED' || pendingQty === 0;
-                const typeInfo = getAllocationTypeLabel(alloc.allocationType);
-                const TypeIcon = typeInfo.icon;
 
                 return (
                   <TableRow 
@@ -476,17 +474,11 @@ export function AllocationsTable({ initialItemId }: AllocationsTableProps) {
                             </Badge>
                           )}
                         </span>
-                        <div className="flex items-center gap-1.5 mt-0.5">
-                          <span className={cn("inline-flex items-center gap-1 px-1.5 py-0.2 rounded text-[10px] font-medium border", typeInfo.color)}>
-                            <TypeIcon className="w-3 h-3" />
-                            {typeInfo.label}
+                        {alloc.item?.category && (
+                          <span className="text-xs text-muted-foreground mt-0.5">
+                            {alloc.item.category.name}
                           </span>
-                          {alloc.item?.category && (
-                            <span className="text-xs text-muted-foreground">
-                              • {alloc.item.category.name}
-                            </span>
-                          )}
-                        </div>
+                        )}
                       </div>
                     </TableCell>
 

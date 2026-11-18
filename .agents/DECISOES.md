@@ -563,9 +563,10 @@ Este arquivo contém todas as decisões-chave do projeto SCTI (Sistema de Contro
   - Adicionado indicador animado (`motion.span`) unificado sob `layoutId="sidebar-active-pill"` com física de mola (`type: 'spring', bounce: 0.08, duration: 0.25`), permitindo que a seleção deslize fluidamente entre seções de topo, submenus e perfil de usuário sem teleportes.
 - **Módulos e Abas Integradas:**
   1. **Dashboard (`QuickResources.tsx`):** Abas "Infraestrutura" e "Biblioteca" com `variant="underline"` e `layoutId="quick-resources-tabs"`, sem espaçamento excedente ou scroll lateral horizontal.
-  2. **Demandas e Tarefas (`Tasks.tsx`):** Abas "Meu Quadro", "Minhas Solicitações" (com badge de pendências) e "Histórico" com `variant="underline"` e `layoutId="tasks-nav-tabs"`.
-  3. **Avisos (`Notices.tsx`):** Abas "Avisos Ativos" e "Meu Histórico" com `variant="underline"` e `layoutId="notices-tabs"`.
-  4. **Recados (`Messages.tsx`):** Seletor de filtro "Todos" e "Fixados" com `variant="segment"`, `size="sm"` e `layoutId="messages-filter-tabs"`.
-  5. **Inventário (`Inventory.tsx`):** Abas de navegação "Estoque Geral", "Saídas & Em Uso" e "Termos de Posse" com `variant="underline"` e `layoutId="inventory-nav-tabs"`.
-  6. **Configurações (`Settings.tsx`):** Abas "Geral", "Políticas", "Controle de Acessos", "Cadastros Base" e "Diagnóstico" com `variant="underline"` e `layoutId="settings-nav-tabs"`.
+  2. **Demandas e Tarefas (`Tasks.tsx`):** Abas "Meu Quadro", "Minhas Solicitações" (com badge de pendências) e "Histórico" com `variant="underline"` e `layoutId="tasks-nav-tabs"`, com contêiner estritamente livre de scroll horizontal (`overflow-x-hidden`).
+  3. **Avisos (`Notices.tsx`):** Abas "Avisos Ativos" e "Meu Histórico" com `variant="underline"` e `layoutId="notices-tabs"`, livre de scroll horizontal.
+  4. **Recados (`Messages.tsx`):** Seletor de filtro "Todos" e "Fixados" com `variant="segment"`, `size="sm"` e `layoutId="messages-filter-tabs"`, sem estourar limites nem gerar scroll lateral.
+  5. **Inventário (`Inventory.tsx`):** Abas de navegação "Estoque Geral", "Saídas & Em Uso" e "Termos de Posse" com `variant="underline"` e `layoutId="inventory-nav-tabs"`, com `overflow-x-hidden`.
+  6. **Configurações (`Settings.tsx`):** Abas "Geral", "Políticas", "Controle de Acessos", "Cadastros Base" e "Diagnóstico" com `variant="underline"` e `layoutId="settings-nav-tabs"`, com `overflow-x-hidden`.
   7. **Biblioteca (Filtros de Categoria):** Mantidos no padrão de botões e badges nativos originais a pedido do usuário.
+- **Tabela de Saídas do Inventário (`AllocationsTable.tsx`):** Removidas as tags duplicadas de tipo de dispositivo (`[Outros]`, `[Celular / Tablet]`, etc.) abaixo do nome do item, exibindo unicamente a categoria original de forma limpa.

@@ -36,7 +36,7 @@ export function Settings() {
       </div>
 
       <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-        <div className="mb-6">
+        <div className="mb-6 overflow-x-hidden">
           <AnimatedTabs
             tabs={settingsTabs}
             activeTab={activeTab}

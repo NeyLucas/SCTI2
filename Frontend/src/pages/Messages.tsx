@@ -513,7 +513,7 @@ export function Messages() {
                     <CardTitle className="text-lg">{selectedUser.name}</CardTitle>
                     <CardDescription className="text-xs text-muted-foreground">{selectedUser.role}</CardDescription>
                   </div>
-                  <div className="w-fit">
+                  <div className="w-fit shrink-0 overflow-x-hidden">
                     <AnimatedTabs
                       tabs={[
                         { id: 'all', label: 'Todos' },
@@ -524,7 +524,7 @@ export function Messages() {
                       variant="segment"
                       size="sm"
                       layoutId="messages-filter-tabs"
-                      className="w-[200px]"
+                      className="w-[180px] shrink-0 overflow-x-hidden"
                     />
                   </div>
                 </div>
