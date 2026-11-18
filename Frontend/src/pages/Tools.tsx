@@ -504,7 +504,6 @@ export function Tools() {
             counts={categoryCounts}
             total={Array.isArray(tools) ? tools.length : 0}
             label="Categorias de ferramentas"
-            layoutId="tools-category-chips"
             actions={
               hasActiveFilters && (
                 <Button

@@ -611,7 +611,6 @@ export function Knowledge() {
             counts={categoryCounts}
             total={totalArticlesCount || articles?.length || 0}
             label="Categorias de artigos"
-            layoutId="knowledge-category-chips"
             actions={
               <>
                 {selectedTag && (

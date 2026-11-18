@@ -344,7 +344,6 @@ export function Links() {
             counts={categoryCounts}
             total={Array.isArray(links) ? links.length : 0}
             label="Categorias de links"
-            layoutId="links-category-chips"
             actions={
               hasActiveFilters && (
                 <Button

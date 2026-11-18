@@ -525,7 +525,6 @@ export function Files() {
             counts={categoryCounts}
             total={Array.isArray(files) ? files.length : 0}
             label="Categorias de arquivos"
-            layoutId="files-category-chips"
             actions={
               hasActiveFilters && (
                 <Button

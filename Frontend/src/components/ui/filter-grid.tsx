@@ -112,6 +112,7 @@ export type FilterChipsProps<T> = {
   total: number;
   label: string;
   variant?: "primary" | "stone";
+  animation?: "spring" | "slide";
   layoutId?: string;
   className?: string;
   actions?: ReactNode;
@@ -125,6 +126,7 @@ export function FilterChips<T>({
   total,
   label,
   variant = "primary",
+  animation = "spring",
   layoutId: customLayoutId,
   className,
   actions,
@@ -189,11 +191,12 @@ export function FilterChips<T>({
               onKeyDown={(e) => onKeyDown(e, i)}
               className={cn(
                 "group relative inline-grid h-7 sm:h-8 select-none place-items-center rounded-[6px] px-2.5 sm:px-3 outline-none transition-shadow",
-                "focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1"
+                "focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1",
+                on ? "z-10" : "z-0"
               )}
               style={{ touchAction: "manipulation" }}
             >
-              {on ? (
+              {on && animation === "slide" && (
                 <motion.span
                   aria-hidden
                   layoutId={reduced ? undefined : (customLayoutId ?? `${uid}-thumb`)}
@@ -201,11 +204,28 @@ export function FilterChips<T>({
                   className={cn(
                     "absolute inset-0 rounded-[6px]",
                     variant === "primary"
-                      ? "bg-primary text-primary-foreground shadow-sm"
+                      ? "bg-primary text-primary-foreground shadow-xs"
                       : "bg-stone-800 dark:bg-stone-100"
                   )}
                 />
-              ) : null}
+              )}
+
+              {on && animation === "spring" && (
+                <motion.span
+                  key="spring-active-pill"
+                  aria-hidden
+                  initial={reduced ? false : { opacity: 0, scale: 0.92 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  exit={reduced ? undefined : { opacity: 0, scale: 0.92 }}
+                  transition={{ type: "spring", stiffness: 450, damping: 28 }}
+                  className={cn(
+                    "absolute inset-0 rounded-[6px]",
+                    variant === "primary"
+                      ? "bg-primary text-primary-foreground shadow-xs"
+                      : "bg-stone-800 dark:bg-stone-100"
+                  )}
+                />
+              )}
 
               <span
                 aria-hidden
@@ -213,10 +233,10 @@ export function FilterChips<T>({
                   "pointer-events-none absolute inset-0 rounded-[6px] border transition-colors",
                   on
                     ? "border-transparent"
-                    : "border-border bg-card/40 hover:bg-muted/40"
+                    : "border-border bg-card hover:bg-muted/60"
                 )}
               />
-              <span className="relative col-start-1 row-start-1 inline-grid">
+              <span className="relative z-10 col-start-1 row-start-1 inline-grid">
                 {/* Inactive label */}
                 <motion.span
                   aria-hidden
@@ -287,6 +307,7 @@ export type FilterGridProps<T> = {
   rawItem?: boolean;
   filterClassName?: string;
   variant?: "primary" | "stone";
+  filterAnimation?: "spring" | "slide";
   filterActions?: ReactNode;
   renderEmpty?: () => ReactNode;
 };
@@ -311,6 +332,7 @@ export function FilterGrid<T>({
   rawItem = false,
   filterClassName,
   variant = "primary",
+  filterAnimation = "spring",
   filterActions,
   renderEmpty,
 }: FilterGridProps<T>) {
@@ -373,6 +395,7 @@ export function FilterGrid<T>({
         total={total}
         label={label}
         variant={variant}
+        animation={filterAnimation}
         layoutId={`${uid}-thumb`}
         className={filterClassName}
         actions={filterActions}
