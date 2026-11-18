@@ -571,3 +571,17 @@ Este arquivo contém todas as decisões-chave do projeto SCTI (Sistema de Contro
   6. **Configurações (`Settings.tsx`):** Abas "Geral", "Políticas", "Controle de Acessos", "Cadastros Base" e "Diagnóstico" com `variant="underline"` e `layoutId="settings-nav-tabs"`, com `overflow-x-hidden`.
   7. **Biblioteca (Filtros de Categoria):** Mantidos no padrão de botões e badges nativos originais a pedido do usuário.
 - **Tabela de Saídas do Inventário (`AllocationsTable.tsx`):** Removidas as tags duplicadas de tipo de dispositivo (`[Outros]`, `[Celular / Tablet]`, etc.) abaixo do nome do item, exibindo unicamente a categoria original de forma limpa.
+
+### 34. Visualização Integrada de PDFs em Modais de Exportação (Inventário e Contratos)
+- **Problema:** Ao exportar dados em PDF a partir dos modais de exportação (Inventário Geral, Saídas & Em Uso, Termos de Posse e Contratos), o sistema acionava o download direto do arquivo para o disco com rótulo "PDF Executivo", impedindo a conferência imediata do relatório e duplicando downloads na máquina do usuário.
+- **Mudanças de Interface e Rótulos:**
+  - Modais `ExportReportModal.tsx` e `ExportContractsModal.tsx`:
+    - O seletor de formato agora exibe o rótulo limpo **"PDF"** (em vez de "PDF Executivo").
+    - Quando a opção PDF está selecionada, o botão primário de ação exibe **"Visualizar PDF"** com ícone de olho (`Eye`), com estado de carregamento "Gerando Visualização...".
+    - Quando a opção Excel está selecionada, o botão mantém **"Baixar Excel (.xlsx)"** com ícone de download (`Download`).
+- **Geração em Memória e Abertura no `FilePreviewModal`:**
+  - `reportService.ts`: Funções `exportInventoryReport`, `exportAllocationsReport`, `exportTermsReport` e `exportContractsReport` ganharam suporte ao parâmetro booleano `preview?: boolean`. Quando ativo, o jsPDF gera o arquivo em memória (`doc.output('blob')`), cria a URL temporária com `URL.createObjectURL(blob)` e retorna `{ blob, blobUrl, filename }` sem chamar `doc.save(filename)`.
+  - Páginas `Inventory.tsx` (Estoque Geral), `AllocationsTable.tsx` (Saídas & Em Uso), `TermsTab.tsx` (Termos de Posse) e `Contracts.tsx` (Contratos de TI):
+    - Ao disparar exportação com formato `"pdf"`, chamam a função do relatório com `preview: true` e abrem imediatamente o resultado no componente integrado `<FilePreviewModal>`.
+    - No modal, o usuário pode visualizar todas as páginas com zoom/navegação, imprimir diretamente ou clicar em "Baixar" para salvar no computador apenas se desejar.
+    - Ao selecionar Excel, o download direto da planilha `.xlsx` continua operando normalmente com notificação toast de sucesso.

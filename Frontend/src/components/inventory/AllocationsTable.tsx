@@ -289,12 +289,22 @@ export function AllocationsTable({ initialItemId }: AllocationsTableProps) {
       summaryParts.push(`Busca: "${filters.search}"`);
     }
 
-    await exportAllocationsReport({
+    const result = await exportAllocationsReport({
       allocations: target,
       filtersSummary: summaryParts.join(" | "),
       currentUser: user,
       format: formatType,
+      preview: formatType === "pdf",
     });
+
+    if (formatType === "pdf" && result) {
+      setPreviewFile({
+        url: result.blobUrl,
+        fileName: result.filename,
+        title: "Relatório de Saídas e Custódia",
+        isBlob: true,
+      });
+    }
   };
 
   const getAllocationTypeLabel = (typeStr?: string) => {

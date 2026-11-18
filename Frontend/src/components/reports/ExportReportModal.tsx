@@ -12,7 +12,7 @@ import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Checkbox } from "@/components/ui/checkbox";
-import { FileText, Sheet, Download, Loader2, Check } from "lucide-react";
+import { FileText, Sheet, Download, Loader2, Check, Eye } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 
@@ -81,11 +81,9 @@ export function ExportReportModal({
         search,
         includeCustody,
       });
-      toast.success(
-        selectedFormat === "pdf"
-          ? "Relatório em PDF gerado com sucesso!"
-          : "Planilha Excel gerada com sucesso!"
-      );
+      if (selectedFormat === "excel") {
+        toast.success("Planilha Excel gerada com sucesso!");
+      }
       onClose();
     } catch (error: any) {
       console.error(error);
@@ -130,7 +128,7 @@ export function ExportReportModal({
               >
                 <div className="flex items-center gap-2 text-sm">
                   <FileText className="w-4 h-4 text-rose-600" />
-                  PDF Executivo
+                  PDF
                 </div>
                 {selectedFormat === "pdf" && <Check className="w-4 h-4 text-primary" />}
               </button>
@@ -318,12 +316,21 @@ export function ExportReportModal({
             {isExporting ? (
               <>
                 <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                Gerando Documento...
+                {selectedFormat === "pdf" ? "Gerando Visualização..." : "Gerando Planilha..."}
               </>
             ) : (
               <>
-                <Download className="w-4 h-4 mr-2" />
-                {selectedFormat === "pdf" ? "Baixar PDF" : "Baixar Excel (.xlsx)"}
+                {selectedFormat === "pdf" ? (
+                  <>
+                    <Eye className="w-4 h-4 mr-2" />
+                    Visualizar PDF
+                  </>
+                ) : (
+                  <>
+                    <Download className="w-4 h-4 mr-2" />
+                    Baixar Excel (.xlsx)
+                  </>
+                )}
               </>
             )}
           </Button>

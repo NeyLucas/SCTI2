@@ -440,6 +440,7 @@ export interface ExportInventoryParams {
   filtersSummary?: string;
   currentUser?: { name: string; email?: string } | null;
   format: "pdf" | "excel";
+  preview?: boolean;
 }
 
 export async function exportInventoryReport(params: ExportInventoryParams) {
@@ -601,7 +602,13 @@ export async function exportInventoryReport(params: ExportInventoryParams) {
     }
 
     setupPdfFooter(doc, systemName);
-    doc.save(`Relatorio_Inventario_${filenameDate}.pdf`);
+    const filename = `Relatorio_Inventario_${filenameDate}.pdf`;
+    if (params.preview) {
+      const blob = doc.output("blob");
+      const blobUrl = URL.createObjectURL(blob);
+      return { blob, blobUrl, filename };
+    }
+    doc.save(filename);
     return;
   }
 
@@ -775,6 +782,7 @@ export interface ExportAllocationsParams {
   metadata?: any;
   currentUser?: { name: string; email?: string } | null;
   format?: "pdf" | "excel";
+  preview?: boolean;
 }
 
 export async function exportAllocationsReport(params: ExportAllocationsParams) {
@@ -917,7 +925,13 @@ export async function exportAllocationsReport(params: ExportAllocationsParams) {
     });
 
     setupPdfFooter(doc, systemName);
-    doc.save(`Relatorio_Saidas_Alocacoes_${filenameDate}.pdf`);
+    const filename = `Relatorio_Saidas_Alocacoes_${filenameDate}.pdf`;
+    if (params.preview) {
+      const blob = doc.output("blob");
+      const blobUrl = URL.createObjectURL(blob);
+      return { blob, blobUrl, filename };
+    }
+    doc.save(filename);
     return;
   }
 
@@ -1047,6 +1061,7 @@ export interface ExportTermsParams {
   metadata?: any;
   currentUser?: { name: string; email?: string } | null;
   format?: "pdf" | "excel";
+  preview?: boolean;
 }
 
 export async function exportTermsReport(params: ExportTermsParams) {
@@ -1152,7 +1167,13 @@ export async function exportTermsReport(params: ExportTermsParams) {
     });
 
     setupPdfFooter(doc, systemName);
-    doc.save(`Relatorio_Termos_Responsabilidade_${filenameDate}.pdf`);
+    const filename = `Relatorio_Termos_Responsabilidade_${filenameDate}.pdf`;
+    if (params.preview) {
+      const blob = doc.output("blob");
+      const blobUrl = URL.createObjectURL(blob);
+      return { blob, blobUrl, filename };
+    }
+    doc.save(filename);
     return;
   }
 
@@ -1632,6 +1653,7 @@ export interface ExportContractsParams {
   format: "pdf" | "excel";
   totalMonthlyAmount?: number;
   totalYearlyAmount?: number;
+  preview?: boolean;
 }
 
 export async function exportContractsReport(params: ExportContractsParams) {
@@ -1822,7 +1844,13 @@ export async function exportContractsReport(params: ExportContractsParams) {
     });
 
     setupPdfFooter(doc, systemName);
-    doc.save(`Relatorio_Contratos_TI_${filenameDate}.pdf`);
+    const filename = `Relatorio_Contratos_TI_${filenameDate}.pdf`;
+    if (params.preview) {
+      const blob = doc.output("blob");
+      const blobUrl = URL.createObjectURL(blob);
+      return { blob, blobUrl, filename };
+    }
+    doc.save(filename);
     return;
   }
 

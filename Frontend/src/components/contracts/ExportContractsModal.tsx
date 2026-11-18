@@ -9,7 +9,7 @@ import {
 } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
-import { FileText, Sheet, Download, Check, Loader2 } from 'lucide-react';
+import { FileText, Sheet, Download, Check, Loader2, Eye } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
 
@@ -35,11 +35,9 @@ export function ExportContractsModal({
     try {
       setIsExporting(true);
       await onExport(selectedFormat);
-      toast.success(
-        selectedFormat === 'pdf'
-          ? 'Relatório de Contratos em PDF gerado com sucesso!'
-          : 'Planilha de Contratos em Excel gerada com sucesso!'
-      );
+      if (selectedFormat === 'excel') {
+        toast.success('Planilha de Contratos em Excel gerada com sucesso!');
+      }
       onClose();
     } catch (error: any) {
       console.error(error);
@@ -84,7 +82,7 @@ export function ExportContractsModal({
               >
                 <div className="flex items-center gap-2 text-sm">
                   <FileText className="w-4 h-4 text-rose-600" />
-                  PDF Executivo
+                  PDF
                 </div>
                 {selectedFormat === 'pdf' && <Check className="w-4 h-4 text-primary" />}
               </button>
@@ -138,12 +136,21 @@ export function ExportContractsModal({
             {isExporting ? (
               <>
                 <Loader2 className="w-4 h-4 animate-spin" />
-                Gerando...
+                {selectedFormat === 'pdf' ? 'Gerando Visualização...' : 'Gerando Planilha...'}
               </>
             ) : (
               <>
-                <Download className="w-4 h-4" />
-                Exportar {selectedFormat === 'pdf' ? 'PDF' : 'Excel'}
+                {selectedFormat === 'pdf' ? (
+                  <>
+                    <Eye className="w-4 h-4 mr-1.5" />
+                    Visualizar PDF
+                  </>
+                ) : (
+                  <>
+                    <Download className="w-4 h-4 mr-1.5" />
+                    Baixar Excel (.xlsx)
+                  </>
+                )}
               </>
             )}
           </Button>

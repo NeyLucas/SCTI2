@@ -413,12 +413,22 @@ export function TermsTab({ branches = [], categories = [] }: TermsTabProps) {
       summaryParts.push(`Busca: "${filters.search}"`);
     }
 
-    await exportTermsReport({
+    const result = await exportTermsReport({
       terms: target,
       filtersSummary: summaryParts.join(" | "),
       currentUser: user,
       format: formatType,
+      preview: formatType === "pdf",
     });
+
+    if (formatType === "pdf" && result) {
+      setPreviewFile({
+        url: result.blobUrl,
+        fileName: result.filename,
+        title: "Relatório de Termos de Responsabilidade",
+        isBlob: true,
+      });
+    }
   };
 
   const formatCpf = (cpf?: string) => {

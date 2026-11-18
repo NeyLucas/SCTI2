@@ -28,9 +28,16 @@ import { useAuth } from "@/store/useAuth";
 import { ExportReportModal, FilterOptions } from "@/components/reports/ExportReportModal";
 import { exportInventoryReport } from "@/services/reportService";
 import { DataTablePagination, usePagination } from "@/components/common/DataTablePagination";
+import { FilePreviewModal } from "@/components/common/FilePreviewModal";
 
 export function Inventory() {
   const [activeTab, setActiveTab] = useState<'inventory' | 'allocations' | 'terms'>('inventory');
+  const [previewFile, setPreviewFile] = useState<{
+    url: string;
+    fileName: string;
+    title: string;
+    isBlob?: boolean;
+  } | null>(null);
   const queryClient = useQueryClient();
 
   const { data: items = [], isLoading, refetch: fetchItems } = useQuery<any[]>({
@@ -306,14 +313,24 @@ export function Inventory() {
       summaryParts.push(`Termo: "${filters.search}"`);
     }
 
-    await exportInventoryReport({
+    const result = await exportInventoryReport({
       items: targetItems,
       allocations: allocationsData,
       includeCustody: filters.includeCustody,
       filtersSummary: summaryParts.join(" | "),
       currentUser: user,
       format,
+      preview: format === "pdf",
     });
+
+    if (format === "pdf" && result) {
+      setPreviewFile({
+        url: result.blobUrl,
+        fileName: result.filename,
+        title: "Relatório de Inventário Geral",
+        isBlob: true,
+      });
+    }
   };
 
   return (
@@ -763,6 +780,15 @@ export function Inventory() {
         }}
         filteredCount={filteredItems.length}
         onExport={handleExportInventory}
+      />
+
+      <FilePreviewModal
+        isOpen={!!previewFile}
+        onClose={() => setPreviewFile(null)}
+        url={previewFile?.url || null}
+        fileName={previewFile?.fileName}
+        title={previewFile?.title}
+        isBlobCreated={previewFile?.isBlob}
       />
     </div>
   );

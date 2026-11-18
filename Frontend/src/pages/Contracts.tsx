@@ -82,7 +82,7 @@ export function Contracts() {
 
   const [detailsModalOpen, setDetailsModalOpen] = useState(false);
   const [selectedContract, setSelectedContract] = useState<Contract | null>(null);
-  const [previewContract, setPreviewContract] = useState<Contract | null>(null);
+  const [previewContract, setPreviewContract] = useState<(Contract & { isBlob?: boolean }) | null>(null);
   const [exportModalOpen, setExportModalOpen] = useState(false);
 
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
@@ -209,14 +209,25 @@ export function Contracts() {
   }, [cycleFilter, statusFilter, search]);
 
   const handleExport = async (format: 'pdf' | 'excel') => {
-    await exportContractsReport({
+    const result = await exportContractsReport({
       contracts: filteredContracts,
       filtersSummary: currentFiltersSummary,
       currentUser: user ? { name: user.name, email: user.email } : null,
       format,
       totalMonthlyAmount: stats?.totalMonthlyAmount,
       totalYearlyAmount: stats?.totalYearlyAmount,
+      preview: format === 'pdf',
     });
+
+    if (format === 'pdf' && result) {
+      setPreviewContract({
+        id: 'report-contracts',
+        title: 'Relatório de Contratos de TI',
+        fileUrl: result.blobUrl,
+        fileName: result.filename,
+        isBlob: true,
+      } as any);
+    }
   };
 
   const getStatusBadge = (contract: Contract) => {
@@ -687,6 +698,7 @@ export function Contracts() {
         fileName={previewContract?.fileName || 'contrato.pdf'}
         title={`Contrato · ${previewContract?.title}`}
         fileSize={previewContract?.fileSize}
+        isBlobCreated={previewContract?.isBlob}
       />
     </div>
   );
