@@ -54,6 +54,8 @@ import { DataTablePagination, usePagination } from '@/components/common/DataTabl
 import { quickLinkService, QuickLink } from '@/services/quickLinkService';
 import { isValidUrl } from '@/lib/masks';
 import { cn } from '@/lib/utils';
+import { motion, AnimatePresence } from 'motion/react';
+import { FilterChips, type FilterDefinition } from '@/components/ui/filter-grid';
 
 export function Links() {
   const queryClient = useQueryClient();
@@ -123,6 +125,29 @@ export function Links() {
     totalPages,
     paginatedItems: paginatedLinks,
   } = usePagination(filteredLinks, 12);
+
+  const categoryFilters = useMemo<FilterDefinition<QuickLink>[]>(() => {
+    return [
+      { id: 'ALL', label: 'Todos', match: () => true },
+      ...categories.map((c) => ({
+        id: c.id,
+        label: c.name,
+        match: (l: QuickLink) => l.categoryId === c.id,
+      })),
+    ];
+  }, [categories]);
+
+  const categoryCounts = useMemo(() => {
+    const counts: Record<string, number> = {
+      ALL: Array.isArray(links) ? links.length : 0,
+    };
+    for (const c of categories) {
+      counts[c.id] = Array.isArray(links)
+        ? links.filter((l) => l.categoryId === c.id).length
+        : 0;
+    }
+    return counts;
+  }, [links, categories]);
 
   // Mutations
   const createMutation = useMutation({
@@ -310,71 +335,34 @@ export function Links() {
           </Button>
         </div>
 
-        {/* Lista dinâmica de categorias */}
-        <div className="flex flex-wrap items-center gap-1.5 pt-1">
-          <Button
-            type="button"
-            size="sm"
-            variant={selectedCategory === 'ALL' ? 'default' : 'outline'}
-            onClick={() => setSelectedCategory('ALL')}
-            className="h-7 px-2.5 text-xs gap-1.5"
-          >
-            Todos
-            <span
-              className={cn(
-                'text-[10px] px-1.5 py-0.2 rounded-full font-mono',
-                selectedCategory === 'ALL'
-                  ? 'bg-primary-foreground/20 text-primary-foreground'
-                  : 'bg-muted text-muted-foreground'
-              )}
-            >
-              {Array.isArray(links) ? links.length : 0}
-            </span>
-          </Button>
-
-          {categories.map((c) => {
-            const count = Array.isArray(links)
-              ? links.filter((l) => l.categoryId === c.id).length
-              : 0;
-            return (
-              <Button
-                key={c.id}
-                type="button"
-                size="sm"
-                variant={selectedCategory === c.id ? 'default' : 'outline'}
-                onClick={() => setSelectedCategory(c.id)}
-                className="h-7 px-2.5 text-xs gap-1.5"
-              >
-                <span>{c.name}</span>
-                <span
-                  className={cn(
-                    'text-[10px] px-1.5 py-0.2 rounded-full font-mono',
-                    selectedCategory === c.id
-                      ? 'bg-primary-foreground/20 text-primary-foreground'
-                      : 'bg-muted text-muted-foreground'
-                  )}
+        {/* Lista dinâmica de categorias com FilterChips */}
+        <div className="pt-1">
+          <FilterChips
+            filters={categoryFilters}
+            active={selectedCategory}
+            onSelect={(id) => setSelectedCategory(id)}
+            counts={categoryCounts}
+            total={Array.isArray(links) ? links.length : 0}
+            label="Categorias de links"
+            layoutId="links-category-chips"
+            actions={
+              hasActiveFilters && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => {
+                    setSearch('');
+                    setSelectedCategory('ALL');
+                    setFavoriteOnly(false);
+                  }}
+                  className="h-7 text-xs text-muted-foreground hover:text-foreground"
                 >
-                  {count}
-                </span>
-              </Button>
-            );
-          })}
-
-          {hasActiveFilters && (
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={() => {
-                setSearch('');
-                setSelectedCategory('ALL');
-                setFavoriteOnly(false);
-              }}
-              className="h-7 text-xs text-muted-foreground hover:text-foreground ml-auto"
-            >
-              Limpar filtros
-            </Button>
-          )}
+                  Limpar filtros
+                </Button>
+              )
+            }
+          />
         </div>
       </div>
 
@@ -417,7 +405,17 @@ export function Links() {
       ) : (
         <div className="space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-            {paginatedLinks.map((link) => (
+            <AnimatePresence mode="popLayout" initial={false}>
+              {paginatedLinks.map((link) => (
+                <motion.div
+                  key={link.id}
+                  layout="position"
+                  initial={{ opacity: 0, scale: 0.96 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  exit={{ opacity: 0, scale: 0.96 }}
+                  transition={{ type: "spring", stiffness: 350, damping: 30 }}
+                  className="min-w-0"
+                >
             <Card
               key={link.id}
               onClick={(e) => handleCardClick(link, e)}
@@ -545,8 +543,10 @@ export function Links() {
                 </button>
               </div>
             </Card>
-          ))}
-        </div>
+                </motion.div>
+              ))}
+            </AnimatePresence>
+          </div>
 
           <DataTablePagination
             currentPage={currentPage}

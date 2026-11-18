@@ -587,3 +587,16 @@ Este arquivo contém todas as decisões-chave do projeto SCTI (Sistema de Contro
     - Ao selecionar Excel, o download direto da planilha `.xlsx` continua operando normalmente com notificação toast de sucesso.
   - Saídas do Inventário (`QuickAddModal.tsx` & `Inventory.tsx`):
     - Ao finalizar uma saída com a opção "Gerar Termo de Responsabilidade e Posse" marcada, o sistema agora gera o PDF em memória via `generateResponsibilityTermPdf(term, { preview: true })` e abre o termo imediatamente no `<FilePreviewModal>`, em vez de forçar o download automático do arquivo para a máquina do usuário.
+
+### 35. Filtros Fluidos com Mini Blocos e Animação de Grade na Seção de Biblioteca (FilterGrid)
+- **Problema:** As páginas da seção Biblioteca (`/links`, `/arquivos`, `/ferramentas`, `/conhecimento`) continham botões simples de categoria estáticos sem transições fluidas e reorganização brusca dos blocos/cards ao alternar entre categorias.
+- **Componentes (`Frontend/src/components/ui/filter-grid.tsx` & `filter-grid-demo.tsx`):**
+  - Implementado o componente `<FilterGrid>` e os subcomponentes `<FilterChips>` e hook `useFilterGrid<T>`.
+  - Mini blocos de filtro no topo com transição física de mola (`CELL`: stiffness 520, damping 34), layoutId persistente, suporte a teclado (ArrowRight, ArrowLeft, ArrowUp, ArrowDown, Home, End), badges de contagem e modo claro/escuro alinhado ao `--color-primary`.
+  - Suporte a grades responsivas nativas (`gridClassName="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4"`) com interpolação de layout via `AnimatePresence mode="popLayout"` e `motion.div layout="position"`.
+- **Integração nas Páginas da Biblioteca:**
+  1. `Links.tsx`: Mini blocos de categoria fluidos via `<FilterChips>` com contadores e animação de mola nos cards de links úteis.
+  2. `Files.tsx`: Mini blocos de categoria com `<FilterChips>` e cards de arquivos reordenando-se fluidamente com `motion.div`.
+  3. `Tools.tsx`: Mini blocos de categoria com `<FilterChips>` e cards de utilitários com transições animadas.
+  4. `Knowledge.tsx`: Mini blocos de categoria com contadores de artigos e cards de documentação/procedimentos animados.
+- **Preservação Total:** Mantidas todas as funcionalidades de busca textual, botão "Favoritos", botão "Limpar filtros", dropdowns de ação, modais de detalhes e paginação universal (`DataTablePagination`).

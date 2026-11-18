@@ -62,6 +62,8 @@ import { fileService, SharedFile } from '@/services/fileService';
 import { shareService, FileKiwiShareResult } from '@/services/shareService';
 import { useSettings } from '@/contexts/SettingsContext';
 import { cn, downloadFile } from '@/lib/utils';
+import { motion, AnimatePresence } from 'motion/react';
+import { FilterChips, type FilterDefinition } from '@/components/ui/filter-grid';
 
 function getFileIcon(fileType: string) {
   switch (fileType?.toLowerCase()) {
@@ -173,6 +175,29 @@ export function Files() {
     totalPages,
     paginatedItems: paginatedFiles,
   } = usePagination(filteredFiles, 12);
+
+  const categoryFilters = useMemo<FilterDefinition<SharedFile>[]>(() => {
+    return [
+      { id: 'ALL', label: 'Todos', match: () => true },
+      ...categories.map((c) => ({
+        id: c.id,
+        label: c.name,
+        match: (f: SharedFile) => f.categoryId === c.id,
+      })),
+    ];
+  }, [categories]);
+
+  const categoryCounts = useMemo(() => {
+    const counts: Record<string, number> = {
+      ALL: Array.isArray(files) ? files.length : 0,
+    };
+    for (const c of categories) {
+      counts[c.id] = Array.isArray(files)
+        ? files.filter((f) => f.categoryId === c.id).length
+        : 0;
+    }
+    return counts;
+  }, [files, categories]);
 
   // Mutations
   const uploadMutation = useMutation({
@@ -491,71 +516,34 @@ export function Files() {
           </Button>
         </div>
 
-        {/* Lista dinâmica de categorias */}
-        <div className="flex flex-wrap items-center gap-1.5 pt-1">
-          <Button
-            type="button"
-            size="sm"
-            variant={selectedCategory === 'ALL' ? 'default' : 'outline'}
-            onClick={() => setSelectedCategory('ALL')}
-            className="h-7 px-2.5 text-xs gap-1.5"
-          >
-            Todos
-            <span
-              className={cn(
-                'text-[10px] px-1.5 py-0.2 rounded-full font-mono',
-                selectedCategory === 'ALL'
-                  ? 'bg-primary-foreground/20 text-primary-foreground'
-                  : 'bg-muted text-muted-foreground'
-              )}
-            >
-              {Array.isArray(files) ? files.length : 0}
-            </span>
-          </Button>
-
-          {categories.map((c) => {
-            const count = Array.isArray(files)
-              ? files.filter((f) => f.categoryId === c.id).length
-              : 0;
-            return (
-              <Button
-                key={c.id}
-                type="button"
-                size="sm"
-                variant={selectedCategory === c.id ? 'default' : 'outline'}
-                onClick={() => setSelectedCategory(c.id)}
-                className="h-7 px-2.5 text-xs gap-1.5"
-              >
-                <span>{c.name}</span>
-                <span
-                  className={cn(
-                    'text-[10px] px-1.5 py-0.2 rounded-full font-mono',
-                    selectedCategory === c.id
-                      ? 'bg-primary-foreground/20 text-primary-foreground'
-                      : 'bg-muted text-muted-foreground'
-                  )}
+        {/* Lista dinâmica de categorias com FilterChips */}
+        <div className="pt-1">
+          <FilterChips
+            filters={categoryFilters}
+            active={selectedCategory}
+            onSelect={(id) => setSelectedCategory(id)}
+            counts={categoryCounts}
+            total={Array.isArray(files) ? files.length : 0}
+            label="Categorias de arquivos"
+            layoutId="files-category-chips"
+            actions={
+              hasActiveFilters && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => {
+                    setSearch('');
+                    setSelectedCategory('ALL');
+                    setFavoriteOnly(false);
+                  }}
+                  className="h-7 text-xs text-muted-foreground hover:text-foreground"
                 >
-                  {count}
-                </span>
-              </Button>
-            );
-          })}
-
-          {hasActiveFilters && (
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={() => {
-                setSearch('');
-                setSelectedCategory('ALL');
-                setFavoriteOnly(false);
-              }}
-              className="h-7 text-xs text-muted-foreground hover:text-foreground ml-auto"
-            >
-              Limpar filtros
-            </Button>
-          )}
+                  Limpar filtros
+                </Button>
+              )
+            }
+          />
         </div>
       </div>
 
@@ -600,11 +588,21 @@ export function Files() {
       ) : (
         <div className="space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-            {paginatedFiles.map((file) => {
-            const isSelected = selectedFileIds.includes(file.id);
-            const subtitle = `${file.fileSize}${file.description ? ` • ${file.description}` : ''}`;
+            <AnimatePresence mode="popLayout" initial={false}>
+              {paginatedFiles.map((file) => {
+                const isSelected = selectedFileIds.includes(file.id);
+                const subtitle = `${file.fileSize}${file.description ? ` • ${file.description}` : ''}`;
 
-            return (
+                return (
+                  <motion.div
+                    key={file.id}
+                    layout="position"
+                    initial={{ opacity: 0, scale: 0.96 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                    exit={{ opacity: 0, scale: 0.96 }}
+                    transition={{ type: "spring", stiffness: 350, damping: 30 }}
+                    className="min-w-0"
+                  >
               <Card
                 key={file.id}
                 onClick={(e) => handleCardClick(file, e)}
@@ -774,9 +772,11 @@ export function Files() {
                   )}
                 </div>
               </Card>
-            );
-          })}
-        </div>
+                  </motion.div>
+                );
+              })}
+            </AnimatePresence>
+          </div>
 
           <DataTablePagination
             currentPage={currentPage}

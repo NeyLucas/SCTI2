@@ -59,6 +59,8 @@ import {
 import { exportKnowledgeArticlePdf } from '@/services/reportService';
 import { RichTextEditor } from '@/components/knowledge/RichTextEditor';
 import { useSearchParams } from 'react-router-dom';
+import { motion, AnimatePresence } from 'motion/react';
+import { FilterChips, type FilterDefinition } from '@/components/ui/filter-grid';
 
 interface ArticleReaderContentProps {
   content: string;
@@ -517,6 +519,29 @@ export function Knowledge() {
     return categories.reduce((acc, cat) => acc + (cat._count?.articles || 0), 0);
   }, [categories]);
 
+  const categoryFilters = useMemo<FilterDefinition<any>[]>(() => {
+    return [
+      { id: 'ALL', label: 'Todos', match: () => true },
+      ...categories.map((c: any) => ({
+        id: c.id,
+        label: c.name,
+        match: (a: any) => a.categoryId === c.id,
+      })),
+    ];
+  }, [categories]);
+
+  const categoryCounts = useMemo(() => {
+    const counts: Record<string, number> = {
+      ALL: totalArticlesCount || (Array.isArray(articles) ? articles.length : 0),
+    };
+    for (const c of categories) {
+      counts[c.id] = c._count?.articles ?? (Array.isArray(articles)
+        ? articles.filter((a: any) => a.categoryId === c.id).length
+        : 0);
+    }
+    return counts;
+  }, [categories, articles, totalArticlesCount]);
+
   const getArticleSnippet = (content?: string) => {
     if (!content) return '';
     return content
@@ -577,86 +602,53 @@ export function Knowledge() {
           )}
         </div>
 
-        {/* Lista dinâmica de categorias */}
-        <div className="flex flex-wrap items-center gap-1.5 pt-1">
-          <Button
-            type="button"
-            size="sm"
-            variant={selectedCategory === 'ALL' ? 'default' : 'outline'}
-            onClick={() => setSelectedCategory('ALL')}
-            className="h-7 px-2.5 text-xs gap-1.5"
-          >
-            Todos
-            <span
-              className={cn(
-                'text-[10px] px-1.5 py-0.2 rounded-full font-mono',
-                selectedCategory === 'ALL'
-                  ? 'bg-primary-foreground/20 text-primary-foreground'
-                  : 'bg-muted text-muted-foreground'
-              )}
-            >
-              {totalArticlesCount || articles.length}
-            </span>
-          </Button>
-
-          {categories.map((cat) => (
-            <Button
-              key={cat.id}
-              type="button"
-              size="sm"
-              variant={selectedCategory === cat.id ? 'default' : 'outline'}
-              onClick={() => setSelectedCategory(cat.id)}
-              className="h-7 px-2.5 text-xs gap-1.5"
-            >
-              <span>{cat.name}</span>
-              {cat._count?.articles !== undefined && (
-                <span
-                  className={cn(
-                    'text-[10px] px-1.5 py-0.2 rounded-full font-mono',
-                    selectedCategory === cat.id
-                      ? 'bg-primary-foreground/20 text-primary-foreground'
-                      : 'bg-muted text-muted-foreground'
-                  )}
-                >
-                  {cat._count.articles}
-                </span>
-              )}
-            </Button>
-          ))}
-
-          {selectedTag && (
-            <div className="flex items-center gap-1.5 ml-1">
-              <span className="text-xs text-muted-foreground flex items-center gap-1">
-                <Filter className="w-3 h-3" /> Tag:
-              </span>
-              <Badge variant="secondary" className="gap-1 pl-2 pr-1 py-0.5 text-xs">
-                #{selectedTag}
-                <button
-                  type="button"
-                  onClick={() => setSelectedTag(null)}
-                  className="hover:bg-muted-foreground/20 rounded-full p-0.5"
-                >
-                  <X className="w-3 h-3" />
-                </button>
-              </Badge>
-            </div>
-          )}
-
-          {hasActiveFilters && (
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={() => {
-                setSearchQuery('');
-                setSelectedCategory('ALL');
-                setSelectedTag(null);
-              }}
-              className="h-7 text-xs text-muted-foreground hover:text-foreground ml-auto"
-            >
-              Limpar filtros
-            </Button>
-          )}
+        {/* Lista dinâmica de categorias com FilterChips */}
+        <div className="pt-1">
+          <FilterChips
+            filters={categoryFilters}
+            active={selectedCategory}
+            onSelect={(id) => setSelectedCategory(id)}
+            counts={categoryCounts}
+            total={totalArticlesCount || articles?.length || 0}
+            label="Categorias de artigos"
+            layoutId="knowledge-category-chips"
+            actions={
+              <>
+                {selectedTag && (
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-xs text-muted-foreground flex items-center gap-1">
+                      <Filter className="w-3 h-3" /> Tag:
+                    </span>
+                    <Badge variant="secondary" className="gap-1 pl-2 pr-1 py-0.5 text-xs">
+                      #{selectedTag}
+                      <button
+                        type="button"
+                        onClick={() => setSelectedTag(null)}
+                        className="hover:bg-muted-foreground/20 rounded-full p-0.5"
+                      >
+                        <X className="w-3 h-3" />
+                      </button>
+                    </Badge>
+                  </div>
+                )}
+                {hasActiveFilters && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => {
+                      setSearchQuery('');
+                      setSelectedCategory('ALL');
+                      setSelectedTag(null);
+                    }}
+                    className="h-7 text-xs text-muted-foreground hover:text-foreground"
+                  >
+                    Limpar filtros
+                  </Button>
+                )}
+              </>
+            }
+          />
         </div>
       </div>
 
@@ -712,7 +704,17 @@ export function Knowledge() {
       ) : (
         <>
           <div className="grid gap-4 md:grid-cols-2">
-            {paginatedArticles.map((article) => (
+            <AnimatePresence mode="popLayout" initial={false}>
+              {paginatedArticles.map((article) => (
+                <motion.div
+                  key={article.id}
+                  layout="position"
+                  initial={{ opacity: 0, scale: 0.96 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  exit={{ opacity: 0, scale: 0.96 }}
+                  transition={{ type: "spring", stiffness: 350, damping: 30 }}
+                  className="min-w-0"
+                >
               <Card
                 key={article.id}
               onClick={(e) => handleCardClick(article, e)}
@@ -850,8 +852,10 @@ export function Knowledge() {
                 </div>
               </CardContent>
             </Card>
-          ))}
-        </div>
+                </motion.div>
+              ))}
+            </AnimatePresence>
+          </div>
 
         <DataTablePagination
           currentPage={currentPage}
