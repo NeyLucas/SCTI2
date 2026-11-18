@@ -150,7 +150,6 @@ export function AllocationsTable({ initialItemId }: AllocationsTableProps) {
 
   const handlePreviewTermPdf = async (term: any, allocFallback?: any) => {
     try {
-      toast.loading('Carregando pré-visualização...', { id: 'alloc-term-pdf' });
       const termPayload = {
         ...term,
         branch: term?.branch || allocFallback?.branch,
@@ -158,7 +157,6 @@ export function AllocationsTable({ initialItemId }: AllocationsTableProps) {
         quantity: term?.quantity || allocFallback?.quantity,
       };
       const result = await generateResponsibilityTermPdf(termPayload, { preview: true });
-      toast.dismiss('alloc-term-pdf');
       if (result) {
         setPreviewFile({
           url: result.blobUrl,
@@ -169,7 +167,7 @@ export function AllocationsTable({ initialItemId }: AllocationsTableProps) {
       }
     } catch (err) {
       console.error(err);
-      toast.error('Erro ao gerar visualização do termo', { id: 'alloc-term-pdf' });
+      toast.error('Erro ao gerar visualização do termo');
     }
   };
 

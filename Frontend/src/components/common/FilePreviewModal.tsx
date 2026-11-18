@@ -179,6 +179,7 @@ export function FilePreviewModal({
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && handleClose()}>
       <DialogContent 
+        hideCloseButton
         className={cn(
           "p-0 gap-0 overflow-hidden border border-border shadow-2xl flex flex-col transition-all duration-200",
           resolvedType === 'pdf' 

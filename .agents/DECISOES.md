@@ -517,6 +517,7 @@ Este arquivo contém todas as decisões-chave do projeto SCTI (Sistema de Contro
     - **Baixar:** Download do documento original com preservação do nome de exibição.
     - **Controles de Imagem:** Zoom inteligente (+/-), indicador percentual e rotação 90°.
     - **Fechar:** Descarte seguro do modal e liberação dos recursos.
+    - **Ajuste de Botão e Notificação:** Ocultado botão de fechar nativo do `DialogContent` (`hideCloseButton`), evitando duplicação visual do 'X' sobre o botão da toolbar; removido `toast.loading` desnecessário na geração de termos em memória (`TermsTab.tsx` e `AllocationsTable.tsx`), eliminando travamento de spinner infinito no Sonner.
 - **Integração no Gerador de PDF (`Frontend/src/services/reportService.ts`):**
   - `generateResponsibilityTermPdf(term, { preview: true })`: Agora retorna `{ blob, blobUrl, filename }` sem acionar `doc.save(filename)`, permitindo pré-visualizar o termo antes ou em vez de baixar para o disco.
 - **Integração nas Páginas e Módulos do Sistema:**

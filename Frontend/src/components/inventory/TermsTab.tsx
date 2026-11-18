@@ -168,9 +168,7 @@ export function TermsTab({ branches = [], categories = [] }: TermsTabProps) {
 
   const handlePreviewPdf = async (term: any) => {
     try {
-      toast.loading('Carregando pré-visualização...', { id: 'term-pdf' });
       const result = await generateResponsibilityTermPdf(term, { preview: true });
-      toast.dismiss('term-pdf');
       if (result) {
         setPreviewFile({
           url: result.blobUrl,
@@ -181,7 +179,7 @@ export function TermsTab({ branches = [], categories = [] }: TermsTabProps) {
       }
     } catch (error) {
       console.error(error);
-      toast.error('Erro ao gerar visualização do termo.', { id: 'term-pdf' });
+      toast.error('Erro ao gerar visualização do termo.');
     }
   };
 
