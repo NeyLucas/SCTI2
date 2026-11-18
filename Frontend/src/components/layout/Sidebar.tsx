@@ -309,7 +309,7 @@ export function Sidebar({ isMobileOpen = false, onMobileClose }: SidebarProps) {
                               <>
                                 {isActive && (
                                   <motion.span
-                                    layoutId="sidebar-subitem-active-pill"
+                                    layoutId="sidebar-active-pill"
                                     className="absolute inset-0 rounded-md bg-white/20 shadow-xs"
                                     transition={{ type: "spring", bounce: 0.08, duration: 0.25 }}
                                   />
@@ -342,13 +342,24 @@ export function Sidebar({ isMobileOpen = false, onMobileClose }: SidebarProps) {
             if (isCollapsed) setIsCollapsed(false);
           }}
           className={({ isActive }) => cn(
-            "flex items-center px-3 py-2 rounded-lg text-sm font-medium transition-colors",
-            isActive ? "bg-white/15 text-white font-semibold" : "text-white/75 hover:bg-white/10 hover:text-white",
+            "relative flex items-center px-3 py-2 rounded-lg text-sm font-medium transition-colors",
+            isActive ? "text-white font-semibold" : "text-white/75 hover:bg-white/10 hover:text-white",
             isCollapsed ? "justify-center" : "gap-3"
           )}
         >
-          <UserCircle className="w-4 h-4 shrink-0" />
-          {!isCollapsed && <span className="whitespace-nowrap">Meu Perfil</span>}
+          {({ isActive }) => (
+            <>
+              {isActive && (
+                <motion.span
+                  layoutId="sidebar-active-pill"
+                  className="absolute inset-0 rounded-lg bg-white/20 shadow-xs"
+                  transition={{ type: "spring", bounce: 0.08, duration: 0.25 }}
+                />
+              )}
+              <UserCircle className="relative z-10 w-4 h-4 shrink-0" />
+              {!isCollapsed && <span className="relative z-10 whitespace-nowrap">Meu Perfil</span>}
+            </>
+          )}
         </NavLink>
       </div>
     </>

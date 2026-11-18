@@ -51,7 +51,6 @@ import {
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { DetailsModal } from '@/components/ui/details-modal';
 import { DataTablePagination, usePagination } from '@/components/common/DataTablePagination';
-import AnimatedTabs from '@/components/ui/animated-tabs';
 import { quickLinkService, QuickLink } from '@/services/quickLinkService';
 import { isValidUrl } from '@/lib/masks';
 import { cn } from '@/lib/utils';
@@ -311,50 +310,55 @@ export function Links() {
           </Button>
         </div>
 
-        {/* Lista dinâmica de categorias com abas animadas */}
+        {/* Lista dinâmica de categorias */}
         <div className="flex flex-wrap items-center gap-1.5 pt-1">
-          <AnimatedTabs
-            tabs={[
-              {
-                id: 'ALL',
-                label: 'Todos',
-                badge: (
-                  <span
-                    className={cn(
-                      'text-[10px] px-1.5 py-0.2 rounded-full font-mono transition-colors',
-                      selectedCategory === 'ALL'
-                        ? 'bg-primary-foreground/20 text-foreground'
-                        : 'bg-muted text-muted-foreground'
-                    )}
-                  >
-                    {Array.isArray(links) ? links.length : 0}
-                  </span>
-                ),
-              },
-              ...categories.map((c) => ({
-                id: c.id,
-                label: c.name,
-                badge: (
-                  <span
-                    className={cn(
-                      'text-[10px] px-1.5 py-0.2 rounded-full font-mono transition-colors',
-                      selectedCategory === c.id
-                        ? 'bg-primary-foreground/20 text-foreground'
-                        : 'bg-muted text-muted-foreground'
-                    )}
-                  >
-                    {Array.isArray(links) ? links.filter((l) => l.categoryId === c.id).length : 0}
-                  </span>
-                ),
-              })),
-            ]}
-            activeTab={selectedCategory}
-            onChange={setSelectedCategory}
-            variant="pill"
+          <Button
+            type="button"
             size="sm"
-            layoutId="links-category-tabs"
-            className="p-1 max-w-full"
-          />
+            variant={selectedCategory === 'ALL' ? 'default' : 'outline'}
+            onClick={() => setSelectedCategory('ALL')}
+            className="h-7 px-2.5 text-xs gap-1.5"
+          >
+            Todos
+            <span
+              className={cn(
+                'text-[10px] px-1.5 py-0.2 rounded-full font-mono',
+                selectedCategory === 'ALL'
+                  ? 'bg-primary-foreground/20 text-primary-foreground'
+                  : 'bg-muted text-muted-foreground'
+              )}
+            >
+              {Array.isArray(links) ? links.length : 0}
+            </span>
+          </Button>
+
+          {categories.map((c) => {
+            const count = Array.isArray(links)
+              ? links.filter((l) => l.categoryId === c.id).length
+              : 0;
+            return (
+              <Button
+                key={c.id}
+                type="button"
+                size="sm"
+                variant={selectedCategory === c.id ? 'default' : 'outline'}
+                onClick={() => setSelectedCategory(c.id)}
+                className="h-7 px-2.5 text-xs gap-1.5"
+              >
+                <span>{c.name}</span>
+                <span
+                  className={cn(
+                    'text-[10px] px-1.5 py-0.2 rounded-full font-mono',
+                    selectedCategory === c.id
+                      ? 'bg-primary-foreground/20 text-primary-foreground'
+                      : 'bg-muted text-muted-foreground'
+                  )}
+                >
+                  {count}
+                </span>
+              </Button>
+            );
+          })}
 
           {hasActiveFilters && (
             <Button

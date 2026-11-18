@@ -44,8 +44,8 @@ export function QuickResources() {
           variant="underline"
           size="sm"
           layoutId="quick-resources-tabs"
-          className="w-full border-b-0"
-          tabClassName="flex-1 pb-2.5 text-xs"
+          className="w-full border-b-0 gap-0 overflow-hidden"
+          tabClassName="flex-1 pb-2.5 text-xs px-1"
         />
       </CardHeader>
       <CardContent className="pt-3.5 overflow-y-auto flex-1">

@@ -8,7 +8,8 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNotifications } from "@/contexts/NotificationContext";
 
 import { Button } from "@/components/ui/button";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs, TabsContent } from "@/components/ui/tabs";
+import AnimatedTabs from "@/components/ui/animated-tabs";
 import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 
@@ -169,26 +170,29 @@ export function Tasks() {
       </div>
 
       <Tabs value={activeTab} onValueChange={setActiveTab} className="flex flex-col">
-        <TabsList className="mb-6 bg-transparent h-auto p-0 gap-6 border-b rounded-none w-full justify-start overflow-x-auto shrink-0">
-          <TabsTrigger value="board" className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:shadow-none px-2 py-3 gap-2">
-            <LayoutDashboard className="w-4 h-4" />
-            Meu Quadro
-          </TabsTrigger>
-          <TabsTrigger value="requests" className="relative rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:shadow-none px-2 py-3 gap-2">
-            <Send className="w-4 h-4" />
-            <span>Minhas Solicitações</span>
-            {awaitingCount > 0 && (
-              <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-500 text-white shadow-xs">
-                <AlertCircle className="w-3 h-3" />
-                {awaitingCount}
-              </span>
-            )}
-          </TabsTrigger>
-          <TabsTrigger value="history" className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:shadow-none px-2 py-3 gap-2">
-            <Archive className="w-4 h-4" />
-            Histórico
-          </TabsTrigger>
-        </TabsList>
+        <div className="mb-6">
+          <AnimatedTabs
+            tabs={[
+              { id: "board", label: "Meu Quadro", icon: <LayoutDashboard className="w-4 h-4" /> },
+              {
+                id: "requests",
+                label: "Minhas Solicitações",
+                icon: <Send className="w-4 h-4" />,
+                badge: awaitingCount > 0 ? (
+                  <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-500 text-white shadow-xs">
+                    <AlertCircle className="w-3 h-3" />
+                    {awaitingCount}
+                  </span>
+                ) : undefined,
+              },
+              { id: "history", label: "Histórico", icon: <Archive className="w-4 h-4" /> },
+            ]}
+            activeTab={activeTab}
+            onChange={setActiveTab}
+            variant="underline"
+            layoutId="tasks-nav-tabs"
+          />
+        </div>
 
         <div>
           <TabsContent value="board" className="m-0">

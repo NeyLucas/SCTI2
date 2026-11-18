@@ -90,8 +90,8 @@ export function AnimatedTabs({
 
   const baseContainerStyles = cn(
     "relative inline-flex items-center",
-    variant === "underline" && "gap-1 border-border border-b w-full overflow-x-auto",
-    variant === "pill" && cn("gap-1 bg-muted/60 p-1 overflow-x-auto", isSm ? "rounded-lg" : "rounded-full"),
+    variant === "underline" && "gap-1 border-border border-b w-full overflow-x-auto scrollbar-none [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]",
+    variant === "pill" && cn("gap-1 bg-muted/60 p-1 overflow-x-auto scrollbar-none [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]", isSm ? "rounded-lg" : "rounded-full"),
     variant === "segment" && cn("gap-0 bg-muted/60 p-1", isSm ? "rounded-md" : "rounded-lg"),
   );
 

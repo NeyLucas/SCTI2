@@ -560,15 +560,12 @@ Este arquivo contém todas as decisões-chave do projeto SCTI (Sistema de Contro
   - Suporta tamanhos `default` e `sm`, ícones (`icon`), contadores/badges contextuais (`badge`), customização com `tabClassName`, navegação completa por teclado (setas, Home, End) e acessibilidade com `useReducedMotion`.
   - Componente de demonstração interativa criado em `Frontend/src/components/ui/animated-tabs-demo.tsx`.
 - **Menu Lateral (`Sidebar.tsx`):**
-  - Adicionado indicador animado (`motion.span`) com `layoutId="sidebar-active-pill"` e `layoutId="sidebar-subitem-active-pill"` com física de mola (`type: 'spring', bounce: 0.08, duration: 0.25`), criando um efeito contínuo de deslizamento visual do cursor de seleção ao navegar entre rotas do menu principal e submenus.
+  - Adicionado indicador animado (`motion.span`) unificado sob `layoutId="sidebar-active-pill"` com física de mola (`type: 'spring', bounce: 0.08, duration: 0.25`), permitindo que a seleção deslize fluidamente entre seções de topo, submenus e perfil de usuário sem teleportes.
 - **Módulos e Abas Integradas:**
-  1. **Dashboard (`QuickResources.tsx`):** Abas "Infraestrutura" e "Biblioteca" com `variant="underline"` e `layoutId="quick-resources-tabs"`.
-  2. **Avisos (`Notices.tsx`):** Abas "Avisos Ativos" e "Meu Histórico" com `variant="underline"` e `layoutId="notices-tabs"`.
-  3. **Recados (`Messages.tsx`):** Seletor de filtro "Todos" e "Fixados" com `variant="segment"`, `size="sm"` e `layoutId="messages-filter-tabs"`.
-  4. **Inventário (`Inventory.tsx`):** Abas de navegação "Estoque Geral", "Saídas & Em Uso" e "Termos de Posse" com `variant="underline"` e `layoutId="inventory-nav-tabs"`.
-  5. **Configurações (`Settings.tsx`):** Abas "Geral", "Políticas", "Controle de Acessos", "Cadastros Base" e "Diagnóstico" com `variant="underline"` e `layoutId="settings-nav-tabs"`.
-  6. **Biblioteca (Filtros de Categoria):**
-     - `Links.tsx`: Filtros em pílula animados (`variant="pill"`, `layoutId="links-category-tabs"`) com badges numéricos.
-     - `Files.tsx`: Filtros em pílula animados (`variant="pill"`, `layoutId="files-category-tabs"`) com badges numéricos.
-     - `Tools.tsx`: Filtros em pílula animados (`variant="pill"`, `layoutId="tools-category-tabs"`) com badges numéricos.
-     - `Knowledge.tsx`: Filtros em pílula animados (`variant="pill"`, `layoutId="knowledge-category-tabs"`) com badges numéricos.
+  1. **Dashboard (`QuickResources.tsx`):** Abas "Infraestrutura" e "Biblioteca" com `variant="underline"` e `layoutId="quick-resources-tabs"`, sem espaçamento excedente ou scroll lateral horizontal.
+  2. **Demandas e Tarefas (`Tasks.tsx`):** Abas "Meu Quadro", "Minhas Solicitações" (com badge de pendências) e "Histórico" com `variant="underline"` e `layoutId="tasks-nav-tabs"`.
+  3. **Avisos (`Notices.tsx`):** Abas "Avisos Ativos" e "Meu Histórico" com `variant="underline"` e `layoutId="notices-tabs"`.
+  4. **Recados (`Messages.tsx`):** Seletor de filtro "Todos" e "Fixados" com `variant="segment"`, `size="sm"` e `layoutId="messages-filter-tabs"`.
+  5. **Inventário (`Inventory.tsx`):** Abas de navegação "Estoque Geral", "Saídas & Em Uso" e "Termos de Posse" com `variant="underline"` e `layoutId="inventory-nav-tabs"`.
+  6. **Configurações (`Settings.tsx`):** Abas "Geral", "Políticas", "Controle de Acessos", "Cadastros Base" e "Diagnóstico" com `variant="underline"` e `layoutId="settings-nav-tabs"`.
+  7. **Biblioteca (Filtros de Categoria):** Mantidos no padrão de botões e badges nativos originais a pedido do usuário.

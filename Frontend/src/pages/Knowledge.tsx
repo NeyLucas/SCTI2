@@ -26,7 +26,6 @@ import { ptBR } from 'date-fns/locale';
 import { toast } from 'sonner';
 import { copyToClipboard } from '@/lib/clipboard';
 import { DataTablePagination, usePagination } from '@/components/common/DataTablePagination';
-import AnimatedTabs from '@/components/ui/animated-tabs';
 
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -578,50 +577,52 @@ export function Knowledge() {
           )}
         </div>
 
-        {/* Lista dinâmica de categorias com abas animadas */}
+        {/* Lista dinâmica de categorias */}
         <div className="flex flex-wrap items-center gap-1.5 pt-1">
-          <AnimatedTabs
-            tabs={[
-              {
-                id: 'ALL',
-                label: 'Todos',
-                badge: (
-                  <span
-                    className={cn(
-                      'text-[10px] px-1.5 py-0.2 rounded-full font-mono transition-colors',
-                      selectedCategory === 'ALL'
-                        ? 'bg-primary-foreground/20 text-foreground'
-                        : 'bg-muted text-muted-foreground'
-                    )}
-                  >
-                    {totalArticlesCount || articles.length}
-                  </span>
-                ),
-              },
-              ...categories.map((cat) => ({
-                id: cat.id,
-                label: cat.name,
-                badge: cat._count?.articles !== undefined ? (
-                  <span
-                    className={cn(
-                      'text-[10px] px-1.5 py-0.2 rounded-full font-mono transition-colors',
-                      selectedCategory === cat.id
-                        ? 'bg-primary-foreground/20 text-foreground'
-                        : 'bg-muted text-muted-foreground'
-                    )}
-                  >
-                    {cat._count.articles}
-                  </span>
-                ) : undefined,
-              })),
-            ]}
-            activeTab={selectedCategory}
-            onChange={setSelectedCategory}
-            variant="pill"
+          <Button
+            type="button"
             size="sm"
-            layoutId="knowledge-category-tabs"
-            className="p-1 max-w-full"
-          />
+            variant={selectedCategory === 'ALL' ? 'default' : 'outline'}
+            onClick={() => setSelectedCategory('ALL')}
+            className="h-7 px-2.5 text-xs gap-1.5"
+          >
+            Todos
+            <span
+              className={cn(
+                'text-[10px] px-1.5 py-0.2 rounded-full font-mono',
+                selectedCategory === 'ALL'
+                  ? 'bg-primary-foreground/20 text-primary-foreground'
+                  : 'bg-muted text-muted-foreground'
+              )}
+            >
+              {totalArticlesCount || articles.length}
+            </span>
+          </Button>
+
+          {categories.map((cat) => (
+            <Button
+              key={cat.id}
+              type="button"
+              size="sm"
+              variant={selectedCategory === cat.id ? 'default' : 'outline'}
+              onClick={() => setSelectedCategory(cat.id)}
+              className="h-7 px-2.5 text-xs gap-1.5"
+            >
+              <span>{cat.name}</span>
+              {cat._count?.articles !== undefined && (
+                <span
+                  className={cn(
+                    'text-[10px] px-1.5 py-0.2 rounded-full font-mono',
+                    selectedCategory === cat.id
+                      ? 'bg-primary-foreground/20 text-primary-foreground'
+                      : 'bg-muted text-muted-foreground'
+                  )}
+                >
+                  {cat._count.articles}
+                </span>
+              )}
+            </Button>
+          ))}
 
           {selectedTag && (
             <div className="flex items-center gap-1.5 ml-1">
