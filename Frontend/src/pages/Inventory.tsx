@@ -744,6 +744,7 @@ export function Inventory() {
         onSuccess={() => fetchItems()}
         defaultType={quickAddType}
         initialItem={quickAddItem}
+        onPreviewTerm={(previewData) => setPreviewFile(previewData)}
       />
       
       <BatchAddModal 

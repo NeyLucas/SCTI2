@@ -585,3 +585,5 @@ Este arquivo contém todas as decisões-chave do projeto SCTI (Sistema de Contro
     - Ao disparar exportação com formato `"pdf"`, chamam a função do relatório com `preview: true` e abrem imediatamente o resultado no componente integrado `<FilePreviewModal>`.
     - No modal, o usuário pode visualizar todas as páginas com zoom/navegação, imprimir diretamente ou clicar em "Baixar" para salvar no computador apenas se desejar.
     - Ao selecionar Excel, o download direto da planilha `.xlsx` continua operando normalmente com notificação toast de sucesso.
+  - Saídas do Inventário (`QuickAddModal.tsx` & `Inventory.tsx`):
+    - Ao finalizar uma saída com a opção "Gerar Termo de Responsabilidade e Posse" marcada, o sistema agora gera o PDF em memória via `generateResponsibilityTermPdf(term, { preview: true })` e abre o termo imediatamente no `<FilePreviewModal>`, em vez de forçar o download automático do arquivo para a máquina do usuário.

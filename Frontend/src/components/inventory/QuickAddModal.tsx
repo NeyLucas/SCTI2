@@ -28,6 +28,7 @@ interface QuickAddModalProps {
   defaultType?: 'IN' | 'OUT';
   defaultIsTransfer?: boolean;
   initialItem?: any | null;
+  onPreviewTerm?: (preview: { url: string; fileName: string; title: string; isBlob?: boolean }) => void;
 }
 
 export function QuickAddModal({ 
@@ -36,7 +37,8 @@ export function QuickAddModal({
   onSuccess, 
   defaultType = 'IN', 
   defaultIsTransfer = false,
-  initialItem = null
+  initialItem = null,
+  onPreviewTerm
 }: QuickAddModalProps) {
   const [type, setType] = useState<'IN' | 'OUT'>(defaultType);
   const [selectedItem, setSelectedItem] = useState<any | null>(initialItem);
@@ -255,10 +257,22 @@ export function QuickAddModal({
       queryClient.invalidateQueries({ queryKey: ['inventoryAllocations'] });
       queryClient.invalidateQueries({ queryKey: ['responsibilityTerms'] });
 
-      // Se gerou termo, emite o PDF automaticamente utilizando o registro oficial retornado do banco
+      // Se gerou termo, gera o PDF e abre a pré-visualização no modal integrado
       if (type === 'OUT' && isTransfer && generateTerm && res.data?.term) {
         try {
-          await generateResponsibilityTermPdf(res.data.term);
+          if (onPreviewTerm) {
+            const result = await generateResponsibilityTermPdf(res.data.term, { preview: true });
+            if (result) {
+              onPreviewTerm({
+                url: result.blobUrl,
+                fileName: result.filename,
+                title: `Termo de Responsabilidade · ${res.data.term.recipientName || recipient || 'Colaborador'}`,
+                isBlob: true,
+              });
+            }
+          } else {
+            await generateResponsibilityTermPdf(res.data.term);
+          }
         } catch (pdfErr) {
           console.error("Erro ao gerar PDF:", pdfErr);
         }
