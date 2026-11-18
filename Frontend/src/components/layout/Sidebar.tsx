@@ -50,6 +50,12 @@ interface SidebarProps {
   onMobileClose?: () => void;
 }
 
+const SIDEBAR_SPRING = {
+  type: "spring" as const,
+  bounce: 0.12,
+  duration: 0.38,
+};
+
 export function Sidebar({ isMobileOpen = false, onMobileClose }: SidebarProps) {
   const [isCollapsed, setIsCollapsed] = useState(false);
   const [expandedMenus, setExpandedMenus] = useState<string[]>(NAV_ITEMS.map(i => i.name));
@@ -253,11 +259,11 @@ export function Sidebar({ isMobileOpen = false, onMobileClose }: SidebarProps) {
                       {isActive && (
                         <motion.span
                           layoutId="sidebar-active-pill"
-                          className="absolute inset-0 rounded-lg bg-white/20 shadow-xs"
-                          transition={{ type: "spring", bounce: 0.08, duration: 0.25 }}
+                          className="absolute inset-0 rounded-lg bg-white/20 shadow-xs z-10 pointer-events-none"
+                          transition={SIDEBAR_SPRING}
                         />
                       )}
-                      <div className="relative z-10 flex items-center justify-center shrink-0">
+                      <div className="relative z-20 flex items-center justify-center shrink-0">
                         <item.icon className="w-4 h-4 shrink-0" />
                         {isCollapsed && badgeCount > 0 && (
                           <span className={cn(
@@ -268,10 +274,10 @@ export function Sidebar({ isMobileOpen = false, onMobileClose }: SidebarProps) {
                       </div>
                       {!isCollapsed && (
                         <>
-                          <span className="relative z-10 whitespace-nowrap">{item.name}</span>
+                          <span className="relative z-20 whitespace-nowrap">{item.name}</span>
                           {badgeCount > 0 && (
                             <span className={cn(
-                              "relative z-10 ml-auto px-1.5 py-0.5 text-[10px] font-semibold text-white rounded-full min-w-[18px] text-center tabular-nums",
+                              "relative z-20 ml-auto px-1.5 py-0.5 text-[10px] font-semibold text-white rounded-full min-w-[18px] text-center tabular-nums",
                               isAwaitingItem ? "bg-amber-500" : "bg-rose-500"
                             )}>
                               {badgeCount}
@@ -289,9 +295,9 @@ export function Sidebar({ isMobileOpen = false, onMobileClose }: SidebarProps) {
                   <motion.div
                     initial={{ height: 0, opacity: 0 }}
                     animate={{ height: "auto", opacity: 1 }}
-                    exit={{ height: 0, opacity: 0 }}
+                    exit={{ height: 0, opacity: 0, overflow: "hidden" }}
                     transition={{ duration: 0.18 }}
-                    className="overflow-hidden"
+                    style={{ overflow: isExpanded ? "visible" : "hidden" }}
                   >
                     <div className="ml-6 mt-0.5 mb-1.5 space-y-0.5 border-l border-white/15 pl-2.5">
                       {allowedSubItems!.map((subItem) => {
@@ -310,13 +316,13 @@ export function Sidebar({ isMobileOpen = false, onMobileClose }: SidebarProps) {
                                 {isActive && (
                                   <motion.span
                                     layoutId="sidebar-active-pill"
-                                    className="absolute inset-0 rounded-md bg-white/20 shadow-xs"
-                                    transition={{ type: "spring", bounce: 0.08, duration: 0.25 }}
+                                    className="absolute inset-0 rounded-md bg-white/20 shadow-xs z-10 pointer-events-none"
+                                    transition={SIDEBAR_SPRING}
                                   />
                                 )}
-                                <span className="relative z-10 truncate">{subItem.name}</span>
+                                <span className="relative z-20 truncate">{subItem.name}</span>
                                 {subBadge > 0 && (
-                                  <span className="relative z-10 ml-auto px-1.5 py-0.5 text-[10px] font-semibold bg-rose-500 text-white rounded-full min-w-[18px] text-center tabular-nums">
+                                  <span className="relative z-20 ml-auto px-1.5 py-0.5 text-[10px] font-semibold bg-rose-500 text-white rounded-full min-w-[18px] text-center tabular-nums">
                                     {subBadge}
                                   </span>
                                 )}
@@ -352,12 +358,12 @@ export function Sidebar({ isMobileOpen = false, onMobileClose }: SidebarProps) {
               {isActive && (
                 <motion.span
                   layoutId="sidebar-active-pill"
-                  className="absolute inset-0 rounded-lg bg-white/20 shadow-xs"
-                  transition={{ type: "spring", bounce: 0.08, duration: 0.25 }}
+                  className="absolute inset-0 rounded-lg bg-white/20 shadow-xs z-10 pointer-events-none"
+                  transition={SIDEBAR_SPRING}
                 />
               )}
-              <UserCircle className="relative z-10 w-4 h-4 shrink-0" />
-              {!isCollapsed && <span className="relative z-10 whitespace-nowrap">Meu Perfil</span>}
+              <UserCircle className="relative z-20 w-4 h-4 shrink-0" />
+              {!isCollapsed && <span className="relative z-20 whitespace-nowrap">Meu Perfil</span>}
             </>
           )}
         </NavLink>
