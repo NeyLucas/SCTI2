@@ -87,6 +87,7 @@ export default function KanbanBoard({ tasks, onTaskMove }: KanbanBoardProps) {
         collisionDetection={closestCorners}
         onDragStart={handleDragStart}
         onDragEnd={handleDragEnd}
+        onDragCancel={() => setActiveTask(null)}
       >
         <div className="flex gap-4 overflow-x-auto pb-4 h-[670px]">
           {COLUMNS.map((col) => (
@@ -95,6 +96,7 @@ export default function KanbanBoard({ tasks, onTaskMove }: KanbanBoardProps) {
               column={col} 
               tasks={tasks.filter(t => t.status === col.id || (col.id === 'AWAITING_CONFIRMATION' && t.status === 'DONE'))}
               onTaskClick={handleTaskClick}
+              isDragging={Boolean(activeTask)}
             />
           ))}
         </div>

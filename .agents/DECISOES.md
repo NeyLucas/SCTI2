@@ -600,3 +600,12 @@ Este arquivo contém todas as decisões-chave do projeto SCTI (Sistema de Contro
   3. `Tools.tsx`: Mini blocos de categoria com `<FilterChips>` e cards de utilitários com transições animadas.
   4. `Knowledge.tsx`: Mini blocos de categoria com contadores de artigos e cards de documentação/procedimentos animados.
 - **Preservação Total:** Mantidas todas as funcionalidades de busca textual, botão "Favoritos", botão "Limpar filtros", dropdowns de ação, modais de detalhes e paginação universal (`DataTablePagination`).
+  - Refinamento de Transição: Os mini blocos de categoria utilizam fundo opaco sólido (`bg-card border-border`) e ativação tátil em mola in-place (`stiffness: 450, damping: 28`), eliminando artefatos de deslizamento cruzado por trás de botões translúcidos.
+
+### 36. Animação Reativa e Fluida de Dropzone no Kanban de Tarefas (Meu Quadro)
+- **Problema:** Colunas de status sem tarefas no Kanban de Demandas (`KanbanColumn.tsx`) mantinham permanentemente visível uma caixa com linha tracejada e texto "Solte aqui", gerando poluição visual quando nenhum card estava sendo arrastado.
+- **Comportamento Reativo com `@dnd-kit` e `motion`:**
+  1. **Estado Ocioso (Sem Arrasto):** Colunas vazias permanecem 100% limpas, sem bordas tracejadas e sem mensagens.
+  2. **Início do Arrasto (`isDragging` ativo):** Todas as colunas vazias revelam suavemente a área de soltura (`AnimatePresence` com `motion.div`: `opacity: 0 -> 1, scale: 0.97 -> 1`), exibindo a linha tracejada e o texto "Solte aqui" em tons discretos (`border-border/70 text-muted-foreground/60 bg-muted/10`).
+  3. **Hover de Arrasto (`isOver` ativo):** Ao posicionar o card sobre a coluna sem soltar, a linha tracejada, o texto e o fundo transitam de forma fluida (`transition-all duration-200`) para a cor primária vibrante (`border-primary text-primary bg-primary/10 shadow-sm`).
+  4. **Término/Cancelamento do Arrasto:** A dropzone desaparece com fade suave e a coluna volta ao estado limpo original. Suporte a cancelamento seguro via tecla ESC adicionado em `KanbanBoard.tsx` (`onDragCancel`).
