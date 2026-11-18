@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { Wifi, Lock, Server, Network, Link, Folder, Wrench, ChevronRight } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useAllPermissions } from '@/hooks/usePermissions';
+import AnimatedTabs from '@/components/ui/animated-tabs';
 
 export function QuickResources() {
   const navigate = useNavigate();
@@ -25,38 +26,27 @@ export function QuickResources() {
     return null;
   }
 
+  const quickTabs = [
+    ...(hasInfra ? [{ id: 'infra', label: 'Infraestrutura' }] : []),
+    ...(hasBiblioteca ? [{ id: 'biblioteca', label: 'Biblioteca' }] : []),
+  ];
+
   return (
     <Card className="flex flex-col overflow-hidden h-[380px] xl:h-[416px] w-full border-border bg-card">
       <CardHeader className="pb-0 border-b border-border bg-card shrink-0">
         <div className="flex items-center justify-between mb-3">
           <CardTitle className="text-base font-semibold text-foreground">Recursos Úteis</CardTitle>
         </div>
-        <div className="grid grid-cols-2">
-          {hasInfra && (
-            <button 
-              onClick={() => setActiveTab('infra')}
-              className={`pb-2.5 text-xs font-medium border-b-2 transition-colors cursor-pointer text-center ${
-                activeTab === 'infra'
-                  ? 'border-primary text-primary font-semibold'
-                  : 'border-transparent text-muted-foreground hover:text-foreground'
-              }`}
-            >
-              Infraestrutura
-            </button>
-          )}
-          {hasBiblioteca && (
-            <button 
-              onClick={() => setActiveTab('biblioteca')}
-              className={`pb-2.5 text-xs font-medium border-b-2 transition-colors cursor-pointer text-center ${
-                activeTab === 'biblioteca'
-                  ? 'border-primary text-primary font-semibold'
-                  : 'border-transparent text-muted-foreground hover:text-foreground'
-              }`}
-            >
-              Biblioteca
-            </button>
-          )}
-        </div>
+        <AnimatedTabs
+          tabs={quickTabs}
+          activeTab={activeTab}
+          onChange={(id) => setActiveTab(id as 'infra' | 'biblioteca')}
+          variant="underline"
+          size="sm"
+          layoutId="quick-resources-tabs"
+          className="w-full border-b-0"
+          tabClassName="flex-1 pb-2.5 text-xs"
+        />
       </CardHeader>
       <CardContent className="pt-3.5 overflow-y-auto flex-1">
         {activeTab === 'infra' && (

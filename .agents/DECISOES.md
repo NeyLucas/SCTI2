@@ -549,3 +549,26 @@ Este arquivo contém todas as decisões-chave do projeto SCTI (Sistema de Contro
   3. `Tools.tsx` (Ferramentas Internas):
      - Aplicado `usePagination(filteredTools, 12)` com seletor `[12, 24, 48, 96]`.
      - Componente `<DataTablePagination itemLabel="ferramentas" />` inserido abaixo da grade com espaçamento `space-y-4`.
+
+### 33. Animações Fluidas e Abas Dinâmicas (AnimatedTabs & Sidebar)
+- **Objetivo:** Modernizar a experiência visual e a interatividade da aplicação, introduzindo transições fluidas com interpolação de molas (`motion/react` com `layoutId`) na navegação lateral e nas abas de controle de módulos.
+- **Componente Universal (`Frontend/src/components/ui/animated-tabs.tsx`):**
+  - Implementado com suporte a três variantes:
+    - `underline`: Indicador de linha inferior com a cor primária (`bg-primary`) para menus de topo e submódulos.
+    - `pill`: Pílulas arredondadas flutuantes com fundo ativo (`bg-background shadow-xs`), ideais para filtros de categorias e seletores densos.
+    - `segment`: Segmented control estilo iOS/macOS com transição suave entre opções (ex.: "Todos" vs "Fixados").
+  - Suporta tamanhos `default` e `sm`, ícones (`icon`), contadores/badges contextuais (`badge`), customização com `tabClassName`, navegação completa por teclado (setas, Home, End) e acessibilidade com `useReducedMotion`.
+  - Componente de demonstração interativa criado em `Frontend/src/components/ui/animated-tabs-demo.tsx`.
+- **Menu Lateral (`Sidebar.tsx`):**
+  - Adicionado indicador animado (`motion.span`) com `layoutId="sidebar-active-pill"` e `layoutId="sidebar-subitem-active-pill"` com física de mola (`type: 'spring', bounce: 0.08, duration: 0.25`), criando um efeito contínuo de deslizamento visual do cursor de seleção ao navegar entre rotas do menu principal e submenus.
+- **Módulos e Abas Integradas:**
+  1. **Dashboard (`QuickResources.tsx`):** Abas "Infraestrutura" e "Biblioteca" com `variant="underline"` e `layoutId="quick-resources-tabs"`.
+  2. **Avisos (`Notices.tsx`):** Abas "Avisos Ativos" e "Meu Histórico" com `variant="underline"` e `layoutId="notices-tabs"`.
+  3. **Recados (`Messages.tsx`):** Seletor de filtro "Todos" e "Fixados" com `variant="segment"`, `size="sm"` e `layoutId="messages-filter-tabs"`.
+  4. **Inventário (`Inventory.tsx`):** Abas de navegação "Estoque Geral", "Saídas & Em Uso" e "Termos de Posse" com `variant="underline"` e `layoutId="inventory-nav-tabs"`.
+  5. **Configurações (`Settings.tsx`):** Abas "Geral", "Políticas", "Controle de Acessos", "Cadastros Base" e "Diagnóstico" com `variant="underline"` e `layoutId="settings-nav-tabs"`.
+  6. **Biblioteca (Filtros de Categoria):**
+     - `Links.tsx`: Filtros em pílula animados (`variant="pill"`, `layoutId="links-category-tabs"`) com badges numéricos.
+     - `Files.tsx`: Filtros em pílula animados (`variant="pill"`, `layoutId="files-category-tabs"`) com badges numéricos.
+     - `Tools.tsx`: Filtros em pílula animados (`variant="pill"`, `layoutId="tools-category-tabs"`) com badges numéricos.
+     - `Knowledge.tsx`: Filtros em pílula animados (`variant="pill"`, `layoutId="knowledge-category-tabs"`) com badges numéricos.

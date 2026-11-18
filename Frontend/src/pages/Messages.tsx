@@ -21,6 +21,7 @@ import { format } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 import { useNotifications } from '@/contexts/NotificationContext';
 import { FilePreviewModal } from '@/components/common/FilePreviewModal';
+import AnimatedTabs from '@/components/ui/animated-tabs';
 
 interface User {
   id: string;
@@ -512,19 +513,19 @@ export function Messages() {
                     <CardTitle className="text-lg">{selectedUser.name}</CardTitle>
                     <CardDescription className="text-xs text-muted-foreground">{selectedUser.role}</CardDescription>
                   </div>
-                  <div className="w-[240px] flex p-1 bg-muted rounded-lg border border-border">
-                    <button 
-                      onClick={() => setActiveTab('all')} 
-                      className={`flex-1 py-1.5 text-sm font-medium rounded-md transition-colors ${activeTab === 'all' ? 'bg-card text-foreground border border-border/60' : 'text-muted-foreground hover:text-foreground'}`}
-                    >
-                      Todos
-                    </button>
-                    <button 
-                      onClick={() => setActiveTab('pinned')} 
-                      className={`flex-1 py-1.5 text-sm font-medium rounded-md transition-colors ${activeTab === 'pinned' ? 'bg-card text-foreground border border-border/60' : 'text-muted-foreground hover:text-foreground'}`}
-                    >
-                      Fixados
-                    </button>
+                  <div className="w-fit">
+                    <AnimatedTabs
+                      tabs={[
+                        { id: 'all', label: 'Todos' },
+                        { id: 'pinned', label: 'Fixados' }
+                      ]}
+                      activeTab={activeTab}
+                      onChange={(id) => setActiveTab(id as 'all' | 'pinned')}
+                      variant="segment"
+                      size="sm"
+                      layoutId="messages-filter-tabs"
+                      className="w-[200px]"
+                    />
                   </div>
                 </div>
               </CardHeader>

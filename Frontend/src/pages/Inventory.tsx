@@ -22,7 +22,8 @@ import { BatchAddModal } from "@/components/inventory/BatchAddModal";
 import { AllocationsTable } from "@/components/inventory/AllocationsTable";
 import { TermsTab } from "@/components/inventory/TermsTab";
 import { ItemDetailsModal } from "@/components/inventory/ItemDetailsModal";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs, TabsContent } from "@/components/ui/tabs";
+import AnimatedTabs from "@/components/ui/animated-tabs";
 import { useAuth } from "@/store/useAuth";
 import { ExportReportModal, FilterOptions } from "@/components/reports/ExportReportModal";
 import { exportInventoryReport } from "@/services/reportService";
@@ -352,20 +353,19 @@ export function Inventory() {
 
       {/* Abas de Navegação: Estoque Geral vs Saídas & Custódia vs Termos de Posse */}
       <Tabs value={activeTab} onValueChange={(v: any) => setActiveTab(v)} className="w-full space-y-4">
-        <TabsList className="mb-6 bg-transparent h-auto p-0 gap-6 border-b rounded-none w-full justify-start overflow-x-auto">
-          <TabsTrigger value="inventory" className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:shadow-none px-2 py-3 gap-2">
-            <Package className="w-4 h-4" />
-            Estoque Geral
-          </TabsTrigger>
-          <TabsTrigger value="allocations" className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:shadow-none px-2 py-3 gap-2">
-            <RotateCcw className="w-4 h-4" />
-            Saídas & Em Uso
-          </TabsTrigger>
-          <TabsTrigger value="terms" className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:shadow-none px-2 py-3 gap-2">
-            <FileText className="w-4 h-4" />
-            Termos de Posse
-          </TabsTrigger>
-        </TabsList>
+        <div className="mb-6">
+          <AnimatedTabs
+            tabs={[
+              { id: 'inventory', label: 'Estoque Geral', icon: <Package className="w-4 h-4" /> },
+              { id: 'allocations', label: 'Saídas & Em Uso', icon: <RotateCcw className="w-4 h-4" /> },
+              { id: 'terms', label: 'Termos de Posse', icon: <FileText className="w-4 h-4" /> },
+            ]}
+            activeTab={activeTab}
+            onChange={(v) => setActiveTab(v as any)}
+            variant="underline"
+            layoutId="inventory-nav-tabs"
+          />
+        </div>
 
         <TabsContent value="inventory" className="space-y-4 m-0">
           {/* Filtros */}

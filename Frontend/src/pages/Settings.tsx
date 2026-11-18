@@ -1,6 +1,7 @@
-import React from "react";
+import React, { useState } from "react";
 import { Settings as SettingsIcon, Shield, LayoutGrid, ShieldAlert, Activity } from "lucide-react";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs, TabsContent } from "@/components/ui/tabs";
+import AnimatedTabs from "@/components/ui/animated-tabs";
 import { PermissionMatrix } from "@/components/settings/PermissionMatrix";
 import { BaseRegisters } from "@/components/settings/BaseRegisters";
 import { IdentitySettings } from "@/components/settings/IdentitySettings";
@@ -18,7 +19,15 @@ export function Settings() {
   const { canView: canViewBranches } = usePermissions("branches");
   const { canView: canViewPriority } = usePermissions("priority_management");
 
-  const defaultTab = "geral";
+  const [activeTab, setActiveTab] = useState("geral");
+
+  const settingsTabs = [
+    { id: "geral", label: "Geral", icon: <SettingsIcon className="w-4 h-4" /> },
+    ...(canViewPolicies ? [{ id: "politicas", label: "Políticas", icon: <Shield className="w-4 h-4" /> }] : []),
+    ...(canViewRBAC ? [{ id: "permissions", label: "Controle de Acessos", icon: <ShieldAlert className="w-4 h-4" /> }] : []),
+    ...((canViewBaseRegisters || canViewBranches || canViewPriority) ? [{ id: "base_registers", label: "Cadastros Base", icon: <LayoutGrid className="w-4 h-4" /> }] : []),
+    ...(canViewDiagnostic ? [{ id: "diagnostic", label: "Diagnóstico", icon: <Activity className="w-4 h-4" /> }] : []),
+  ];
 
   return (
     <div className="space-y-8 animate-in fade-in duration-500 max-w-4xl mx-auto">
@@ -26,56 +35,16 @@ export function Settings() {
         <h1 className="text-2xl font-semibold tracking-tight text-foreground">Configurações Gerais</h1>
       </div>
 
-      <Tabs defaultValue={defaultTab} className="w-full">
-        <TabsList className="mb-6 bg-transparent h-auto p-0 gap-6 border-b rounded-none w-full justify-start overflow-x-auto">
-          <TabsTrigger 
-            value="geral" 
-            className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:shadow-none px-2 py-3"
-          >
-            <SettingsIcon className="w-4 h-4 mr-2" />
-            Geral
-          </TabsTrigger>
-          
-          {canViewPolicies && (
-            <TabsTrigger 
-              value="politicas" 
-              className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:shadow-none px-2 py-3"
-            >
-              <Shield className="w-4 h-4 mr-2" />
-              Políticas
-            </TabsTrigger>
-          )}
-
-          {canViewRBAC && (
-            <TabsTrigger 
-              value="permissions"
-              className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:shadow-none px-2 py-3"
-            >
-              <ShieldAlert className="w-4 h-4 mr-2" />
-              Controle de Acessos
-            </TabsTrigger>
-          )}
-
-          {(canViewBaseRegisters || canViewBranches || canViewPriority) && (
-            <TabsTrigger 
-              value="base_registers"
-              className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:shadow-none px-2 py-3"
-            >
-              <LayoutGrid className="w-4 h-4 mr-2" />
-              Cadastros Base
-            </TabsTrigger>
-          )}
-
-          {canViewDiagnostic && (
-            <TabsTrigger 
-              value="diagnostic" 
-              className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:shadow-none px-2 py-3"
-            >
-              <Activity className="w-4 h-4 mr-2" />
-              Diagnóstico
-            </TabsTrigger>
-          )}
-        </TabsList>
+      <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
+        <div className="mb-6">
+          <AnimatedTabs
+            tabs={settingsTabs}
+            activeTab={activeTab}
+            onChange={setActiveTab}
+            variant="underline"
+            layoutId="settings-nav-tabs"
+          />
+        </div>
 
         <TabsContent value="geral" className="space-y-6 animate-in fade-in duration-300">
           {canViewIdentity && (

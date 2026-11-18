@@ -240,33 +240,44 @@ export function Sidebar({ isMobileOpen = false, onMobileClose }: SidebarProps) {
                   end={item.path === '/'}
                   title={isCollapsed ? item.name : undefined}
                   className={({ isActive }) => cn(
-                    "flex items-center px-3 py-2 rounded-lg text-sm font-medium transition-colors mb-0.5",
-                    isActive ? "bg-white/15 text-white font-semibold" : "text-white/75 hover:bg-white/10 hover:text-white",
+                    "relative flex items-center px-3 py-2 rounded-lg text-sm font-medium transition-colors mb-0.5",
+                    isActive ? "text-white font-semibold" : "text-white/75 hover:bg-white/10 hover:text-white",
                     isCollapsed ? "justify-center" : "gap-3"
                   )}
                   onClick={() => {
                     if (isCollapsed) setIsCollapsed(false);
                   }}
                 >
-                  <div className="relative flex items-center justify-center shrink-0">
-                    <item.icon className="w-4 h-4 shrink-0" />
-                    {isCollapsed && badgeCount > 0 && (
-                      <span className={cn(
-                        "absolute -top-1 -right-1 w-2 h-2 rounded-full ring-2 ring-primary",
-                        isAwaitingItem ? "bg-amber-500" : "bg-rose-500"
-                      )} />
-                    )}
-                  </div>
-                  {!isCollapsed && (
+                  {({ isActive }) => (
                     <>
-                      <span className="whitespace-nowrap">{item.name}</span>
-                      {badgeCount > 0 && (
-                        <span className={cn(
-                          "ml-auto px-1.5 py-0.5 text-[10px] font-semibold text-white rounded-full min-w-[18px] text-center tabular-nums",
-                          isAwaitingItem ? "bg-amber-500" : "bg-rose-500"
-                        )}>
-                          {badgeCount}
-                        </span>
+                      {isActive && (
+                        <motion.span
+                          layoutId="sidebar-active-pill"
+                          className="absolute inset-0 rounded-lg bg-white/20 shadow-xs"
+                          transition={{ type: "spring", bounce: 0.08, duration: 0.25 }}
+                        />
+                      )}
+                      <div className="relative z-10 flex items-center justify-center shrink-0">
+                        <item.icon className="w-4 h-4 shrink-0" />
+                        {isCollapsed && badgeCount > 0 && (
+                          <span className={cn(
+                            "absolute -top-1 -right-1 w-2 h-2 rounded-full ring-2 ring-primary",
+                            isAwaitingItem ? "bg-amber-500" : "bg-rose-500"
+                          )} />
+                        )}
+                      </div>
+                      {!isCollapsed && (
+                        <>
+                          <span className="relative z-10 whitespace-nowrap">{item.name}</span>
+                          {badgeCount > 0 && (
+                            <span className={cn(
+                              "relative z-10 ml-auto px-1.5 py-0.5 text-[10px] font-semibold text-white rounded-full min-w-[18px] text-center tabular-nums",
+                              isAwaitingItem ? "bg-amber-500" : "bg-rose-500"
+                            )}>
+                              {badgeCount}
+                            </span>
+                          )}
+                        </>
                       )}
                     </>
                   )}
@@ -290,15 +301,26 @@ export function Sidebar({ isMobileOpen = false, onMobileClose }: SidebarProps) {
                             key={subItem.name}
                             to={subItem.path}
                             className={({ isActive }) => cn(
-                              "flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-md text-xs transition-colors whitespace-nowrap",
-                              isActive ? "bg-white/15 text-white font-semibold" : "text-white/65 hover:bg-white/10 hover:text-white"
+                              "relative flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-md text-xs transition-colors whitespace-nowrap",
+                              isActive ? "text-white font-semibold" : "text-white/65 hover:bg-white/10 hover:text-white"
                             )}
                           >
-                            <span className="truncate">{subItem.name}</span>
-                            {subBadge > 0 && (
-                              <span className="ml-auto px-1.5 py-0.5 text-[10px] font-semibold bg-rose-500 text-white rounded-full min-w-[18px] text-center tabular-nums">
-                                {subBadge}
-                              </span>
+                            {({ isActive }) => (
+                              <>
+                                {isActive && (
+                                  <motion.span
+                                    layoutId="sidebar-subitem-active-pill"
+                                    className="absolute inset-0 rounded-md bg-white/20 shadow-xs"
+                                    transition={{ type: "spring", bounce: 0.08, duration: 0.25 }}
+                                  />
+                                )}
+                                <span className="relative z-10 truncate">{subItem.name}</span>
+                                {subBadge > 0 && (
+                                  <span className="relative z-10 ml-auto px-1.5 py-0.5 text-[10px] font-semibold bg-rose-500 text-white rounded-full min-w-[18px] text-center tabular-nums">
+                                    {subBadge}
+                                  </span>
+                                )}
+                              </>
                             )}
                           </NavLink>
                         );

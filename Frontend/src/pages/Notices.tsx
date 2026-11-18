@@ -14,7 +14,8 @@ import { Badge } from '@/components/ui/badge';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs, TabsContent } from "@/components/ui/tabs";
+import AnimatedTabs from '@/components/ui/animated-tabs';
 import { Plus, Bell, Calendar, User as UserIcon, Pin, Paperclip, Trash2, Edit3, Download, History, X, UploadCloud, Eye } from 'lucide-react';
 import { format, addDays, addMinutes } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
@@ -35,6 +36,7 @@ export function Notices() {
   const [previewFile, setPreviewFile] = useState<{ url: string; fileName: string; title: string } | null>(null);
 
   // Filters State
+  const [noticeTab, setNoticeTab] = useState<'active' | 'history'>('active');
   const [searchQuery, setSearchQuery] = useState('');
   const [filterPriority, setFilterPriority] = useState('ALL');
   
@@ -489,15 +491,19 @@ export function Notices() {
         </div>
       </div>
 
-      <Tabs defaultValue="active" className="w-full">
-        <TabsList className="mb-6 bg-transparent h-auto p-0 gap-6 border-b rounded-none w-full justify-start overflow-x-auto">
-          <TabsTrigger value="active" className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:shadow-none px-2 py-3 gap-2">
-            <Bell className="w-4 h-4" /> Avisos Ativos
-          </TabsTrigger>
-          <TabsTrigger value="history" className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:shadow-none px-2 py-3 gap-2">
-            <History className="w-4 h-4" /> Meu Histórico
-          </TabsTrigger>
-        </TabsList>
+      <Tabs value={noticeTab} onValueChange={(val) => setNoticeTab(val as 'active' | 'history')} className="w-full">
+        <div className="mb-6">
+          <AnimatedTabs
+            tabs={[
+              { id: 'active', label: 'Avisos Ativos', icon: <Bell className="w-4 h-4" /> },
+              { id: 'history', label: 'Meu Histórico', icon: <History className="w-4 h-4" /> }
+            ]}
+            activeTab={noticeTab}
+            onChange={(val) => setNoticeTab(val as 'active' | 'history')}
+            variant="underline"
+            layoutId="notices-tabs"
+          />
+        </div>
         
         <TabsContent value="active" className="mt-0 focus-visible:outline-none">
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
