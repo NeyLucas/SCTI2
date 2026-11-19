@@ -617,3 +617,17 @@ Este arquivo contém todas as decisões-chave do projeto SCTI (Sistema de Contro
 - **Relatório PDF de Saídas e Custódia (`Frontend/src/services/reportService.ts`):**
   - Em `exportAllocationsReport` (bloco `exportFormat === "pdf"`), removidos os 4 cards KPI redundantes (`Total de Registros`, `Saídas em Aberto / Em Uso`, `Unidades Sob Custódia`, `Totalmente Devolvidos`) e os cálculos auxiliares (`activeAllocations`, `returnedAllocations`, `totalPendingQty`, chamada a `renderKpiStrip`), iniciando a tabela `autoTable` diretamente abaixo do cabeçalho/filtros (`const currentY = renderPdfHeader(...)`).
   - Preservados integralmente o helper compartilhado `renderKpiStrip`, todas as 8 colunas da tabela PDF (incluindo a coluna `Status` no relatório) e o bloco de exportação Excel.
+
+### 38. Remoção da Coluna Condição em Termos de Posse e Dropzone Unificada de Arquivos (Arraste, Ctrl+V e Clique)
+- **Tabela de Termos de Posse (`Frontend/src/components/inventory/TermsTab.tsx`):**
+  - Removida a coluna `Condição` (`<TableHead>` e `<TableCell>` com condição de entrega/devolução e valor estimado) da listagem principal, reduzindo ruído visual na grade de 10 para 9 colunas e ajustando o `colSpan` dos estados de carregamento e lista vazia de `10` para `9`.
+  - Preservados integralmente o `DetailsModal` ao clicar na linha (mantendo `Condição de Entrega`, `Valor Estimado` e `Situação`), o modal de edição, os filtros avançados, a exportação e as demais 9 colunas.
+- **Componente Reutilizável `<FileDropzone />` (`Frontend/src/components/common/FileDropzone.tsx`):**
+  - Criado componente unificado de upload com suporte simultâneo a **clique/teclado**, **arrastar e soltar** (sem flicker via `dragCounterRef`) e **colar com `Ctrl+V`** (`paste` listener ativo apenas quando `pasteActive && !disabled`, ignorando colagens de texto sem chamar `e.preventDefault()`, com fallback de nome `arquivo-colado-${timestamp}.${ext}` quando `file.name` estiver vazio).
+  - Visual e transições CSS puras espelhando o padrão da dropzone do Kanban (`KanbanColumn.tsx`: `transition-all duration-150 ease-out`, estado ocioso discreto, realce em `primary` no drag-over com elevação sutil de `UploadCloud` e rótulo `"Solte aqui"`, e feedback tátil breve de ~280ms ao adicionar via drop/paste).
+  - Validação centralizada contra os limites configurados (`multiple`, `maxSizeMb`, `maxFiles` / `currentFileCount`) e exportação do helper `getBaseFileName(fileName)` para remoção segura apenas da última extensão.
+- **Integração nos 4 Modais de Criação:**
+  - `Frontend/src/pages/Notices.tsx` (Novo Aviso): dropzone múltipla respeitando `uploadLimitMb`, com remoção de código morto (`handleFileChange` legado com 5MB hardcoded e `fileInputRef`).
+  - `Frontend/src/components/tasks/CreateTaskModal.tsx` (Nova Demanda): dropzone compacta múltipla respeitando `uploadLimitMb` e limite de até 5 arquivos, com `max-h-[90vh] overflow-y-auto` no `DialogContent`.
+  - `Frontend/src/pages/Files.tsx` (Novo Arquivo): dropzone compacta de arquivo único com autopreenchimento editável de `Nome de Exibição` via `getBaseFileName` (rastreado por `lastAutoFilledNameRef`) e `max-h-[90vh] overflow-y-auto` no `DialogContent`.
+  - `Frontend/src/pages/Tools.tsx` (Nova/Editar Ferramenta): dropzone compacta de arquivo único com autopreenchimento em criação (`!toolToEdit`) preservando o nome existente ao editar, além de `max-h-[90vh] overflow-y-auto` no `DialogContent`.

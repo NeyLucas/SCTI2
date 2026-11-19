@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { noticeService, Notice, NoticeAttachment } from '@/services/noticeService';
 import { NoticePriority } from '@/types';
@@ -16,14 +16,14 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Tabs, TabsContent } from "@/components/ui/tabs";
 import AnimatedTabs from '@/components/ui/animated-tabs';
-import { Plus, Bell, Calendar, User as UserIcon, Pin, Paperclip, Trash2, Edit3, Download, History, X, UploadCloud, Eye } from 'lucide-react';
+import { Plus, Bell, Calendar, User as UserIcon, Pin, Paperclip, Trash2, Edit3, Download, History, X, Eye } from 'lucide-react';
 import { format, addDays, addMinutes } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
-import { toast } from 'sonner';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { getAvatarUrl, getAvatarColor, getFileUrl, cn } from '@/lib/utils';
 import { FilePreviewModal } from '@/components/common/FilePreviewModal';
+import { FileDropzone } from '@/components/common/FileDropzone';
 
 export function Notices() {
   const { user } = useAuth();
@@ -48,7 +48,6 @@ export function Notices() {
   const [customDate, setCustomDate] = useState<string>('');
   const [files, setFiles] = useState<File[]>([]);
   const [existingAttachments, setExistingAttachments] = useState<NoticeAttachment[]>([]);
-  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const { data: notices = [], isLoading } = useQuery<Notice[]>({
     queryKey: ['notices'],
@@ -125,7 +124,6 @@ export function Notices() {
     setFiles([]);
     setExistingAttachments([]);
     setEditNoticeId(null);
-    if (fileInputRef.current) fileInputRef.current.value = '';
   };
 
   const toLocalISOString = (date: Date) => {
@@ -148,17 +146,6 @@ export function Notices() {
       resetForm();
     }
     setIsDialogOpen(true);
-  };
-
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (e.target.files) {
-      const selectedFiles = Array.from(e.target.files) as File[];
-      const validFiles = selectedFiles.filter(f => f.size <= 5 * 1024 * 1024); // 5MB Limit
-      if (validFiles.length < selectedFiles.length) {
-        toast.warning("Alguns arquivos foram ignorados pois excedem o limite de 5MB.");
-      }
-      setFiles(prev => [...prev, ...validFiles]);
-    }
   };
 
   const handleRemoveFile = (index: number) => {
@@ -410,32 +397,12 @@ export function Notices() {
                     </div>
                   )}
 
-                  <input
-                    type="file"
-                    className="hidden"
-                    id="notice-files"
+                  <FileDropzone
                     multiple
-                    onChange={(e) => {
-                      if (e.target.files) {
-                        const newFiles = Array.from(e.target.files);
-                        const limitBytes = uploadLimitMb * 1024 * 1024;
-                        const oversized = newFiles.filter(f => f.size > limitBytes);
-                        
-                        if (oversized.length > 0) {
-                          toast.error(`Arquivo excedeu o limite máximo de ${uploadLimitMb}MB.`);
-                          e.target.value = '';
-                          return;
-                        }
-                        
-                        setFiles(prev => [...prev, ...newFiles]);
-                      }
-                    }}
+                    maxSizeMb={uploadLimitMb}
+                    pasteActive={isDialogOpen}
+                    onFilesSelected={(newFiles) => setFiles((prev) => [...prev, ...newFiles])}
                   />
-                  <label htmlFor="notice-files" className="border-2 border-dashed rounded-md p-4 flex flex-col items-center justify-center text-muted-foreground bg-muted/10 cursor-pointer hover:bg-muted/20 transition-colors">
-                    <UploadCloud className="w-8 h-8 mb-2" />
-                    <span className="text-sm font-medium">Clique para adicionar anexos</span>
-                    
-                  </label>
 
                   {files.length > 0 && (
                     <div className="mt-2 space-y-2">

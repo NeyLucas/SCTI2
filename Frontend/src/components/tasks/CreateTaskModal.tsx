@@ -15,11 +15,12 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { User, TaskPrioritySla } from '@/types';
 import { api } from '@/lib/api';
 import { taskService } from '@/services/taskService';
-import { X, UploadCloud, Loader2 } from 'lucide-react';
+import { X, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useSettings } from '@/contexts/SettingsContext';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { getAvatarUrl, getAvatarColor } from '@/lib/utils';
+import { FileDropzone } from '@/components/common/FileDropzone';
 
 interface CreateTaskModalProps {
   open: boolean;
@@ -98,33 +99,9 @@ export default function CreateTaskModal({ open, onOpenChange, onSuccess }: Creat
     );
   };
 
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (e.target.files) {
-      const addedFiles = Array.from(e.target.files);
-      const limitBytes = uploadLimitMb * 1024 * 1024;
-      const oversized = addedFiles.filter(f => f.size > limitBytes);
-
-      if (oversized.length > 0) {
-        toast.error(`Alguns arquivos excederam o limite máximo de ${uploadLimitMb}MB e foram ignorados.`);
-      }
-
-      const validFiles = addedFiles.filter(f => f.size <= limitBytes);
-
-      setFiles(prev => {
-        const combined = [...prev, ...validFiles];
-        if (combined.length > 5) {
-          toast.warning('Você pode anexar no máximo 5 arquivos por vez.');
-          return combined.slice(0, 5);
-        }
-        return combined;
-      });
-      e.target.value = '';
-    }
-  };
-
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-[540px]">
+      <DialogContent className="sm:max-w-[540px] max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Nova Demanda</DialogTitle>
         </DialogHeader>
@@ -203,16 +180,15 @@ export default function CreateTaskModal({ open, onOpenChange, onSuccess }: Creat
 
           <div className="space-y-1.5">
             <Label>Anexos</Label>
-            <div className="border border-dashed border-border rounded-lg p-3.5 flex flex-col items-center justify-center text-muted-foreground bg-muted/10 hover:bg-muted/20 transition-colors relative">
-              <input
-                type="file"
-                multiple
-                onChange={handleFileChange}
-                className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
-              />
-              <UploadCloud className="w-5 h-5 mb-1 text-muted-foreground" />
-              <span className="text-xs font-medium text-foreground">Selecionar arquivos</span>
-            </div>
+            <FileDropzone
+              multiple
+              compact
+              maxSizeMb={uploadLimitMb}
+              maxFiles={5}
+              currentFileCount={files.length}
+              pasteActive={open}
+              onFilesSelected={(validFiles) => setFiles((prev) => [...prev, ...validFiles])}
+            />
             {files.length > 0 && (
               <div className="flex flex-wrap gap-1.5 mt-2">
                 {files.map((f, i) => (

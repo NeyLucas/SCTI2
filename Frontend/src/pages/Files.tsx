@@ -18,7 +18,6 @@ import {
   Share2,
   MoreVertical,
   Eye,
-  Paperclip,
   Loader2,
 } from 'lucide-react';
 import { toast } from 'sonner';
@@ -57,6 +56,7 @@ import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { DetailsModal } from '@/components/ui/details-modal';
 import { ShareModal } from '@/components/common/ShareModal';
 import { FilePreviewModal } from '@/components/common/FilePreviewModal';
+import { FileDropzone, getBaseFileName } from '@/components/common/FileDropzone';
 import { DataTablePagination, usePagination } from '@/components/common/DataTablePagination';
 import { fileService, SharedFile } from '@/services/fileService';
 import { shareService, FileKiwiShareResult } from '@/services/shareService';
@@ -84,7 +84,7 @@ function getFileIcon(fileType: string) {
 
 export function Files() {
   const queryClient = useQueryClient();
-  const fileInputRef = useRef<HTMLInputElement>(null);
+  const lastAutoFilledNameRef = useRef<string | null>(null);
   const { uploadLimitMb } = useSettings();
 
   // Filters
@@ -247,6 +247,7 @@ export function Files() {
   });
 
   const handleOpenUpload = () => {
+    lastAutoFilledNameRef.current = null;
     setFormName('');
     setFormCategoryId('');
     setIsCustomCategory(false);
@@ -258,9 +259,9 @@ export function Files() {
   };
 
   const handleCloseUpload = () => {
+    lastAutoFilledNameRef.current = null;
     setIsUploadOpen(false);
     setSelectedFile(null);
-    if (fileInputRef.current) fileInputRef.current.value = '';
   };
 
   const handleOpenEdit = (file: SharedFile) => {
@@ -877,7 +878,7 @@ export function Files() {
 
       {/* Dialog: Upload File Padrão SCTI */}
       <Dialog open={isUploadOpen} onOpenChange={(open) => !open && handleCloseUpload()}>
-        <DialogContent className="sm:max-w-[500px]">
+        <DialogContent className="sm:max-w-[500px] max-h-[90vh] overflow-y-auto">
           <DialogHeader className="border-b pb-3">
             <DialogTitle className="flex items-center gap-2">
               <FolderOpen className="w-5 h-5 text-primary" />
@@ -892,35 +893,21 @@ export function Files() {
               <Label>
                 Arquivo <span className="text-destructive">*</span>
               </Label>
-              <input
-                type="file"
-                ref={fileInputRef}
-                onChange={(e) => {
-                  const file = e.target.files?.[0];
-                  if (file) {
-                    if (file.size > uploadLimitMb * 1024 * 1024) {
-                      toast.error(`O arquivo excedeu o limite máximo de ${uploadLimitMb}MB.`);
-                      e.target.value = '';
-                      setSelectedFile(null);
-                      return;
-                    }
-                    setSelectedFile(file);
-                    if (!formName) setFormName(file.name);
+              <FileDropzone
+                multiple={false}
+                compact
+                maxSizeMb={uploadLimitMb}
+                pasteActive={isUploadOpen}
+                onFilesSelected={([file]) => {
+                  if (!file) return;
+                  setSelectedFile(file);
+                  const suggestedName = getBaseFileName(file.name);
+                  if (!formName.trim() || formName === lastAutoFilledNameRef.current) {
+                    setFormName(suggestedName);
+                    lastAutoFilledNameRef.current = suggestedName;
                   }
                 }}
-                className="hidden"
-                id="file-upload-input"
               />
-
-              <Button
-                type="button"
-                variant="outline"
-                className="w-full justify-center gap-2"
-                onClick={() => fileInputRef.current?.click()}
-              >
-                <Paperclip className="w-4 h-4" />
-                Selecionar arquivo
-              </Button>
 
               {selectedFile && (
                 <div className="w-full bg-muted/30 border rounded-md p-2.5 flex items-center justify-between gap-2">
@@ -939,7 +926,6 @@ export function Files() {
                     className="h-7 w-7 text-destructive hover:text-destructive hover:bg-destructive/10 shrink-0"
                     onClick={() => {
                       setSelectedFile(null);
-                      if (fileInputRef.current) fileInputRef.current.value = '';
                     }}
                     title="Remover arquivo selecionado"
                   >

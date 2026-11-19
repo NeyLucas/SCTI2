@@ -14,7 +14,6 @@ import {
   Share2,
   MoreVertical,
   Eye,
-  Paperclip,
   HardDrive,
   Loader2,
 } from 'lucide-react';
@@ -53,6 +52,7 @@ import {
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { DetailsModal } from '@/components/ui/details-modal';
 import { ShareModal } from '@/components/common/ShareModal';
+import { FileDropzone, getBaseFileName } from '@/components/common/FileDropzone';
 import { DataTablePagination, usePagination } from '@/components/common/DataTablePagination';
 import { toolService, InternalTool } from '@/services/toolService';
 import { shareService, FileKiwiShareResult } from '@/services/shareService';
@@ -64,7 +64,7 @@ import { FilterChips, type FilterDefinition } from '@/components/ui/filter-grid'
 
 export function Tools() {
   const queryClient = useQueryClient();
-  const fileInputRef = useRef<HTMLInputElement>(null);
+  const lastAutoFilledNameRef = useRef<string | null>(null);
   const { uploadLimitMb } = useSettings();
 
   // Filters
@@ -212,6 +212,7 @@ export function Tools() {
   });
 
   const handleOpenDialog = (tool?: InternalTool) => {
+    lastAutoFilledNameRef.current = null;
     if (tool) {
       setToolToEdit(tool);
       setFormName(tool.name);
@@ -241,10 +242,10 @@ export function Tools() {
   };
 
   const handleCloseDialog = () => {
+    lastAutoFilledNameRef.current = null;
     setIsDialogOpen(false);
     setToolToEdit(null);
     setSelectedFile(null);
-    if (fileInputRef.current) fileInputRef.current.value = '';
   };
 
   const handleSave = (e: React.FormEvent) => {
@@ -875,7 +876,7 @@ export function Tools() {
 
       {/* Dialog: Create / Edit Padrão SCTI */}
       <Dialog open={isDialogOpen} onOpenChange={(open) => !open && handleCloseDialog()}>
-        <DialogContent className="sm:max-w-[500px]">
+        <DialogContent className="sm:max-w-[500px] max-h-[90vh] overflow-y-auto">
           <DialogHeader className="border-b pb-3">
             <DialogTitle className="flex items-center gap-2">
               <Wrench className="w-5 h-5 text-primary" />
@@ -972,35 +973,22 @@ export function Tools() {
             <div className="space-y-2">
               <Label>Instalador / Executável</Label>
 
-              <input
-                type="file"
-                ref={fileInputRef}
-                onChange={(e) => {
-                  const file = e.target.files?.[0] || null;
-                  if (file && file.size > uploadLimitMb * 1024 * 1024) {
-                    toast.error(`O arquivo excedeu o limite máximo de ${uploadLimitMb}MB.`);
-                    e.target.value = '';
-                    setSelectedFile(null);
-                    return;
-                  }
-                  if (file) {
-                    setSelectedFile(file);
-                    setRemoveExistingFile(true);
+              <FileDropzone
+                multiple={false}
+                compact
+                maxSizeMb={uploadLimitMb}
+                pasteActive={isDialogOpen}
+                onFilesSelected={([file]) => {
+                  if (!file) return;
+                  setSelectedFile(file);
+                  setRemoveExistingFile(true);
+                  const suggestedName = getBaseFileName(file.name);
+                  if (!formName.trim() || (!toolToEdit && formName === lastAutoFilledNameRef.current)) {
+                    setFormName(suggestedName);
+                    lastAutoFilledNameRef.current = suggestedName;
                   }
                 }}
-                className="hidden"
-                id="tool-file-input"
               />
-
-              <Button
-                type="button"
-                variant="outline"
-                className="w-full justify-center gap-2"
-                onClick={() => fileInputRef.current?.click()}
-              >
-                <Paperclip className="w-4 h-4" />
-                Selecionar arquivo
-              </Button>
 
               {selectedFile ? (
                 <div className="w-full bg-muted/30 border rounded-md p-2.5 flex items-center justify-between gap-2">
@@ -1019,7 +1007,6 @@ export function Tools() {
                     className="h-7 w-7 text-destructive hover:text-destructive hover:bg-destructive/10 shrink-0"
                     onClick={() => {
                       setSelectedFile(null);
-                      if (fileInputRef.current) fileInputRef.current.value = '';
                     }}
                     title="Remover arquivo selecionado"
                   >

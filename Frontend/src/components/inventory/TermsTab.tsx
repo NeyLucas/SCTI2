@@ -584,7 +584,6 @@ export function TermsTab({ branches = [], categories = [] }: TermsTabProps) {
               <TableHead className="text-xs font-semibold">Dispositivo</TableHead>
               <TableHead className="text-xs font-semibold">Filial</TableHead>
               <TableHead className="text-center text-xs font-semibold">Quantidade</TableHead>
-              <TableHead className="text-xs font-semibold">Condição</TableHead>
               <TableHead className="text-xs font-semibold">Entrega</TableHead>
               <TableHead className="text-xs font-semibold">Situação</TableHead>
               <TableHead className="text-xs font-semibold">Assinatura</TableHead>
@@ -594,13 +593,13 @@ export function TermsTab({ branches = [], categories = [] }: TermsTabProps) {
           <TableBody>
             {isLoading ? (
               <TableRow>
-                <TableCell colSpan={10} className="text-center py-8 text-muted-foreground text-xs">
+                <TableCell colSpan={9} className="text-center py-8 text-muted-foreground text-xs">
                   Carregando termos de responsabilidade...
                 </TableCell>
               </TableRow>
             ) : filteredTerms.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={10} className="text-center py-12 text-muted-foreground text-xs">
+                <TableCell colSpan={9} className="text-center py-12 text-muted-foreground text-xs">
                   Nenhum termo de responsabilidade encontrado.
                 </TableCell>
               </TableRow>
@@ -644,19 +643,6 @@ export function TermsTab({ branches = [], categories = [] }: TermsTabProps) {
                       <span className={pendingQty > 0 ? "font-bold text-blue-600 dark:text-blue-400" : "text-muted-foreground"}>
                         {pendingQty}/{totalQty} un
                       </span>
-                    </TableCell>
-
-                    <TableCell className="text-xs text-muted-foreground whitespace-nowrap">
-                      <div className="flex flex-col">
-                        <span className="text-foreground font-medium">
-                          {isActive ? (term.deliveryCondition || 'Bom estado') : (term.returnCondition || 'Devolvido')}
-                        </span>
-                        {term.deviceValue ? (
-                          <span className="text-[11px] text-muted-foreground">
-                            {Number(term.deviceValue).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}
-                          </span>
-                        ) : null}
-                      </div>
                     </TableCell>
 
                     <TableCell className="text-xs text-muted-foreground whitespace-nowrap">
