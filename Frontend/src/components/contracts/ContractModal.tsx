@@ -29,7 +29,6 @@ import {
 } from '@/services/contractService';
 import {
   FileText,
-  Upload,
   X,
   Calculator,
   Loader2,
@@ -37,6 +36,8 @@ import {
   Hash,
 } from 'lucide-react';
 import { toast } from 'sonner';
+import { useSettings } from '@/contexts/SettingsContext';
+import { FileDropzone } from '@/components/common/FileDropzone';
 
 interface ContractModalProps {
   isOpen: boolean;
@@ -48,6 +49,7 @@ interface ContractModalProps {
 export function ContractModal({ isOpen, onClose, onSave, contract }: ContractModalProps) {
   const isEditing = !!contract;
   const queryClient = useQueryClient();
+  const { uploadLimitMb } = useSettings();
 
   const { data: categories = [] } = useQuery<ContractCategory[]>({
     queryKey: ['contract-categories'],
@@ -521,25 +523,21 @@ export function ContractModal({ isOpen, onClose, onSave, contract }: ContractMod
             )}
 
             {!selectedFile && (!contract?.fileName || removeFile) && (
-              <label className="flex flex-col items-center justify-center border border-dashed border-border hover:border-primary/50 rounded-xl p-4 cursor-pointer transition-colors bg-muted/20 hover:bg-muted/40">
-                <Upload className="w-5 h-5 text-muted-foreground mb-1" />
-                <span className="text-xs font-medium text-foreground">
-                  Clique para selecionar o contrato
-                </span>
-                
-                <input
-                  type="file"
-                  className="hidden"
-                  accept=".pdf,.doc,.docx,.xls,.xlsx,.jpg,.jpeg,.png,.webp"
-                  onChange={e => {
-                    if (e.target.files && e.target.files[0]) {
-                      setSelectedFile(e.target.files[0]);
-                      setRemoveFile(false);
-                    }
-                  }}
-                  disabled={isSubmitting}
-                />
-              </label>
+              <FileDropzone
+                multiple={false}
+                compact
+                maxSizeMb={uploadLimitMb}
+                accept=".pdf,.doc,.docx,.xls,.xlsx,.jpg,.jpeg,.png,.webp"
+                acceptErrorMessage="Formato inválido. São permitidos arquivos PDF, Word, Excel e imagens (JPG, PNG, WEBP)."
+                helperText={`PDF, Word, Excel ou Imagem • Até ${uploadLimitMb}MB`}
+                disabled={isSubmitting}
+                pasteActive={isOpen}
+                onFilesSelected={([file]) => {
+                  if (!file) return;
+                  setSelectedFile(file);
+                  setRemoveFile(false);
+                }}
+              />
             )}
           </div>
         </form>

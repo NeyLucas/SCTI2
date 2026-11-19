@@ -8,6 +8,30 @@ export function getBaseFileName(fileName: string): string {
   return lastDot > 0 ? fileName.slice(0, lastDot) : fileName;
 }
 
+function matchesAccept(file: File, accept?: string): boolean {
+  if (!accept || !accept.trim()) return true;
+
+  const tokens = accept
+    .split(',')
+    .map((token) => token.trim().toLowerCase())
+    .filter(Boolean);
+
+  if (tokens.length === 0) return true;
+
+  const fileName = file.name.toLowerCase();
+  const mimeType = (file.type || '').toLowerCase();
+
+  return tokens.some((token) => {
+    if (token.startsWith('.')) {
+      return fileName.endsWith(token);
+    }
+    if (token.endsWith('/*')) {
+      return mimeType.startsWith(token.slice(0, -1));
+    }
+    return mimeType === token;
+  });
+}
+
 export interface FileDropzoneProps {
   onFilesSelected: (files: File[]) => void;
   multiple?: boolean;
@@ -15,6 +39,7 @@ export interface FileDropzoneProps {
   maxFiles?: number;
   currentFileCount?: number;
   accept?: string;
+  acceptErrorMessage?: string;
   disabled?: boolean;
   pasteActive?: boolean;
   compact?: boolean;
@@ -31,6 +56,7 @@ export function FileDropzone({
   maxFiles,
   currentFileCount = 0,
   accept,
+  acceptErrorMessage,
   disabled = false,
   pasteActive = false,
   compact = false,
@@ -52,6 +78,8 @@ export function FileDropzone({
     maxSizeMb,
     maxFiles,
     currentFileCount,
+    accept,
+    acceptErrorMessage,
     disabled,
   });
   latestPropsRef.current = {
@@ -60,6 +88,8 @@ export function FileDropzone({
     maxSizeMb,
     maxFiles,
     currentFileCount,
+    accept,
+    acceptErrorMessage,
     disabled,
   };
 
@@ -97,6 +127,8 @@ export function FileDropzone({
         maxSizeMb: sizeLimitMb,
         maxFiles: maxCount,
         currentFileCount: existingCount,
+        accept: acceptFilter,
+        acceptErrorMessage: customAcceptError,
         disabled: isDisabled,
       } = latestPropsRef.current;
 
@@ -108,10 +140,18 @@ export function FileDropzone({
         toast.info('Apenas 1 arquivo é permitido. O primeiro arquivo foi selecionado.');
       }
 
-      const limitBytes = sizeLimitMb * 1024 * 1024;
-      const validBySize = candidates.filter((file) => file.size <= limitBytes);
+      const validByType = candidates.filter((file) => matchesAccept(file, acceptFilter));
 
-      if (validBySize.length < candidates.length) {
+      if (validByType.length < candidates.length) {
+        toast.error(customAcceptError || 'Formato de arquivo não permitido.');
+      }
+
+      if (validByType.length === 0) return;
+
+      const limitBytes = sizeLimitMb * 1024 * 1024;
+      const validBySize = validByType.filter((file) => file.size <= limitBytes);
+
+      if (validBySize.length < validByType.length) {
         toast.error(
           allowMultiple
             ? `Alguns arquivos excederam o limite máximo de ${sizeLimitMb}MB e foram ignorados.`
