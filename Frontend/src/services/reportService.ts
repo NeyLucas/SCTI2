@@ -809,7 +809,7 @@ export async function exportAllocationsReport(params: ExportAllocationsParams) {
   if (exportFormat === "pdf") {
     const doc = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
     const logos = await getGroupLogosBase64();
-    let currentY = renderPdfHeader(
+    const currentY = renderPdfHeader(
       doc,
       {
         title,
@@ -819,24 +819,6 @@ export async function exportAllocationsReport(params: ExportAllocationsParams) {
         totalRecords: allocations.length,
       },
       logos
-    );
-
-    const activeAllocations = allocations.filter((a) => a.status !== "RETURNED");
-    const returnedAllocations = allocations.filter((a) => a.status === "RETURNED");
-    const totalPendingQty = activeAllocations.reduce((acc, a) => {
-      const pending = Math.max(0, (Number(a.quantity) || 0) - (Number(a.returnedQuantity) || 0));
-      return acc + pending;
-    }, 0);
-
-    currentY = renderKpiStrip(
-      doc,
-      [
-        { label: "Total de Registros", value: allocations.length, tone: "primary" },
-        { label: "Saídas em Aberto / Em Uso", value: activeAllocations.length, tone: "primary" },
-        { label: "Unidades Sob Custódia", value: totalPendingQty, tone: "amber" },
-        { label: "Totalmente Devolvidos", value: returnedAllocations.length, tone: "emerald" },
-      ],
-      currentY
     );
 
     const head = [["Equipamento / Item", "Destinatário", "Filial", "Tipo", "Identificação / Acessos", "Data Saída", "Qtd", "Status"]];

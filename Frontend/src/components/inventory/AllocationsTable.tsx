@@ -16,8 +16,6 @@ import { useAuth } from '@/store/useAuth';
 import { 
   Search, 
   RotateCcw, 
-  CheckCircle2, 
-  Clock, 
   User, 
   Package, 
   Building2, 
@@ -432,7 +430,6 @@ export function AllocationsTable({ initialItemId }: AllocationsTableProps) {
               <TableHead className="hidden md:table-cell">Filial</TableHead>
               <TableHead className="text-center">Quantidade</TableHead>
               <TableHead className="hidden lg:table-cell">Data da Saída</TableHead>
-              <TableHead className="text-center">Status</TableHead>
               <TableHead className="hidden xl:table-cell">Entregue por</TableHead>
               <TableHead className="text-right">Ações</TableHead>
             </TableRow>
@@ -440,7 +437,7 @@ export function AllocationsTable({ initialItemId }: AllocationsTableProps) {
           <TableBody>
             {isLoading ? (
               <TableRow>
-                <TableCell colSpan={8} className="text-center py-12">
+                <TableCell colSpan={7} className="text-center py-12">
                   <div className="flex flex-col items-center justify-center gap-2">
                     <Loader2 className="w-6 h-6 animate-spin text-primary" />
                     <span className="text-sm text-muted-foreground">Carregando saídas e custódias...</span>
@@ -449,7 +446,7 @@ export function AllocationsTable({ initialItemId }: AllocationsTableProps) {
               </TableRow>
             ) : filteredAllocations.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={8} className="text-center py-12">
+                <TableCell colSpan={7} className="text-center py-12">
                   <div className="flex flex-col items-center justify-center gap-2 text-muted-foreground">
                     <Package className="w-8 h-8 stroke-1" />
                     <p className="font-medium text-foreground">Nenhuma saída encontrada</p>
@@ -547,22 +544,6 @@ export function AllocationsTable({ initialItemId }: AllocationsTableProps) {
                         <div className="text-[11px] text-emerald-600 dark:text-emerald-400 mt-0.5">
                           Devolvido: {formatDateTime(alloc.returnDate)}
                         </div>
-                      )}
-                    </TableCell>
-
-                    <TableCell className="text-center">
-                      {isFullyReturned ? (
-                        <Badge className="bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30 hover:bg-emerald-500/20">
-                          <CheckCircle2 className="w-3 h-3 mr-1" /> Devolvido
-                        </Badge>
-                      ) : alloc.returnedQuantity > 0 ? (
-                        <Badge className="bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30 hover:bg-amber-500/20">
-                          <Clock className="w-3 h-3 mr-1" /> Parcial
-                        </Badge>
-                      ) : (
-                        <Badge className="bg-blue-500/15 text-blue-700 dark:text-blue-300 border-blue-500/30 hover:bg-blue-500/20">
-                          <Clock className="w-3 h-3 mr-1" /> Em Uso
-                        </Badge>
                       )}
                     </TableCell>
 
