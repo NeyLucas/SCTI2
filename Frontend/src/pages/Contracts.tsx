@@ -543,17 +543,15 @@ export function Contracts() {
                   <TableCell className="text-center no-row-click" onClick={e => e.stopPropagation()}>
                     {contract.fileUrl && contract.fileName ? (
                       <Button
+                        type="button"
                         variant="ghost"
-                        size="sm"
-                        onClick={() => handleDownloadAttachment(contract)}
-                        className="h-8 px-2.5 text-xs font-medium text-primary hover:bg-primary/10 gap-1.5"
-                        title={`Baixar ${contract.fileName}`}
+                        size="icon"
+                        onClick={() => setPreviewContract(contract)}
+                        className="h-8 w-8 text-primary hover:bg-primary/10"
+                        title={`Visualizar ${contract.fileName}`}
+                        aria-label={`Visualizar ${contract.fileName}`}
                       >
-                        <FileText className="w-3.5 h-3.5" />
-                        <span className="hidden sm:inline truncate max-w-[100px]">
-                          {contract.fileName.split('.').pop()?.toUpperCase()}
-                        </span>
-                        <Download className="w-3.5 h-3.5" />
+                        <FileText className="w-4 h-4" />
                       </Button>
                     ) : (
                       <span className="text-muted-foreground text-xs">-</span>
@@ -699,6 +697,7 @@ export function Contracts() {
         title={`Contrato · ${previewContract?.title}`}
         fileSize={previewContract?.fileSize}
         isBlobCreated={previewContract?.isBlob}
+        onDownload={!previewContract?.isBlob && previewContract ? () => handleDownloadAttachment(previewContract) : undefined}
       />
     </div>
   );
