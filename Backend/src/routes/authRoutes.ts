@@ -16,9 +16,9 @@ const loginLimiter = rateLimit({
 });
 
 authRoutes.get('/setup-status', getSetupStatus);
-authRoutes.post('/setup', setupSystem);
+authRoutes.post('/setup', loginLimiter, setupSystem);
 authRoutes.post('/login', loginLimiter, login);
-authRoutes.post('/register', register);
+authRoutes.post('/register', loginLimiter, register);
 authRoutes.get('/me', requireAuth, getMe);
 authRoutes.patch('/me', requireAuth, upload.single('avatar'), updateMe);
 authRoutes.post('/change-password', requireAuth, changePassword);

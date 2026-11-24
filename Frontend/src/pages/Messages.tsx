@@ -67,7 +67,7 @@ export function Messages() {
   const [isDragging, setIsDragging] = useState(false);
 
   const { data: users = [] } = useQuery<User[]>({
-    queryKey: ['users', 'messages'],
+    queryKey: ['scoped-users', 'messages'],
     queryFn: async () => {
       const response = await api.get('/users?scope=messages');
       return response.data.users || response.data;

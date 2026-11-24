@@ -204,8 +204,8 @@ export function Notices() {
     return p?.name || 'Sem Prioridade';
   };
 
-  const canEditNotice = (notice: Notice) => {
-    return isSystemAdmin || canEditNotices || (notice.authorId === user?.id && canEditNotices);
+  const canEditNotice = (_notice: Notice) => {
+    return isSystemAdmin || canEditNotices;
   };
 
   const canDeleteNotice = (_notice: Notice) => {

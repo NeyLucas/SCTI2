@@ -1,4 +1,5 @@
 import { Request, Response } from 'express';
+import fs from 'fs';
 import { prisma } from '../server';
 import { invalidateRbacCache, hasUserPermission } from '../middlewares/rbacMiddleware';
 import { AuthRequest } from '../middlewares/authMiddleware';
@@ -201,6 +202,19 @@ export const saveSettings = async (req: AuthRequest, res: Response) => {
   }
 };
 
+const ALLOWED_BRAND_KEYS = ['BRAND_LOGO', 'BRAND_FAVICON'];
+
+function removeUploadedFileSafely(filePath?: string) {
+  if (!filePath) return;
+  try {
+    if (fs.existsSync(filePath)) {
+      fs.unlinkSync(filePath);
+    }
+  } catch {
+    // Ignore cleanup errors
+  }
+}
+
 export const uploadBrandImage = async (req: AuthRequest, res: Response) => {
   try {
     if (!req.file) {
@@ -209,15 +223,23 @@ export const uploadBrandImage = async (req: AuthRequest, res: Response) => {
 
     const { key } = req.body;
     if (!key) {
+      removeUploadedFileSafely(req.file.path);
       return res.status(400).json({ error: 'Chave não informada (ex: BRAND_LOGO)' });
     }
 
     if (!req.user) {
+      removeUploadedFileSafely(req.file.path);
       return res.status(401).json({ error: 'Não autorizado.' });
     }
 
     if (!hasUserPermission(req.user, 'settings_identity', 'edit')) {
+      removeUploadedFileSafely(req.file.path);
       return res.status(403).json({ error: 'Acesso negado. Privilégios insuficientes para editar Identidade.' });
+    }
+
+    if (!ALLOWED_BRAND_KEYS.includes(String(key))) {
+      removeUploadedFileSafely(req.file.path);
+      return res.status(400).json({ error: 'Chave de imagem inválida.' });
     }
 
     const fileUrl = `/uploads/brand/${req.file.filename}`;

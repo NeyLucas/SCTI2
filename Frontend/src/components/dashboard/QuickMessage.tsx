@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Send } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -25,14 +26,19 @@ export function QuickMessage() {
   const { checkPermission } = useAllPermissions();
   const canViewMessages = checkPermission('messages', 'view');
 
-  const { data: users = [], isLoading } = useQuery<ScopedUser[]>({
-    queryKey: ['users', 'messages'],
+  const { data: allMessageUsers = [], isLoading } = useQuery<ScopedUser[]>({
+    queryKey: ['scoped-users', 'messages'],
     queryFn: async () => {
       const response = await api.get('/users?scope=messages');
-      return response.data.users.filter((u: ScopedUser) => u.id !== currentUser?.id);
+      return response.data.users || response.data;
     },
     enabled: canViewMessages,
   });
+
+  const users = useMemo(
+    () => allMessageUsers.filter((u) => u.id !== currentUser?.id),
+    [allMessageUsers, currentUser?.id]
+  );
 
   return (
     <Card className="flex flex-col h-[280px] xl:h-[250px] w-full border-border bg-card">

@@ -166,59 +166,73 @@ export const register = async (req: Request, res: Response) => {
     return res.status(400).json({ error: `A senha deve ter no mínimo ${minLength} caracteres.` });
   }
 
-  const userExists = await prisma.user.findUnique({
-    where: { email },
+  const hashedPassword = await bcrypt.hash(password, 10);
+
+  const result = await prisma.$transaction(async (tx) => {
+    await tx.$executeRawUnsafe('SELECT pg_advisory_xact_lock(918273645)');
+
+    const totalUsers = await tx.user.count();
+    if (totalUsers > 0) {
+      return { status: 403 as const, error: 'Cadastro público desativado. Solicite acesso ao administrador.' };
+    }
+
+    const userExists = await tx.user.findUnique({ where: { email } });
+    if (userExists) {
+      return { status: 400 as const, error: 'Email já cadastrado' };
+    }
+
+    const [adminProfile, tiDepartment] = await Promise.all([
+      tx.accessProfile.upsert({
+        where: { legacyRole: 'ADMIN' },
+        update: {},
+        create: {
+          name: 'Administrador',
+          description: 'Acesso administrativo completo ao sistema',
+          legacyRole: 'ADMIN',
+          isSystemAdmin: true,
+          isSystemDefault: true,
+          permissions: {},
+        },
+      }),
+      tx.department.upsert({
+        where: { name: 'TI' },
+        update: {},
+        create: { name: 'TI' },
+      }),
+    ]);
+
+    const user = await tx.user.create({
+      data: {
+        name,
+        email,
+        password: hashedPassword,
+        role: 'ADMIN',
+        isAdmin: true,
+        profileId: adminProfile.id,
+        departmentId: tiDepartment.id,
+        mustChangePassword: false,
+        status: 'ACTIVE',
+      },
+      select: authUserSelect,
+    });
+
+    return { status: 201 as const, user };
   });
 
-  if (userExists) {
-    return res.status(400).json({ error: 'Email já cadastrado' });
+  if (result.status !== 201) {
+    return res.status(result.status).json({ error: result.error });
   }
 
   await seedAndBackfillAccessControl(prisma);
 
-  const totalUsers = await prisma.user.count();
-  const isFirstUser = totalUsers === 0;
-  const targetRole = isFirstUser ? 'ADMIN' : 'APRENDIZ';
-
-  const [targetProfile, tiDepartment] = await Promise.all([
-    prisma.accessProfile.findFirst({
-      where: isFirstUser
-        ? { OR: [{ isSystemAdmin: true }, { legacyRole: 'ADMIN' }] }
-        : { OR: [{ legacyRole: 'APRENDIZ' }, { name: 'Aprendiz' }] },
-    }),
-    prisma.department.upsert({
-      where: { name: 'TI' },
-      update: {},
-      create: { name: 'TI' },
-    }),
-  ]);
-
-  const mustChangePassword = !isFirstUser;
-  const hashedPassword = await bcrypt.hash(password, 10);
-
-  const user = await prisma.user.create({
-    data: {
-      name,
-      email,
-      password: hashedPassword,
-      role: targetRole,
-      isAdmin: isFirstUser,
-      profileId: targetProfile?.id || null,
-      departmentId: tiDepartment.id,
-      mustChangePassword,
-      status: 'ACTIVE',
-    },
-    select: authUserSelect,
-  });
-
-  const formattedUser = formatAuthUser(user);
+  const formattedUser = formatAuthUser(result.user);
   const token = signToken({
-    userId: user.id,
-    role: user.role,
-    profileId: user.profileId,
+    userId: result.user.id,
+    role: result.user.role,
+    profileId: result.user.profileId,
     isSystemAdmin: formattedUser.isSystemAdmin,
     isAdmin: formattedUser.isSystemAdmin,
-    departmentId: user.departmentId,
+    departmentId: result.user.departmentId,
   });
 
   return res.status(201).json({
@@ -233,11 +247,6 @@ export const getSetupStatus = async (req: Request, res: Response) => {
 };
 
 export const setupSystem = async (req: Request, res: Response) => {
-  const totalUsers = await prisma.user.count();
-  if (totalUsers > 0) {
-    return res.status(403).json({ error: 'Sistema já configurado' });
-  }
-
   const { name, email, newPassword } = setupSchema.parse(req.body);
 
   const minLengthSetting = await prisma.appSetting.findUnique({ where: { key: 'MIN_PASSWORD_LENGTH' } });
@@ -247,61 +256,75 @@ export const setupSystem = async (req: Request, res: Response) => {
     return res.status(400).json({ error: `A nova senha deve ter no mínimo ${minLength} caracteres.` });
   }
 
-  await seedAndBackfillAccessControl(prisma);
-
-  const [adminProfile, tiDepartment] = await Promise.all([
-    prisma.accessProfile.upsert({
-      where: { legacyRole: 'ADMIN' },
-      update: {},
-      create: {
-        name: 'Administrador',
-        description: 'Acesso administrativo completo ao sistema',
-        legacyRole: 'ADMIN',
-        isSystemAdmin: true,
-        isSystemDefault: true,
-        permissions: {},
-      },
-    }),
-    prisma.department.upsert({
-      where: { name: 'TI' },
-      update: {},
-      create: { name: 'TI' },
-    }),
-  ]);
-
   const hashedPassword = await bcrypt.hash(newPassword, 10);
 
-  const user = await prisma.user.create({
-    data: {
-      name,
-      email,
-      password: hashedPassword,
-      role: 'ADMIN',
-      isAdmin: true,
-      profileId: adminProfile.id,
-      departmentId: tiDepartment.id,
-      mustChangePassword: false,
-      status: 'ACTIVE',
-    },
-    select: authUserSelect,
+  const result = await prisma.$transaction(async (tx) => {
+    await tx.$executeRawUnsafe('SELECT pg_advisory_xact_lock(918273645)');
+
+    const totalUsers = await tx.user.count();
+    if (totalUsers > 0) {
+      return { status: 403 as const, error: 'Sistema já configurado' };
+    }
+
+    const [adminProfile, tiDepartment] = await Promise.all([
+      tx.accessProfile.upsert({
+        where: { legacyRole: 'ADMIN' },
+        update: {},
+        create: {
+          name: 'Administrador',
+          description: 'Acesso administrativo completo ao sistema',
+          legacyRole: 'ADMIN',
+          isSystemAdmin: true,
+          isSystemDefault: true,
+          permissions: {},
+        },
+      }),
+      tx.department.upsert({
+        where: { name: 'TI' },
+        update: {},
+        create: { name: 'TI' },
+      }),
+    ]);
+
+    const user = await tx.user.create({
+      data: {
+        name,
+        email,
+        password: hashedPassword,
+        role: 'ADMIN',
+        isAdmin: true,
+        profileId: adminProfile.id,
+        departmentId: tiDepartment.id,
+        mustChangePassword: false,
+        status: 'ACTIVE',
+      },
+      select: authUserSelect,
+    });
+
+    const defaultPasswordStr = 'padrao';
+    await tx.appSetting.upsert({
+      where: { key: 'DEFAULT_PASSWORD' },
+      update: { value: defaultPasswordStr },
+      create: { key: 'DEFAULT_PASSWORD', value: defaultPasswordStr },
+    });
+
+    return { status: 201 as const, user };
   });
 
-  const formattedUser = formatAuthUser(user);
+  if (result.status !== 201) {
+    return res.status(result.status).json({ error: result.error });
+  }
+
+  await seedAndBackfillAccessControl(prisma);
+
+  const formattedUser = formatAuthUser(result.user);
   const token = signToken({
-    userId: user.id,
-    role: user.role,
-    profileId: user.profileId,
+    userId: result.user.id,
+    role: result.user.role,
+    profileId: result.user.profileId,
     isSystemAdmin: formattedUser.isSystemAdmin,
     isAdmin: formattedUser.isSystemAdmin,
-    departmentId: user.departmentId,
-  });
-
-  // Initialize DEFAULT_PASSWORD securely so it never falls back
-  const defaultPasswordStr = 'padrao';
-  await prisma.appSetting.upsert({
-    where: { key: 'DEFAULT_PASSWORD' },
-    update: { value: defaultPasswordStr },
-    create: { key: 'DEFAULT_PASSWORD', value: defaultPasswordStr },
+    departmentId: result.user.departmentId,
   });
 
   return res.status(201).json({
@@ -353,7 +376,12 @@ export const updateMe = async (req: AuthRequest, res: Response) => {
   const formattedUser = formatAuthUser(user);
 
   try {
-    getIO().emit('user:updated', formattedUser);
+    getIO()
+      .to(userId)
+      .to('perm:users')
+      .to('perm:messages')
+      .to('perm:tasks')
+      .emit('user:updated', formattedUser);
   } catch (err) {
     console.warn('Socket not available to emit user:updated:', err);
   }

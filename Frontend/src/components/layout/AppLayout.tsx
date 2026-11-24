@@ -29,6 +29,7 @@ export function AppLayout() {
       }
 
       queryClient.invalidateQueries({ queryKey: ['users'] });
+      queryClient.invalidateQueries({ queryKey: ['scoped-users'] });
       queryClient.invalidateQueries({ queryKey: ['notices'] });
       queryClient.invalidateQueries({ queryKey: ['messages'] });
       queryClient.invalidateQueries({ queryKey: ['knowledge'] });
@@ -42,6 +43,7 @@ export function AppLayout() {
     const handleRbacUpdated = () => {
       queryClient.invalidateQueries({ queryKey: ['my-access-profile'] });
       queryClient.invalidateQueries({ queryKey: ['access-profiles'] });
+      queryClient.invalidateQueries({ queryKey: ['scoped-users'] });
     };
 
     socket.on('user:updated', handleUserUpdated);

@@ -265,7 +265,7 @@ export function PermissionMatrix() {
   const toggleExpand = (modId: string) => {
     setExpandedParents((prev) => ({
       ...prev,
-      [modId]: !prev[modId],
+      [modId]: prev[modId] === undefined ? false : !prev[modId],
     }));
   };
 

@@ -40,8 +40,11 @@ export function sanitizePermissions(raw: unknown): Record<string, string[]> {
   const entries = Object.entries(raw as Record<string, unknown>);
 
   for (const [resource, actions] of entries) {
+    if (!Object.prototype.hasOwnProperty.call(ALLOWED_RESOURCE_ACTIONS, resource)) {
+      continue;
+    }
     const allowed = ALLOWED_RESOURCE_ACTIONS[resource];
-    if (!allowed) continue;
+    if (!Array.isArray(allowed)) continue;
 
     if (!Array.isArray(actions)) {
       sanitized[resource] = [];

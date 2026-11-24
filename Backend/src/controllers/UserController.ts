@@ -2,7 +2,7 @@ import { Response } from 'express';
 import { prisma } from '../server';
 import bcrypt from 'bcrypt';
 import { z } from 'zod';
-import { getIO } from '../lib/socket';
+import { getIO, disconnectUserSockets, syncConnectedSocketRooms } from '../lib/socket';
 import { AuthRequest } from '../middlewares/authMiddleware';
 import { hasUserPermission, invalidateUserAuthCache } from '../middlewares/rbacMiddleware';
 
@@ -206,100 +206,125 @@ export const updateUser = async (req: AuthRequest, res: Response) => {
   const id = req.params.id as string;
   const data = updateUserSchema.parse(req.body);
 
-  const existing = await prisma.user.findUnique({
-    where: { id },
-    include: { profile: true },
-  });
-  if (!existing) return res.status(404).json({ error: 'Usuário não encontrado' });
+  const txResult = await prisma.$transaction(async (tx) => {
+    await tx.$executeRawUnsafe('SELECT pg_advisory_xact_lock(918273646)');
 
-  const firstAdmin = await prisma.user.findFirst({ orderBy: { createdAt: 'asc' } });
-  if (firstAdmin && existing.id === firstAdmin.id) {
-    return res.status(403).json({ error: 'O Administrador Global não pode ser editado.' });
-  }
-
-  let targetProfile = existing.profile;
-  if (data.profileId) {
-    const foundProfile = await prisma.accessProfile.findUnique({
-      where: { id: data.profileId },
+    const existing = await tx.user.findUnique({
+      where: { id },
+      include: { profile: true },
     });
-    if (!foundProfile) {
-      return res.status(400).json({ error: 'Perfil de acesso não encontrado.' });
+    if (!existing) {
+      return { status: 404 as const, error: 'Usuário não encontrado' };
     }
-    targetProfile = foundProfile;
-  }
 
-  if (data.departmentId) {
-    const foundDepartment = await prisma.department.findUnique({
-      where: { id: data.departmentId },
-    });
-    if (!foundDepartment) {
-      return res.status(400).json({ error: 'Setor não encontrado.' });
+    const firstAdmin = await tx.user.findFirst({ orderBy: { createdAt: 'asc' } });
+    if (firstAdmin && existing.id === firstAdmin.id) {
+      return { status: 403 as const, error: 'O Administrador Global não pode ser editado.' };
     }
-  }
 
-  // Anti-escalation: non-system-admin cannot edit a system admin or promote anyone to system admin
-  if (
-    !req.user?.isSystemAdmin &&
-    (existing.profile?.isSystemAdmin || targetProfile?.isSystemAdmin)
-  ) {
-    return res.status(403).json({
-      error: 'Apenas administradores do sistema podem gerenciar usuários com perfil Administrador.',
-    });
-  }
-
-  // Last active system admin safeguard
-  const wasSystemAdmin = Boolean(existing.profile?.isSystemAdmin);
-  const willBeSystemAdmin = Boolean(targetProfile?.isSystemAdmin);
-  if (wasSystemAdmin && (data.status === 'INACTIVE' || !willBeSystemAdmin)) {
-    const adminCount = await prisma.user.count({
-      where: {
-        id: { not: id },
-        status: 'ACTIVE',
-        profile: { isSystemAdmin: true },
-      },
-    });
-    if (adminCount === 0) {
-      return res.status(400).json({
-        error: 'Não é possível remover privilégios ou inativar o único administrador ativo do sistema.',
+    let targetProfile = existing.profile;
+    if (data.profileId) {
+      const foundProfile = await tx.accessProfile.findUnique({
+        where: { id: data.profileId },
       });
+      if (!foundProfile) {
+        return { status: 400 as const, error: 'Perfil de acesso não encontrado.' };
+      }
+      targetProfile = foundProfile;
     }
-  }
 
-  if (data.email && data.email !== existing.email) {
-    const emailInUse = await prisma.user.findUnique({ where: { email: data.email } });
-    if (emailInUse) return res.status(400).json({ error: 'E-mail já está em uso' });
-  }
+    if (data.departmentId) {
+      const foundDepartment = await tx.department.findUnique({
+        where: { id: data.departmentId },
+      });
+      if (!foundDepartment) {
+        return { status: 400 as const, error: 'Setor não encontrado.' };
+      }
+    }
 
-  const dataToUpdate: any = {};
-  if (data.name !== undefined) dataToUpdate.name = data.name;
-  if (data.email !== undefined) dataToUpdate.email = data.email;
-  if (data.status !== undefined) dataToUpdate.status = data.status;
-  if (data.departmentId !== undefined) dataToUpdate.departmentId = data.departmentId;
-  if (data.profileId !== undefined && targetProfile) {
-    dataToUpdate.profileId = targetProfile.id;
-    dataToUpdate.role = targetProfile.legacyRole || 'APRENDIZ';
-    dataToUpdate.isAdmin = targetProfile.isSystemAdmin;
-  }
+    if (
+      !req.user?.isSystemAdmin &&
+      (existing.profile?.isSystemAdmin || targetProfile?.isSystemAdmin)
+    ) {
+      return {
+        status: 403 as const,
+        error: 'Apenas administradores do sistema podem gerenciar usuários com perfil Administrador.',
+      };
+    }
 
-  const updatedUser = await prisma.user.update({
-    where: { id },
-    data: dataToUpdate,
-    select: userFullSelect,
+    const wasSystemAdmin = Boolean(existing.profile?.isSystemAdmin);
+    const willBeSystemAdmin = Boolean(targetProfile?.isSystemAdmin);
+    if (wasSystemAdmin && (data.status === 'INACTIVE' || !willBeSystemAdmin)) {
+      const adminCount = await tx.user.count({
+        where: {
+          id: { not: id },
+          status: 'ACTIVE',
+          profile: { isSystemAdmin: true },
+        },
+      });
+      if (adminCount === 0) {
+        return {
+          status: 400 as const,
+          error: 'Não é possível remover privilégios ou inativar o único administrador ativo do sistema.',
+        };
+      }
+    }
+
+    if (data.email && data.email !== existing.email) {
+      const emailInUse = await tx.user.findUnique({ where: { email: data.email } });
+      if (emailInUse) {
+        return { status: 400 as const, error: 'E-mail já está em uso' };
+      }
+    }
+
+    const dataToUpdate: any = {};
+    if (data.name !== undefined) dataToUpdate.name = data.name;
+    if (data.email !== undefined) dataToUpdate.email = data.email;
+    if (data.status !== undefined) dataToUpdate.status = data.status;
+    if (data.departmentId !== undefined) dataToUpdate.departmentId = data.departmentId;
+    if (data.profileId !== undefined && targetProfile) {
+      dataToUpdate.profileId = targetProfile.id;
+      dataToUpdate.role = targetProfile.legacyRole || 'APRENDIZ';
+      dataToUpdate.isAdmin = targetProfile.isSystemAdmin;
+    }
+
+    const updatedUser = await tx.user.update({
+      where: { id },
+      data: dataToUpdate,
+      select: userFullSelect,
+    });
+
+    return { status: 200 as const, updatedUser };
   });
+
+  if (txResult.status !== 200) {
+    return res.status(txResult.status).json({ error: txResult.error });
+  }
 
   invalidateUserAuthCache(id);
 
-  const isSystemAdmin = Boolean(updatedUser.profile?.isSystemAdmin);
+  const isSystemAdmin = Boolean(txResult.updatedUser.profile?.isSystemAdmin);
   const formattedUser = {
-    ...updatedUser,
+    ...txResult.updatedUser,
     isSystemAdmin,
     isAdmin: isSystemAdmin,
   };
 
   try {
-    getIO().emit('user:updated', formattedUser);
+    getIO()
+      .to(id)
+      .to('perm:users')
+      .to('perm:messages')
+      .to('perm:tasks')
+      .emit('user:updated', formattedUser);
   } catch (err) {
     console.warn('Socket not available to emit user:updated:', err);
+  }
+
+  if (data.status === 'INACTIVE') {
+    disconnectUserSockets(id);
+  } else {
+    await syncConnectedSocketRooms(id);
   }
 
   return res.json({ user: formattedUser });
@@ -345,44 +370,70 @@ export const resetPassword = async (req: AuthRequest, res: Response) => {
 
 export const deleteUser = async (req: AuthRequest, res: Response) => {
   const id = req.params.id as string;
-
-  const firstAdmin = await prisma.user.findFirst({ orderBy: { createdAt: 'asc' } });
-  if (firstAdmin && id === firstAdmin.id) {
-    return res.status(403).json({ error: 'O Administrador Global não pode ser excluído.' });
-  }
-
   const currentUserId = req.user?.userId;
+
   if (id === currentUserId) {
     return res.status(400).json({ error: 'Não é possível excluir a própria conta.' });
   }
 
-  const existing = await prisma.user.findUnique({
-    where: { id },
-    include: { profile: true },
-  });
-  if (!existing) return res.status(404).json({ error: 'Usuário não encontrado' });
+  const txResult = await prisma.$transaction(async (tx) => {
+    await tx.$executeRawUnsafe('SELECT pg_advisory_xact_lock(918273646)');
 
-  if (!req.user?.isSystemAdmin && existing.profile?.isSystemAdmin) {
-    return res.status(403).json({
-      error: 'Apenas administradores do sistema podem excluir um Administrador.',
-    });
-  }
-
-  if (existing.profile?.isSystemAdmin) {
-    const adminCount = await prisma.user.count({
-      where: {
-        id: { not: id },
-        status: 'ACTIVE',
-        profile: { isSystemAdmin: true },
-      },
-    });
-    if (adminCount === 0) {
-      return res.status(400).json({ error: 'Não é possível excluir o único administrador ativo do sistema.' });
+    const firstAdmin = await tx.user.findFirst({ orderBy: { createdAt: 'asc' } });
+    if (firstAdmin && id === firstAdmin.id) {
+      return { status: 403 as const, error: 'O Administrador Global não pode ser excluído.' };
     }
+
+    const existing = await tx.user.findUnique({
+      where: { id },
+      include: { profile: true },
+    });
+    if (!existing) {
+      return { status: 404 as const, error: 'Usuário não encontrado' };
+    }
+
+    if (!req.user?.isSystemAdmin && existing.profile?.isSystemAdmin) {
+      return {
+        status: 403 as const,
+        error: 'Apenas administradores do sistema podem excluir um Administrador.',
+      };
+    }
+
+    if (existing.profile?.isSystemAdmin) {
+      const adminCount = await tx.user.count({
+        where: {
+          id: { not: id },
+          status: 'ACTIVE',
+          profile: { isSystemAdmin: true },
+        },
+      });
+      if (adminCount === 0) {
+        return { status: 400 as const, error: 'Não é possível excluir o único administrador ativo do sistema.' };
+      }
+    }
+
+    await tx.user.delete({ where: { id } });
+    return { status: 204 as const };
+  });
+
+  if (txResult.status !== 204) {
+    return res.status(txResult.status).json({ error: txResult.error });
   }
 
-  await prisma.user.delete({ where: { id } });
   invalidateUserAuthCache(id);
+
+  try {
+    getIO()
+      .to(id)
+      .to('perm:users')
+      .to('perm:messages')
+      .to('perm:tasks')
+      .emit('user:updated', { id, status: 'INACTIVE', deleted: true });
+  } catch (err) {
+    console.warn('Socket not available to emit user:updated on delete:', err);
+  }
+
+  disconnectUserSockets(id);
 
   return res.status(204).send();
 };

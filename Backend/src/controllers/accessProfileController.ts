@@ -8,7 +8,7 @@ import {
   invalidateRbacCache,
 } from '../middlewares/rbacMiddleware';
 import { sanitizePermissions } from '../lib/rbacCatalog';
-import { getIO } from '../lib/socket';
+import { getIO, syncConnectedSocketRooms } from '../lib/socket';
 
 const createProfileSchema = z.object({
   name: z
@@ -177,6 +177,7 @@ export const createAccessProfile = async (req: AuthRequest, res: Response) => {
     });
 
     invalidateRbacCache();
+    await syncConnectedSocketRooms();
     emitRbacUpdated();
 
     return res.status(201).json(profile);
@@ -250,6 +251,7 @@ export const updateAccessProfile = async (req: AuthRequest, res: Response) => {
     });
 
     invalidateRbacCache();
+    await syncConnectedSocketRooms();
     emitRbacUpdated();
 
     return res.json(updated);
@@ -292,6 +294,7 @@ export const deleteAccessProfile = async (req: AuthRequest, res: Response) => {
   await prisma.accessProfile.delete({ where: { id } });
 
   invalidateRbacCache();
+  await syncConnectedSocketRooms();
   emitRbacUpdated();
 
   return res.status(204).send();

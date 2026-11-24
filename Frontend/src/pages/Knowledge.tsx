@@ -61,6 +61,7 @@ import { RichTextEditor } from '@/components/knowledge/RichTextEditor';
 import { useSearchParams } from 'react-router-dom';
 import { motion, AnimatePresence } from 'motion/react';
 import { FilterChips, type FilterDefinition } from '@/components/ui/filter-grid';
+import { usePermissions } from '@/hooks/usePermissions';
 
 interface ArticleReaderContentProps {
   content: string;
@@ -215,6 +216,7 @@ const ArticleReaderContent = React.memo(({ content }: ArticleReaderContentProps)
 
 export function Knowledge() {
   const { uploadLimitMb } = useSettings();
+  const { canCreate, canEdit, canDelete } = usePermissions('knowledge');
   const queryClient = useQueryClient();
 
   // Filter and Search States
@@ -575,10 +577,12 @@ export function Knowledge() {
             Base de Conhecimento
           </h1>
         </div>
-        <Button className="w-full sm:w-auto shrink-0 gap-2" onClick={handleOpenCreate}>
-          <Plus className="w-4 h-4" />
-          Novo Artigo
-        </Button>
+        {canCreate && (
+          <Button className="w-full sm:w-auto shrink-0 gap-2" onClick={handleOpenCreate}>
+            <Plus className="w-4 h-4" />
+            Novo Artigo
+          </Button>
+        )}
       </div>
 
       {/* Barra de Busca e Categorias Padrão SCTI */}
@@ -693,12 +697,12 @@ export function Knowledge() {
             >
               Limpar filtros
             </Button>
-          ) : (
+          ) : canCreate ? (
             <Button size="sm" onClick={handleOpenCreate} className="mt-4 text-xs gap-1.5">
               <Plus className="w-3.5 h-3.5" />
               Criar Primeiro Artigo
             </Button>
-          )}
+          ) : null}
         </div>
       ) : (
         <>
@@ -766,18 +770,24 @@ export function Knowledge() {
                             <Download className="w-4 h-4 mr-2" />
                             Exportar PDF
                           </DropdownMenuItem>
-                          <DropdownMenuItem onClick={() => handleOpenEdit(article)}>
-                            <Edit className="w-4 h-4 mr-2" />
-                            Editar
-                          </DropdownMenuItem>
-                          <DropdownMenuSeparator />
-                          <DropdownMenuItem
-                            className="text-destructive focus:text-destructive"
-                            onClick={() => setArticleToDelete(article.id)}
-                          >
-                            <Trash2 className="w-4 h-4 mr-2" />
-                            Excluir
-                          </DropdownMenuItem>
+                          {canEdit && (
+                            <DropdownMenuItem onClick={() => handleOpenEdit(article)}>
+                              <Edit className="w-4 h-4 mr-2" />
+                              Editar
+                            </DropdownMenuItem>
+                          )}
+                          {canDelete && (
+                            <>
+                              <DropdownMenuSeparator />
+                              <DropdownMenuItem
+                                className="text-destructive focus:text-destructive"
+                                onClick={() => setArticleToDelete(article.id)}
+                              >
+                                <Trash2 className="w-4 h-4 mr-2" />
+                                Excluir
+                              </DropdownMenuItem>
+                            </>
+                          )}
                         </DropdownMenuContent>
                       </DropdownMenu>
                     </div>
@@ -1017,27 +1027,31 @@ export function Knowledge() {
                 </div>
 
                 <div className="flex items-center gap-2">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => {
-                      setIsReaderDialogOpen(false);
-                      handleOpenEdit(articleToRead);
-                    }}
-                    className="gap-1.5"
-                  >
-                    <Edit className="w-4 h-4" />
-                    Editar
-                  </Button>
-                  <Button
-                    variant="destructive"
-                    size="sm"
-                    onClick={() => setArticleToDelete(articleToRead.id)}
-                    className="gap-1.5"
-                  >
-                    <Trash2 className="w-4 h-4" />
-                    Excluir
-                  </Button>
+                  {canEdit && (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => {
+                        setIsReaderDialogOpen(false);
+                        handleOpenEdit(articleToRead);
+                      }}
+                      className="gap-1.5"
+                    >
+                      <Edit className="w-4 h-4" />
+                      Editar
+                    </Button>
+                  )}
+                  {canDelete && (
+                    <Button
+                      variant="destructive"
+                      size="sm"
+                      onClick={() => setArticleToDelete(articleToRead.id)}
+                      className="gap-1.5"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                      Excluir
+                    </Button>
+                  )}
                   <Button size="sm" onClick={() => setIsReaderDialogOpen(false)}>
                     Fechar
                   </Button>
@@ -1109,16 +1123,18 @@ export function Knowledge() {
                         ))}
                       </SelectContent>
                     </Select>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={() => setIsCreatingNewCategory(true)}
-                      className="h-9 px-2.5 text-xs"
-                      title="Criar Nova Categoria"
-                    >
-                      <Plus className="w-3.5 h-3.5" />
-                    </Button>
+                    {canCreate && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setIsCreatingNewCategory(true)}
+                        className="h-9 px-2.5 text-xs"
+                        title="Criar Nova Categoria"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                      </Button>
+                    )}
                   </div>
                 )}
 

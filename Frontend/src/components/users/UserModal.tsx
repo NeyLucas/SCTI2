@@ -87,23 +87,38 @@ export function UserModal({ isOpen, onClose, onSuccess, user }: UserModalProps) 
         status: user.status || 'ACTIVE',
       });
     } else {
+      reset({
+        name: '',
+        email: '',
+        profileId: '',
+        departmentId: '',
+        status: 'ACTIVE',
+      });
+    }
+  }, [isOpen, user?.id, reset]);
+
+  useEffect(() => {
+    if (!isOpen || user) return;
+
+    if (!profileIdValue && availableProfiles.length > 0) {
       const defaultProfile =
         availableProfiles.find((p) => p.legacyRole === 'APRENDIZ' || p.name.toLowerCase() === 'aprendiz') ||
         availableProfiles.find((p) => !p.isSystemAdmin) ||
         availableProfiles[0];
+      if (defaultProfile?.id) {
+        setValue("profileId", defaultProfile.id);
+      }
+    }
+
+    if (!departmentIdValue && departments.length > 0) {
       const defaultDepartment =
         departments.find((d) => d.name.trim().toUpperCase() === 'TI') ||
         departments[0];
-
-      reset({
-        name: '',
-        email: '',
-        profileId: defaultProfile?.id || '',
-        departmentId: defaultDepartment?.id || '',
-        status: 'ACTIVE',
-      });
+      if (defaultDepartment?.id) {
+        setValue("departmentId", defaultDepartment.id);
+      }
     }
-  }, [user, isOpen, reset, availableProfiles, departments]);
+  }, [isOpen, user, availableProfiles, departments, profileIdValue, departmentIdValue, setValue]);
 
   const onSubmit = async (data: UserForm) => {
     setIsLoading(true);

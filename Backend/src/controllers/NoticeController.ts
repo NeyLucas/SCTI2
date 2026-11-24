@@ -135,7 +135,7 @@ export class NoticeController {
         });
       }
 
-      getIO().emit('newNotice', notice);
+      getIO().to('perm:notices').emit('newNotice', notice);
       return res.status(201).json(notice);
     } catch (error) {
       console.error('Error creating notice:', error);
@@ -151,10 +151,6 @@ export class NoticeController {
 
       const notice = await prisma.notice.findUnique({ where: { id } });
       if (!notice) return res.status(404).json({ error: 'Aviso não encontrado' });
-
-      if (notice.authorId !== req.user?.userId && !req.user?.isSystemAdmin) {
-        return res.status(403).json({ error: 'Sem permissão para editar' });
-      }
 
       let parsedExpiresAt = notice.expiresAt;
       let parsedHistoryExpiresAt = notice.historyExpiresAt;
@@ -211,7 +207,7 @@ export class NoticeController {
         }
       });
 
-      getIO().emit('noticeUpdated', updatedNotice);
+      getIO().to('perm:notices').emit('noticeUpdated', updatedNotice);
       return res.json(updatedNotice);
     } catch (error) {
       console.error('Error updating notice:', error);
@@ -227,10 +223,6 @@ export class NoticeController {
       const notice = await prisma.notice.findUnique({ where: { id } });
       if (!notice) return res.status(404).json({ error: 'Aviso não encontrado' });
 
-      if (notice.authorId !== req.user?.userId && !req.user?.isSystemAdmin) {
-        return res.status(403).json({ error: 'Sem permissão para fixar/desfixar' });
-      }
-
       const updatedNotice = await prisma.notice.update({
         where: { id },
         data: { pinned },
@@ -241,7 +233,7 @@ export class NoticeController {
         }
       });
 
-      getIO().emit('noticeUpdated', updatedNotice);
+      getIO().to('perm:notices').emit('noticeUpdated', updatedNotice);
       return res.json(updatedNotice);
     } catch (error) {
       console.error('Error pinning notice:', error);
@@ -256,13 +248,9 @@ export class NoticeController {
       const notice = await prisma.notice.findUnique({ where: { id } });
       if (!notice) return res.status(404).json({ error: 'Aviso não encontrado' });
 
-      if (notice.authorId !== req.user?.userId && !req.user?.isSystemAdmin) {
-        return res.status(403).json({ error: 'Sem permissão para apagar' });
-      }
-
       await prisma.notice.delete({ where: { id } });
 
-      getIO().emit('noticeDeleted', { id });
+      getIO().to('perm:notices').emit('noticeDeleted', { id });
       return res.status(204).send();
     } catch (error) {
       console.error('Error deleting notice:', error);

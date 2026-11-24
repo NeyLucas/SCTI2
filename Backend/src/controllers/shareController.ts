@@ -1,7 +1,9 @@
-import { Request, Response } from 'express';
+import { Response } from 'express';
 import path from 'path';
 import fs from 'fs';
 import { prisma } from '../server';
+import { AuthRequest } from '../middlewares/authMiddleware';
+import { hasUserPermission } from '../middlewares/rbacMiddleware';
 
 interface ShareItemInput {
   id: string;
@@ -19,7 +21,14 @@ interface UploadProgressState {
 const activeUploads = new Map<string, UploadProgressState>();
 
 export class ShareController {
-  static async getUploadProgress(req: Request, res: Response) {
+  static async getUploadProgress(req: AuthRequest, res: Response) {
+    if (
+      !hasUserPermission(req.user, 'tools', 'view') &&
+      !hasUserPermission(req.user, 'files', 'view')
+    ) {
+      return res.status(403).json({ error: 'Acesso negado. Privilégios insuficientes.' });
+    }
+
     const webfolderId = Array.isArray(req.params.webfolderId) ? req.params.webfolderId[0] : req.params.webfolderId;
     const state = webfolderId ? activeUploads.get(webfolderId) : undefined;
 
@@ -35,11 +44,26 @@ export class ShareController {
     return res.json(state);
   }
 
-  static async shareViaFileKiwi(req: Request, res: Response) {
+  static async shareViaFileKiwi(req: AuthRequest, res: Response) {
     const { items, title } = req.body as { items: ShareItemInput[]; title?: string };
 
     if (!items || !Array.isArray(items) || items.length === 0) {
       return res.status(400).json({ error: 'Nenhum item selecionado para compartilhamento.' });
+    }
+
+    const hasInvalidType = items.some((i) => i?.type !== 'TOOL' && i?.type !== 'FILE');
+    if (hasInvalidType) {
+      return res.status(400).json({ error: 'Tipo de item inválido para compartilhamento.' });
+    }
+
+    const needsToolPerm = items.some((i) => i.type === 'TOOL');
+    const needsFilePerm = items.some((i) => i.type === 'FILE');
+
+    if (needsToolPerm && !hasUserPermission(req.user, 'tools', 'view')) {
+      return res.status(403).json({ error: 'Acesso negado. Sem permissão para compartilhar ferramentas.' });
+    }
+    if (needsFilePerm && !hasUserPermission(req.user, 'files', 'view')) {
+      return res.status(403).json({ error: 'Acesso negado. Sem permissão para compartilhar arquivos.' });
     }
 
     const uploadsDir = path.resolve(__dirname, '../../uploads');

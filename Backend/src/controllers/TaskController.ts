@@ -21,6 +21,33 @@ const deletePhysicalAttachments = async (requestId: string) => {
   }
 };
 
+const validateTaskAssignees = async (assigneeIds: string[]): Promise<boolean> => {
+  if (assigneeIds.length === 0) return false;
+  const uniqueIds = Array.from(new Set(assigneeIds));
+  const users = await prisma.user.findMany({
+    where: { id: { in: uniqueIds } },
+    select: {
+      id: true,
+      status: true,
+      profile: {
+        select: {
+          isSystemAdmin: true,
+          permissions: true,
+        },
+      },
+    },
+  });
+
+  if (users.length !== uniqueIds.length) return false;
+
+  return users.every(
+    (u) =>
+      u.status === 'ACTIVE' &&
+      (Boolean(u.profile?.isSystemAdmin) ||
+        Boolean((u.profile?.permissions as any)?.tasks?.includes('view')))
+  );
+};
+
 // Puxa as tarefas do Kanban do técnico logado
 export const getBoardTasks = async (req: AuthRequest, res: Response) => {
   try {
@@ -116,7 +143,16 @@ export const createTask = async (req: AuthRequest, res: Response) => {
       return res.status(400).json({ error: 'É necessário pelo menos um destinatário.' });
     }
 
-    const arrAssigneeIds = Array.isArray(assigneeIds) ? assigneeIds : [assigneeIds];
+    const arrAssigneeIds = Array.from(
+      new Set((Array.isArray(assigneeIds) ? assigneeIds : [assigneeIds]).map(String).filter(Boolean))
+    );
+
+    const assigneesValid = await validateTaskAssignees(arrAssigneeIds);
+    if (!assigneesValid) {
+      return res.status(400).json({
+        error: 'Um ou mais destinatários não existem, estão inativos ou não possuem acesso ao módulo de Tarefas.',
+      });
+    }
 
     const taskRequest = await prisma.taskRequest.create({
       data: {
@@ -141,7 +177,7 @@ export const createTask = async (req: AuthRequest, res: Response) => {
 
     try {
       const io = getIO();
-      io.emit('taskCreated', taskRequest);
+      io.to('perm:tasks').emit('taskCreated', taskRequest);
     } catch (socketError) {
       console.error('Socket emission failed:', socketError);
     }
@@ -202,7 +238,7 @@ export const updateTaskStatus = async (req: AuthRequest, res: Response) => {
 
     try {
       const io = getIO();
-      io.emit('taskUpdated', updatedTask);
+      io.to('perm:tasks').emit('taskUpdated', updatedTask);
     } catch (socketError) {}
 
     res.json(updatedTask);
@@ -272,7 +308,7 @@ export const confirmTask = async (req: AuthRequest, res: Response) => {
 
     try {
       const io = getIO();
-      io.emit('taskUpdated', updatedTask);
+      io.to('perm:tasks').emit('taskUpdated', updatedTask);
     } catch (socketError) {}
 
     res.json(updatedTask);
@@ -334,7 +370,7 @@ export const confirmRequestAll = async (req: AuthRequest, res: Response) => {
 
     try {
       const io = getIO();
-      io.emit('taskUpdated', { requestId });
+      io.to('perm:tasks').emit('taskUpdated', { requestId });
     } catch (socketError) {}
 
     res.json({ success: true });
@@ -387,6 +423,19 @@ export const editTask = async (req: AuthRequest, res: Response) => {
       return res.status(403).json({ error: 'Apenas o solicitante pode editar esta demanda.' });
     }
 
+    let newAssignees: string[] = [];
+    if (assigneeIds !== undefined) {
+      newAssignees = Array.from(
+        new Set((Array.isArray(assigneeIds) ? assigneeIds : [assigneeIds]).map(String).filter(Boolean))
+      );
+      const assigneesValid = await validateTaskAssignees(newAssignees);
+      if (!assigneesValid) {
+        return res.status(400).json({
+          error: 'Um ou mais destinatários não existem, estão inativos ou não possuem acesso ao módulo de Tarefas.',
+        });
+      }
+    }
+
     // 1. Atualizar campos básicos
     await prisma.taskRequest.update({
       where: { id: id as string },
@@ -394,9 +443,7 @@ export const editTask = async (req: AuthRequest, res: Response) => {
     });
 
     // 2. Gerenciar Responsáveis (Assignees)
-    let newAssignees: string[] = [];
-    if (assigneeIds) {
-      newAssignees = Array.isArray(assigneeIds) ? assigneeIds : [assigneeIds];
+    if (assigneeIds !== undefined) {
       const currentAssignees = request.tasks.map(t => t.assigneeId);
       
       const toRemove = currentAssignees.filter(id => !newAssignees.includes(id));
@@ -481,7 +528,7 @@ export const editTask = async (req: AuthRequest, res: Response) => {
 
     try {
       const io = getIO();
-      io.emit('taskUpdated', { requestId: id });
+      io.to('perm:tasks').emit('taskUpdated', { requestId: id });
     } catch (socketError) {}
 
     res.json({ success: true });
@@ -523,7 +570,7 @@ export const deleteTask = async (req: AuthRequest, res: Response) => {
 
     try {
       const io = getIO();
-      io.emit('taskUpdated', { requestId: id, deleted: true });
+      io.to('perm:tasks').emit('taskUpdated', { requestId: id, deleted: true });
     } catch (socketError) {}
 
     res.status(204).send();

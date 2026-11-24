@@ -405,6 +405,12 @@ function buildBaselinePermissions(
   const legacyTasks = Array.isArray(base.tasks) ? base.tasks : [];
   base.tasks = Array.from(new Set(['view', ...legacyTasks]));
 
+  const legacyKnowledge = Array.isArray(base.knowledge) ? base.knowledge : [];
+  const legacyKnowledgeBase = Array.isArray(base.knowledge_base) ? base.knowledge_base : [];
+  if (legacyKnowledge.length > 0 || legacyKnowledgeBase.length > 0) {
+    base.knowledge = Array.from(new Set([...legacyKnowledge, ...legacyKnowledgeBase]));
+  }
+
   const invActions = Array.isArray(base.inventory) ? base.inventory : [];
   const derivedTerms = new Set<string>();
   if (invActions.includes('view')) {
