@@ -51,10 +51,10 @@ import { Textarea } from "@/components/ui/textarea";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { DetailsModal } from "@/components/ui/details-modal";
 import { AnimatedTabs } from "@/components/ui/animated-tabs";
+import { FilterChips, type FilterDefinition } from "@/components/ui/filter-grid";
 import { isValidUrl } from "@/lib/masks";
 import { useAllPermissions } from "@/hooks/usePermissions";
 import { useAuth } from "@/store/useAuth";
-import { cn } from "@/lib/utils";
 import { VaultModal } from "@/components/passwords/VaultModal";
 import { VaultMembersModal } from "@/components/passwords/VaultMembersModal";
 import { VaultCategoriesModal } from "@/components/passwords/VaultCategoriesModal";
@@ -63,7 +63,6 @@ import type {
   PasswordCategoryItem,
   PasswordItem,
   PasswordVault,
-  VaultRole,
 } from "@/types";
 
 interface MyVaultsResponse {
@@ -71,12 +70,6 @@ interface MyVaultsResponse {
   canCreateSectorVault: boolean;
   canCreateSharedVault: boolean;
 }
-
-const VAULT_ROLE_LABEL: Record<VaultRole, string> = {
-  MANAGER: "Gerente",
-  EDITOR: "Editor",
-  VIEWER: "Visualizador",
-};
 
 export function Passwords() {
   const queryClient = useQueryClient();
@@ -165,6 +158,34 @@ export function Passwords() {
   const activeVault = useMemo(
     () => vaults.find((v) => v.id === activeVaultId) || null,
     [vaults, activeVaultId]
+  );
+
+  const vaultFilters = useMemo<FilterDefinition<PasswordVault>[]>(
+    () =>
+      vaults.map((v) => ({
+        id: v.id,
+        label: v.name,
+        icon: v.isShared ? (
+          <Users className="w-3.5 h-3.5 shrink-0" />
+        ) : (
+          <LockIcon className="w-3.5 h-3.5 shrink-0" />
+        ),
+        match: (item) => item.id === v.id,
+      })),
+    [vaults]
+  );
+
+  const vaultCounts = useMemo(() => {
+    const counts: Record<string, number> = {};
+    for (const v of vaults) {
+      counts[v.id] = v._count?.passwords ?? 0;
+    }
+    return counts;
+  }, [vaults]);
+
+  const totalVaultPasswords = useMemo(
+    () => vaults.reduce((acc, v) => acc + (v._count?.passwords ?? 0), 0),
+    [vaults]
   );
 
   const myRole = activeVault?.myRole;
@@ -406,27 +427,19 @@ export function Passwords() {
           </h1>
         </div>
 
-        {showMineContent && (
+        {showMineContent && canCreateSectorVault && !isSystemAdmin && (
           <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
-            {canCreateSectorVault && !isSystemAdmin && (
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => {
-                  setVaultToEdit(null);
-                  setVaultModalOpen(true);
-                }}
-              >
-                <FolderKey className="w-4 h-4 mr-1.5" />
-                Novo Cofre do Setor
-              </Button>
-            )}
-            {activeVault && canCreateOrEdit && (
-              <Button onClick={openNewModal} size="sm" className="w-full sm:w-auto shrink-0">
-                <Plus className="w-4 h-4 mr-1.5" />
-                Nova Credencial
-              </Button>
-            )}
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                setVaultToEdit(null);
+                setVaultModalOpen(true);
+              }}
+            >
+              <FolderKey className="w-4 h-4 mr-1.5" />
+              Novo Cofre do Setor
+            </Button>
           </div>
         )}
       </div>
@@ -483,125 +496,78 @@ export function Passwords() {
       ) : (
         <>
           {/* Seletor Inteligente / Cabeçalho do Cofre Ativo */}
-          <div className="flex flex-col gap-3">
-            {vaults.length >= 2 && (
-              <div className="flex flex-wrap items-center gap-2">
-                {vaults.map((v) => {
-                  const isActive = v.id === activeVaultId;
-                  return (
-                    <button
-                      key={v.id}
-                      type="button"
-                      onClick={() => handleSelectVault(v.id)}
-                      className={cn(
-                        "inline-flex items-center gap-2 px-3 py-2 rounded-lg border text-xs font-medium transition-colors",
-                        isActive
-                          ? "bg-primary text-primary-foreground border-primary"
-                          : "bg-card text-foreground border-border hover:bg-muted/60"
-                      )}
-                    >
-                      {v.isShared ? (
-                        <Users className="w-3.5 h-3.5 shrink-0" />
-                      ) : (
-                        <LockIcon className="w-3.5 h-3.5 shrink-0" />
-                      )}
-                      <span>{v.name}</span>
-                      <span
-                        className={cn(
-                          "px-1.5 py-0.5 rounded text-[11px] tabular-nums",
-                          isActive
-                            ? "bg-primary-foreground/20 text-primary-foreground"
-                            : "bg-muted text-muted-foreground"
-                        )}
-                      >
-                        {v._count.passwords}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-
-            {activeVault && (
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-card px-4 py-3 rounded-lg border border-border">
-                <div className="flex items-center gap-2.5 flex-wrap min-w-0">
-                  {vaults.length === 1 && (
-                    <Badge variant="outline" className="gap-1.5 py-1 px-2.5 text-xs font-semibold">
-                      {activeVault.isShared ? (
-                        <Users className="w-3.5 h-3.5 text-primary" />
-                      ) : (
-                        <LockIcon className="w-3.5 h-3.5 text-primary" />
-                      )}
-                      {activeVault.name}
-                    </Badge>
-                  )}
-                  <Badge variant="secondary" className="text-xs">
-                    {VAULT_ROLE_LABEL[activeVault.myRole]}
+          {activeVault && (
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-card px-4 py-3 rounded-lg border border-border">
+              <div className="flex items-center gap-2.5 flex-wrap min-w-0">
+                {vaults.length >= 2 ? (
+                  <FilterChips
+                    filters={vaultFilters}
+                    active={activeVaultId}
+                    onSelect={handleSelectVault}
+                    counts={vaultCounts}
+                    total={totalVaultPasswords}
+                    label="Cofres disponíveis"
+                    variant="primary"
+                    animation="spring"
+                    layoutId="password-vault-chips"
+                  />
+                ) : (
+                  <Badge variant="outline" className="gap-1.5 py-1 px-2.5 text-xs font-semibold">
+                    {activeVault.isShared ? (
+                      <Users className="w-3.5 h-3.5 text-primary" />
+                    ) : (
+                      <LockIcon className="w-3.5 h-3.5 text-primary" />
+                    )}
+                    {activeVault.name}
                   </Badge>
-                  {activeVault.isShared ? (
-                    <span className="text-xs text-muted-foreground">
-                      Compartilhado
-                      {activeVault.allDepartments
-                        ? " · Todos os setores"
-                        : activeVault.allowedDepartments.length > 0
-                        ? ` · ${activeVault.allowedDepartments.map((d) => d.name).join(", ")}`
-                        : ""}
-                    </span>
-                  ) : (
-                    activeVault.department?.name && (
-                      <span className="text-xs text-muted-foreground">
-                        Setor {activeVault.department.name}
-                      </span>
-                    )
-                  )}
-                </div>
+                )}
+              </div>
 
-                {(canCreateOrEdit || isManager) && (
-                  <div className="flex flex-wrap items-center gap-2 shrink-0">
-                    {canCreateOrEdit && (
+              {(canCreateOrEdit || isManager) && (
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  {canCreateOrEdit && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="h-8 text-xs"
+                      onClick={() => setCategoriesModalOpen(true)}
+                    >
+                      <Tags className="w-3.5 h-3.5 mr-1.5" />
+                      Categorias
+                    </Button>
+                  )}
+                  {isManager && (
+                    <>
                       <Button
                         type="button"
                         variant="outline"
                         size="sm"
                         className="h-8 text-xs"
-                        onClick={() => setCategoriesModalOpen(true)}
+                        onClick={() => setMembersModalOpen(true)}
                       >
-                        <Tags className="w-3.5 h-3.5 mr-1.5" />
-                        Categorias
+                        <Users className="w-3.5 h-3.5 mr-1.5" />
+                        Membros ({activeVault._count.members})
                       </Button>
-                    )}
-                    {isManager && (
-                      <>
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          className="h-8 text-xs"
-                          onClick={() => setMembersModalOpen(true)}
-                        >
-                          <Users className="w-3.5 h-3.5 mr-1.5" />
-                          Membros ({activeVault._count.members})
-                        </Button>
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          className="h-8 text-xs"
-                          onClick={() => {
-                            setVaultToEdit(activeVault);
-                            setVaultModalOpen(true);
-                          }}
-                        >
-                          <Settings2 className="w-3.5 h-3.5 mr-1.5" />
-                          Editar Cofre
-                        </Button>
-                      </>
-                    )}
-                  </div>
-                )}
-              </div>
-            )}
-          </div>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="h-8 text-xs"
+                        onClick={() => {
+                          setVaultToEdit(activeVault);
+                          setVaultModalOpen(true);
+                        }}
+                      >
+                        <Settings2 className="w-3.5 h-3.5 mr-1.5" />
+                        Editar Cofre
+                      </Button>
+                    </>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
 
           {/* Barra de Filtros Avançados */}
           <div className="flex flex-col gap-3 bg-card p-3 rounded-lg border">
@@ -624,6 +590,12 @@ export function Passwords() {
                 <Filter className="w-3.5 h-3.5" />
                 <span className="hidden sm:inline">Filtros Avançados</span>
               </Button>
+              {activeVault && canCreateOrEdit && (
+                <Button onClick={openNewModal} size="sm" className="h-9 text-xs shrink-0">
+                  <Plus className="w-4 h-4 mr-1.5" />
+                  Nova Credencial
+                </Button>
+              )}
             </div>
 
             {showAdvancedFilters && (

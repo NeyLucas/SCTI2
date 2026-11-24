@@ -33,6 +33,7 @@ const INSTANT = { duration: 0 } as const;
 export type FilterDefinition<T> = {
   id: string;
   label: string;
+  icon?: ReactNode;
   match: (item: T) => boolean;
 };
 
@@ -250,6 +251,7 @@ export function FilterChips<T>({
                       : "text-stone-700 dark:text-stone-200"
                   )}
                 >
+                  {filter.icon}
                   {filter.label}
                   <span className="text-[10.5px] tabular-nums font-mono opacity-80">
                     {counts[filter.id] ?? 0}
@@ -269,6 +271,7 @@ export function FilterChips<T>({
                       : "text-stone-50 dark:text-stone-900"
                   )}
                 >
+                  {filter.icon}
                   {filter.label}
                   <span className="text-[10.5px] tabular-nums font-mono opacity-75">
                     {counts[filter.id] ?? 0}
