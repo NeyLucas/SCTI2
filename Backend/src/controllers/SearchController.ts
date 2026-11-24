@@ -1,6 +1,6 @@
-import { Request, Response } from 'express';
+import { Response } from 'express';
 import { prisma } from '../server';
-import { checkPermission } from '../middlewares/rbacMiddleware';
+import { hasUserPermission } from '../middlewares/rbacMiddleware';
 import { AuthRequest } from '../middlewares/authMiddleware';
 
 export interface SearchResult {
@@ -30,22 +30,17 @@ export const globalSearch = async (req: AuthRequest, res: Response) => {
     if (!q || q.trim() === '') {
       return res.json([]);
     }
-    
-    const query = q.trim();
-    const userRole = req.user?.role;
-    const isAdmin = req.user?.isAdmin;
 
-    if (!userRole) {
+    const query = q.trim();
+    if (!req.user) {
       return res.status(401).json({ error: 'Não autorizado.' });
     }
 
     const results: SearchResult[] = [];
-
-    // Promessas para busca paralela (só roda se tiver permissão)
     const searchPromises: Promise<void>[] = [];
 
     // 1. Conhecimento
-    if (await checkPermission(userRole, isAdmin, 'knowledge_base', 'view')) {
+    if (hasUserPermission(req.user, 'knowledge', 'view')) {
       searchPromises.push(
         prisma.knowledgeArticle.findMany({
           where: {
@@ -73,7 +68,7 @@ export const globalSearch = async (req: AuthRequest, res: Response) => {
     }
 
     // 2. Tarefas / Chamados
-    if (await checkPermission(userRole, isAdmin, 'tasks', 'view')) {
+    if (hasUserPermission(req.user, 'tasks', 'view')) {
       searchPromises.push(
         prisma.taskRequest.findMany({
           where: {
@@ -100,7 +95,8 @@ export const globalSearch = async (req: AuthRequest, res: Response) => {
     }
 
     // 3. Avisos
-    if (await checkPermission(userRole, isAdmin, 'notices', 'view')) {
+    if (hasUserPermission(req.user, 'notices', 'view')) {
+      const canViewDashboard = hasUserPermission(req.user, 'dashboard', 'view');
       searchPromises.push(
         prisma.notice.findMany({
           where: {
@@ -119,7 +115,7 @@ export const globalSearch = async (req: AuthRequest, res: Response) => {
               path: `Avisos`,
               title: item.title,
               snippet: isTitleMatch ? undefined : getSnippet(item.content, query),
-              link: `/?viewNotice=${item.id}`
+              link: canViewDashboard ? `/?viewNotice=${item.id}` : '/avisos'
             });
           });
         })
@@ -127,7 +123,7 @@ export const globalSearch = async (req: AuthRequest, res: Response) => {
     }
 
     // 4. Usuários
-    if (await checkPermission(userRole, isAdmin, 'users', 'view')) {
+    if (hasUserPermission(req.user, 'users', 'view')) {
       searchPromises.push(
         prisma.user.findMany({
           where: {
@@ -153,7 +149,7 @@ export const globalSearch = async (req: AuthRequest, res: Response) => {
     }
 
     // 5. Inventário: Senhas
-    if (await checkPermission(userRole, isAdmin, 'passwords', 'view')) {
+    if (hasUserPermission(req.user, 'passwords', 'view')) {
       searchPromises.push(
         prisma.password.findMany({
           where: {
@@ -182,7 +178,7 @@ export const globalSearch = async (req: AuthRequest, res: Response) => {
     }
 
     // 6. Inventário: Wi-Fi
-    if (await checkPermission(userRole, isAdmin, 'wifis', 'view')) {
+    if (hasUserPermission(req.user, 'wifis', 'view')) {
       searchPromises.push(
         prisma.wifi.findMany({
           where: {
@@ -209,7 +205,7 @@ export const globalSearch = async (req: AuthRequest, res: Response) => {
     }
 
     // 7. Inventário: Alocações / Dispositivos
-    if (await checkPermission(userRole, isAdmin, 'inventory', 'view')) {
+    if (hasUserPermission(req.user, 'inventory', 'view')) {
       searchPromises.push(
         prisma.inventoryAllocation.findMany({
           where: {
@@ -238,12 +234,11 @@ export const globalSearch = async (req: AuthRequest, res: Response) => {
       );
     }
 
-    // Esperar todas as buscas terminarem
     await Promise.all(searchPromises);
 
-    res.json(results);
+    return res.json(results);
   } catch (error) {
     console.error('Error in global search:', error);
-    res.status(500).json({ error: 'Internal server error' });
+    return res.status(500).json({ error: 'Internal server error' });
   }
 };

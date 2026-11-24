@@ -1,25 +1,39 @@
 import { create } from 'zustand';
 import { connectSocket, disconnectSocket } from '../lib/socket';
+import type { PermissionsMap } from '../types';
 
-interface User {
+interface AuthUser {
   id: string;
   name: string;
   email: string;
   role: string;
+  status?: 'ACTIVE' | 'INACTIVE';
+  isSystemAdmin?: boolean;
   isAdmin?: boolean;
-  avatar?: string;
+  avatar?: string | null;
+  profileId?: string | null;
+  profile?: {
+    id: string;
+    name: string;
+    isSystemAdmin?: boolean;
+    permissions?: PermissionsMap;
+  } | null;
+  departmentId?: string | null;
+  department?: {
+    id: string;
+    name: string;
+  } | null;
 }
 
 interface AuthState {
-  user: User | null;
+  user: AuthUser | null;
   token: string | null;
   isAuthenticated: boolean;
-  login: (user: User, token: string, remember?: boolean) => void;
+  login: (user: AuthUser, token: string, remember?: boolean) => void;
   logout: () => void;
 }
 
 export const useAuth = create<AuthState>((set) => {
-  // Inicialização: checar os dois storages
   const getStoredItem = (key: string) => {
     return localStorage.getItem(key) || sessionStorage.getItem(key);
   };
@@ -35,8 +49,12 @@ export const useAuth = create<AuthState>((set) => {
     user: user ? JSON.parse(user) : null,
     token: token ? token : null,
     isAuthenticated: !!token,
-    login: (user, token, remember = true) => {
-      const storage = remember ? localStorage : sessionStorage;
+    login: (user, token, remember) => {
+      const useLocal =
+        remember !== undefined
+          ? remember
+          : localStorage.getItem('token') !== null || sessionStorage.getItem('token') === null;
+      const storage = useLocal ? localStorage : sessionStorage;
       storage.setItem('token', token);
       storage.setItem('user', JSON.stringify(user));
       connectSocket(token);

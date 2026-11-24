@@ -1,6 +1,7 @@
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { Toaster } from 'sonner';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { Loader2 } from 'lucide-react';
 import { AppLayout } from './components/layout/AppLayout';
 import { ProtectedRoute } from './components/layout/ProtectedRoute';
 import { ThemeProvider } from './components/theme-provider';
@@ -26,18 +27,38 @@ import { Contracts } from './pages/Contracts';
 
 import { SettingsProvider } from './contexts/SettingsContext';
 import { NotificationProvider } from './contexts/NotificationContext';
+import { useAllPermissions } from './hooks/usePermissions';
+import { getFirstAllowedRoute, SETTINGS_RESOURCES } from './lib/rbac';
 
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
       refetchOnWindowFocus: false,
       retry: 1,
-      staleTime: 10 * 1000, // 10 segundos: permite revalidação rápida sem congelar por 5 minutos
-      gcTime: 10 * 60 * 1000, // Mantém dados em memória por 10 minutos para transições instantâneas
-      refetchOnMount: true, // Revalida em background ao montar a tela enquanto exibe o cache existente
+      staleTime: 10 * 1000,
+      gcTime: 10 * 60 * 1000,
+      refetchOnMount: true,
     },
   },
 });
+
+function HomeRoute() {
+  const { checkPermission, isLoading } = useAllPermissions();
+
+  if (isLoading) {
+    return (
+      <div className="flex-1 flex items-center justify-center min-h-[50vh]">
+        <Loader2 className="w-8 h-8 text-primary animate-spin" />
+      </div>
+    );
+  }
+
+  if (checkPermission('dashboard', 'view')) {
+    return <Dashboard />;
+  }
+
+  return <Navigate to={getFirstAllowedRoute(checkPermission)} replace />;
+}
 
 export default function App() {
   return (
@@ -47,42 +68,42 @@ export default function App() {
           <BrowserRouter>
             <NotificationProvider>
               <Routes>
-          <Route path="/login" element={<Login />} />
-          
-          <Route element={<AppLayout />}>
-            <Route path="/" element={<Dashboard />} />
-            <Route path="/tarefas" element={<ProtectedRoute><Tasks /></ProtectedRoute>} />
-            
-            <Route path="/comunicacao" element={<Navigate to="/avisos" replace />} />
-            <Route path="/avisos" element={<Notices />} />
-            <Route path="/recados" element={<Messages />} />
-            
-            <Route path="/espaco" element={<Navigate to="/lembretes" replace />} />
-            <Route path="/lembretes" element={<Reminders />} />
+                <Route path="/login" element={<Login />} />
 
-            <Route path="/recursos" element={<Navigate to="/wifi" replace />} />
-            <Route path="/wifi" element={<ProtectedRoute resource="wifis"><Wifi /></ProtectedRoute>} />
-            <Route path="/senhas" element={<ProtectedRoute resource="passwords"><Passwords /></ProtectedRoute>} />
-            <Route path="/ips" element={<ProtectedRoute resource="network"><IPs /></ProtectedRoute>} />
-            <Route path="/rede" element={<ProtectedRoute resource="network"><Network /></ProtectedRoute>} />
+                <Route element={<AppLayout />}>
+                  <Route path="/" element={<HomeRoute />} />
+                  <Route path="/tarefas" element={<ProtectedRoute resource="tasks"><Tasks /></ProtectedRoute>} />
 
-            <Route path="/inventario" element={<ProtectedRoute resource="inventory"><Inventory /></ProtectedRoute>} />
-            <Route path="/controle" element={<Navigate to="/inventario" replace />} />
-            <Route path="/controle/*" element={<Navigate to="/inventario" replace />} />
+                  <Route path="/comunicacao" element={<Navigate to="/avisos" replace />} />
+                  <Route path="/avisos" element={<ProtectedRoute resource="notices"><Notices /></ProtectedRoute>} />
+                  <Route path="/recados" element={<ProtectedRoute resource="messages"><Messages /></ProtectedRoute>} />
 
-            <Route path="/biblioteca" element={<Navigate to="/links" replace />} />
-            <Route path="/links" element={<ProtectedRoute resource="links"><Links /></ProtectedRoute>} />
-            <Route path="/arquivos" element={<ProtectedRoute resource="files"><Files /></ProtectedRoute>} />
-            <Route path="/ferramentas" element={<ProtectedRoute resource="tools"><Tools /></ProtectedRoute>} />
-            <Route path="/conhecimento" element={<ProtectedRoute resource="knowledge"><Knowledge /></ProtectedRoute>} />
+                  <Route path="/espaco" element={<Navigate to="/lembretes" replace />} />
+                  <Route path="/lembretes" element={<ProtectedRoute resource="reminders"><Reminders /></ProtectedRoute>} />
 
-            <Route path="/contratos" element={<ProtectedRoute resource="contracts"><Contracts /></ProtectedRoute>} />
-            <Route path="/usuarios" element={<ProtectedRoute resource="users"><Users /></ProtectedRoute>} />
-            <Route path="/configuracoes" element={<ProtectedRoute><Settings /></ProtectedRoute>} />
-            <Route path="/perfil" element={<Profile />} />
-            
-            <Route path="*" element={<div className="p-8 text-center text-muted-foreground mt-20"><h2>Página em construção</h2></div>} />
-          </Route>
+                  <Route path="/recursos" element={<Navigate to="/wifi" replace />} />
+                  <Route path="/wifi" element={<ProtectedRoute resource="wifis"><Wifi /></ProtectedRoute>} />
+                  <Route path="/senhas" element={<ProtectedRoute resource="passwords"><Passwords /></ProtectedRoute>} />
+                  <Route path="/ips" element={<ProtectedRoute resource="network"><IPs /></ProtectedRoute>} />
+                  <Route path="/rede" element={<ProtectedRoute resource="network"><Network /></ProtectedRoute>} />
+
+                  <Route path="/inventario" element={<ProtectedRoute resource="inventory"><Inventory /></ProtectedRoute>} />
+                  <Route path="/controle" element={<Navigate to="/inventario" replace />} />
+                  <Route path="/controle/*" element={<Navigate to="/inventario" replace />} />
+
+                  <Route path="/biblioteca" element={<Navigate to="/links" replace />} />
+                  <Route path="/links" element={<ProtectedRoute resource="links"><Links /></ProtectedRoute>} />
+                  <Route path="/arquivos" element={<ProtectedRoute resource="files"><Files /></ProtectedRoute>} />
+                  <Route path="/ferramentas" element={<ProtectedRoute resource="tools"><Tools /></ProtectedRoute>} />
+                  <Route path="/conhecimento" element={<ProtectedRoute resource="knowledge"><Knowledge /></ProtectedRoute>} />
+
+                  <Route path="/contratos" element={<ProtectedRoute resource="contracts"><Contracts /></ProtectedRoute>} />
+                  <Route path="/usuarios" element={<ProtectedRoute resource="users"><Users /></ProtectedRoute>} />
+                  <Route path="/configuracoes" element={<ProtectedRoute resources={SETTINGS_RESOURCES}><Settings /></ProtectedRoute>} />
+                  <Route path="/perfil" element={<Profile />} />
+
+                  <Route path="*" element={<div className="p-8 text-center text-muted-foreground mt-20"><h2>Página em construção</h2></div>} />
+                </Route>
               </Routes>
             </NotificationProvider>
           </BrowserRouter>

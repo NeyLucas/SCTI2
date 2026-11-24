@@ -95,7 +95,7 @@ export function Login() {
       const { user, token } = response.data;
 
       toast.success("Sistema configurado com sucesso!");
-      login({ ...user, avatar: '' }, token, rememberMe);
+      login(user, token, rememberMe);
       navigate("/");
     } catch (error: any) {
       const errorMessage = error.response?.data?.error || "Erro ao configurar sistema";
@@ -133,10 +133,7 @@ export function Login() {
         return;
       }
 
-      login({
-        ...user,
-        avatar: ''
-      }, token, rememberMe);
+      login(user, token, rememberMe);
 
       navigate("/");
     } catch (error: any) {
@@ -172,7 +169,6 @@ export function Login() {
       login({
         ...pendingAuth.user,
         mustChangePassword: false,
-        avatar: ''
       }, pendingAuth.token, rememberMe);
       navigate("/");
     } catch (error: any) {

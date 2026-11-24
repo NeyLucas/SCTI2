@@ -36,6 +36,7 @@ import searchRoutes from './routes/searchRoutes';
 import termRoutes from './routes/termRoutes';
 import contractRoutes from './routes/contractRoutes';
 import shareRoutes from './routes/shareRoutes';
+import accessProfileRoutes from './routes/accessProfileRoutes';
 
 dotenv.config();
 
@@ -114,6 +115,7 @@ app.use('/api/notifications', notificationRoutes);
 app.use('/api/contracts', contractRoutes);
 app.use('/api/search', searchRoutes);
 app.use('/api/share', shareRoutes);
+app.use('/api/access-profiles', accessProfileRoutes);
 app.get('/api/health', (req, res) => {
   res.json({ status: 'ok', timestamp: new Date() });
 });

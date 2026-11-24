@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { requireAuth } from '../middlewares/authMiddleware';
 import { requirePermission } from '../middlewares/rbacMiddleware';
 import {
+  getDepartments, createDepartment, updateDepartment, deleteDepartment,
   getBranches, createBranch, updateBranch, deleteBranch,
   getPasswordCategories, createPasswordCategory, updatePasswordCategory, deletePasswordCategory,
   getIpTypes, createIpType, updateIpType, deleteIpType,
@@ -18,6 +19,12 @@ import {
 const router = Router();
 
 router.use(requireAuth);
+
+// Departments (Setores)
+router.get('/departments', getDepartments);
+router.post('/departments', requirePermission('departments', 'create'), createDepartment);
+router.put('/departments/:id', requirePermission('departments', 'edit'), updateDepartment);
+router.delete('/departments/:id', requirePermission('departments', 'delete'), deleteDepartment);
 
 // Branches (Filiais)
 router.get('/branches', getBranches);

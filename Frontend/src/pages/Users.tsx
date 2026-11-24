@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { useSearchParams } from "react-router-dom";
-import { Plus, Edit, Trash, Search, MoreHorizontal, UserCheck, UserX, KeyRound, ShieldAlert, Filter } from "lucide-react";
+import { Plus, Edit, Trash, Search, MoreHorizontal, UserCheck, UserX, KeyRound, ShieldAlert, Filter, Briefcase } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -20,14 +20,15 @@ import { DataTablePagination, usePagination } from "@/components/common/DataTabl
 import { useAuth } from "@/store/useAuth";
 import { usePermissions } from "@/hooks/usePermissions";
 import { DetailsModal } from "@/components/ui/details-modal";
+import type { AccessProfile, Department } from "@/types";
 
 export function Users() {
   const queryClient = useQueryClient();
   const { user: currentUser } = useAuth();
   const [searchTerm, setSearchTerm] = useState("");
-  const [filterRole, setFilterRole] = useState("ALL");
+  const [filterProfileId, setFilterProfileId] = useState("ALL");
+  const [filterDepartmentId, setFilterDepartmentId] = useState("ALL");
   const [filterStatus, setFilterStatus] = useState("ALL");
-  const [filterAdmin, setFilterAdmin] = useState("ALL");
   const [showAdvancedFilters, setShowAdvancedFilters] = useState(false);
 
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -48,6 +49,22 @@ export function Users() {
     }
   });
 
+  const { data: profiles = [] } = useQuery<AccessProfile[]>({
+    queryKey: ['access-profiles'],
+    queryFn: async () => {
+      const response = await api.get<AccessProfile[]>('/access-profiles');
+      return response.data;
+    }
+  });
+
+  const { data: departments = [] } = useQuery<Department[]>({
+    queryKey: ['departments'],
+    queryFn: async () => {
+      const response = await api.get<Department[]>('/departments');
+      return response.data;
+    }
+  });
+
   useEffect(() => {
     const viewId = searchParams.get('view');
     if (viewId && usersData.length > 0) {
@@ -61,7 +78,7 @@ export function Users() {
     }
   }, [searchParams, usersData, setSearchParams]);
 
-  const { canCreate, canEdit, canDelete } = usePermissions("users");
+  const { canCreate, canEdit, canDelete, isSystemAdmin: currentIsSystemAdmin } = usePermissions("users");
 
   const deleteMutation = useMutation({
     mutationFn: async (id: string) => {
@@ -126,14 +143,15 @@ export function Users() {
     const email = (user.email || "").toLowerCase();
     const term = (searchTerm || "").toLowerCase();
     const matchesSearch = name.includes(term) || email.includes(term);
-    
-    const matchesRole = filterRole === "ALL" || user.role === filterRole;
-    const matchesStatus = filterStatus === "ALL" || user.status === filterStatus;
-    const matchesAdmin = filterAdmin === "ALL" || 
-                        (filterAdmin === "ADMIN" && user.isAdmin) || 
-                        (filterAdmin === "DEFAULT" && !user.isAdmin);
 
-    return matchesSearch && matchesRole && matchesStatus && matchesAdmin;
+    const userProfileId = user.profileId || user.profile?.id || "";
+    const userDepartmentId = user.departmentId || user.department?.id || "";
+
+    const matchesProfile = filterProfileId === "ALL" || userProfileId === filterProfileId;
+    const matchesDepartment = filterDepartmentId === "ALL" || userDepartmentId === filterDepartmentId;
+    const matchesStatus = filterStatus === "ALL" || user.status === filterStatus;
+
+    return matchesSearch && matchesProfile && matchesDepartment && matchesStatus;
   });
 
   const {
@@ -145,6 +163,25 @@ export function Users() {
     totalPages,
     paginatedItems: paginatedUsers,
   } = usePagination(filteredUsers, 10);
+
+  const renderProfileBadge = (user: any) => {
+    const profileName = user.profile?.name || user.role;
+    const isAdminProfile = Boolean(user.isSystemAdmin || user.profile?.isSystemAdmin);
+
+    if (isAdminProfile) {
+      return (
+        <Badge variant="destructive" className="bg-destructive/10 text-destructive border-transparent text-xs gap-1 hover:bg-destructive/20">
+          <ShieldAlert className="w-3 h-3" /> {profileName}
+        </Badge>
+      );
+    }
+
+    return (
+      <Badge variant="outline" className="bg-background">
+        {profileName}
+      </Badge>
+    );
+  };
 
   return (
     <div className="space-y-8 animate-in fade-in duration-500 max-w-5xl mx-auto">
@@ -165,20 +202,20 @@ export function Users() {
             <div className="flex items-center justify-between">
               <CardTitle className="text-base font-semibold">Equipe</CardTitle>
             </div>
-            
+
             <div className="flex flex-col gap-3">
               <div className="flex items-center gap-3">
                 <div className="relative flex-1">
                   <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-                  <Input 
-                    placeholder="Buscar usuário..." 
-                    className="pl-9 w-full bg-background border-border" 
+                  <Input
+                    placeholder="Buscar usuário..."
+                    className="pl-9 w-full bg-background border-border"
                     value={searchTerm}
                     onChange={(e) => setSearchTerm(e.target.value)}
                   />
                 </div>
-                <Button 
-                  variant="outline" 
+                <Button
+                  variant="outline"
                   className="flex items-center gap-2"
                   onClick={() => setShowAdvancedFilters(!showAdvancedFilters)}
                 >
@@ -189,28 +226,31 @@ export function Users() {
 
               {showAdvancedFilters && (
                 <div className="flex flex-wrap sm:flex-nowrap gap-2 animate-in slide-in-from-top-2 pt-1">
-                  <Select value={filterRole} onValueChange={setFilterRole}>
-                    <SelectTrigger className="w-[160px] bg-background">
-                      <SelectValue placeholder="Papel" />
+                  <Select value={filterProfileId} onValueChange={setFilterProfileId}>
+                    <SelectTrigger className="w-[190px] bg-background">
+                      <SelectValue placeholder="Perfil de Acesso" />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="ALL">Todos os Papéis</SelectItem>
-                      <SelectItem value="SUPERVISOR">Supervisor</SelectItem>
-                      <SelectItem value="ASSISTENTE">Assistente</SelectItem>
-                      <SelectItem value="AUXILIAR">Auxiliar</SelectItem>
-                      <SelectItem value="ESTAGIARIO">Estagiário</SelectItem>
-                      <SelectItem value="APRENDIZ">Aprendiz</SelectItem>
+                      <SelectItem value="ALL">Todos os Perfis</SelectItem>
+                      {profiles.map((p) => (
+                        <SelectItem key={p.id} value={p.id}>
+                          {p.name}
+                        </SelectItem>
+                      ))}
                     </SelectContent>
                   </Select>
 
-                  <Select value={filterAdmin} onValueChange={setFilterAdmin}>
+                  <Select value={filterDepartmentId} onValueChange={setFilterDepartmentId}>
                     <SelectTrigger className="w-[180px] bg-background">
-                      <SelectValue placeholder="Privilégios" />
+                      <SelectValue placeholder="Setor" />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="ALL">Qualquer Privilégio</SelectItem>
-                      <SelectItem value="ADMIN">Admin</SelectItem>
-                      <SelectItem value="DEFAULT">Padrão</SelectItem>
+                      <SelectItem value="ALL">Todos os Setores</SelectItem>
+                      {departments.map((d) => (
+                        <SelectItem key={d.id} value={d.id}>
+                          {d.name}
+                        </SelectItem>
+                      ))}
                     </SelectContent>
                   </Select>
 
@@ -234,8 +274,8 @@ export function Users() {
             <TableHeader>
               <TableRow>
                 <TableHead>Usuário</TableHead>
-                <TableHead className="hidden sm:table-cell">Papel</TableHead>
-                <TableHead className="hidden sm:table-cell">Privilégios</TableHead>
+                <TableHead className="hidden sm:table-cell">Perfil de Acesso</TableHead>
+                <TableHead className="hidden md:table-cell">Setor</TableHead>
                 <TableHead>Status</TableHead>
                 <TableHead className="text-right">Ações</TableHead>
               </TableRow>
@@ -254,107 +294,109 @@ export function Users() {
                   </TableCell>
                 </TableRow>
               ) : (
-                paginatedUsers.map((user: any) => (
-                  <TableRow 
-                    key={user.id}
-                    className="cursor-pointer hover:bg-muted/50 transition-colors"
-                    onClick={(e) => {
-                      const target = e.target as HTMLElement;
-                      if (target.closest('button, a, input, [role="menuitem"], .no-row-click')) return;
-                      setSelectedUserDetails(user);
-                      setDetailsModalOpen(true);
-                    }}
-                  >
-                    <TableCell className="font-medium">
-                      <div className="flex items-center gap-3">
-                        <Avatar>
-                          <AvatarImage src={getAvatarUrl(user.avatar)} className="object-cover" />
-                          <AvatarFallback className={`${getAvatarColor(user.name || '')} text-white`}>
-                            {(user.name || 'U').charAt(0).toUpperCase()}
-                          </AvatarFallback>
-                        </Avatar>
-                        <div>
-                          <div className="font-semibold flex items-center gap-2">
-                            {user.name || 'Sem nome'} {currentUser?.id === user.id && "(Você)"}
-                            {user.isGlobalAdmin && (
-                              <Badge variant="default" className="text-[10px] px-1.5 py-0 h-4 uppercase">Global</Badge>
-                            )}
+                paginatedUsers.map((user: any) => {
+                  const targetIsAdmin = Boolean(user.isSystemAdmin || user.profile?.isSystemAdmin);
+                  const canManageTarget = !user.isGlobalAdmin && (currentIsSystemAdmin || !targetIsAdmin);
+
+                  return (
+                    <TableRow
+                      key={user.id}
+                      className="cursor-pointer hover:bg-muted/50 transition-colors"
+                      onClick={(e) => {
+                        const target = e.target as HTMLElement;
+                        if (target.closest('button, a, input, [role="menuitem"], .no-row-click')) return;
+                        setSelectedUserDetails(user);
+                        setDetailsModalOpen(true);
+                      }}
+                    >
+                      <TableCell className="font-medium">
+                        <div className="flex items-center gap-3">
+                          <Avatar>
+                            <AvatarImage src={getAvatarUrl(user.avatar)} className="object-cover" />
+                            <AvatarFallback className={`${getAvatarColor(user.name || '')} text-white`}>
+                              {(user.name || 'U').charAt(0).toUpperCase()}
+                            </AvatarFallback>
+                          </Avatar>
+                          <div>
+                            <div className="font-semibold flex items-center gap-2">
+                              {user.name || 'Sem nome'} {currentUser?.id === user.id && "(Você)"}
+                              {user.isGlobalAdmin && (
+                                <Badge variant="default" className="text-[10px] px-1.5 py-0 h-4 uppercase">Global</Badge>
+                              )}
+                            </div>
+                            <div className="text-xs text-muted-foreground">{user.email || ''}</div>
                           </div>
-                          <div className="text-xs text-muted-foreground">{user.email || ''}</div>
                         </div>
-                      </div>
-                    </TableCell>
-                    <TableCell className="hidden sm:table-cell">
-                      <Badge variant="outline" className="bg-background">{user.role}</Badge>
-                    </TableCell>
-                    <TableCell className="hidden sm:table-cell">
-                      {user.isAdmin ? (
-                        <Badge variant="destructive" className="bg-destructive/10 text-destructive border-transparent text-[10px] gap-1 hover:bg-destructive/20">
-                          <ShieldAlert className="w-3 h-3" /> Admin
-                        </Badge>
-                      ) : (
-                        <span className="text-muted-foreground text-xs italic">Padrão</span>
-                      )}
-                    </TableCell>
-                    <TableCell>
-                      {user.status === 'ACTIVE' ? (
-                        <Badge variant="success" className="text-[10px] uppercase gap-1 bg-success/20 text-success hover:bg-success/30 border-transparent">
-                          <UserCheck className="w-3 h-3" /> Ativo
-                        </Badge>
-                      ) : (
-                        <Badge variant="secondary" className="text-[10px] uppercase gap-1 text-muted-foreground">
-                          <UserX className="w-3 h-3" /> Inativo
-                        </Badge>
-                      )}
-                    </TableCell>
-                    <TableCell className="text-right no-row-click" onClick={e => e.stopPropagation()}>
-                      {(canEdit || canDelete) && (
-                        <DropdownMenu>
-                          <DropdownMenuTrigger asChild>
-                            <Button variant="ghost" size="icon">
-                              <MoreHorizontal className="w-4 h-4" />
-                            </Button>
-                          </DropdownMenuTrigger>
-                          <DropdownMenuContent align="end">
-                            {canEdit && !(user as any).isGlobalAdmin && (
-                              <>
-                                <DropdownMenuItem className="cursor-pointer" onClick={() => handleEdit(user)}>
-                                  <Edit className="w-4 h-4 mr-2" /> Editar
-                                </DropdownMenuItem>
-                                <DropdownMenuItem className="cursor-pointer text-amber-500 focus:bg-amber-500/10 focus:text-amber-500" onClick={() => setUserToReset(user)}>
-                                  <KeyRound className="w-4 h-4 mr-2" /> Redefinir Senha
-                                </DropdownMenuItem>
-                                <DropdownMenuItem 
-                                  className={`cursor-pointer ${user.status === 'ACTIVE' ? 'text-orange-500 focus:bg-orange-500/10 focus:text-orange-500' : 'text-success focus:bg-success/10 focus:text-success'}`}
-                                  onClick={() => setUserToToggleStatus(user)}
-                                >
-                                  {user.status === 'ACTIVE' ? (
-                                    <><UserX className="w-4 h-4 mr-2" /> Desativar Usuário</>
-                                  ) : (
-                                    <><UserCheck className="w-4 h-4 mr-2" /> Ativar Usuário</>
-                                  )}
-                                </DropdownMenuItem>
-                              </>
-                            )}
-                            
-                            {canDelete && !(user as any).isGlobalAdmin && (
-                              <>
-                                {canEdit && <DropdownMenuSeparator />}
-                                <DropdownMenuItem 
-                                  className="cursor-pointer text-destructive focus:bg-destructive/10 focus:text-destructive" 
-                                  onClick={() => setUserToDelete(user)}
-                                  disabled={currentUser?.id === user.id}
-                                >
-                                  <Trash className="w-4 h-4 mr-2" /> Excluir
-                                </DropdownMenuItem>
-                              </>
-                            )}
-                          </DropdownMenuContent>
-                        </DropdownMenu>
-                      )}
-                    </TableCell>
-                  </TableRow>
-                ))
+                      </TableCell>
+                      <TableCell className="hidden sm:table-cell">
+                        {renderProfileBadge(user)}
+                      </TableCell>
+                      <TableCell className="hidden md:table-cell">
+                        <span className="inline-flex items-center gap-1.5 text-sm text-foreground">
+                          <Briefcase className="w-3.5 h-3.5 text-muted-foreground" />
+                          {user.department?.name || "—"}
+                        </span>
+                      </TableCell>
+                      <TableCell>
+                        {user.status === 'ACTIVE' ? (
+                          <Badge variant="success" className="text-[10px] uppercase gap-1 bg-success/20 text-success hover:bg-success/30 border-transparent">
+                            <UserCheck className="w-3 h-3" /> Ativo
+                          </Badge>
+                        ) : (
+                          <Badge variant="secondary" className="text-[10px] uppercase gap-1 text-muted-foreground">
+                            <UserX className="w-3 h-3" /> Inativo
+                          </Badge>
+                        )}
+                      </TableCell>
+                      <TableCell className="text-right no-row-click" onClick={e => e.stopPropagation()}>
+                        {(canEdit || canDelete) && canManageTarget && (
+                          <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                              <Button variant="ghost" size="icon">
+                                <MoreHorizontal className="w-4 h-4" />
+                              </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end">
+                              {canEdit && (
+                                <>
+                                  <DropdownMenuItem className="cursor-pointer" onClick={() => handleEdit(user)}>
+                                    <Edit className="w-4 h-4 mr-2" /> Editar
+                                  </DropdownMenuItem>
+                                  <DropdownMenuItem className="cursor-pointer text-amber-500 focus:bg-amber-500/10 focus:text-amber-500" onClick={() => setUserToReset(user)}>
+                                    <KeyRound className="w-4 h-4 mr-2" /> Redefinir Senha
+                                  </DropdownMenuItem>
+                                  <DropdownMenuItem
+                                    className={`cursor-pointer ${user.status === 'ACTIVE' ? 'text-orange-500 focus:bg-orange-500/10 focus:text-orange-500' : 'text-success focus:bg-success/10 focus:text-success'}`}
+                                    onClick={() => setUserToToggleStatus(user)}
+                                  >
+                                    {user.status === 'ACTIVE' ? (
+                                      <><UserX className="w-4 h-4 mr-2" /> Desativar Usuário</>
+                                    ) : (
+                                      <><UserCheck className="w-4 h-4 mr-2" /> Ativar Usuário</>
+                                    )}
+                                  </DropdownMenuItem>
+                                </>
+                              )}
+
+                              {canDelete && (
+                                <>
+                                  {canEdit && <DropdownMenuSeparator />}
+                                  <DropdownMenuItem
+                                    className="cursor-pointer text-destructive focus:bg-destructive/10 focus:text-destructive"
+                                    onClick={() => setUserToDelete(user)}
+                                    disabled={currentUser?.id === user.id}
+                                  >
+                                    <Trash className="w-4 h-4 mr-2" /> Excluir
+                                  </DropdownMenuItem>
+                                </>
+                              )}
+                            </DropdownMenuContent>
+                          </DropdownMenu>
+                        )}
+                      </TableCell>
+                    </TableRow>
+                  );
+                })
               )}
             </TableBody>
           </Table>
@@ -371,9 +413,9 @@ export function Users() {
         </CardContent>
       </Card>
 
-      <UserModal 
-        isOpen={isModalOpen} 
-        onClose={() => setIsModalOpen(false)} 
+      <UserModal
+        isOpen={isModalOpen}
+        onClose={() => setIsModalOpen(false)}
         onSuccess={() => queryClient.invalidateQueries({ queryKey: ['users'] })}
         user={selectedUser}
       />
@@ -412,9 +454,9 @@ export function Users() {
         confirmText={userToToggleStatus?.status === 'ACTIVE' ? "Desativar" : "Ativar"}
         variant={userToToggleStatus?.status === 'ACTIVE' ? "destructive" : "default"}
         isLoading={toggleStatusMutation.isPending}
-        onConfirm={() => userToToggleStatus && toggleStatusMutation.mutate({ 
-          id: userToToggleStatus.id, 
-          status: userToToggleStatus.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE' 
+        onConfirm={() => userToToggleStatus && toggleStatusMutation.mutate({
+          id: userToToggleStatus.id,
+          status: userToToggleStatus.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE'
         })}
       />
 
@@ -433,19 +475,18 @@ export function Users() {
           title={selectedUserDetails.name}
           description={selectedUserDetails.email}
           details={[
-            { label: "Papel", value: <Badge variant="outline" className="bg-background">{selectedUserDetails.role}</Badge> },
-            { 
-              label: "Privilégios", 
-              value: selectedUserDetails.isAdmin ? (
-                <Badge variant="destructive" className="bg-destructive/10 text-destructive border-transparent text-[10px] gap-1 hover:bg-destructive/20">
-                  <ShieldAlert className="w-3 h-3" /> Admin
-                </Badge>
-              ) : (
-                <span className="text-muted-foreground text-xs italic">Padrão</span>
-              ) 
+            { label: "Perfil de Acesso", value: renderProfileBadge(selectedUserDetails) },
+            {
+              label: "Setor",
+              value: (
+                <span className="inline-flex items-center gap-1.5 text-sm font-medium text-foreground">
+                  <Briefcase className="w-3.5 h-3.5 text-muted-foreground" />
+                  {selectedUserDetails.department?.name || "—"}
+                </span>
+              ),
             },
-            { 
-              label: "Status", 
+            {
+              label: "Status",
               value: selectedUserDetails.status === 'ACTIVE' ? (
                 <Badge variant="success" className="text-[10px] uppercase gap-1 bg-success/20 text-success hover:bg-success/30 border-transparent">
                   <UserCheck className="w-3 h-3" /> Ativo

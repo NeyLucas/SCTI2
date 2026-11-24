@@ -20,6 +20,115 @@ const priorityUpdateSchema = z.object({
   color: z.string().min(4, 'A cor é obrigatória'),
 });
 
+const departmentSchema = z.object({
+  name: z
+    .string({ message: 'O nome do setor é obrigatório.' })
+    .trim()
+    .min(2, 'O nome do setor deve ter no mínimo 2 caracteres.')
+    .max(80, 'O nome do setor deve ter no máximo 80 caracteres.'),
+});
+
+// Departments (Setores)
+export const getDepartments = async (req: Request, res: Response) => {
+  try {
+    const departments = await prisma.department.findMany({
+      orderBy: { name: 'asc' },
+      include: {
+        _count: {
+          select: { users: true },
+        },
+      },
+    });
+    return res.json(departments);
+  } catch (error) {
+    return res.status(500).json({ error: 'Erro ao buscar setores' });
+  }
+};
+
+export const createDepartment = async (req: Request, res: Response) => {
+  try {
+    const { name } = departmentSchema.parse(req.body);
+    const existing = await prisma.department.findFirst({
+      where: { name: { equals: name, mode: 'insensitive' } },
+    });
+    if (existing) {
+      return res.status(400).json({ error: 'Setor já cadastrado.' });
+    }
+    const department = await prisma.department.create({
+      data: { name },
+      include: { _count: { select: { users: true } } },
+    });
+    return res.status(201).json(department);
+  } catch (error: any) {
+    if (error.code === 'P2002') {
+      return res.status(400).json({ error: 'Setor já cadastrado.' });
+    }
+    if (error instanceof z.ZodError) {
+      return res.status(400).json({ error: error.issues.map(i => i.message).join(', ') });
+    }
+    return res.status(400).json({ error: 'Erro ao criar setor' });
+  }
+};
+
+export const updateDepartment = async (req: Request, res: Response) => {
+  try {
+    const id = String(req.params.id);
+    const { name } = departmentSchema.parse(req.body);
+    const duplicate = await prisma.department.findFirst({
+      where: { id: { not: id }, name: { equals: name, mode: 'insensitive' } },
+    });
+    if (duplicate) {
+      return res.status(400).json({ error: 'Setor já cadastrado.' });
+    }
+    const department = await prisma.department.update({
+      where: { id },
+      data: { name },
+      include: { _count: { select: { users: true } } },
+    });
+    return res.json(department);
+  } catch (error: any) {
+    if (error.code === 'P2002') {
+      return res.status(400).json({ error: 'Setor já cadastrado.' });
+    }
+    if (error.code === 'P2025') {
+      return res.status(404).json({ error: 'Setor não encontrado.' });
+    }
+    if (error instanceof z.ZodError) {
+      return res.status(400).json({ error: error.issues.map(i => i.message).join(', ') });
+    }
+    return res.status(400).json({ error: 'Erro ao atualizar setor' });
+  }
+};
+
+export const deleteDepartment = async (req: Request, res: Response) => {
+  try {
+    const id = String(req.params.id);
+    const departmentInfo = await prisma.department.findUnique({
+      where: { id },
+      include: {
+        _count: {
+          select: { users: true },
+        },
+      },
+    });
+
+    if (!departmentInfo) {
+      return res.status(404).json({ error: 'Setor não encontrado.' });
+    }
+
+    if (departmentInfo._count.users > 0) {
+      return res.status(400).json({
+        error: 'O setor está vinculado a um ou mais usuários e não pode ser excluído.',
+      });
+    }
+
+    await prisma.department.delete({ where: { id } });
+    return res.status(204).send();
+  } catch (error) {
+    return res.status(500).json({ error: 'Erro ao excluir setor' });
+  }
+};
+
 export const getBranches = async (req: Request, res: Response) => {
   try {
     const branches = await prisma.branch.findMany({ orderBy: { name: 'asc' } });

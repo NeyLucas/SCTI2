@@ -1,4 +1,5 @@
-import { PrismaClient } from '@prisma/client';
+import { PrismaClient, Role } from '@prisma/client';
+import { sanitizePermissions } from './rbacCatalog';
 
 const IDEMPOTENT_SCHEMA_SYNC_SQL = `
 DO $scti_sync$
@@ -194,6 +195,40 @@ BEGIN
     );
     CREATE UNIQUE INDEX IF NOT EXISTS "ContractCategory_name_key" ON "ContractCategory"("name");
 
+    -- 8.1 Tabelas Department e AccessProfile e colunas em User
+    CREATE TABLE IF NOT EXISTS "Department" (
+        "id" TEXT NOT NULL,
+        "name" TEXT NOT NULL,
+        "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        "updatedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+        CONSTRAINT "Department_pkey" PRIMARY KEY ("id")
+    );
+    CREATE UNIQUE INDEX IF NOT EXISTS "Department_name_key" ON "Department"("name");
+
+    CREATE TABLE IF NOT EXISTS "AccessProfile" (
+        "id" TEXT NOT NULL,
+        "name" TEXT NOT NULL,
+        "description" TEXT,
+        "legacyRole" "Role",
+        "isSystemAdmin" BOOLEAN NOT NULL DEFAULT false,
+        "isSystemDefault" BOOLEAN NOT NULL DEFAULT false,
+        "permissions" JSONB NOT NULL DEFAULT '{}',
+        "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        "updatedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+        CONSTRAINT "AccessProfile_pkey" PRIMARY KEY ("id")
+    );
+    CREATE UNIQUE INDEX IF NOT EXISTS "AccessProfile_name_key" ON "AccessProfile"("name");
+    CREATE UNIQUE INDEX IF NOT EXISTS "AccessProfile_legacyRole_key" ON "AccessProfile"("legacyRole");
+
+    IF EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'User') THEN
+        ALTER TABLE "User" ADD COLUMN IF NOT EXISTS "profileId" TEXT;
+        ALTER TABLE "User" ADD COLUMN IF NOT EXISTS "departmentId" TEXT;
+        CREATE INDEX IF NOT EXISTS "User_profileId_idx" ON "User"("profileId");
+        CREATE INDEX IF NOT EXISTS "User_departmentId_idx" ON "User"("departmentId");
+    END IF;
+
     -- 9. Índices
     CREATE INDEX IF NOT EXISTS "InventoryAllocation_itemId_idx" ON "InventoryAllocation"("itemId");
     CREATE INDEX IF NOT EXISTS "InventoryAllocation_status_idx" ON "InventoryAllocation"("status");
@@ -283,13 +318,219 @@ BEGIN
        AND NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'AuditLog_userId_fkey') THEN
         ALTER TABLE "AuditLog" ADD CONSTRAINT "AuditLog_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User"("id") ON DELETE SET NULL ON UPDATE CASCADE;
     END IF;
+
+    IF EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'User')
+       AND EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'AccessProfile')
+       AND NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'User_profileId_fkey') THEN
+        ALTER TABLE "User" ADD CONSTRAINT "User_profileId_fkey" FOREIGN KEY ("profileId") REFERENCES "AccessProfile"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+    END IF;
+
+    IF EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'User')
+       AND EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'Department')
+       AND NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'User_departmentId_fkey') THEN
+        ALTER TABLE "User" ADD CONSTRAINT "User_departmentId_fkey" FOREIGN KEY ("departmentId") REFERENCES "Department"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+    END IF;
 END
 $scti_sync$;
 `;
 
+interface DefaultProfileSeed {
+  name: string;
+  description: string;
+  legacyRole: Role;
+  isSystemAdmin: boolean;
+  isSystemDefault: boolean;
+}
+
+const DEFAULT_PROFILES: DefaultProfileSeed[] = [
+  {
+    name: 'Administrador',
+    description: 'Acesso administrativo completo ao sistema',
+    legacyRole: 'ADMIN',
+    isSystemAdmin: true,
+    isSystemDefault: true,
+  },
+  {
+    name: 'Supervisor',
+    description: 'Supervisão operacional e gestão de equipe',
+    legacyRole: 'SUPERVISOR',
+    isSystemAdmin: false,
+    isSystemDefault: true,
+  },
+  {
+    name: 'Assistente',
+    description: 'Atendimento e suporte operacional',
+    legacyRole: 'ASSISTENTE',
+    isSystemAdmin: false,
+    isSystemDefault: true,
+  },
+  {
+    name: 'Auxiliar',
+    description: 'Apoio técnico e rotinas diárias',
+    legacyRole: 'AUXILIAR',
+    isSystemAdmin: false,
+    isSystemDefault: true,
+  },
+  {
+    name: 'Estagiário',
+    description: 'Acompanhamento e suporte básico',
+    legacyRole: 'ESTAGIARIO',
+    isSystemAdmin: false,
+    isSystemDefault: true,
+  },
+  {
+    name: 'Aprendiz',
+    description: 'Perfil inicial com acesso básico',
+    legacyRole: 'APRENDIZ',
+    isSystemAdmin: false,
+    isSystemDefault: true,
+  },
+];
+
+function buildBaselinePermissions(
+  legacyRole: Role,
+  legacyRoleMatrix: Record<string, unknown> | undefined
+): Record<string, string[]> {
+  const base: Record<string, unknown> =
+    legacyRoleMatrix && typeof legacyRoleMatrix === 'object' && !Array.isArray(legacyRoleMatrix)
+      ? { ...legacyRoleMatrix }
+      : {};
+
+  base.dashboard = ['view'];
+  base.messages = ['view'];
+  base.reminders = ['view'];
+  base.notices =
+    legacyRole === 'SUPERVISOR' ? ['view', 'create', 'edit', 'delete'] : ['view'];
+
+  const legacyTasks = Array.isArray(base.tasks) ? base.tasks : [];
+  base.tasks = Array.from(new Set(['view', ...legacyTasks]));
+
+  const invActions = Array.isArray(base.inventory) ? base.inventory : [];
+  const derivedTerms = new Set<string>();
+  if (invActions.includes('view')) {
+    derivedTerms.add('view');
+    if (invActions.includes('create')) {
+      derivedTerms.add('create');
+      derivedTerms.add('attach_signed');
+    }
+    if (invActions.includes('edit')) {
+      derivedTerms.add('edit');
+      derivedTerms.add('attach_signed');
+    }
+    if (invActions.includes('delete')) {
+      derivedTerms.add('delete');
+    }
+  }
+  base.terms = Array.from(derivedTerms);
+
+  if (Array.isArray(base.branches)) {
+    base.departments = [...base.branches];
+  }
+
+  return sanitizePermissions(base);
+}
+
+/**
+ * Seeds default TI department and default access profiles (without overwriting
+ * existing profiles) and backfills Users with null profileId or departmentId.
+ */
+export async function seedAndBackfillAccessControl(prisma: PrismaClient): Promise<void> {
+  const tiDepartment = await prisma.department.upsert({
+    where: { name: 'TI' },
+    update: {},
+    create: { name: 'TI' },
+  });
+
+  let legacyMatrix: Record<string, Record<string, unknown>> = {};
+  try {
+    const rbacSetting = await prisma.appSetting.findUnique({
+      where: { key: 'RBAC_MATRIX' },
+    });
+    if (rbacSetting?.value) {
+      const parsed = JSON.parse(rbacSetting.value);
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+        legacyMatrix = parsed;
+      }
+    }
+  } catch (err) {
+    console.warn('⚠️ Falha ao ler RBAC_MATRIX legada no backfill:', err);
+  }
+
+  const profileByRole = new Map<Role, { id: string; isSystemAdmin: boolean }>();
+
+  for (const def of DEFAULT_PROFILES) {
+    let profile = await prisma.accessProfile.findFirst({
+      where: {
+        OR: [{ legacyRole: def.legacyRole }, { name: def.name }],
+      },
+      select: { id: true, isSystemAdmin: true },
+    });
+
+    if (!profile) {
+      const permissions = def.isSystemAdmin
+        ? {}
+        : buildBaselinePermissions(def.legacyRole, legacyMatrix[def.legacyRole]);
+
+      profile = await prisma.accessProfile.create({
+        data: {
+          name: def.name,
+          description: def.description,
+          legacyRole: def.legacyRole,
+          isSystemAdmin: def.isSystemAdmin,
+          isSystemDefault: def.isSystemDefault,
+          permissions,
+        },
+        select: { id: true, isSystemAdmin: true },
+      });
+    }
+
+    profileByRole.set(def.legacyRole, profile);
+  }
+
+  const adminProfile = profileByRole.get('ADMIN');
+  const fallbackProfile = profileByRole.get('APRENDIZ');
+
+  const usersWithoutProfile = await prisma.user.findMany({
+    where: { profileId: null },
+    select: { id: true, role: true, isAdmin: true },
+  });
+
+  for (const user of usersWithoutProfile) {
+    if (user.role === 'ADMIN' || user.isAdmin) {
+      if (adminProfile) {
+        await prisma.user.update({
+          where: { id: user.id },
+          data: {
+            profileId: adminProfile.id,
+            role: 'ADMIN',
+            isAdmin: true,
+          },
+        });
+      }
+    } else {
+      const target = profileByRole.get(user.role) || fallbackProfile;
+      if (target) {
+        await prisma.user.update({
+          where: { id: user.id },
+          data: {
+            profileId: target.id,
+            isAdmin: false,
+          },
+        });
+      }
+    }
+  }
+
+  await prisma.user.updateMany({
+    where: { departmentId: null },
+    data: { departmentId: tiDepartment.id },
+  });
+}
+
 export async function ensureDatabaseSchema(prisma: PrismaClient): Promise<void> {
   try {
     await prisma.$executeRawUnsafe(IDEMPOTENT_SCHEMA_SYNC_SQL);
+    await seedAndBackfillAccessControl(prisma);
     console.log('✅ Schema do banco de dados verificado e sincronizado com sucesso.');
   } catch (error) {
     console.error('⚠️ Aviso ao verificar schema automático no startup:', error);

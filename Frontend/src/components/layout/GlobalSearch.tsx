@@ -5,6 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import { useNavigate } from "react-router-dom";
 import { useAllPermissions } from "@/hooks/usePermissions";
+import { SETTINGS_RESOURCES } from "@/lib/rbac";
 
 interface SearchResult {
   id: string;
@@ -16,11 +17,12 @@ interface SearchResult {
 }
 
 const STATIC_ROUTES = [
-  { id: 'menu-dash', type: 'page', path: 'Menu Principal', title: 'Dashboard', link: '/', keywords: ['inicio', 'home', 'painel', 'estatisticas', 'dashboard'] },
-  { id: 'menu-avisos', type: 'page', path: 'Comunicação', title: 'Avisos', link: '/avisos', keywords: ['avisos', 'noticias', 'comunicados', 'informes'] },
-  { id: 'menu-recados', type: 'page', path: 'Comunicação', title: 'Recados', link: '/recados', keywords: ['recados', 'mensagens', 'mural', 'bilhetes'] },
-  { id: 'menu-tarefas', type: 'page', path: 'Menu Principal', title: 'Tarefas e Chamados', link: '/tarefas', keywords: ['tarefas', 'chamados', 'tickets', 'suporte', 'atendimento', 'kanban'] },
-  { id: 'menu-lembretes', type: 'page', path: 'Menu Principal', title: 'Lembretes', link: '/lembretes', keywords: ['lembretes', 'agenda', 'anotacoes', 'post-it'] },
+  { id: 'menu-dash', type: 'page', path: 'Menu Principal', title: 'Dashboard', link: '/', resource: 'dashboard', keywords: ['inicio', 'home', 'painel', 'estatisticas', 'dashboard'] },
+  { id: 'menu-avisos', type: 'page', path: 'Comunicação', title: 'Avisos', link: '/avisos', resource: 'notices', keywords: ['avisos', 'noticias', 'comunicados', 'informes'] },
+  { id: 'menu-recados', type: 'page', path: 'Comunicação', title: 'Recados', link: '/recados', resource: 'messages', keywords: ['recados', 'mensagens', 'mural', 'bilhetes'] },
+  { id: 'menu-tarefas', type: 'page', path: 'Menu Principal', title: 'Tarefas e Chamados', link: '/tarefas', resource: 'tasks', keywords: ['tarefas', 'chamados', 'tickets', 'suporte', 'atendimento', 'kanban'] },
+  { id: 'menu-contratos', type: 'page', path: 'Menu Principal', title: 'Contratos', link: '/contratos', resource: 'contracts', keywords: ['contratos', 'fornecedores', 'mensalidade', 'anual', 'vigencia'] },
+  { id: 'menu-lembretes', type: 'page', path: 'Menu Principal', title: 'Lembretes', link: '/lembretes', resource: 'reminders', keywords: ['lembretes', 'agenda', 'anotacoes', 'post-it'] },
   { id: 'menu-wifi', type: 'page', path: 'Recursos', title: 'Wi-Fis', link: '/wifi', resource: 'wifis', keywords: ['wifi', 'wireless', 'internet', 'rede sem fio', 'roteador'] },
   { id: 'menu-senhas', type: 'page', path: 'Recursos', title: 'Senhas', link: '/senhas', resource: 'passwords', keywords: ['senhas', 'credenciais', 'logins', 'acessos'] },
   { id: 'menu-ips', type: 'page', path: 'Recursos', title: 'IPs', link: '/ips', resource: 'network', keywords: ['ips', 'enderecos ip', 'rede', 'mapeamento'] },
@@ -31,7 +33,7 @@ const STATIC_ROUTES = [
   { id: 'menu-ferramentas', type: 'page', path: 'Biblioteca', title: 'Ferramentas', link: '/ferramentas', resource: 'tools', keywords: ['ferramentas', 'utilitarios', 'scripts', 'programas', 'executaveis'] },
   { id: 'menu-conhecimento', type: 'page', path: 'Biblioteca', title: 'Base de Conhecimento', link: '/conhecimento', resource: 'knowledge', keywords: ['conhecimento', 'artigos', 'tutoriais', 'manuais', 'kb', 'faq', 'wiki', 'procedimentos'] },
   { id: 'menu-usuarios', type: 'page', path: 'Administração', title: 'Usuários', link: '/usuarios', resource: 'users', keywords: ['usuarios', 'funcionarios', 'contas', 'acessos', 'pessoas', 'equipe'] },
-  { id: 'menu-config', type: 'page', path: 'Administração', title: 'Configurações', link: '/configuracoes', resources: ['settings', 'settings_identity', 'settings_policies', 'base_registers', 'settings_diagnostic'], keywords: ['configuracoes', 'ajustes', 'sistema', 'parametros', 'identidade visual', 'politicas', 'diagnostico'] },
+  { id: 'menu-config', type: 'page', path: 'Administração', title: 'Configurações', link: '/configuracoes', resources: SETTINGS_RESOURCES, keywords: ['configuracoes', 'ajustes', 'sistema', 'parametros', 'identidade visual', 'politicas', 'diagnostico'] },
   { id: 'menu-perfil', type: 'page', path: 'Conta', title: 'Meu Perfil', link: '/perfil', keywords: ['perfil', 'minha conta', 'avatar', 'minha senha', 'dados pessoais', 'preferencias'] },
 ];
 

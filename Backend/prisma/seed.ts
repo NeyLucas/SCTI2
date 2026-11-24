@@ -2,6 +2,7 @@ import { PrismaClient } from '@prisma/client';
 import { Pool } from 'pg';
 import { PrismaPg } from '@prisma/adapter-pg';
 import dotenv from 'dotenv';
+import { seedAndBackfillAccessControl } from '../src/lib/dbInit';
 
 dotenv.config();
 
@@ -11,7 +12,6 @@ const prisma = new PrismaClient({ adapter });
 
 async function main() {
   // --- CONFIGURAÇÕES ESSENCIAIS DO SISTEMA & RBAC ---
-  // Matriz padrão de permissões (RBAC) - Essencial para o funcionamento do controle de acesso
   const defaultRbacMatrix = JSON.stringify({
     SUPERVISOR: { users: ["view"], settings: [], contracts: ["view", "create", "edit", "delete"] },
     ASSISTENTE: { users: ["view"], settings: [], contracts: [] },
@@ -48,7 +48,9 @@ async function main() {
     create: { key: 'UPLOAD_LIMIT_MB', value: '5', description: 'Limite máximo por arquivo (MB)' }
   });
 
-  console.log('Seed limpo: apenas configurações essenciais de sistema e RBAC aplicadas.');
+  await seedAndBackfillAccessControl(prisma);
+
+  console.log('Seed limpo: configurações essenciais, setor TI e perfis de acesso aplicados.');
 }
 
 main()

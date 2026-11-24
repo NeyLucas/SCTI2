@@ -6,48 +6,205 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
-import { Save, ShieldAlert, Loader2, ChevronDown, ChevronRight } from "lucide-react";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Badge } from "@/components/ui/badge";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import {
+  Save,
+  ShieldAlert,
+  Loader2,
+  ChevronDown,
+  ChevronRight,
+  Plus,
+  Edit,
+  Trash2,
+  Lock,
+  Users,
+} from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { ROLES, MODULE_GROUPS, ACTIONS, normalizeMatrix, fetchRbacMatrix } from "@/lib/rbac";
+import { MODULE_GROUPS, ACTIONS } from "@/lib/rbac";
+import { usePermissions } from "@/hooks/usePermissions";
+import type { AccessProfile, PermissionsMap } from "@/types";
+import { cn } from "@/lib/utils";
 
 export function PermissionMatrix() {
   const queryClient = useQueryClient();
-  const [selectedRole, setSelectedRole] = useState("SUPERVISOR");
-  const [localMatrix, setLocalMatrix] = useState<any>(null);
+  const { canEdit } = usePermissions("settings");
+
+  const [selectedProfileId, setSelectedProfileId] = useState<string>("");
+  const [localPermissions, setLocalPermissions] = useState<PermissionsMap>({});
   const [expandedParents, setExpandedParents] = useState<Record<string, boolean>>({});
 
-  const { data: serverMatrix, isLoading } = useQuery({
-    queryKey: ['settings', 'RBAC_MATRIX'],
-    queryFn: fetchRbacMatrix,
-    staleTime: 5 * 60 * 1000,
+  // Create/Edit Profile Modal state
+  const [profileDialogOpen, setProfileDialogOpen] = useState(false);
+  const [editingProfile, setEditingProfile] = useState<AccessProfile | null>(null);
+  const [profileName, setProfileName] = useState("");
+  const [profileDescription, setProfileDescription] = useState("");
+
+  // Delete Profile Confirm state
+  const [profileToDelete, setProfileToDelete] = useState<AccessProfile | null>(null);
+
+  const { data: profiles = [], isLoading } = useQuery<AccessProfile[]>({
+    queryKey: ["access-profiles"],
+    queryFn: async () => {
+      const response = await api.get<AccessProfile[]>("/access-profiles");
+      return response.data;
+    },
   });
 
-  // Mantém localMatrix sincronizado com o servidor
+  // Select first profile automatically when profiles load or current selection is removed
   useEffect(() => {
-    if (serverMatrix) {
-      setLocalMatrix(serverMatrix);
+    if (profiles.length === 0) return;
+    const stillExists = profiles.some((p) => p.id === selectedProfileId);
+    if (!selectedProfileId || !stillExists) {
+      const preferred =
+        profiles.find((p) => !p.isSystemAdmin) || profiles[0];
+      setSelectedProfileId(preferred.id);
     }
-  }, [serverMatrix]);
+  }, [profiles, selectedProfileId]);
 
-  const activeMatrix = localMatrix || serverMatrix;
+  const selectedProfile = profiles.find((p) => p.id === selectedProfileId) || null;
 
-  const saveMutation = useMutation({
-    mutationFn: async (newMatrix: any) => {
-      await api.post('/settings', {
-        settings: [{ key: 'RBAC_MATRIX', value: JSON.stringify(newMatrix) }]
+  // Keep local permissions synced with the selected profile
+  useEffect(() => {
+    if (selectedProfile) {
+      setLocalPermissions(
+        JSON.parse(JSON.stringify(selectedProfile.permissions || {}))
+      );
+    }
+  }, [selectedProfile]);
+
+  const savePermissionsMutation = useMutation({
+    mutationFn: async ({
+      id,
+      permissions,
+    }: {
+      id: string;
+      permissions: PermissionsMap;
+    }) => {
+      const res = await api.put<AccessProfile>(`/access-profiles/${id}`, {
+        permissions,
       });
+      return res.data;
     },
-    onSuccess: (_, variables) => {
-      queryClient.setQueryData(['settings', 'RBAC_MATRIX'], variables);
-      queryClient.invalidateQueries({ queryKey: ['settings', 'RBAC_MATRIX'] });
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["access-profiles"] });
+      queryClient.invalidateQueries({ queryKey: ["my-access-profile"] });
       toast.success("Permissões salvas com sucesso!");
     },
-    onError: () => {
-      toast.error("Erro ao salvar permissões.");
-    }
+    onError: (error: any) => {
+      toast.error(error.response?.data?.error || "Erro ao salvar permissões.");
+    },
   });
 
-  if (isLoading && !activeMatrix) {
+  const createProfileMutation = useMutation({
+    mutationFn: async (payload: { name: string; description: string | null }) => {
+      const res = await api.post<AccessProfile>("/access-profiles", {
+        ...payload,
+        permissions: {},
+      });
+      return res.data;
+    },
+    onSuccess: (created) => {
+      queryClient.invalidateQueries({ queryKey: ["access-profiles"] });
+      setSelectedProfileId(created.id);
+      setProfileDialogOpen(false);
+      toast.success("Perfil criado com sucesso!");
+    },
+    onError: (error: any) => {
+      toast.error(error.response?.data?.error || "Erro ao criar perfil.");
+    },
+  });
+
+  const updateProfileInfoMutation = useMutation({
+    mutationFn: async ({
+      id,
+      name,
+      description,
+    }: {
+      id: string;
+      name: string;
+      description: string | null;
+    }) => {
+      const res = await api.put<AccessProfile>(`/access-profiles/${id}`, {
+        name,
+        description,
+      });
+      return res.data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["access-profiles"] });
+      queryClient.invalidateQueries({ queryKey: ["my-access-profile"] });
+      setProfileDialogOpen(false);
+      toast.success("Perfil atualizado com sucesso!");
+    },
+    onError: (error: any) => {
+      toast.error(error.response?.data?.error || "Erro ao atualizar perfil.");
+    },
+  });
+
+  const deleteProfileMutation = useMutation({
+    mutationFn: async (id: string) => {
+      await api.delete(`/access-profiles/${id}`);
+      return id;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["access-profiles"] });
+      setProfileToDelete(null);
+      toast.success("Perfil excluído com sucesso!");
+    },
+    onError: (error: any) => {
+      toast.error(error.response?.data?.error || "Erro ao excluir perfil.");
+      setProfileToDelete(null);
+    },
+  });
+
+  const openCreateDialog = () => {
+    setEditingProfile(null);
+    setProfileName("");
+    setProfileDescription("");
+    setProfileDialogOpen(true);
+  };
+
+  const openEditDialog = (profile: AccessProfile) => {
+    setEditingProfile(profile);
+    setProfileName(profile.name);
+    setProfileDescription(profile.description || "");
+    setProfileDialogOpen(true);
+  };
+
+  const handleProfileFormSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmedName = profileName.trim();
+    if (trimmedName.length < 2) {
+      toast.error("O nome do perfil deve ter no mínimo 2 caracteres.");
+      return;
+    }
+    const desc = profileDescription.trim() || null;
+    if (editingProfile) {
+      updateProfileInfoMutation.mutate({
+        id: editingProfile.id,
+        name: trimmedName,
+        description: desc,
+      });
+    } else {
+      createProfileMutation.mutate({
+        name: trimmedName,
+        description: desc,
+      });
+    }
+  };
+
+  if (isLoading && profiles.length === 0) {
     return (
       <div className="flex justify-center p-8">
         <Loader2 className="w-6 h-6 animate-spin text-muted-foreground" />
@@ -55,128 +212,135 @@ export function PermissionMatrix() {
     );
   }
 
-  const currentMatrix = activeMatrix || normalizeMatrix({});
+  const isSystemAdminProfile = Boolean(selectedProfile?.isSystemAdmin);
+  const isReadOnly = !canEdit || isSystemAdminProfile;
 
-  const handleToggle = (module: string, action: string, checked: boolean) => {
-    setLocalMatrix((prev: any) => {
-      const base = prev || serverMatrix || normalizeMatrix({});
-      const newMatrix = JSON.parse(JSON.stringify(base));
-      if (!newMatrix[selectedRole]) newMatrix[selectedRole] = {};
-      if (!newMatrix[selectedRole][module]) newMatrix[selectedRole][module] = [];
+  const handleToggle = (moduleId: string, action: string, checked: boolean) => {
+    if (isReadOnly) return;
 
-      let currentActions = [...newMatrix[selectedRole][module]];
+    setLocalPermissions((prev) => {
+      const next: PermissionsMap = JSON.parse(JSON.stringify(prev || {}));
+      if (!Array.isArray(next[moduleId])) next[moduleId] = [];
+
+      let currentActions = [...next[moduleId]];
 
       if (checked && !currentActions.includes(action)) {
         currentActions.push(action);
       } else if (!checked) {
-        currentActions = currentActions.filter((a: string) => a !== action);
+        currentActions = currentActions.filter((a) => a !== action);
       }
 
-      // Regra de negócio: Se tirar a visualização, remove todas as outras permissões
       if (action === "view" && !checked) {
         currentActions = [];
-
-        // Se for um módulo pai, remove as permissões de todos os submódulos
-        let targetModuleDef: any = null;
-        for (const group of MODULE_GROUPS) {
-          for (const mod of group.modules) {
-            if (mod.id === module) {
-              targetModuleDef = mod;
-              break;
-            }
-          }
-          if (targetModuleDef) break;
-        }
-
-        if (targetModuleDef && (targetModuleDef as any).subModules) {
-          (targetModuleDef as any).subModules.forEach((subMod: any) => {
-            const currentSubActions = newMatrix[selectedRole][subMod.id] || [];
-            if (currentSubActions.includes("view")) {
-              newMatrix[selectedRole][subMod.id] = ["view"];
-            } else {
-              newMatrix[selectedRole][subMod.id] = [];
-            }
-          });
-        }
       }
 
-      newMatrix[selectedRole][module] = currentActions;
-      return newMatrix;
+      next[moduleId] = currentActions;
+      return next;
     });
   };
 
-  const handleToggleAll = (module: string, allowedActions: string[]) => {
-    setLocalMatrix((prev: any) => {
-      const base = prev || serverMatrix || normalizeMatrix({});
-      const newMatrix = JSON.parse(JSON.stringify(base));
-      if (!newMatrix[selectedRole]) newMatrix[selectedRole] = {};
+  const handleToggleAll = (moduleId: string, allowedActions: string[]) => {
+    if (isReadOnly) return;
 
-      const current = newMatrix[selectedRole][module] || [];
+    setLocalPermissions((prev) => {
+      const next: PermissionsMap = JSON.parse(JSON.stringify(prev || {}));
+      const current = Array.isArray(next[moduleId]) ? next[moduleId] : [];
       if (current.length === allowedActions.length) {
-        newMatrix[selectedRole][module] = []; // Desmarca todos
+        next[moduleId] = [];
       } else {
-        newMatrix[selectedRole][module] = [...allowedActions]; // Marca todos permitidos
+        next[moduleId] = [...allowedActions];
       }
-      return newMatrix;
+      return next;
     });
   };
 
-  const handleSave = () => {
-    const toSave = localMatrix || serverMatrix || normalizeMatrix({});
-    saveMutation.mutate(toSave);
+  const handleSavePermissions = () => {
+    if (!selectedProfile || isReadOnly) return;
+    savePermissionsMutation.mutate({
+      id: selectedProfile.id,
+      permissions: localPermissions,
+    });
   };
 
   const toggleExpand = (modId: string) => {
-    setExpandedParents(prev => ({
+    setExpandedParents((prev) => ({
       ...prev,
-      [modId]: !prev[modId]
+      [modId]: !prev[modId],
     }));
   };
 
   const renderModuleCard = (mod: any, isSubModule = false) => {
-    const currentPermissions = currentMatrix?.[selectedRole]?.[mod.id] || [];
-    const Icon = mod.icon;
-    const hasView = currentPermissions.includes("view");
-    const hasSubModules = mod.subModules && mod.subModules.length > 0;
+    const currentPermissions: string[] = isSystemAdminProfile
+      ? [...mod.actions]
+      : Array.isArray(localPermissions?.[mod.id])
+      ? localPermissions[mod.id]
+      : [];
 
-    // Auto-expand se tiver permissão de View
-    const isExpanded = expandedParents[mod.id] !== false && hasView;
+    const Icon = mod.icon;
+    const hasView = isSystemAdminProfile || currentPermissions.includes("view");
+    const hasSubModules = mod.subModules && mod.subModules.length > 0;
+    const isExpanded =
+      isSystemAdminProfile ||
+      expandedParents[mod.id] !== false;
 
     return (
-      <div key={mod.id} className={`${isSubModule ? 'mt-4 ml-6 pl-4 border-l-2 border-primary/20 relative' : ''}`}>
+      <div
+        key={mod.id}
+        className={
+          isSubModule
+            ? "mt-4 ml-6 pl-4 border-l-2 border-primary/20 relative"
+            : ""
+        }
+      >
         {isSubModule && (
           <div className="absolute -left-[2px] top-6 w-4 h-[2px] bg-primary/20" />
         )}
-        <Card className={`overflow-hidden ${isSubModule ? ' border-muted/60' : ''}`}>
-          <CardHeader className={`pb-3 py-3 px-4 border-b ${isSubModule ? 'bg-muted/10' : 'bg-muted/30'}`}>
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <div className={`p-1.5 rounded-md ${mod.bgClass || 'bg-primary/10'} ${mod.colorClass || 'text-primary'}`}>
+        <Card className={cn("overflow-hidden", isSubModule && "border-muted/60")}>
+          <CardHeader
+            className={cn(
+              "pb-3 py-3 px-4 border-b",
+              isSubModule ? "bg-muted/10" : "bg-muted/30"
+            )}
+          >
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 min-w-0">
+                <div
+                  className={cn(
+                    "p-1.5 rounded-md shrink-0",
+                    mod.bgClass || "bg-primary/10",
+                    mod.colorClass || "text-primary"
+                  )}
+                >
                   <Icon className="w-4 h-4" />
                 </div>
-                <CardTitle className="text-base flex items-center gap-2">
-                  {mod.label}
+                <CardTitle className="text-base flex items-center gap-2 truncate">
+                  <span className="truncate">{mod.label}</span>
                   {hasSubModules && (
                     <Button
                       variant="ghost"
                       size="icon"
-                      className="w-6 h-6 ml-1"
+                      className="w-6 h-6 ml-1 shrink-0"
                       onClick={() => toggleExpand(mod.id)}
-                      disabled={!hasView}
                     >
-                      {isExpanded ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
+                      {isExpanded ? (
+                        <ChevronDown className="w-4 h-4" />
+                      ) : (
+                        <ChevronRight className="w-4 h-4" />
+                      )}
                     </Button>
                   )}
                 </CardTitle>
               </div>
-              {mod.actions.length > 1 && (
+              {mod.actions.length > 1 && !isReadOnly && (
                 <Button
                   variant="ghost"
                   size="sm"
-                  className="h-7 px-2 text-[11px]"
+                  className="h-7 px-2 text-[11px] shrink-0"
                   onClick={() => handleToggleAll(mod.id, mod.actions)}
                 >
-                  {currentPermissions.length === mod.actions.length ? "Desmarcar Todos" : "Marcar Todos"}
+                  {currentPermissions.length === mod.actions.length
+                    ? "Desmarcar Todos"
+                    : "Marcar Todos"}
                 </Button>
               )}
             </div>
@@ -184,25 +348,36 @@ export function PermissionMatrix() {
           <CardContent className="p-4 grid grid-cols-2 gap-y-4 gap-x-2">
             {ACTIONS.map((action) => {
               if (!mod.actions.includes(action.id)) {
-                return <div key={action.id} className="hidden" />;
+                return null;
               }
 
-              const isChecked = currentPermissions.includes(action.id);
+              const isChecked = isSystemAdminProfile
+                ? true
+                : currentPermissions.includes(action.id);
               const requiresView = mod.actions.includes("view");
-              const hasView = currentPermissions.includes("view");
-              const isDisabled = action.id !== "view" && requiresView && !hasView;
+              const isActionDisabled =
+                isReadOnly || (action.id !== "view" && requiresView && !hasView);
+
+              const switchId = `${selectedProfile?.id || "profile"}-${mod.id}-${action.id}`;
 
               return (
                 <div key={action.id} className="flex items-center space-x-2">
                   <Switch
-                    id={`${selectedRole}-${mod.id}-${action.id}`}
+                    id={switchId}
                     checked={isChecked}
                     onCheckedChange={(c) => handleToggle(mod.id, action.id, c)}
-                    disabled={isDisabled}
+                    disabled={isActionDisabled}
                   />
                   <Label
-                    htmlFor={`${selectedRole}-${mod.id}-${action.id}`}
-                    className={`text-sm ${isDisabled ? 'text-muted-foreground/50 cursor-not-allowed' : (isChecked ? 'text-foreground cursor-pointer' : 'text-muted-foreground cursor-pointer')}`}
+                    htmlFor={switchId}
+                    className={cn(
+                      "text-sm",
+                      isActionDisabled
+                        ? "text-muted-foreground/60 cursor-not-allowed"
+                        : isChecked
+                        ? "text-foreground cursor-pointer"
+                        : "text-muted-foreground cursor-pointer"
+                    )}
                   >
                     {action.label}
                   </Label>
@@ -225,50 +400,265 @@ export function PermissionMatrix() {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-card p-4 rounded-lg border border-border">
         <div>
-          <h3 className="text-lg font-semibold flex items-center gap-2">
+          <h3 className="text-lg font-semibold flex items-center gap-2 text-foreground">
             <ShieldAlert className="w-5 h-5 text-primary" />
-            Matriz de Acesso (RBAC)
+            Perfis de Acesso (RBAC)
           </h3>
         </div>
-        <Button onClick={handleSave} disabled={saveMutation.isPending} className="shrink-0">
-          {saveMutation.isPending ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Save className="w-4 h-4 mr-2" />}
-          Salvar Permissões
-        </Button>
+        <div className="flex items-center gap-2 w-full sm:w-auto justify-end">
+          {canEdit && (
+            <>
+              <Button
+                variant="outline"
+                onClick={openCreateDialog}
+                className="shrink-0"
+              >
+                <Plus className="w-4 h-4 mr-2" />
+                Novo Perfil
+              </Button>
+              <Button
+                onClick={handleSavePermissions}
+                disabled={savePermissionsMutation.isPending || isReadOnly}
+                className="shrink-0"
+              >
+                {savePermissionsMutation.isPending ? (
+                  <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                ) : (
+                  <Save className="w-4 h-4 mr-2" />
+                )}
+                Salvar Permissões
+              </Button>
+            </>
+          )}
+        </div>
       </div>
 
-      <Tabs defaultValue="SUPERVISOR" value={selectedRole} onValueChange={setSelectedRole} className="w-full flex flex-col md:flex-row gap-6 items-start">
-        <TabsList className="flex flex-col h-auto w-full md:w-48 bg-transparent space-y-1">
-          {ROLES.map((role) => (
-            <TabsTrigger
-              key={role.id}
-              value={role.id}
-              className="w-full justify-start text-left px-4 py-3 transition-colors duration-200 rounded-md hover:bg-muted text-muted-foreground hover:text-foreground data-[state=active]:text-primary data-[state=active]:bg-primary/10 data-[state=active]:font-medium border border-transparent data-[state=active]:border-primary/20"
-            >
-              {role.label}
-            </TabsTrigger>
-          ))}
-        </TabsList>
+      <div className="w-full flex flex-col md:flex-row gap-6 items-start">
+        {/* Lista lateral de Perfis */}
+        <div className="flex flex-col w-full md:w-64 shrink-0 space-y-1.5">
+          {profiles.map((profile) => {
+            const isSelected = profile.id === selectedProfile?.id;
+            const usersCount = profile._count?.users ?? 0;
+            const isCustom = !profile.isSystemDefault && !profile.isSystemAdmin;
 
-        <div className="flex-1 w-full min-h-[400px]">
-          <Tabs defaultValue="geral" className="w-full">
-            <TabsList className="mb-6 bg-transparent h-auto p-0 gap-6 border-b rounded-none w-full justify-start overflow-x-auto">
-              {MODULE_GROUPS.map(g => (
-                <TabsTrigger key={g.id} value={g.id} className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:shadow-none px-2 py-3 text-xs sm:text-sm">
-                  {g.label}
-                </TabsTrigger>
-              ))}
-            </TabsList>
+            return (
+              <div
+                key={profile.id}
+                className={cn(
+                  "group flex items-center justify-between gap-2 px-3 py-2.5 rounded-md border transition-colors",
+                  isSelected
+                    ? "bg-primary/10 border-primary/30 text-foreground"
+                    : "bg-card border-border/60 text-muted-foreground hover:bg-muted/60 hover:text-foreground"
+                )}
+              >
+                <button
+                  type="button"
+                  onClick={() => setSelectedProfileId(profile.id)}
+                  className="flex-1 text-left min-w-0 cursor-pointer"
+                >
+                  <div className="flex items-center gap-1.5">
+                    {profile.isSystemAdmin && (
+                      <Lock className="w-3.5 h-3.5 text-primary shrink-0" />
+                    )}
+                    <span
+                      className={cn(
+                        "text-sm truncate",
+                        isSelected ? "font-semibold text-primary" : "font-medium text-foreground"
+                      )}
+                    >
+                      {profile.name}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2 mt-1">
+                    <span className="inline-flex items-center gap-1 text-[11px] text-muted-foreground tabular-nums">
+                      <Users className="w-3 h-3" />
+                      {usersCount} {usersCount === 1 ? "usuário" : "usuários"}
+                    </span>
+                    {profile.isSystemDefault && !profile.isSystemAdmin && (
+                      <Badge variant="secondary" className="text-[10px] px-1.5 py-0 h-4">
+                        Padrão
+                      </Badge>
+                    )}
+                  </div>
+                </button>
 
-            {MODULE_GROUPS.map(g => (
-              <TabsContent key={g.id} value={g.id}>
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
-                  {g.modules.map(mod => renderModuleCard(mod))}
-                </div>
-              </TabsContent>
-            ))}
-          </Tabs>
+                {canEdit && isCustom && (
+                  <div className="flex items-center gap-0.5 shrink-0">
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      className="h-7 w-7 text-muted-foreground hover:text-foreground"
+                      title="Editar nome/descrição"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        openEditDialog(profile);
+                      }}
+                    >
+                      <Edit className="w-3.5 h-3.5" />
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      className="h-7 w-7 text-destructive hover:text-destructive hover:bg-destructive/10"
+                      title={
+                        usersCount > 0
+                          ? `Não é possível excluir: ${usersCount} usuário(s) vinculado(s)`
+                          : "Excluir perfil"
+                      }
+                      disabled={usersCount > 0}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setProfileToDelete(profile);
+                      }}
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </Button>
+                  </div>
+                )}
+              </div>
+            );
+          })}
         </div>
-      </Tabs>
+
+        {/* Matriz de Permissões do Perfil Selecionado */}
+        <div className="flex-1 w-full min-h-[400px] space-y-4">
+          {selectedProfile && (
+            <>
+              {isSystemAdminProfile ? (
+                <div className="p-4 rounded-lg bg-muted/50 border border-border flex items-start gap-3">
+                  <Lock className="w-5 h-5 text-primary shrink-0 mt-0.5" />
+                  <div className="space-y-1 text-sm">
+                    <p className="font-semibold text-foreground">
+                      Acesso Administrativo Integral
+                    </p>
+                    <p className="text-muted-foreground text-xs leading-relaxed">
+                      O perfil <strong>{selectedProfile.name}</strong> possui acesso completo a todos os módulos e configurações do sistema e não pode ser restringido. Por segurança, cofres de senhas vinculados a outros setores permanecem privados e isolados por setor.
+                    </p>
+                  </div>
+                </div>
+              ) : selectedProfile.description ? (
+                <div className="px-4 py-3 rounded-lg bg-muted/40 border border-border text-xs text-muted-foreground">
+                  <span className="font-semibold text-foreground mr-1">
+                    {selectedProfile.name}:
+                  </span>
+                  {selectedProfile.description}
+                </div>
+              ) : null}
+
+              <Tabs defaultValue="geral" className="w-full">
+                <TabsList className="mb-6 bg-transparent h-auto p-0 gap-6 border-b rounded-none w-full justify-start overflow-x-auto">
+                  {MODULE_GROUPS.map((g) => (
+                    <TabsTrigger
+                      key={g.id}
+                      value={g.id}
+                      className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:shadow-none px-2 py-3 text-xs sm:text-sm"
+                    >
+                      {g.label}
+                    </TabsTrigger>
+                  ))}
+                </TabsList>
+
+                {MODULE_GROUPS.map((g) => (
+                  <TabsContent key={g.id} value={g.id}>
+                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
+                      {g.modules.map((mod) => renderModuleCard(mod))}
+                    </div>
+                  </TabsContent>
+                ))}
+              </Tabs>
+            </>
+          )}
+        </div>
+      </div>
+
+      {/* Modal Criar / Editar Perfil */}
+      <Dialog
+        open={profileDialogOpen}
+        onOpenChange={(open) => !open && setProfileDialogOpen(false)}
+      >
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>
+              {editingProfile ? "Editar Perfil de Acesso" : "Novo Perfil de Acesso"}
+            </DialogTitle>
+            <DialogDescription className="sr-only">
+              Informe o nome e uma descrição opcional para o perfil de acesso.
+            </DialogDescription>
+          </DialogHeader>
+
+          <form onSubmit={handleProfileFormSubmit} className="space-y-4">
+            <div className="space-y-1.5">
+              <Label htmlFor="profile-name">
+                Nome do Perfil <span className="text-destructive ml-0.5">*</span>
+              </Label>
+              <Input
+                id="profile-name"
+                value={profileName}
+                onChange={(e) => setProfileName(e.target.value)}
+                placeholder="Ex: Analista Financeiro"
+                maxLength={60}
+                required
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="profile-description">Descrição</Label>
+              <Textarea
+                id="profile-description"
+                value={profileDescription}
+                onChange={(e) => setProfileDescription(e.target.value)}
+                placeholder="Descrição opcional das responsabilidades deste perfil..."
+                maxLength={200}
+                rows={3}
+              />
+            </div>
+
+            <DialogFooter className="gap-3 pt-4 border-t mt-2 flex flex-row justify-end">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setProfileDialogOpen(false)}
+                disabled={
+                  createProfileMutation.isPending ||
+                  updateProfileInfoMutation.isPending
+                }
+              >
+                Cancelar
+              </Button>
+              <Button
+                type="submit"
+                disabled={
+                  createProfileMutation.isPending ||
+                  updateProfileInfoMutation.isPending
+                }
+              >
+                {(createProfileMutation.isPending ||
+                  updateProfileInfoMutation.isPending) && (
+                  <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                )}
+                Salvar
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Confirmação de Exclusão */}
+      <ConfirmDialog
+        open={!!profileToDelete}
+        onOpenChange={(open) => !open && setProfileToDelete(null)}
+        title="Excluir Perfil de Acesso"
+        description={`Tem certeza que deseja excluir o perfil "${profileToDelete?.name}"? Esta ação não pode ser desfeita.`}
+        confirmText="Excluir"
+        cancelText="Cancelar"
+        variant="destructive"
+        isLoading={deleteProfileMutation.isPending}
+        onConfirm={() =>
+          profileToDelete && deleteProfileMutation.mutate(profileToDelete.id)
+        }
+      />
     </div>
   );
 }

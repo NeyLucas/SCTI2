@@ -1,29 +1,37 @@
 import { useNavigate } from 'react-router-dom';
 import { Send } from 'lucide-react';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useQuery } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { useAuth } from '@/store/useAuth';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { getAvatarUrl, getAvatarColor } from '@/lib/utils';
+import { useAllPermissions } from '@/hooks/usePermissions';
 
-interface User {
+interface ScopedUser {
   id: string;
   name: string;
   role: string;
   avatar?: string | null;
+  profile?: {
+    id: string;
+    name: string;
+  } | null;
 }
 
 export function QuickMessage() {
   const navigate = useNavigate();
   const { user: currentUser } = useAuth();
+  const { checkPermission } = useAllPermissions();
+  const canViewMessages = checkPermission('messages', 'view');
 
-  const { data: users = [], isLoading } = useQuery<User[]>({
-    queryKey: ['users'],
+  const { data: users = [], isLoading } = useQuery<ScopedUser[]>({
+    queryKey: ['users', 'messages'],
     queryFn: async () => {
-      const response = await api.get('/users');
-      return response.data.users.filter((u: User) => u.id !== currentUser?.id);
-    }
+      const response = await api.get('/users?scope=messages');
+      return response.data.users.filter((u: ScopedUser) => u.id !== currentUser?.id);
+    },
+    enabled: canViewMessages,
   });
 
   return (
@@ -53,7 +61,7 @@ export function QuickMessage() {
               </div>
               <div className="flex-1 overflow-hidden min-w-0">
                 <h4 className="font-medium text-sm text-foreground truncate">{user.name}</h4>
-                <p className="text-[11px] text-muted-foreground truncate">{user.role}</p>
+                <p className="text-[11px] text-muted-foreground truncate">{user.profile?.name || user.role}</p>
               </div>
               <Send className="w-3.5 h-3.5 text-muted-foreground shrink-0 group-hover:text-primary transition-colors" />
             </button>

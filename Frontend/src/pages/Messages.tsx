@@ -28,6 +28,10 @@ interface User {
   name: string;
   role: string;
   avatar?: string;
+  profile?: {
+    id: string;
+    name: string;
+  } | null;
 }
 
 export function Messages() {
@@ -63,9 +67,9 @@ export function Messages() {
   const [isDragging, setIsDragging] = useState(false);
 
   const { data: users = [] } = useQuery<User[]>({
-    queryKey: ['users'],
+    queryKey: ['users', 'messages'],
     queryFn: async () => {
-      const response = await api.get('/users');
+      const response = await api.get('/users?scope=messages');
       return response.data.users || response.data;
     }
   });
@@ -477,7 +481,7 @@ export function Messages() {
                           </span>
                         )}
                       </div>
-                      <p className="text-xs text-muted-foreground truncate">{u.role}</p>
+                      <p className="text-xs text-muted-foreground truncate">{u.profile?.name || u.role}</p>
                     </div>
                   </button>
                 );
@@ -511,7 +515,7 @@ export function Messages() {
                   </div>
                   <div className="flex-1">
                     <CardTitle className="text-lg">{selectedUser.name}</CardTitle>
-                    <CardDescription className="text-xs text-muted-foreground">{selectedUser.role}</CardDescription>
+                    <CardDescription className="text-xs text-muted-foreground">{selectedUser.profile?.name || selectedUser.role}</CardDescription>
                   </div>
                   <div className="w-fit shrink-0 overflow-x-hidden">
                     <AnimatedTabs

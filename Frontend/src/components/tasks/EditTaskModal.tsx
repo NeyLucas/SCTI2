@@ -51,7 +51,7 @@ export default function EditTaskModal({ request, open, onOpenChange, onSuccess }
 
   useEffect(() => {
     if (open) {
-      api.get('/users').then((res) => {
+      api.get('/users?scope=tasks').then((res) => {
         setUsers(res.data.users || []);
       }).catch(console.error);
     }

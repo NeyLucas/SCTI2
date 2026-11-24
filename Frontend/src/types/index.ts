@@ -1,13 +1,46 @@
 export type Role = 'ADMIN' | 'SUPERVISOR' | 'ASSISTENTE' | 'AUXILIAR' | 'ESTAGIARIO' | 'APRENDIZ';
 
+export type PermissionsMap = Record<string, string[]>;
+
+export interface Department {
+  id: string;
+  name: string;
+  createdAt?: string;
+  updatedAt?: string;
+  _count?: {
+    users: number;
+  };
+}
+
+export interface AccessProfile {
+  id: string;
+  name: string;
+  description?: string | null;
+  legacyRole?: Role | null;
+  isSystemAdmin: boolean;
+  isSystemDefault: boolean;
+  permissions: PermissionsMap;
+  createdAt?: string;
+  updatedAt?: string;
+  _count?: {
+    users: number;
+  };
+}
+
 export interface User {
   id: string;
   name: string;
   email: string;
   role: Role;
   status?: 'ACTIVE' | 'INACTIVE';
+  isSystemAdmin?: boolean;
   isAdmin?: boolean;
+  isGlobalAdmin?: boolean;
   avatar?: string | null;
+  profileId?: string | null;
+  profile?: Pick<AccessProfile, 'id' | 'name' | 'isSystemAdmin'> & { permissions?: PermissionsMap } | null;
+  departmentId?: string | null;
+  department?: Pick<Department, 'id' | 'name'> | null;
   createdAt: string;
 }
 

@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import { Settings as SettingsIcon, Shield, LayoutGrid, ShieldAlert, Activity } from "lucide-react";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
 import AnimatedTabs from "@/components/ui/animated-tabs";
@@ -16,18 +16,36 @@ export function Settings() {
   const { canView: canViewDiagnostic } = usePermissions("settings_diagnostic");
   const { canView: canViewRBAC } = usePermissions("settings");
   const { canView: canViewBaseRegisters } = usePermissions("base_registers");
+  const { canView: canViewDepartments } = usePermissions("departments");
   const { canView: canViewBranches } = usePermissions("branches");
+  const { canView: canViewCategories } = usePermissions("base_categories");
   const { canView: canViewPriority } = usePermissions("priority_management");
+
+  const showBaseRegisters =
+    canViewBaseRegisters ||
+    canViewDepartments ||
+    canViewBranches ||
+    canViewCategories ||
+    canViewPriority;
+
+  const settingsTabs = useMemo(
+    () => [
+      { id: "geral", label: "Geral", icon: <SettingsIcon className="w-4 h-4" /> },
+      ...(canViewPolicies ? [{ id: "politicas", label: "Políticas", icon: <Shield className="w-4 h-4" /> }] : []),
+      ...(canViewRBAC ? [{ id: "permissions", label: "Controle de Acessos", icon: <ShieldAlert className="w-4 h-4" /> }] : []),
+      ...(showBaseRegisters ? [{ id: "base_registers", label: "Cadastros Base", icon: <LayoutGrid className="w-4 h-4" /> }] : []),
+      ...(canViewDiagnostic ? [{ id: "diagnostic", label: "Diagnóstico", icon: <Activity className="w-4 h-4" /> }] : []),
+    ],
+    [canViewPolicies, canViewRBAC, showBaseRegisters, canViewDiagnostic]
+  );
 
   const [activeTab, setActiveTab] = useState("geral");
 
-  const settingsTabs = [
-    { id: "geral", label: "Geral", icon: <SettingsIcon className="w-4 h-4" /> },
-    ...(canViewPolicies ? [{ id: "politicas", label: "Políticas", icon: <Shield className="w-4 h-4" /> }] : []),
-    ...(canViewRBAC ? [{ id: "permissions", label: "Controle de Acessos", icon: <ShieldAlert className="w-4 h-4" /> }] : []),
-    ...((canViewBaseRegisters || canViewBranches || canViewPriority) ? [{ id: "base_registers", label: "Cadastros Base", icon: <LayoutGrid className="w-4 h-4" /> }] : []),
-    ...(canViewDiagnostic ? [{ id: "diagnostic", label: "Diagnóstico", icon: <Activity className="w-4 h-4" /> }] : []),
-  ];
+  useEffect(() => {
+    if (settingsTabs.length > 0 && !settingsTabs.some((t) => t.id === activeTab)) {
+      setActiveTab(settingsTabs[0].id);
+    }
+  }, [settingsTabs, activeTab]);
 
   return (
     <div className="space-y-8 animate-in fade-in duration-500 max-w-4xl mx-auto">
@@ -65,7 +83,7 @@ export function Settings() {
           </TabsContent>
         )}
 
-        {(canViewBaseRegisters || canViewBranches || canViewPriority) && (
+        {showBaseRegisters && (
           <TabsContent value="base_registers" className="m-0 mt-6">
             <BaseRegisters />
           </TabsContent>

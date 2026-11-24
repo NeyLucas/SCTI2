@@ -94,6 +94,30 @@ export class MessageController {
       if (!senderId) return res.status(401).json({ error: 'Não autorizado' });
       if (!receiverId || (!content && (!files || files.length === 0))) return res.status(400).json({ error: 'Dados inválidos' });
 
+      const receiver = await prisma.user.findUnique({
+        where: { id: receiverId },
+        select: {
+          id: true,
+          status: true,
+          profile: {
+            select: {
+              isSystemAdmin: true,
+              permissions: true,
+            },
+          },
+        },
+      });
+
+      const receiverCanUseMessages =
+        Boolean(receiver) &&
+        receiver?.status === 'ACTIVE' &&
+        (Boolean(receiver?.profile?.isSystemAdmin) ||
+          Boolean((receiver?.profile?.permissions as any)?.messages?.includes('view')));
+
+      if (!receiverCanUseMessages) {
+        return res.status(403).json({ error: 'O destinatário não existe, está inativo ou não possui acesso ao módulo de Recados.' });
+      }
+
       const attachmentsData = files?.map(f => ({
         fileUrl: `/uploads/${f.filename}`,
         fileName: f.originalname

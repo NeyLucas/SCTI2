@@ -9,11 +9,11 @@ const noticeController = new NoticeController();
 
 router.use(requireAuth);
 
-router.get('/', noticeController.getNotices);
-router.get('/history', noticeController.getHistory);
-router.post('/', upload.array('files'), noticeController.createNotice);
-router.put('/:id', upload.array('files'), noticeController.updateNotice);
-router.patch('/:id/pin', noticeController.pinNotice);
-router.delete('/:id', noticeController.deleteNotice);
+router.get('/', requirePermission('notices', 'view'), noticeController.getNotices);
+router.get('/history', requirePermission('notices', 'view'), noticeController.getHistory);
+router.post('/', requirePermission('notices', 'create'), upload.array('files'), noticeController.createNotice);
+router.put('/:id', requirePermission('notices', 'edit'), upload.array('files'), noticeController.updateNotice);
+router.patch('/:id/pin', requirePermission('notices', 'edit'), noticeController.pinNotice);
+router.delete('/:id', requirePermission('notices', 'delete'), noticeController.deleteNotice);
 
 export default router;

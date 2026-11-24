@@ -7,7 +7,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { getSocket } from "@/lib/socket";
 
 export function AppLayout() {
-  const { isAuthenticated, user, login } = useAuth();
+  const { isAuthenticated, user, login, logout } = useAuth();
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const queryClient = useQueryClient();
 
@@ -19,8 +19,13 @@ export function AppLayout() {
       if (!updatedUser) return;
 
       if (user && user.id === updatedUser.id) {
+        if (updatedUser.status === 'INACTIVE') {
+          logout();
+          return;
+        }
         const currentToken = useAuth.getState().token || '';
         login({ ...user, ...updatedUser }, currentToken);
+        queryClient.invalidateQueries({ queryKey: ['my-access-profile'] });
       }
 
       queryClient.invalidateQueries({ queryKey: ['users'] });
@@ -34,12 +39,21 @@ export function AppLayout() {
       window.dispatchEvent(new CustomEvent('user:avatar_updated', { detail: updatedUser }));
     };
 
+    const handleRbacUpdated = () => {
+      queryClient.invalidateQueries({ queryKey: ['my-access-profile'] });
+      queryClient.invalidateQueries({ queryKey: ['access-profiles'] });
+    };
+
     socket.on('user:updated', handleUserUpdated);
+    socket.on('rbac:updated', handleRbacUpdated);
+    socket.on('settings:updated', handleRbacUpdated);
 
     return () => {
       socket.off('user:updated', handleUserUpdated);
+      socket.off('rbac:updated', handleRbacUpdated);
+      socket.off('settings:updated', handleRbacUpdated);
     };
-  }, [user, queryClient, login]);
+  }, [user, queryClient, login, logout]);
 
   if (!isAuthenticated) {
     return <Navigate to="/login" replace />;

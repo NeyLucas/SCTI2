@@ -106,18 +106,33 @@ export class NoticeController {
       });
 
       const author = await prisma.user.findUnique({ where: { id: authorId } });
-      const users = await prisma.user.findMany({ where: { status: 'ACTIVE' }, select: { id: true } });
+      const users = await prisma.user.findMany({
+        where: { status: 'ACTIVE' },
+        select: {
+          id: true,
+          profile: {
+            select: {
+              isSystemAdmin: true,
+              permissions: true,
+            },
+          },
+        },
+      });
       for (const u of users) {
-        if (u.id !== authorId) {
-          await NotificationController.createNotification({
-            userId: u.id,
-            title: 'Novo Aviso no Mural',
-            content: `Um novo aviso "${title}" foi publicado por ${author?.name || 'um usuário'}.`,
-            type: 'INFO',
-            link: '/avisos',
-            entityId: notice.id
-          });
-        }
+        if (u.id === authorId) continue;
+        const canViewNotices =
+          Boolean(u.profile?.isSystemAdmin) ||
+          Boolean((u.profile?.permissions as any)?.notices?.includes('view'));
+        if (!canViewNotices) continue;
+
+        await NotificationController.createNotification({
+          userId: u.id,
+          title: 'Novo Aviso no Mural',
+          content: `Um novo aviso "${title}" foi publicado por ${author?.name || 'um usuário'}.`,
+          type: 'INFO',
+          link: '/avisos',
+          entityId: notice.id
+        });
       }
 
       getIO().emit('newNotice', notice);
@@ -137,7 +152,7 @@ export class NoticeController {
       const notice = await prisma.notice.findUnique({ where: { id } });
       if (!notice) return res.status(404).json({ error: 'Aviso não encontrado' });
 
-      if (notice.authorId !== req.user?.userId && req.user?.role !== 'ADMIN') {
+      if (notice.authorId !== req.user?.userId && !req.user?.isSystemAdmin) {
         return res.status(403).json({ error: 'Sem permissão para editar' });
       }
 
@@ -212,7 +227,7 @@ export class NoticeController {
       const notice = await prisma.notice.findUnique({ where: { id } });
       if (!notice) return res.status(404).json({ error: 'Aviso não encontrado' });
 
-      if (notice.authorId !== req.user?.userId && req.user?.role !== 'ADMIN') {
+      if (notice.authorId !== req.user?.userId && !req.user?.isSystemAdmin) {
         return res.status(403).json({ error: 'Sem permissão para fixar/desfixar' });
       }
 
@@ -241,7 +256,7 @@ export class NoticeController {
       const notice = await prisma.notice.findUnique({ where: { id } });
       if (!notice) return res.status(404).json({ error: 'Aviso não encontrado' });
 
-      if (notice.authorId !== req.user?.userId && req.user?.role !== 'ADMIN') {
+      if (notice.authorId !== req.user?.userId && !req.user?.isSystemAdmin) {
         return res.status(403).json({ error: 'Sem permissão para apagar' });
       }
 

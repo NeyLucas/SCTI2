@@ -1,36 +1,87 @@
 import { Request, Response } from 'express';
 import { prisma } from '../server';
-import bcrypt from 'bcrypt';
-import { invalidateRbacCache, checkPermission } from '../middlewares/rbacMiddleware';
+import { invalidateRbacCache, hasUserPermission } from '../middlewares/rbacMiddleware';
+import { AuthRequest } from '../middlewares/authMiddleware';
 import { globalCache } from '../lib/cache';
 import { isValidEmail, isValidPhone, isValidInteger } from '../utils/validators';
 import { getIO } from '../lib/socket';
 
-// Lista configurações pelo array de chaves
-export const getSettings = async (req: Request, res: Response) => {
+const PUBLIC_SETTING_KEYS = [
+  'COMPANY_NAME',
+  'BRAND_LOGO',
+  'BRAND_FAVICON',
+  'MIN_PASSWORD_LENGTH',
+  'UPLOAD_LIMIT_MB',
+];
+
+function canReadSettingKey(user: AuthRequest['user'], key: string): boolean {
+  if (PUBLIC_SETTING_KEYS.includes(key)) {
+    return true;
+  }
+  if (!user) {
+    return false;
+  }
+  if (key === 'DEFAULT_PASSWORD') {
+    return hasUserPermission(user, 'settings_policies', 'view');
+  }
+  if (key === 'SUPPORT_EMAIL' || key === 'SUPPORT_PHONE') {
+    return hasUserPermission(user, 'settings_identity', 'view');
+  }
+  if (key === 'RBAC_MATRIX') {
+    return hasUserPermission(user, 'settings', 'view');
+  }
+  return (
+    hasUserPermission(user, 'settings_policies', 'view') ||
+    hasUserPermission(user, 'settings_identity', 'view') ||
+    hasUserPermission(user, 'settings', 'view')
+  );
+}
+
+function clearSettingsCache() {
+  const keys = globalCache.keys();
+  keys.forEach((k) => {
+    if (k.startsWith('settings_') || k === 'public_settings') {
+      globalCache.del(k);
+    }
+  });
+}
+
+// Lista configurações pelo array de chaves com filtragem/autorização estrita
+export const getSettings = async (req: AuthRequest, res: Response) => {
   try {
+    if (!req.user) {
+      return res.status(401).json({ error: 'Não autorizado.' });
+    }
+
     const { keys } = req.query; // ex: ?keys=KEY1,KEY2
-    
-    // Simple caching mechanism based on query
-    const cacheKey = `settings_${keys || 'all'}`;
-    const cachedSettings = globalCache.get(cacheKey);
-    if (cachedSettings) {
-      return res.json(cachedSettings);
+
+    let allSettings = globalCache.get<any[]>('settings_all_raw');
+    if (!allSettings) {
+      allSettings = await prisma.appSetting.findMany();
+      globalCache.set('settings_all_raw', allSettings);
     }
 
-    let where = {};
     if (keys && typeof keys === 'string') {
-      const keysArray = keys.split(',').map(k => k.trim());
-      where = { key: { in: keysArray } };
+      const keysArray = keys
+        .split(',')
+        .map((k) => k.trim())
+        .filter(Boolean);
+
+      for (const requestedKey of keysArray) {
+        if (!canReadSettingKey(req.user, requestedKey)) {
+          return res.status(403).json({
+            error: 'Acesso negado. Privilégios insuficientes para consultar esta configuração.',
+          });
+        }
+      }
+
+      return res.json(allSettings.filter((s) => keysArray.includes(s.key)));
     }
 
-    const settings = await prisma.appSetting.findMany({ where });
-    globalCache.set(cacheKey, settings);
-    
-    res.json(settings);
+    return res.json(allSettings.filter((s) => canReadSettingKey(req.user, s.key)));
   } catch (error) {
     console.error('Error fetching settings:', error);
-    res.status(500).json({ error: 'Internal server error' });
+    return res.status(500).json({ error: 'Internal server error' });
   }
 };
 
@@ -42,34 +93,31 @@ export const getPublicSettings = async (req: Request, res: Response) => {
       return res.json(cached);
     }
 
-    const publicKeys = ['COMPANY_NAME', 'BRAND_LOGO', 'BRAND_FAVICON', 'MIN_PASSWORD_LENGTH', 'UPLOAD_LIMIT_MB'];
-    const settings = await prisma.appSetting.findMany({ 
-      where: { key: { in: publicKeys } } 
+    const settings = await prisma.appSetting.findMany({
+      where: { key: { in: PUBLIC_SETTING_KEYS } },
     });
-    
+
     globalCache.set(cacheKey, settings);
-    res.json(settings);
+    return res.json(settings);
   } catch (error) {
     console.error('Error fetching public settings:', error);
-    res.status(500).json({ error: 'Internal server error' });
+    return res.status(500).json({ error: 'Internal server error' });
   }
 };
 
 // Salva/Atualiza múltiplas configurações de uma vez
-export const saveSettings = async (req: Request, res: Response) => {
+export const saveSettings = async (req: AuthRequest, res: Response) => {
   try {
     const { settings } = req.body; // [{ key: 'X', value: 'Y' }, ...]
-    
+
     if (!Array.isArray(settings)) {
       return res.status(400).json({ error: 'Expected an array of settings' });
     }
 
-    const decoded = (req as any).user;
-    if (!decoded) return res.status(401).json({ error: 'Não autorizado.' });
-    const userRole = decoded.role;
-    const userIsAdmin = decoded.isAdmin;
+    if (!req.user) {
+      return res.status(401).json({ error: 'Não autorizado.' });
+    }
 
-    // Check permissions dynamically based on keys being saved
     let needsIdentity = false;
     let needsPolicies = false;
     let needsSettings = false;
@@ -79,7 +127,6 @@ export const saveSettings = async (req: Request, res: Response) => {
       if (['MIN_PASSWORD_LENGTH', 'DEFAULT_PASSWORD', 'UPLOAD_LIMIT_MB'].includes(s.key)) needsPolicies = true;
       if (s.key === 'RBAC_MATRIX') needsSettings = true;
 
-      // Validação estrita dos valores
       if (s.key === 'MIN_PASSWORD_LENGTH') {
         if (!isValidInteger(s.value, 4, 64)) {
           return res.status(400).json({ error: 'O tamanho mínimo de senha deve ser um número inteiro entre 4 e 64.' });
@@ -112,53 +159,49 @@ export const saveSettings = async (req: Request, res: Response) => {
       }
     }
 
-    if (needsIdentity && !(await checkPermission(userRole, userIsAdmin, 'settings_identity', 'edit'))) {
+    if (needsIdentity && !hasUserPermission(req.user, 'settings_identity', 'edit')) {
       return res.status(403).json({ error: 'Acesso negado. Privilégios insuficientes para editar Identidade.' });
     }
-    if (needsPolicies && !(await checkPermission(userRole, userIsAdmin, 'settings_policies', 'edit'))) {
+    if (needsPolicies && !hasUserPermission(req.user, 'settings_policies', 'edit')) {
       return res.status(403).json({ error: 'Acesso negado. Privilégios insuficientes para editar Políticas.' });
     }
-    if (needsSettings && !(await checkPermission(userRole, userIsAdmin, 'settings', 'edit'))) {
+    if (needsSettings && !hasUserPermission(req.user, 'settings', 'edit')) {
       return res.status(403).json({ error: 'Acesso negado. Privilégios insuficientes para editar Controle de Acessos.' });
     }
+    if (!needsIdentity && !needsPolicies && !needsSettings && !hasUserPermission(req.user, 'settings', 'edit')) {
+      return res.status(403).json({ error: 'Acesso negado. Privilégios insuficientes para editar configurações.' });
+    }
 
-    // Faz um upsert para cada configuração
-    const upserts = settings.map(s => 
+    const upserts = settings.map((s) =>
       prisma.appSetting.upsert({
         where: { key: s.key },
         update: { value: s.value },
-        create: { key: s.key, value: s.value }
+        create: { key: s.key, value: s.value },
       })
     );
 
     await prisma.$transaction(upserts);
 
-    if (settings.some(s => s.key === 'RBAC_MATRIX')) {
+    if (settings.some((s) => s.key === 'RBAC_MATRIX')) {
       invalidateRbacCache();
     }
-    
-    // Invalidate all settings caches
-    const keys = globalCache.keys();
-    keys.forEach(k => {
-      if (k.startsWith('settings_') || k === 'public_settings') {
-        globalCache.del(k);
-      }
-    });
+
+    clearSettingsCache();
 
     try {
       getIO().emit('settings:updated');
-    } catch (e) {
+    } catch {
       // Ignora erro se socket não estiver conectado
     }
 
-    res.json({ success: true });
+    return res.json({ success: true });
   } catch (error) {
     console.error('Error saving settings:', error);
-    res.status(500).json({ error: 'Internal server error' });
+    return res.status(500).json({ error: 'Internal server error' });
   }
 };
 
-export const uploadBrandImage = async (req: Request, res: Response) => {
+export const uploadBrandImage = async (req: AuthRequest, res: Response) => {
   try {
     if (!req.file) {
       return res.status(400).json({ error: 'Nenhum arquivo enviado' });
@@ -169,15 +212,12 @@ export const uploadBrandImage = async (req: Request, res: Response) => {
       return res.status(400).json({ error: 'Chave não informada (ex: BRAND_LOGO)' });
     }
 
-    const decoded = (req as any).user;
-    if (!decoded) return res.status(401).json({ error: 'Não autorizado.' });
-    const userRole = decoded.role;
-    const userIsAdmin = decoded.isAdmin;
+    if (!req.user) {
+      return res.status(401).json({ error: 'Não autorizado.' });
+    }
 
-    if (['BRAND_LOGO', 'BRAND_FAVICON'].includes(key)) {
-      if (!(await checkPermission(userRole, userIsAdmin, 'settings_identity', 'edit'))) {
-        return res.status(403).json({ error: 'Acesso negado. Privilégios insuficientes para editar Identidade.' });
-      }
+    if (!hasUserPermission(req.user, 'settings_identity', 'edit')) {
+      return res.status(403).json({ error: 'Acesso negado. Privilégios insuficientes para editar Identidade.' });
     }
 
     const fileUrl = `/uploads/brand/${req.file.filename}`;
@@ -185,52 +225,44 @@ export const uploadBrandImage = async (req: Request, res: Response) => {
     await prisma.appSetting.upsert({
       where: { key: String(key) },
       update: { value: fileUrl },
-      create: { key: String(key), value: fileUrl }
+      create: { key: String(key), value: fileUrl },
     });
 
-    // Invalidate caches
-    const cacheKeys = globalCache.keys();
-    cacheKeys.forEach(k => {
-      if (k.startsWith('settings_') || k === 'public_settings') {
-        globalCache.del(k);
-      }
-    });
+    clearSettingsCache();
 
     try {
       getIO().emit('settings:updated');
-    } catch (e) {
+    } catch {
       // Ignora erro se socket não estiver conectado
     }
 
-    res.json({ success: true, url: fileUrl });
+    return res.json({ success: true, url: fileUrl });
   } catch (error) {
     console.error('Error uploading brand image:', error);
-    res.status(500).json({ error: 'Internal server error' });
+    return res.status(500).json({ error: 'Internal server error' });
   }
 };
 
-export const getDiagnostics = async (req: Request, res: Response) => {
+export const getDiagnostics = async (req: AuthRequest, res: Response) => {
   try {
-    const decoded = (req as any).user;
-    if (!decoded) return res.status(401).json({ error: 'Não autorizado.' });
-    const userRole = decoded.role;
-    const userIsAdmin = decoded.isAdmin;
+    if (!req.user) {
+      return res.status(401).json({ error: 'Não autorizado.' });
+    }
 
-    if (!(await checkPermission(userRole, userIsAdmin, 'settings_diagnostic', 'view'))) {
+    if (!hasUserPermission(req.user, 'settings_diagnostic', 'view')) {
       return res.status(403).json({ error: 'Acesso negado. Privilégios insuficientes.' });
     }
 
     const totalUsers = await prisma.user.count();
     const activeUsers = await prisma.user.count({ where: { status: 'ACTIVE' } });
     const totalFiles = await prisma.sharedFile.count();
-    
-    // Podemos tentar pegar o tamanho da pasta /uploads
+
     const fs = require('fs');
     const path = require('path');
     const uploadDir = path.join(__dirname, '../../uploads');
-    
+
     let totalUploadSize = 0;
-    
+
     try {
       const getDirSize = (dirPath: string) => {
         let size = 0;
@@ -253,15 +285,15 @@ export const getDiagnostics = async (req: Request, res: Response) => {
       console.log('Erro ao calcular tamanho da pasta:', e);
     }
 
-    res.json({
+    return res.json({
       database: 'PostgreSQL (Prisma)',
       totalUsers,
       activeUsers,
       totalFiles,
-      uploadSizeMb: (totalUploadSize / (1024 * 1024)).toFixed(2)
+      uploadSizeMb: (totalUploadSize / (1024 * 1024)).toFixed(2),
     });
   } catch (error) {
     console.error('Error getting diagnostics:', error);
-    res.status(500).json({ error: 'Internal server error' });
+    return res.status(500).json({ error: 'Internal server error' });
   }
 };

@@ -24,9 +24,16 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { getAvatarUrl, getAvatarColor, getFileUrl, cn } from '@/lib/utils';
 import { FilePreviewModal } from '@/components/common/FilePreviewModal';
 import { FileDropzone } from '@/components/common/FileDropzone';
+import { usePermissions } from '@/hooks/usePermissions';
 
 export function Notices() {
   const { user } = useAuth();
+  const {
+    canCreate: canCreateNotices,
+    canEdit: canEditNotices,
+    canDelete: canDeleteNotices,
+    isSystemAdmin,
+  } = usePermissions('notices');
   const { uploadLimitMb } = useSettings();
   const queryClient = useQueryClient();
   const [isDialogOpen, setIsDialogOpen] = useState(false);
@@ -197,8 +204,12 @@ export function Notices() {
     return p?.name || 'Sem Prioridade';
   };
 
-  const canEdit = (notice: Notice) => {
-    return user?.role === 'ADMIN' || notice.authorId === user?.id;
+  const canEditNotice = (notice: Notice) => {
+    return isSystemAdmin || canEditNotices || (notice.authorId === user?.id && canEditNotices);
+  };
+
+  const canDeleteNotice = (_notice: Notice) => {
+    return isSystemAdmin || canDeleteNotices;
   };
 
   const renderNoticeCard = (notice: Notice, isHistory = false) => (
@@ -234,7 +245,7 @@ export function Notices() {
           </div>
           
           <div className="flex gap-1" onClick={e => e.stopPropagation()}>
-            {canEdit(notice) && !isHistory && (
+            {canEditNotice(notice) && !isHistory && (
               <>
                 <Button variant="ghost" size="icon" className={`h-7 w-7 ${notice.pinned ? 'text-primary' : 'text-muted-foreground'}`} onClick={() => pinMutation.mutate({ id: notice.id, pinned: !notice.pinned })} title={notice.pinned ? "Desfixar" : "Fixar"}>
                   <Pin className={`w-4 h-4 ${notice.pinned ? 'fill-primary' : ''}`} />
@@ -244,7 +255,7 @@ export function Notices() {
                 </Button>
               </>
             )}
-            {canEdit(notice) && (
+            {canDeleteNotice(notice) && (
               <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive hover:bg-destructive/10" onClick={(e) => { e.stopPropagation(); setNoticeToDelete(notice.id); }}>
                 <Trash2 className="w-4 h-4" />
               </Button>
@@ -303,7 +314,7 @@ export function Notices() {
           </h1>
         </div>
         
-        {(user?.role === 'ADMIN' || user?.role === 'SUPERVISOR') && (
+        {canCreateNotices && (
           <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
             <DialogTrigger asChild>
               <Button className="w-full sm:w-auto shrink-0" onClick={() => handleOpenDialog()}>

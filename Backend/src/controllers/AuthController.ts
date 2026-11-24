@@ -5,10 +5,12 @@ import { prisma } from '../server';
 import { signToken } from '../lib/jwt';
 import { AuthRequest } from '../middlewares/authMiddleware';
 import { getIO } from '../lib/socket';
+import { seedAndBackfillAccessControl } from '../lib/dbInit';
+import { invalidateUserAuthCache } from '../middlewares/rbacMiddleware';
 
 const loginSchema = z.object({
   email: z.string().email(),
-  password: z.string().min(1, "Senha é obrigatória"),
+  password: z.string().min(1, 'Senha é obrigatória'),
 });
 
 const registerSchema = z.object({
@@ -25,15 +27,66 @@ const changePasswordSchema = z.object({
 const setupSchema = z.object({
   name: z.string().min(2),
   email: z.string().email(),
-  
   newPassword: z.string().min(1),
 });
+
+const authUserSelect = {
+  id: true,
+  name: true,
+  email: true,
+  role: true,
+  status: true,
+  isAdmin: true,
+  mustChangePassword: true,
+  avatar: true,
+  profileId: true,
+  departmentId: true,
+  createdAt: true,
+  profile: {
+    select: {
+      id: true,
+      name: true,
+      isSystemAdmin: true,
+      permissions: true,
+    },
+  },
+  department: {
+    select: {
+      id: true,
+      name: true,
+    },
+  },
+} as const;
+
+function formatAuthUser(user: any) {
+  const isSystemAdmin = Boolean(user.profile?.isSystemAdmin ?? user.isAdmin);
+  return {
+    id: user.id,
+    name: user.name,
+    email: user.email,
+    role: user.role,
+    status: user.status,
+    isSystemAdmin,
+    isAdmin: isSystemAdmin,
+    mustChangePassword: user.mustChangePassword,
+    avatar: user.avatar,
+    profileId: user.profileId,
+    profile: user.profile || null,
+    departmentId: user.departmentId,
+    department: user.department || null,
+    createdAt: user.createdAt,
+  };
+}
 
 export const login = async (req: Request, res: Response) => {
   const { email, password } = loginSchema.parse(req.body);
 
   const user = await prisma.user.findUnique({
     where: { email },
+    select: {
+      ...authUserSelect,
+      password: true,
+    },
   });
 
   if (!user) {
@@ -49,20 +102,19 @@ export const login = async (req: Request, res: Response) => {
     return res.status(401).json({ error: 'Senha incorreta' });
   }
 
-  const token = signToken(user.id, user.role, user.isAdmin);
+  const formattedUser = formatAuthUser(user);
+  const token = signToken({
+    userId: user.id,
+    role: user.role,
+    profileId: user.profileId,
+    isSystemAdmin: formattedUser.isSystemAdmin,
+    isAdmin: formattedUser.isSystemAdmin,
+    departmentId: user.departmentId,
+  });
 
   return res.json({
     token,
-    user: {
-      id: user.id,
-      name: user.name,
-      email: user.email,
-      role: user.role,
-      status: user.status,
-      isAdmin: user.isAdmin,
-      mustChangePassword: user.mustChangePassword,
-      avatar: user.avatar
-    },
+    user: formattedUser,
   });
 };
 
@@ -97,8 +149,8 @@ export const changePassword = async (req: AuthRequest, res: Response) => {
     where: { id: userId },
     data: {
       password: hashedNewPassword,
-      mustChangePassword: false
-    }
+      mustChangePassword: false,
+    },
   });
 
   return res.json({ message: 'Senha atualizada com sucesso' });
@@ -122,12 +174,26 @@ export const register = async (req: Request, res: Response) => {
     return res.status(400).json({ error: 'Email já cadastrado' });
   }
 
-  // Verifica se é o primeiro usuário do sistema. Se for, torna ADMIN.
-  const totalUsers = await prisma.user.count();
-  const role = totalUsers === 0 ? 'ADMIN' : 'APRENDIZ';
-  const isAdmin = totalUsers === 0;
-  const mustChangePassword = totalUsers > 0;
+  await seedAndBackfillAccessControl(prisma);
 
+  const totalUsers = await prisma.user.count();
+  const isFirstUser = totalUsers === 0;
+  const targetRole = isFirstUser ? 'ADMIN' : 'APRENDIZ';
+
+  const [targetProfile, tiDepartment] = await Promise.all([
+    prisma.accessProfile.findFirst({
+      where: isFirstUser
+        ? { OR: [{ isSystemAdmin: true }, { legacyRole: 'ADMIN' }] }
+        : { OR: [{ legacyRole: 'APRENDIZ' }, { name: 'Aprendiz' }] },
+    }),
+    prisma.department.upsert({
+      where: { name: 'TI' },
+      update: {},
+      create: { name: 'TI' },
+    }),
+  ]);
+
+  const mustChangePassword = !isFirstUser;
   const hashedPassword = await bcrypt.hash(password, 10);
 
   const user = await prisma.user.create({
@@ -135,27 +201,29 @@ export const register = async (req: Request, res: Response) => {
       name,
       email,
       password: hashedPassword,
-      role,
-      isAdmin,
+      role: targetRole,
+      isAdmin: isFirstUser,
+      profileId: targetProfile?.id || null,
+      departmentId: tiDepartment.id,
       mustChangePassword,
-      status: 'ACTIVE'
+      status: 'ACTIVE',
     },
+    select: authUserSelect,
   });
 
-  const token = signToken(user.id, user.role, user.isAdmin);
+  const formattedUser = formatAuthUser(user);
+  const token = signToken({
+    userId: user.id,
+    role: user.role,
+    profileId: user.profileId,
+    isSystemAdmin: formattedUser.isSystemAdmin,
+    isAdmin: formattedUser.isSystemAdmin,
+    departmentId: user.departmentId,
+  });
 
   return res.status(201).json({
     token,
-    user: {
-      id: user.id,
-      name: user.name,
-      email: user.email,
-      role: user.role,
-      status: user.status,
-      isAdmin: user.isAdmin,
-      mustChangePassword: user.mustChangePassword,
-      avatar: user.avatar
-    },
+    user: formattedUser,
   });
 };
 
@@ -179,6 +247,28 @@ export const setupSystem = async (req: Request, res: Response) => {
     return res.status(400).json({ error: `A nova senha deve ter no mínimo ${minLength} caracteres.` });
   }
 
+  await seedAndBackfillAccessControl(prisma);
+
+  const [adminProfile, tiDepartment] = await Promise.all([
+    prisma.accessProfile.upsert({
+      where: { legacyRole: 'ADMIN' },
+      update: {},
+      create: {
+        name: 'Administrador',
+        description: 'Acesso administrativo completo ao sistema',
+        legacyRole: 'ADMIN',
+        isSystemAdmin: true,
+        isSystemDefault: true,
+        permissions: {},
+      },
+    }),
+    prisma.department.upsert({
+      where: { name: 'TI' },
+      update: {},
+      create: { name: 'TI' },
+    }),
+  ]);
+
   const hashedPassword = await bcrypt.hash(newPassword, 10);
 
   const user = await prisma.user.create({
@@ -188,33 +278,35 @@ export const setupSystem = async (req: Request, res: Response) => {
       password: hashedPassword,
       role: 'ADMIN',
       isAdmin: true,
+      profileId: adminProfile.id,
+      departmentId: tiDepartment.id,
       mustChangePassword: false,
-      status: 'ACTIVE'
+      status: 'ACTIVE',
     },
+    select: authUserSelect,
   });
 
-  const token = signToken(user.id, user.role, user.isAdmin);
+  const formattedUser = formatAuthUser(user);
+  const token = signToken({
+    userId: user.id,
+    role: user.role,
+    profileId: user.profileId,
+    isSystemAdmin: formattedUser.isSystemAdmin,
+    isAdmin: formattedUser.isSystemAdmin,
+    departmentId: user.departmentId,
+  });
 
   // Initialize DEFAULT_PASSWORD securely so it never falls back
   const defaultPasswordStr = 'padrao';
   await prisma.appSetting.upsert({
     where: { key: 'DEFAULT_PASSWORD' },
     update: { value: defaultPasswordStr },
-    create: { key: 'DEFAULT_PASSWORD', value: defaultPasswordStr }
+    create: { key: 'DEFAULT_PASSWORD', value: defaultPasswordStr },
   });
 
   return res.status(201).json({
     token,
-    user: {
-      id: user.id,
-      name: user.name,
-      email: user.email,
-      role: user.role,
-      status: user.status,
-      isAdmin: user.isAdmin,
-      mustChangePassword: user.mustChangePassword,
-      avatar: user.avatar
-    },
+    user: formattedUser,
   });
 };
 
@@ -226,14 +318,14 @@ export const getMe = async (req: AuthRequest, res: Response) => {
 
   const user = await prisma.user.findUnique({
     where: { id: userId },
-    select: { id: true, name: true, email: true, role: true, status: true, isAdmin: true, mustChangePassword: true, avatar: true, createdAt: true },
+    select: authUserSelect,
   });
 
   if (!user) {
     return res.status(404).json({ error: 'Usuário não encontrado' });
   }
 
-  return res.json({ user });
+  return res.json({ user: formatAuthUser(user) });
 };
 
 export const updateMe = async (req: AuthRequest, res: Response) => {
@@ -254,14 +346,17 @@ export const updateMe = async (req: AuthRequest, res: Response) => {
   const user = await prisma.user.update({
     where: { id: userId },
     data: dataToUpdate,
-    select: { id: true, name: true, email: true, role: true, status: true, isAdmin: true, mustChangePassword: true, avatar: true, createdAt: true },
+    select: authUserSelect,
   });
 
+  invalidateUserAuthCache(userId);
+  const formattedUser = formatAuthUser(user);
+
   try {
-    getIO().emit('user:updated', user);
+    getIO().emit('user:updated', formattedUser);
   } catch (err) {
     console.warn('Socket not available to emit user:updated:', err);
   }
 
-  return res.json({ user });
+  return res.json({ user: formattedUser });
 };

@@ -1,5 +1,5 @@
 import React, { useRef, useState } from "react";
-import { User, Mail, ShieldAlert, LogOut, Upload } from "lucide-react";
+import { User, Mail, LogOut, Upload, Briefcase } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -10,9 +10,11 @@ import { useNavigate } from "react-router-dom";
 import { api } from "@/lib/api";
 import { getAvatarColor, getAvatarUrl } from "@/lib/utils";
 import { toast } from "sonner";
+import { useAllPermissions } from "@/hooks/usePermissions";
 
 export function Profile() {
   const { user, logout, login } = useAuth();
+  const { profile, department } = useAllPermissions();
   const navigate = useNavigate();
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -91,9 +93,15 @@ export function Profile() {
               Enviar Foto
             </Button>
           </div>
-          <div className="pt-2">
+          <div className="pt-2 space-y-1">
             <CardTitle className="text-2xl">{user?.name}</CardTitle>
-            <CardDescription className="text-base">{user?.role}</CardDescription>
+            <CardDescription className="text-base">{profile?.name || user?.profile?.name || user?.role}</CardDescription>
+            {(department?.name || user?.department?.name) && (
+              <p className="text-xs text-muted-foreground flex items-center gap-1.5 pt-0.5">
+                <Briefcase className="w-3.5 h-3.5" />
+                Setor: {department?.name || user?.department?.name}
+              </p>
+            )}
           </div>
         </CardHeader>
         

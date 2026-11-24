@@ -20,6 +20,8 @@ import { Check, Info, AlertTriangle, CheckCircle, MessageSquare, XCircle, X } fr
 import { GlobalSearch } from "./GlobalSearch";
 import { isNotificationSupported, getNotificationPermission, requestNotificationPermission } from "@/lib/browserNotifications";
 import { toast } from "sonner";
+import { useAllPermissions } from "@/hooks/usePermissions";
+import { SETTINGS_RESOURCES } from "@/lib/rbac";
 
 interface HeaderProps {
   onMenuClick?: () => void;
@@ -31,6 +33,8 @@ export function Header({ onMenuClick }: HeaderProps) {
   const navigate = useNavigate();
   const { companyName } = useSettings();
   const { notifications, unreadCount, markAsRead, markAllAsRead } = useNotifications();
+  const { checkPermission, profile } = useAllPermissions();
+  const canAccessSettings = SETTINGS_RESOURCES.some((res) => checkPermission(res, 'view'));
 
   const handleLogout = () => {
     logout();
@@ -99,15 +103,17 @@ export function Header({ onMenuClick }: HeaderProps) {
                     Limpar
                   </Button>
                 )}
-                <Button 
-                  variant="ghost" 
-                  size="icon" 
-                  className="h-6 w-6 text-muted-foreground hover:text-primary cursor-pointer" 
-                  title="Configurações de Notificações" 
-                  onClick={() => navigate('/configuracoes')}
-                >
-                  <SettingsIcon className="h-3.5 w-3.5" />
-                </Button>
+                {canAccessSettings && (
+                  <Button 
+                    variant="ghost" 
+                    size="icon" 
+                    className="h-6 w-6 text-muted-foreground hover:text-primary cursor-pointer" 
+                    title="Configurações de Notificações" 
+                    onClick={() => navigate('/configuracoes')}
+                  >
+                    <SettingsIcon className="h-3.5 w-3.5" />
+                  </Button>
+                )}
               </div>
             </div>
 
@@ -183,7 +189,7 @@ export function Header({ onMenuClick }: HeaderProps) {
         <div className="flex items-center gap-2 sm:gap-3 pl-2 sm:pl-4 border-l border-border ml-1">
           <div className="text-right hidden sm:block">
             <p className="text-sm font-medium leading-none">{user?.name}</p>
-            <p className="text-xs text-muted-foreground mt-1">{user?.role}</p>
+            <p className="text-xs text-muted-foreground mt-1">{profile?.name || user?.profile?.name || user?.role}</p>
           </div>
           <Avatar className="h-8 w-8 sm:h-9 sm:w-9">
             <AvatarImage src={getAvatarUrl(user?.avatar)} />

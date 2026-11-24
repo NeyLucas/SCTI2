@@ -7,9 +7,14 @@ import { NotificationPromptBanner } from '@/components/dashboard/NotificationPro
 import { DashboardService, DashboardStats } from '@/services/dashboardService';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { getSocket } from '@/lib/socket';
+import { useAllPermissions } from '@/hooks/usePermissions';
 
 export function Dashboard() {
   const queryClient = useQueryClient();
+  const { checkPermission } = useAllPermissions();
+  const canViewNotices = checkPermission('notices', 'view');
+  const canViewMessages = checkPermission('messages', 'view');
+
   const { data: stats, isLoading } = useQuery<DashboardStats>({
     queryKey: ['dashboardStats'],
     queryFn: DashboardService.getStats
@@ -44,13 +49,13 @@ export function Dashboard() {
         <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_370px_185px] gap-6 items-start">
           {/* Painel Esquerdo: Avisos */}
           <div className="flex flex-col order-1">
-            <NoticeBoard />
+            {canViewNotices && <NoticeBoard />}
           </div>
 
           {/* Painel Central: Recursos e Recado */}
           <div className="flex flex-col gap-6 order-3 xl:order-2 w-full xl:w-[370px]">
             <QuickResources />
-            <QuickMessage />
+            {canViewMessages && <QuickMessage />}
           </div>
 
           {/* Painel Direito: Estatísticas */}

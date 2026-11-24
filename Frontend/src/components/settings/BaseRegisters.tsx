@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { Plus, Trash, Edit, Network, Building2, Package, KeyRound, Flag, Link, Folder, Wrench, BookOpen, ArrowLeft, LayoutGrid, FileSignature } from "lucide-react";
+import { Plus, Trash, Edit, Network, Building2, Package, KeyRound, Flag, Link, Folder, Wrench, BookOpen, ArrowLeft, LayoutGrid, FileSignature, Briefcase } from "lucide-react";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { usePermissions } from "@/hooks/usePermissions";
 import { cn } from "@/lib/utils";
@@ -14,12 +14,35 @@ import { cn } from "@/lib/utils";
 export function BaseRegisters() {
   const [activeTab, setActiveTab] = useState<string | null>(null);
   const { canView: canViewCategories, canCreate: canCreateCategories, canEdit: canEditCategories, canDelete: canDeleteCategories } = usePermissions("base_categories");
+  const { canView: canViewDepartments, canCreate: canCreateDepartments, canEdit: canEditDepartments, canDelete: canDeleteDepartments } = usePermissions("departments");
   const { canView: canViewBranches, canCreate: canCreateBranches, canEdit: canEditBranches, canDelete: canDeleteBranches } = usePermissions("branches");
   const { canView: canViewPriority, canCreate: canCreatePriority, canEdit: canEditPriority, canDelete: canDeletePriority } = usePermissions("priority_management");
 
   useEffect(() => {
+    if (activeTab === "departments" && !canViewDepartments) setActiveTab(null);
     if (activeTab === "branches" && !canViewBranches) setActiveTab(null);
-  }, [canViewBranches, activeTab]);
+    if (
+      [
+        "passwords",
+        "ips",
+        "link-categories",
+        "file-categories",
+        "tool-categories",
+        "knowledge-categories",
+        "inventory",
+        "contract-categories",
+      ].includes(activeTab || "") &&
+      !canViewCategories
+    ) {
+      setActiveTab(null);
+    }
+    if (
+      ["task-priorities", "notice-priorities"].includes(activeTab || "") &&
+      !canViewPriority
+    ) {
+      setActiveTab(null);
+    }
+  }, [canViewDepartments, canViewBranches, canViewCategories, canViewPriority, activeTab]);
 
   return (
     <div className="grid grid-cols-1 md:grid-cols-3 gap-6 items-start animate-in fade-in slide-in-from-bottom-4 duration-500">
@@ -30,6 +53,15 @@ export function BaseRegisters() {
           </CardHeader>
           <CardContent className="p-0">
             <div className="flex flex-col space-y-1 p-2">
+              {canViewDepartments && (
+                <Button 
+                  variant={activeTab === "departments" ? "secondary" : "ghost"} 
+                  className="justify-start whitespace-normal h-auto py-2 text-left"
+                  onClick={() => setActiveTab("departments")}
+                >
+                  <Briefcase className="w-4 h-4 mr-2 shrink-0" /> Setores
+                </Button>
+              )}
               {canViewBranches && (
                 <Button 
                   variant={activeTab === "branches" ? "secondary" : "ghost"} 
@@ -131,6 +163,7 @@ export function BaseRegisters() {
           </div>
         ) : (
           <>
+            {activeTab === "departments" && canViewDepartments && <RegisterTable title="Setores" endpoint="/departments" queryKey="departments" canCreate={canCreateDepartments} canEdit={canEditDepartments} canDelete={canDeleteDepartments} onBack={() => setActiveTab(null)} />}
             {activeTab === "branches" && canViewBranches && <RegisterTable title="Filiais" endpoint="/branches" queryKey="branches" canCreate={canCreateBranches} canEdit={canEditBranches} canDelete={canDeleteBranches} onBack={() => setActiveTab(null)} />}
             {activeTab === "passwords" && canViewCategories && <RegisterTable title="Categorias de Senhas" endpoint="/password-categories" queryKey="password-categories" canCreate={canCreateCategories} canEdit={canEditCategories} canDelete={canDeleteCategories} onBack={() => setActiveTab(null)} />}
             {activeTab === "ips" && canViewCategories && <RegisterTable title="Tipos de IP" endpoint="/ip-types" queryKey="ip-types" canCreate={canCreateCategories} canEdit={canEditCategories} canDelete={canDeleteCategories} onBack={() => setActiveTab(null)} />}

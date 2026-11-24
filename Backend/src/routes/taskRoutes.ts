@@ -9,10 +9,10 @@ const taskRoutes = Router();
 // Todas as rotas de tarefas exigem autenticação
 taskRoutes.use(requireAuth);
 
-taskRoutes.get('/my-count', getMyTasksCount);
-taskRoutes.get('/board', getBoardTasks);
-taskRoutes.get('/requested', getRequestedTasks);
-taskRoutes.get('/history', getHistoryTasks);
+taskRoutes.get('/my-count', requirePermission('tasks', 'view'), getMyTasksCount);
+taskRoutes.get('/board', requirePermission('tasks', 'view'), getBoardTasks);
+taskRoutes.get('/requested', requirePermission('tasks', 'view'), getRequestedTasks);
+taskRoutes.get('/history', requirePermission('tasks', 'view'), getHistoryTasks);
 taskRoutes.post('/', requirePermission('tasks', 'create'), upload.array('files'), createTask);
 taskRoutes.patch('/:id/status', requirePermission('tasks', 'edit'), updateTaskStatus);
 taskRoutes.patch('/request/:id/confirm', requirePermission('tasks', 'edit'), confirmRequestAll);

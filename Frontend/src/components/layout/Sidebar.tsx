@@ -4,6 +4,7 @@ import { cn, getFileUrl } from "@/lib/utils";
 import { LayoutDashboard, MessageSquare, CheckSquare, Server, Library, Users, Settings, UserCircle, BellRing, PackageSearch, ChevronLeft, ChevronRight, Mountain, X, FileSignature } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useAllPermissions } from "@/hooks/usePermissions";
+import { SETTINGS_RESOURCES } from "@/lib/rbac";
 import { useSettings } from "@/contexts/SettingsContext";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { messageService } from "@/services/messageService";
@@ -11,17 +12,17 @@ import { taskService } from "@/services/taskService";
 import { getSocket } from "@/lib/socket";
 
 const NAV_ITEMS = [
-  { name: 'Dashboard', path: '/', icon: LayoutDashboard },
+  { name: 'Dashboard', path: '/', icon: LayoutDashboard, resource: 'dashboard' },
   {
     name: 'Comunicação', path: '/comunicacao', icon: MessageSquare,
     subItems: [
-      { name: 'Avisos', path: '/avisos' },
-      { name: 'Recados', path: '/recados' },
+      { name: 'Avisos', path: '/avisos', resource: 'notices' },
+      { name: 'Recados', path: '/recados', resource: 'messages' },
     ]
   },
-  { name: 'Tarefas', path: '/tarefas', icon: CheckSquare },
+  { name: 'Tarefas', path: '/tarefas', icon: CheckSquare, resource: 'tasks' },
   { name: 'Contratos', path: '/contratos', icon: FileSignature, resource: 'contracts' },
-  { name: 'Lembretes', path: '/lembretes', icon: BellRing },
+  { name: 'Lembretes', path: '/lembretes', icon: BellRing, resource: 'reminders' },
   {
     name: 'Recursos', path: '/recursos', icon: Server,
     subItems: [
@@ -42,7 +43,7 @@ const NAV_ITEMS = [
     ]
   },
   { name: 'Usuários', path: '/usuarios', icon: Users, resource: 'users' },
-  { name: 'Configurações', path: '/configuracoes', icon: Settings },
+  { name: 'Configurações', path: '/configuracoes', icon: Settings, resources: SETTINGS_RESOURCES },
 ];
 
 interface SidebarProps {
@@ -64,15 +65,20 @@ export function Sidebar({ isMobileOpen = false, onMobileClose }: SidebarProps) {
   const { brandLogo } = useSettings();
   const queryClient = useQueryClient();
 
+  const canViewMessages = checkPermission('messages', 'view');
+  const canViewTasks = checkPermission('tasks', 'view');
+
   const { data: unreadData } = useQuery({
     queryKey: ['unreadMessagesCount'],
     queryFn: messageService.getUnreadCount,
+    enabled: canViewMessages,
     refetchInterval: 30000,
   });
 
   const { data: myTasksData } = useQuery({
     queryKey: ['myTasksCount'],
     queryFn: taskService.getMyTasksCount,
+    enabled: canViewTasks,
     refetchInterval: 30000,
   });
 

@@ -49,7 +49,7 @@ export default function CreateTaskModal({ open, onOpenChange, onSuccess }: Creat
 
   useEffect(() => {
     if (open) {
-      api.get('/users').then((res) => {
+      api.get('/users?scope=tasks').then((res) => {
         setUsers(res.data.users || []);
       }).catch(console.error);
     }
