@@ -68,7 +68,7 @@ export const MODULE_GROUPS = [
   },
   {
     id: "inventario",
-    label: "Inventário & Equipamentos",
+    label: "Inventário",
     modules: [
       { id: "inventory", label: "Inventário Geral", icon: Package, actions: ["view", "create", "edit", "delete"] },
       { id: "terms", label: "Termos de Responsabilidade", icon: FileCheck, actions: ["view", "attach_signed", "create", "edit", "delete"] },
@@ -76,7 +76,7 @@ export const MODULE_GROUPS = [
   },
   {
     id: "redes_acessos",
-    label: "Redes & Acessos",
+    label: "Recursos",
     modules: [
       { id: "network", label: "Redes & IPs", icon: Wifi, actions: ["view", "create", "edit", "delete"] },
       { id: "passwords", label: "Senhas", icon: KeyRound, actions: ["view", "create", "edit", "delete"] },
@@ -85,7 +85,7 @@ export const MODULE_GROUPS = [
   },
   {
     id: "biblioteca",
-    label: "Biblioteca & Docs",
+    label: "Biblioteca",
     modules: [
       { id: "knowledge", label: "Base de Conhecimento", icon: BookOpen, actions: ["view", "create", "edit", "delete"] },
       { id: "links", label: "Links Úteis", icon: Link, actions: ["view", "create", "edit", "delete"] },

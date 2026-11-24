@@ -28,7 +28,8 @@ import {
   Trash2,
   Users,
 } from "lucide-react";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs, TabsContent } from "@/components/ui/tabs";
+import { AnimatedTabs } from "@/components/ui/animated-tabs";
 import { MODULE_GROUPS, ACTIONS } from "@/lib/rbac";
 import { usePermissions } from "@/hooks/usePermissions";
 import type { AccessProfile, PermissionsMap } from "@/types";
@@ -39,6 +40,7 @@ export function PermissionMatrix() {
   const { canEdit } = usePermissions("settings");
 
   const [selectedProfileId, setSelectedProfileId] = useState<string>("");
+  const [activeGroup, setActiveGroup] = useState(MODULE_GROUPS[0]?.id || "geral");
   const [localPermissions, setLocalPermissions] = useState<PermissionsMap>({});
   const [expandedParents, setExpandedParents] = useState<Record<string, boolean>>({});
 
@@ -84,6 +86,11 @@ export function PermissionMatrix() {
       );
     }
   }, [selectedProfile]);
+
+  // Collapse sub-module cards by default whenever switching profiles
+  useEffect(() => {
+    setExpandedParents({});
+  }, [selectedProfileId]);
 
   const savePermissionsMutation = useMutation({
     mutationFn: async ({
@@ -219,6 +226,16 @@ export function PermissionMatrix() {
   const handleToggle = (moduleId: string, action: string, checked: boolean) => {
     if (isReadOnly) return;
 
+    const hasSubModules = MODULE_GROUPS.some((g) =>
+      g.modules.some(
+        (m: any) =>
+          m.id === moduleId && Array.isArray(m.subModules) && m.subModules.length > 0
+      )
+    );
+    if (hasSubModules && action === "view") {
+      setExpandedParents((prev) => ({ ...prev, [moduleId]: checked }));
+    }
+
     setLocalPermissions((prev) => {
       const next: PermissionsMap = JSON.parse(JSON.stringify(prev || {}));
       if (!Array.isArray(next[moduleId])) next[moduleId] = [];
@@ -286,7 +303,7 @@ export function PermissionMatrix() {
   const toggleExpand = (modId: string) => {
     setExpandedParents((prev) => ({
       ...prev,
-      [modId]: prev[modId] === undefined ? false : !prev[modId],
+      [modId]: !prev[modId],
     }));
   };
 
@@ -314,7 +331,7 @@ export function PermissionMatrix() {
     const Icon = mod.icon;
     const hasView = currentPermissions.includes("view");
     const hasSubModules = mod.subModules && mod.subModules.length > 0;
-    const isExpanded = expandedParents[mod.id] !== false;
+    const isExpanded = Boolean(expandedParents[mod.id]);
 
     return (
       <div
@@ -601,21 +618,19 @@ export function PermissionMatrix() {
         {/* Matriz de Permissões do Perfil Selecionado */}
         <div className="flex-1 min-w-0 w-full min-h-[400px] space-y-4">
           {selectedProfile && (
-            <Tabs defaultValue="geral" className="w-full">
-              <TabsList className="mb-5 bg-transparent h-auto p-0 gap-4 sm:gap-5 border-b rounded-none w-full justify-start overflow-x-auto">
-                {MODULE_GROUPS.map((g) => (
-                  <TabsTrigger
-                    key={g.id}
-                    value={g.id}
-                    className="shrink-0 rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:shadow-none px-2 py-3 text-xs sm:text-sm"
-                  >
-                    {g.label}
-                  </TabsTrigger>
-                ))}
-              </TabsList>
+            <Tabs value={activeGroup} onValueChange={setActiveGroup} className="w-full">
+              <div className="mb-5 overflow-x-hidden">
+                <AnimatedTabs
+                  tabs={MODULE_GROUPS.map((g) => ({ id: g.id, label: g.label }))}
+                  activeTab={activeGroup}
+                  onChange={setActiveGroup}
+                  variant="underline"
+                  layoutId="rbac-module-group-tabs"
+                />
+              </div>
 
               {MODULE_GROUPS.map((g) => (
-                <TabsContent key={g.id} value={g.id}>
+                <TabsContent key={g.id} value={g.id} className="m-0 animate-in fade-in duration-300">
                   <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
                     {g.modules.map((mod) => renderModuleCard(mod))}
                   </div>
