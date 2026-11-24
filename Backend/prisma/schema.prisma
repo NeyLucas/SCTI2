@@ -17,7 +17,9 @@ model Department {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  users     User[]
+  users        User[]
+  sectorVaults PasswordVault[]           @relation("SectorVaults")
+  sharedVaults PasswordVaultDepartment[]
 }
 
 model AccessProfile {
@@ -67,6 +69,8 @@ model User {
   signedTermsUploaded ResponsibilityTerm[] @relation("SignedTermUploads")
   createdContracts   Contract[]            @relation("CreatedContracts")
   auditLogs          AuditLog[]            @relation("UserAuditLogs")
+  createdVaults      PasswordVault[]       @relation("CreatedVaults")
+  vaultMemberships   PasswordVaultMember[]
 
   @@index([profileId])
   @@index([departmentId])
@@ -263,12 +267,74 @@ model Branch {
   terms           ResponsibilityTerm[]
 }
 
+enum VaultRole {
+  MANAGER
+  EDITOR
+  VIEWER
+}
+
+model PasswordVault {
+  id             String      @id @default(uuid())
+  name           String
+  description    String?
+  isShared       Boolean     @default(false)
+  allDepartments Boolean     @default(false)
+  departmentId   String?
+  department     Department? @relation("SectorVaults", fields: [departmentId], references: [id], onDelete: Restrict)
+  createdById    String?
+  createdBy      User?       @relation("CreatedVaults", fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
+
+  allowedDepartments PasswordVaultDepartment[]
+  members            PasswordVaultMember[]
+  categories         PasswordCategory[]
+  passwords          Password[]
+
+  @@index([departmentId])
+  @@index([isShared])
+}
+
+model PasswordVaultDepartment {
+  id           String        @id @default(uuid())
+  vaultId      String
+  departmentId String
+  createdAt    DateTime      @default(now())
+
+  vault        PasswordVault @relation(fields: [vaultId], references: [id], onDelete: Cascade)
+  department   Department    @relation(fields: [departmentId], references: [id], onDelete: Cascade)
+
+  @@unique([vaultId, departmentId])
+  @@index([departmentId])
+}
+
+model PasswordVaultMember {
+  id        String        @id @default(uuid())
+  vaultId   String
+  userId    String
+  role      VaultRole     @default(VIEWER)
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
+
+  vault     PasswordVault @relation(fields: [vaultId], references: [id], onDelete: Cascade)
+  user      User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([vaultId, userId])
+  @@index([userId])
+  @@index([vaultId])
+}
+
 model PasswordCategory {
-  id        String   @id @default(uuid())
-  name      String   @unique
-  createdAt DateTime @default(now())
+  id        String        @id @default(uuid())
+  name      String
+  vaultId   String
+  vault     PasswordVault @relation(fields: [vaultId], references: [id], onDelete: Cascade)
+  createdAt DateTime      @default(now())
 
   passwords Password[]
+
+  @@unique([name, vaultId])
+  @@index([vaultId])
 }
 
 model IpType {
@@ -304,17 +370,22 @@ model Wifi {
 }
 
 model Password {
-  id          String   @id @default(uuid())
+  id          String           @id @default(uuid())
   title       String
   username    String?
-  password    String   // Armazenado de forma criptografada
+  password    String           // Armazenado de forma criptografada
   url         String?
   notes       String?
   categoryId  String
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  vaultId     String
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
 
   category    PasswordCategory @relation(fields: [categoryId], references: [id])
+  vault       PasswordVault    @relation(fields: [vaultId], references: [id], onDelete: Cascade)
+
+  @@index([vaultId])
+  @@index([categoryId])
 }
 
 model IpAddress {

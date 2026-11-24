@@ -1,6 +1,7 @@
 import { Router, Request, Response } from 'express';
 import { prisma } from '../server';
-import { requireAuth } from '../middlewares/authMiddleware';
+import { requireAuth, AuthRequest } from '../middlewares/authMiddleware';
+import { requirePermission } from '../middlewares/rbacMiddleware';
 
 const router = Router();
 
@@ -16,12 +17,31 @@ router.get('/branches', async (req: Request, res: Response) => {
   }
 });
 
-router.get('/password-categories', async (req: Request, res: Response) => {
+router.get('/password-categories', requirePermission('passwords', 'view'), async (req: AuthRequest, res: Response) => {
   try {
-    const categories = await prisma.passwordCategory.findMany({ orderBy: { name: 'asc' } });
-    res.json(categories);
+    if (!req.user) {
+      return res.status(401).json({ error: 'Não autorizado.' });
+    }
+    const vaultId = typeof req.query.vaultId === 'string' ? req.query.vaultId.trim() : '';
+    if (!vaultId) {
+      return res.status(400).json({ error: 'O parâmetro vaultId é obrigatório.' });
+    }
+
+    const membership = await prisma.passwordVaultMember.findUnique({
+      where: { vaultId_userId: { vaultId, userId: req.user.userId } },
+    });
+    if (!membership) {
+      return res.status(403).json({ error: 'Acesso negado. Você não é membro deste cofre.' });
+    }
+
+    const categories = await prisma.passwordCategory.findMany({
+      where: { vaultId },
+      include: { _count: { select: { passwords: true } } },
+      orderBy: { name: 'asc' },
+    });
+    return res.json(categories);
   } catch (error) {
-    res.status(500).json({ error: 'Failed to fetch password categories' });
+    return res.status(500).json({ error: 'Failed to fetch password categories' });
   }
 });
 

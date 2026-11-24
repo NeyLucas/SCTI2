@@ -32,11 +32,11 @@ router.post('/branches', requirePermission('branches', 'create'), createBranch);
 router.put('/branches/:id', requirePermission('branches', 'edit'), updateBranch);
 router.delete('/branches/:id', requirePermission('branches', 'delete'), deleteBranch);
 
-// Password Categories
-router.get('/password-categories', getPasswordCategories);
-router.post('/password-categories', requirePermission('base_categories', 'create'), createPasswordCategory);
-router.put('/password-categories/:id', requirePermission('base_categories', 'edit'), updatePasswordCategory);
-router.delete('/password-categories/:id', requirePermission('base_categories', 'delete'), deletePasswordCategory);
+// Password Categories (Isolamento estrito por cofre — requer passwords:view + membro explícito)
+router.get('/password-categories', requirePermission('passwords', 'view'), getPasswordCategories);
+router.post('/password-categories', requirePermission('passwords', 'view'), createPasswordCategory);
+router.put('/password-categories/:id', requirePermission('passwords', 'view'), updatePasswordCategory);
+router.delete('/password-categories/:id', requirePermission('passwords', 'view'), deletePasswordCategory);
 
 // IP Types
 router.get('/ip-types', getIpTypes);

@@ -5,11 +5,12 @@ import { requirePermission } from '../middlewares/rbacMiddleware';
 
 const router = Router();
 
-router.use(requireAuth); // Protect all routes
+router.use(requireAuth);
+router.use(requirePermission('passwords', 'view'));
 
-router.get('/', requirePermission('passwords', 'view'), getPasswords);
-router.post('/', requirePermission('passwords', 'create'), createPassword);
-router.put('/:id', requirePermission('passwords', 'edit'), updatePassword);
-router.delete('/:id', requirePermission('passwords', 'delete'), deletePassword);
+router.get('/', getPasswords);
+router.post('/', createPassword);
+router.put('/:id', updatePassword);
+router.delete('/:id', deletePassword);
 
 export default router;

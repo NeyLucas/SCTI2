@@ -102,3 +102,98 @@ export interface Reminder {
   userId: string;
   createdAt: string;
 }
+
+export type VaultRole = 'MANAGER' | 'EDITOR' | 'VIEWER';
+
+export interface PasswordVault {
+  id: string;
+  name: string;
+  description?: string | null;
+  isShared: boolean;
+  allDepartments: boolean;
+  departmentId?: string | null;
+  department?: Pick<Department, 'id' | 'name'> | null;
+  allowedDepartments: Array<Pick<Department, 'id' | 'name'>>;
+  myRole: VaultRole;
+  _count: {
+    passwords: number;
+    members: number;
+    categories: number;
+  };
+}
+
+export interface AdminPasswordVault {
+  id: string;
+  name: string;
+  description?: string | null;
+  isShared: boolean;
+  allDepartments: boolean;
+  departmentId?: string | null;
+  department?: Pick<Department, 'id' | 'name'> | null;
+  allowedDepartments: Array<Pick<Department, 'id' | 'name'>>;
+  managers: Array<{
+    id: string;
+    name: string;
+    email: string;
+    departmentName?: string | null;
+  }>;
+  _count: {
+    members: number;
+    passwords: number;
+    categories: number;
+  };
+  isMember: boolean;
+  myRole: VaultRole | null;
+  createdAt: string;
+}
+
+export interface PasswordVaultMember {
+  id: string;
+  vaultId: string;
+  userId: string;
+  role: VaultRole;
+  createdAt: string;
+  updatedAt: string;
+  user: {
+    id: string;
+    name: string;
+    email: string;
+    avatar?: string | null;
+    status?: 'ACTIVE' | 'INACTIVE';
+    department?: Pick<Department, 'id' | 'name'> | null;
+  };
+}
+
+export interface VaultCandidate {
+  id: string;
+  name: string;
+  email: string;
+  avatar?: string | null;
+  departmentId?: string | null;
+  department?: Pick<Department, 'id' | 'name'> | null;
+}
+
+export interface PasswordCategoryItem {
+  id: string;
+  name: string;
+  vaultId: string;
+  createdAt?: string;
+  _count?: {
+    passwords: number;
+  };
+}
+
+export interface PasswordItem {
+  id: string;
+  vaultId: string;
+  title: string;
+  username?: string | null;
+  password: string;
+  url?: string | null;
+  notes?: string | null;
+  categoryId: string;
+  category?: { id: string; name: string } | null;
+  vault?: { id: string; name: string } | null;
+  createdAt: string;
+  updatedAt: string;
+}

@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { Plus, Trash, Edit, Network, Building2, Package, KeyRound, Flag, Link, Folder, Wrench, BookOpen, ArrowLeft, LayoutGrid, FileSignature, Briefcase } from "lucide-react";
+import { Plus, Trash, Edit, Network, Building2, Package, Flag, Link, Folder, Wrench, BookOpen, ArrowLeft, LayoutGrid, FileSignature, Briefcase } from "lucide-react";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { usePermissions } from "@/hooks/usePermissions";
 import { cn } from "@/lib/utils";
@@ -23,7 +23,6 @@ export function BaseRegisters() {
     if (activeTab === "branches" && !canViewBranches) setActiveTab(null);
     if (
       [
-        "passwords",
         "ips",
         "link-categories",
         "file-categories",
@@ -73,13 +72,6 @@ export function BaseRegisters() {
               )}
               {canViewCategories && (
                 <>
-                  <Button 
-                    variant={activeTab === "passwords" ? "secondary" : "ghost"} 
-                    className="justify-start whitespace-normal h-auto py-2 text-left"
-                    onClick={() => setActiveTab("passwords")}
-                  >
-                    <KeyRound className="w-4 h-4 mr-2 shrink-0" /> Categorias de Senhas
-                  </Button>
                   <Button 
                     variant={activeTab === "ips" ? "secondary" : "ghost"} 
                     className="justify-start whitespace-normal h-auto py-2 text-left"
@@ -165,7 +157,6 @@ export function BaseRegisters() {
           <>
             {activeTab === "departments" && canViewDepartments && <RegisterTable title="Setores" endpoint="/departments" queryKey="departments" canCreate={canCreateDepartments} canEdit={canEditDepartments} canDelete={canDeleteDepartments} onBack={() => setActiveTab(null)} />}
             {activeTab === "branches" && canViewBranches && <RegisterTable title="Filiais" endpoint="/branches" queryKey="branches" canCreate={canCreateBranches} canEdit={canEditBranches} canDelete={canDeleteBranches} onBack={() => setActiveTab(null)} />}
-            {activeTab === "passwords" && canViewCategories && <RegisterTable title="Categorias de Senhas" endpoint="/password-categories" queryKey="password-categories" canCreate={canCreateCategories} canEdit={canEditCategories} canDelete={canDeleteCategories} onBack={() => setActiveTab(null)} />}
             {activeTab === "ips" && canViewCategories && <RegisterTable title="Tipos de IP" endpoint="/ip-types" queryKey="ip-types" canCreate={canCreateCategories} canEdit={canEditCategories} canDelete={canDeleteCategories} onBack={() => setActiveTab(null)} />}
             {activeTab === "inventory" && canViewCategories && <RegisterTable title="Categorias de Inventário" endpoint="/inventory-categories" queryKey="inventory-categories" canCreate={canCreateCategories} canEdit={canEditCategories} canDelete={canDeleteCategories} onBack={() => setActiveTab(null)} />}
             

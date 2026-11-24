@@ -1,4 +1,4 @@
-import { PrismaClient, Role } from '@prisma/client';
+import { PrismaClient, Role, VaultRole } from '@prisma/client';
 import { sanitizePermissions } from './rbacCatalog';
 
 const IDEMPOTENT_SCHEMA_SYNC_SQL = `
@@ -32,6 +32,11 @@ BEGIN
 
     BEGIN
         CREATE TYPE "ContractStatus" AS ENUM ('ACTIVE', 'EXPIRING', 'EXPIRED', 'CANCELED');
+    EXCEPTION WHEN duplicate_object THEN NULL;
+    END;
+
+    BEGIN
+        CREATE TYPE "VaultRole" AS ENUM ('MANAGER', 'EDITOR', 'VIEWER');
     EXCEPTION WHEN duplicate_object THEN NULL;
     END;
 
@@ -229,6 +234,61 @@ BEGIN
         CREATE INDEX IF NOT EXISTS "User_departmentId_idx" ON "User"("departmentId");
     END IF;
 
+    -- 8.2 Tabelas de Multi-Cofres de Senhas
+    CREATE TABLE IF NOT EXISTS "PasswordVault" (
+        "id" TEXT NOT NULL,
+        "name" TEXT NOT NULL,
+        "description" TEXT,
+        "isShared" BOOLEAN NOT NULL DEFAULT false,
+        "allDepartments" BOOLEAN NOT NULL DEFAULT false,
+        "departmentId" TEXT,
+        "createdById" TEXT,
+        "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        "updatedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+        CONSTRAINT "PasswordVault_pkey" PRIMARY KEY ("id")
+    );
+    CREATE INDEX IF NOT EXISTS "PasswordVault_departmentId_idx" ON "PasswordVault"("departmentId");
+    CREATE INDEX IF NOT EXISTS "PasswordVault_isShared_idx" ON "PasswordVault"("isShared");
+
+    CREATE TABLE IF NOT EXISTS "PasswordVaultDepartment" (
+        "id" TEXT NOT NULL,
+        "vaultId" TEXT NOT NULL,
+        "departmentId" TEXT NOT NULL,
+        "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+        CONSTRAINT "PasswordVaultDepartment_pkey" PRIMARY KEY ("id")
+    );
+    CREATE UNIQUE INDEX IF NOT EXISTS "PasswordVaultDepartment_vaultId_departmentId_key" ON "PasswordVaultDepartment"("vaultId", "departmentId");
+    CREATE INDEX IF NOT EXISTS "PasswordVaultDepartment_departmentId_idx" ON "PasswordVaultDepartment"("departmentId");
+
+    CREATE TABLE IF NOT EXISTS "PasswordVaultMember" (
+        "id" TEXT NOT NULL,
+        "vaultId" TEXT NOT NULL,
+        "userId" TEXT NOT NULL,
+        "role" "VaultRole" NOT NULL DEFAULT 'VIEWER',
+        "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        "updatedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+        CONSTRAINT "PasswordVaultMember_pkey" PRIMARY KEY ("id")
+    );
+    CREATE UNIQUE INDEX IF NOT EXISTS "PasswordVaultMember_vaultId_userId_key" ON "PasswordVaultMember"("vaultId", "userId");
+    CREATE INDEX IF NOT EXISTS "PasswordVaultMember_userId_idx" ON "PasswordVaultMember"("userId");
+    CREATE INDEX IF NOT EXISTS "PasswordVaultMember_vaultId_idx" ON "PasswordVaultMember"("vaultId");
+
+    IF EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'PasswordCategory') THEN
+        ALTER TABLE "PasswordCategory" ADD COLUMN IF NOT EXISTS "vaultId" TEXT;
+        DROP INDEX IF EXISTS "PasswordCategory_name_key";
+        CREATE UNIQUE INDEX IF NOT EXISTS "PasswordCategory_name_vaultId_key" ON "PasswordCategory"("name", "vaultId");
+        CREATE INDEX IF NOT EXISTS "PasswordCategory_vaultId_idx" ON "PasswordCategory"("vaultId");
+    END IF;
+
+    IF EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'Password') THEN
+        ALTER TABLE "Password" ADD COLUMN IF NOT EXISTS "vaultId" TEXT;
+        CREATE INDEX IF NOT EXISTS "Password_vaultId_idx" ON "Password"("vaultId");
+        CREATE INDEX IF NOT EXISTS "Password_categoryId_idx" ON "Password"("categoryId");
+    END IF;
+
     -- 9. Índices
     CREATE INDEX IF NOT EXISTS "InventoryAllocation_itemId_idx" ON "InventoryAllocation"("itemId");
     CREATE INDEX IF NOT EXISTS "InventoryAllocation_status_idx" ON "InventoryAllocation"("status");
@@ -329,6 +389,44 @@ BEGIN
        AND EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'Department')
        AND NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'User_departmentId_fkey') THEN
         ALTER TABLE "User" ADD CONSTRAINT "User_departmentId_fkey" FOREIGN KEY ("departmentId") REFERENCES "Department"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+    END IF;
+
+    IF EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'Department')
+       AND NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'PasswordVault_departmentId_fkey') THEN
+        ALTER TABLE "PasswordVault" ADD CONSTRAINT "PasswordVault_departmentId_fkey" FOREIGN KEY ("departmentId") REFERENCES "Department"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+    END IF;
+
+    IF EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'User')
+       AND NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'PasswordVault_createdById_fkey') THEN
+        ALTER TABLE "PasswordVault" ADD CONSTRAINT "PasswordVault_createdById_fkey" FOREIGN KEY ("createdById") REFERENCES "User"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+    END IF;
+
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'PasswordVaultDepartment_vaultId_fkey') THEN
+        ALTER TABLE "PasswordVaultDepartment" ADD CONSTRAINT "PasswordVaultDepartment_vaultId_fkey" FOREIGN KEY ("vaultId") REFERENCES "PasswordVault"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+    END IF;
+
+    IF EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'Department')
+       AND NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'PasswordVaultDepartment_departmentId_fkey') THEN
+        ALTER TABLE "PasswordVaultDepartment" ADD CONSTRAINT "PasswordVaultDepartment_departmentId_fkey" FOREIGN KEY ("departmentId") REFERENCES "Department"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+    END IF;
+
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'PasswordVaultMember_vaultId_fkey') THEN
+        ALTER TABLE "PasswordVaultMember" ADD CONSTRAINT "PasswordVaultMember_vaultId_fkey" FOREIGN KEY ("vaultId") REFERENCES "PasswordVault"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+    END IF;
+
+    IF EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'User')
+       AND NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'PasswordVaultMember_userId_fkey') THEN
+        ALTER TABLE "PasswordVaultMember" ADD CONSTRAINT "PasswordVaultMember_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+    END IF;
+
+    IF EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'PasswordCategory')
+       AND NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'PasswordCategory_vaultId_fkey') THEN
+        ALTER TABLE "PasswordCategory" ADD CONSTRAINT "PasswordCategory_vaultId_fkey" FOREIGN KEY ("vaultId") REFERENCES "PasswordVault"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+    END IF;
+
+    IF EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'Password')
+       AND NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'Password_vaultId_fkey') THEN
+        ALTER TABLE "Password" ADD CONSTRAINT "Password_vaultId_fkey" FOREIGN KEY ("vaultId") REFERENCES "PasswordVault"("id") ON DELETE CASCADE ON UPDATE CASCADE;
     END IF;
 END
 $scti_sync$;
@@ -533,10 +631,130 @@ export async function seedAndBackfillAccessControl(prisma: PrismaClient): Promis
   });
 }
 
+export async function seedAndBackfillPasswordVaults(prisma: PrismaClient): Promise<void> {
+  const tiDepartment = await prisma.department.upsert({
+    where: { name: 'TI' },
+    update: {},
+    create: { name: 'TI' },
+  });
+
+  let tiVault = await prisma.passwordVault.findFirst({
+    where: {
+      isShared: false,
+      departmentId: tiDepartment.id,
+    },
+    orderBy: { createdAt: 'asc' },
+  });
+
+  if (!tiVault) {
+    tiVault = await prisma.passwordVault.create({
+      data: {
+        name: 'Cofre TI',
+        description: 'Cofre de credenciais do setor de TI',
+        isShared: false,
+        allDepartments: false,
+        departmentId: tiDepartment.id,
+      },
+    });
+  }
+
+  await prisma.$executeRaw`
+    UPDATE "PasswordCategory"
+    SET "vaultId" = ${tiVault.id}
+    WHERE "vaultId" IS NULL
+  `;
+
+  await prisma.$executeRaw`
+    UPDATE "Password"
+    SET "vaultId" = ${tiVault.id}
+    WHERE "vaultId" IS NULL
+  `;
+
+  const [nullCatRows, nullPwdRows] = await Promise.all([
+    prisma.$queryRaw<Array<{ count: bigint }>>`SELECT COUNT(*) AS count FROM "PasswordCategory" WHERE "vaultId" IS NULL`,
+    prisma.$queryRaw<Array<{ count: bigint }>>`SELECT COUNT(*) AS count FROM "Password" WHERE "vaultId" IS NULL`,
+  ]);
+
+  const nullCatCount = Number(nullCatRows?.[0]?.count ?? 0);
+  const nullPwdCount = Number(nullPwdRows?.[0]?.count ?? 0);
+
+  if (nullCatCount === 0) {
+    await prisma.$executeRawUnsafe(`ALTER TABLE "PasswordCategory" ALTER COLUMN "vaultId" SET NOT NULL;`);
+  }
+  if (nullPwdCount === 0) {
+    await prisma.$executeRawUnsafe(`ALTER TABLE "Password" ALTER COLUMN "vaultId" SET NOT NULL;`);
+  }
+
+  const existingMembersCount = await prisma.passwordVaultMember.count({
+    where: { vaultId: tiVault.id },
+  });
+
+  if (existingMembersCount === 0) {
+    const tiUsers = await prisma.user.findMany({
+      where: {
+        status: 'ACTIVE',
+        departmentId: tiDepartment.id,
+      },
+      include: {
+        profile: {
+          select: {
+            isSystemAdmin: true,
+            permissions: true,
+          },
+        },
+      },
+    });
+
+    const membersToCreate: Array<{ vaultId: string; userId: string; role: VaultRole }> = [];
+
+    for (const user of tiUsers) {
+      if (!user.profile) continue;
+
+      if (user.profile.isSystemAdmin === true) {
+        membersToCreate.push({
+          vaultId: tiVault.id,
+          userId: user.id,
+          role: 'MANAGER',
+        });
+        continue;
+      }
+
+      const pwdPerms = (user.profile.permissions as any)?.passwords;
+      if (!Array.isArray(pwdPerms)) continue;
+
+      if (
+        pwdPerms.includes('create') ||
+        pwdPerms.includes('edit') ||
+        pwdPerms.includes('delete')
+      ) {
+        membersToCreate.push({
+          vaultId: tiVault.id,
+          userId: user.id,
+          role: 'EDITOR',
+        });
+      } else if (pwdPerms.includes('view')) {
+        membersToCreate.push({
+          vaultId: tiVault.id,
+          userId: user.id,
+          role: 'VIEWER',
+        });
+      }
+    }
+
+    if (membersToCreate.length > 0) {
+      await prisma.passwordVaultMember.createMany({
+        data: membersToCreate,
+        skipDuplicates: true,
+      });
+    }
+  }
+}
+
 export async function ensureDatabaseSchema(prisma: PrismaClient): Promise<void> {
   try {
     await prisma.$executeRawUnsafe(IDEMPOTENT_SCHEMA_SYNC_SQL);
     await seedAndBackfillAccessControl(prisma);
+    await seedAndBackfillPasswordVaults(prisma);
     console.log('✅ Schema do banco de dados verificado e sincronizado com sucesso.');
   } catch (error) {
     console.error('⚠️ Aviso ao verificar schema automático no startup:', error);

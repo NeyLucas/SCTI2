@@ -1,6 +1,7 @@
 import { Request, Response } from 'express';
 import { prisma } from '../server';
 import { z } from 'zod';
+import { AuthRequest } from '../middlewares/authMiddleware';
 
 const createSchema = z.object({
   name: z.string().min(1, 'O nome é obrigatório'),
@@ -107,7 +108,11 @@ export const deleteDepartment = async (req: Request, res: Response) => {
       where: { id },
       include: {
         _count: {
-          select: { users: true },
+          select: {
+            users: true,
+            sectorVaults: true,
+            sharedVaults: true,
+          },
         },
       },
     });
@@ -116,9 +121,13 @@ export const deleteDepartment = async (req: Request, res: Response) => {
       return res.status(404).json({ error: 'Setor não encontrado.' });
     }
 
-    if (departmentInfo._count.users > 0) {
+    if (
+      departmentInfo._count.users > 0 ||
+      departmentInfo._count.sectorVaults > 0 ||
+      departmentInfo._count.sharedVaults > 0
+    ) {
       return res.status(400).json({
-        error: 'O setor está vinculado a um ou mais usuários e não pode ser excluído.',
+        error: 'O setor está vinculado a usuários ou cofres de senhas e não pode ser excluído.',
       });
     }
 
@@ -196,46 +205,112 @@ export const deleteBranch = async (req: Request, res: Response) => {
   }
 };
 
-// PasswordCategories
-export const getPasswordCategories = async (req: Request, res: Response) => {
+// PasswordCategories (Isolamento estrito por cofre, ZERO bypass de Admin)
+export const getPasswordCategories = async (req: AuthRequest, res: Response) => {
   try {
-    const categories = await prisma.passwordCategory.findMany({ orderBy: { name: 'asc' } });
+    if (!req.user) return res.status(401).json({ error: 'Não autorizado.' });
+    const vaultId = typeof req.query.vaultId === 'string' ? req.query.vaultId.trim() : '';
+    if (!vaultId) {
+      return res.status(400).json({ error: 'O parâmetro vaultId é obrigatório.' });
+    }
+
+    const membership = await prisma.passwordVaultMember.findUnique({
+      where: { vaultId_userId: { vaultId, userId: req.user.userId } },
+    });
+    if (!membership) {
+      return res.status(403).json({ error: 'Acesso negado. Você não é membro deste cofre.' });
+    }
+
+    const categories = await prisma.passwordCategory.findMany({
+      where: { vaultId },
+      include: { _count: { select: { passwords: true } } },
+      orderBy: { name: 'asc' },
+    });
     return res.json(categories);
   } catch (error) {
     return res.status(500).json({ error: 'Erro ao buscar categorias' });
   }
 };
 
-export const createPasswordCategory = async (req: Request, res: Response) => {
+export const createPasswordCategory = async (req: AuthRequest, res: Response) => {
   try {
+    if (!req.user) return res.status(401).json({ error: 'Não autorizado.' });
     const { name } = createSchema.parse(req.body);
-    const category = await prisma.passwordCategory.create({ data: { name } });
+    const vaultId = typeof req.body?.vaultId === 'string' ? req.body.vaultId.trim() : '';
+    if (!vaultId) {
+      return res.status(400).json({ error: 'O campo vaultId é obrigatório.' });
+    }
+
+    const membership = await prisma.passwordVaultMember.findUnique({
+      where: { vaultId_userId: { vaultId, userId: req.user.userId } },
+    });
+    if (!membership || (membership.role !== 'MANAGER' && membership.role !== 'EDITOR')) {
+      return res.status(403).json({ error: 'Acesso negado. Apenas gerentes ou editores do cofre podem criar categorias.' });
+    }
+
+    const category = await prisma.passwordCategory.create({
+      data: { name: name.trim(), vaultId },
+      include: { _count: { select: { passwords: true } } },
+    });
     return res.status(201).json(category);
-  } catch (error) {
+  } catch (error: any) {
+    if (error.code === 'P2002') {
+      return res.status(400).json({ error: 'Já existe uma categoria com este nome neste cofre.' });
+    }
     return res.status(400).json({ error: 'Erro ao criar categoria' });
   }
 };
 
-export const updatePasswordCategory = async (req: Request, res: Response) => {
+export const updatePasswordCategory = async (req: AuthRequest, res: Response) => {
   try {
+    if (!req.user) return res.status(401).json({ error: 'Não autorizado.' });
     const id = String(req.params.id);
     const { name } = updateSchema.parse(req.body);
-    const category = await prisma.passwordCategory.update({ where: { id }, data: { name } });
+
+    const existing = await prisma.passwordCategory.findUnique({ where: { id } });
+    if (!existing) {
+      return res.status(404).json({ error: 'Categoria não encontrada.' });
+    }
+
+    const membership = await prisma.passwordVaultMember.findUnique({
+      where: { vaultId_userId: { vaultId: existing.vaultId, userId: req.user.userId } },
+    });
+    if (!membership || (membership.role !== 'MANAGER' && membership.role !== 'EDITOR')) {
+      return res.status(403).json({ error: 'Acesso negado. Apenas gerentes ou editores do cofre podem editar categorias.' });
+    }
+
+    const category = await prisma.passwordCategory.update({
+      where: { id },
+      data: { name: name.trim() },
+      include: { _count: { select: { passwords: true } } },
+    });
     return res.json(category);
-  } catch (error) {
+  } catch (error: any) {
+    if (error.code === 'P2002') {
+      return res.status(400).json({ error: 'Já existe uma categoria com este nome neste cofre.' });
+    }
     return res.status(400).json({ error: 'Erro ao atualizar categoria' });
   }
 };
 
-export const deletePasswordCategory = async (req: Request, res: Response) => {
+export const deletePasswordCategory = async (req: AuthRequest, res: Response) => {
   try {
+    if (!req.user) return res.status(401).json({ error: 'Não autorizado.' });
     const id = String(req.params.id);
     const cat = await prisma.passwordCategory.findUnique({
       where: { id },
-      include: { _count: { select: { passwords: true } } }
-    }) as any;
+      include: { _count: { select: { passwords: true } } },
+    });
 
     if (!cat) return res.status(404).json({ error: 'Categoria não encontrada' });
+
+    const membership = await prisma.passwordVaultMember.findUnique({
+      where: { vaultId_userId: { vaultId: cat.vaultId, userId: req.user.userId } },
+    });
+    if (!membership || membership.role !== 'MANAGER') {
+      return res.status(403).json({ error: 'Acesso negado. Apenas gerentes do cofre podem excluir categorias.' });
+    }
+
     if (cat._count.passwords > 0) return res.status(400).json({ error: 'Categoria vinculada a senhas' });
 
     await prisma.passwordCategory.delete({ where: { id } });

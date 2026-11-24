@@ -660,3 +660,22 @@ Este arquivo contém todas as decisões-chave do projeto SCTI (Sistema de Contro
   - `useAllPermissions()` consome `GET /api/access-profiles/me` (`['my-access-profile']`) e reage em tempo real a `rbac:updated`, `settings:updated` e `user:updated` (deslogando imediatamente usuários inativados).
   - `PermissionMatrix.tsx` gerencia perfis dinâmicos (+ Novo Perfil, editar/excluir customizados, bloqueio do Administrador com nota de privacidade de cofres por setor); `BaseRegisters.tsx` adiciona gestão de **Setores**; `UserModal.tsx` e `Users.tsx` removem completamente `isAdmin`/Privilégios e passam a operar com **Perfil de Acesso** e **Setor**.
   - `App.tsx` adiciona `HomeRoute` com redirecionamento via `getFirstAllowedRoute`, protege todas as rotas com `<ProtectedRoute>`, `Sidebar.tsx` e `StatsCards.tsx` condicionam contadores e cards por permissão (zero 403), `Knowledge.tsx` e `Notices.tsx` alinham botões de ação ao RBAC e `Messages.tsx`/`QuickMessage.tsx` isolam a query em `['scoped-users', 'messages']` para evitar colisão de prefixo com `['users']`.
+
+### 41. Fase 2 — Multi-Cofres de Senhas (Isolamento Estrito e Privacidade Total)
+- **Princípio Fundamental de Segurança (Zero Bypass de Administrador):**
+  - Nenhum perfil — nem mesmo `isSystemAdmin === true` — pode ler, criar, editar ou excluir credenciais, categorias ou membros de um cofre onde não possua vínculo explícito em `PasswordVaultMember`.
+  - O Administrador não pode se auto-adicionar a cofres setoriais de terceiros nem transferir gerência emergencial para si mesmo (`newManagerUserId === req.user.userId` retorna `403`).
+  - Todas as mutações de cofres, membros e transferências emergenciais gravam trilha obrigatória em `AuditLog` (`entity: 'PasswordVault'`, `userId`, `ipAddress`, `action`, `details`).
+- **Modelagem de Dados e Auto-Heal (`Backend/prisma/schema.prisma`, `20261124120000_password_vaults`, `Backend/src/lib/dbInit.ts`):**
+  - Criado enum `VaultRole` (`MANAGER`, `EDITOR`, `VIEWER`) e modelos `PasswordVault`, `PasswordVaultDepartment` e `PasswordVaultMember`.
+  - `PasswordCategory` e `Password` passam a exigir `vaultId` (`onDelete: Cascade`), com unicidade composta `@@unique([name, vaultId])` em `PasswordCategory` (eliminando `@unique` global de `name`).
+  - `dbInit.ts` aplica DDL idempotente (com `vaultId` inicialmente nullable) e executa `seedAndBackfillPasswordVaults`: garante o cofre setorial `"Cofre TI"` para o setor `"TI"`, realiza backfill de categorias/senhas órfãs antes de aplicar `SET NOT NULL`, e realiza o backfill de membros iniciais do `"Cofre TI"` somente quando o cofre ainda não possui membros (`count === 0`).
+  - `deleteDepartment` (`auxiliaryController.ts`) bloqueia exclusão de setores vinculados a usuários, `sectorVaults` ou `sharedVaults`.
+- **APIs de Cofres, Credenciais, Categorias e Busca Global:**
+  - `/api/password-vaults`: `GET /mine`, `GET /admin` (apenas metadados, zero senhas/categorias), `GET /admin/candidates`, `POST /`, `PUT /:vaultId`, `DELETE /:vaultId` (bloqueia se `_count.passwords > 0`), `POST /:vaultId/transfer-manager`, CRUD de membros (`/members`, `/candidates`, com `pg_advisory_xact_lock(918273647)` impedindo rebaixar/remover o último `MANAGER` ativo) e CRUD de categorias isoladas por cofre (`/categories`).
+  - `/api/passwords` (`passwordController.ts`, `passwordRoutes.ts`): exige `passwords:view` na rota e aplica autorização por `VaultRole` (`MANAGER`=CRUD, `EDITOR`=CRU, `VIEWER`=R), validando `category.vaultId === vaultId` contra IDOR e proibindo alteração de `vaultId` em `PUT`.
+  - Rotas legadas (`/api/password-categories` e `/api/admin/password-categories`) e `SearchController.ts` filtram estritamente por `PasswordVaultMember`, com resultados da busca global retornando `Cofre: <Nome> > <Categoria>` e link `/senhas?vault=<vaultId>&view=<pwdId>`.
+- **Frontend Multi-Cofres e Governança (`Frontend/src/pages/Passwords.tsx`, `Frontend/src/components/passwords/`, `BaseRegisters.tsx`):**
+  - `Passwords.tsx` exibe `<AnimatedTabs>` (`Meus Cofres` / `Governança de Cofres`) exclusivamente para `isSystemAdmin`; seletor inteligente oculta a barra quando há 1 cofre, exibe barra com contagem para 2+ cofres e empty state claro para 0 cofres; deep-link `?vault=&view=` seleciona o cofre e abre `DetailsModal` em modo leitura.
+  - Criados `VaultModal.tsx`, `VaultMembersModal.tsx`, `VaultCategoriesModal.tsx` e `AdminVaultsPanel.tsx` (metadados + transferência emergencial auditada).
+  - Removida a aba obsoleta `"Categorias de Senhas"` de `BaseRegisters.tsx`.

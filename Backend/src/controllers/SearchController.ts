@@ -148,32 +148,46 @@ export const globalSearch = async (req: AuthRequest, res: Response) => {
       );
     }
 
-    // 5. Inventário: Senhas
+    // 5. Inventário: Senhas (Isolamento estrito por membro explícito de cofre, ZERO bypass de Admin)
     if (hasUserPermission(req.user, 'passwords', 'view')) {
+      const currentUserId = req.user.userId;
       searchPromises.push(
-        prisma.password.findMany({
-          where: {
-            OR: [
-              { title: { contains: query, mode: 'insensitive' } },
-              { username: { contains: query, mode: 'insensitive' } },
-              { url: { contains: query, mode: 'insensitive' } },
-              { notes: { contains: query, mode: 'insensitive' } }
-            ]
-          },
-          include: { category: true },
-          take: 10
-        }).then(items => {
-          items.forEach(item => {
+        (async () => {
+          const memberships = await prisma.passwordVaultMember.findMany({
+            where: { userId: currentUserId },
+            select: { vaultId: true },
+          });
+          const memberVaultIds = memberships.map((m) => m.vaultId);
+          if (memberVaultIds.length === 0) return;
+
+          const items = await prisma.password.findMany({
+            where: {
+              vaultId: { in: memberVaultIds },
+              OR: [
+                { title: { contains: query, mode: 'insensitive' } },
+                { username: { contains: query, mode: 'insensitive' } },
+                { url: { contains: query, mode: 'insensitive' } },
+                { notes: { contains: query, mode: 'insensitive' } },
+              ],
+            },
+            include: {
+              category: true,
+              vault: { select: { id: true, name: true } },
+            },
+            take: 10,
+          });
+
+          items.forEach((item) => {
             results.push({
               id: item.id,
               type: 'password',
-              path: `TI & Inventário > Senhas Corporativas > ${item.category.name}`,
+              path: `Cofre: ${item.vault.name} > ${item.category.name}`,
               title: item.title,
               snippet: getSnippet(item.notes, query) || item.username || '',
-              link: `/senhas?view=${item.id}`
+              link: `/senhas?vault=${item.vaultId}&view=${item.id}`,
             });
           });
-        })
+        })()
       );
     }
 
