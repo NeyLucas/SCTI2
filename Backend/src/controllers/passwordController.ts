@@ -1,7 +1,33 @@
 import { Response } from 'express';
+import { z } from 'zod';
 import { prisma } from '../server';
 import { encrypt, decrypt } from '../utils/cryptoUtils';
 import { AuthRequest } from '../middlewares/authMiddleware';
+
+const createPasswordSchema = z.object({
+  vaultId: z.string({ message: 'Cofre é obrigatório.' }).uuid('Cofre inválido.'),
+  title: z.string({ message: 'Título é obrigatório.' }).trim().min(1, 'Título é obrigatório.'),
+  password: z.string({ message: 'Senha é obrigatória.' }).min(1, 'Senha é obrigatória.'),
+  categoryId: z.string({ message: 'Categoria é obrigatória.' }).uuid('Categoria inválida.'),
+  username: z.string().trim().nullable().optional(),
+  url: z.string().trim().nullable().optional(),
+  notes: z.string().trim().nullable().optional(),
+});
+
+const updatePasswordSchema = z.object({
+  title: z.string().trim().min(1, 'Título é obrigatório.').optional(),
+  password: z.string().min(1, 'Senha não pode ser vazia.').optional(),
+  categoryId: z.string().uuid('Categoria inválida.').optional(),
+  username: z.string().trim().nullable().optional(),
+  url: z.string().trim().nullable().optional(),
+  notes: z.string().trim().nullable().optional(),
+});
+
+function toNullableTrimmed(val: string | null | undefined): string | null {
+  if (!val) return null;
+  const trimmed = val.trim();
+  return trimmed.length > 0 ? trimmed : null;
+}
 
 export const getPasswords = async (req: AuthRequest, res: Response) => {
   try {
@@ -9,9 +35,10 @@ export const getPasswords = async (req: AuthRequest, res: Response) => {
       return res.status(401).json({ error: 'Não autorizado.' });
     }
 
-    const vaultId = typeof req.query.vaultId === 'string' && req.query.vaultId.trim()
-      ? req.query.vaultId.trim()
-      : null;
+    const vaultId =
+      typeof req.query.vaultId === 'string' && req.query.vaultId.trim()
+        ? req.query.vaultId.trim()
+        : null;
 
     if (vaultId) {
       const membership = await prisma.passwordVaultMember.findUnique({
@@ -85,18 +112,12 @@ export const createPassword = async (req: AuthRequest, res: Response) => {
       return res.status(401).json({ error: 'Não autorizado.' });
     }
 
-    const { vaultId, title, username, password, url, notes, categoryId } = req.body;
-
-    if (!vaultId || !title || !password || !categoryId) {
-      return res.status(400).json({
-        error: 'Campos obrigatórios ausentes (vaultId, title, password, categoryId).',
-      });
-    }
+    const parsed = createPasswordSchema.parse(req.body);
 
     const membership = await prisma.passwordVaultMember.findUnique({
       where: {
         vaultId_userId: {
-          vaultId: String(vaultId),
+          vaultId: parsed.vaultId,
           userId: req.user.userId,
         },
       },
@@ -109,10 +130,10 @@ export const createPassword = async (req: AuthRequest, res: Response) => {
     }
 
     const category = await prisma.passwordCategory.findUnique({
-      where: { id: String(categoryId) },
+      where: { id: parsed.categoryId },
     });
 
-    if (!category || category.vaultId !== String(vaultId)) {
+    if (!category || category.vaultId !== parsed.vaultId) {
       return res.status(400).json({
         error: 'Categoria inválida ou não pertence a este cofre.',
       });
@@ -120,13 +141,13 @@ export const createPassword = async (req: AuthRequest, res: Response) => {
 
     const newPwd = await prisma.password.create({
       data: {
-        vaultId: String(vaultId),
-        title: String(title).trim(),
-        username: username ? String(username).trim() : null,
-        password: encrypt(String(password)),
-        url: url ? String(url).trim() : null,
-        notes: notes ? String(notes).trim() : null,
-        categoryId: String(categoryId),
+        vaultId: parsed.vaultId,
+        title: parsed.title,
+        username: toNullableTrimmed(parsed.username),
+        password: encrypt(parsed.password),
+        url: toNullableTrimmed(parsed.url),
+        notes: toNullableTrimmed(parsed.notes),
+        categoryId: parsed.categoryId,
       },
       include: {
         category: true,
@@ -138,7 +159,12 @@ export const createPassword = async (req: AuthRequest, res: Response) => {
       ...newPwd,
       password: decrypt(newPwd.password),
     });
-  } catch (error) {
+  } catch (error: any) {
+    if (error instanceof z.ZodError) {
+      return res.status(400).json({
+        error: error.issues[0]?.message || 'Dados inválidos.',
+      });
+    }
     console.error('Error creating password:', error);
     return res.status(500).json({ error: 'Falha ao criar credencial.' });
   }
@@ -151,7 +177,7 @@ export const updatePassword = async (req: AuthRequest, res: Response) => {
     }
 
     const id = String(req.params.id);
-    const { title, username, password, url, notes, categoryId } = req.body;
+    const parsed = updatePasswordSchema.parse(req.body);
 
     const existing = await prisma.password.findUnique({
       where: { id },
@@ -176,9 +202,9 @@ export const updatePassword = async (req: AuthRequest, res: Response) => {
       });
     }
 
-    if (categoryId) {
+    if (parsed.categoryId !== undefined) {
       const category = await prisma.passwordCategory.findUnique({
-        where: { id: String(categoryId) },
+        where: { id: parsed.categoryId },
       });
 
       if (!category || category.vaultId !== existing.vaultId) {
@@ -189,13 +215,13 @@ export const updatePassword = async (req: AuthRequest, res: Response) => {
     }
 
     const dataToUpdate: any = {};
-    if (title !== undefined) dataToUpdate.title = String(title).trim();
-    if (username !== undefined) dataToUpdate.username = username ? String(username).trim() : null;
-    if (url !== undefined) dataToUpdate.url = url ? String(url).trim() : null;
-    if (notes !== undefined) dataToUpdate.notes = notes ? String(notes).trim() : null;
-    if (categoryId !== undefined) dataToUpdate.categoryId = String(categoryId);
-    if (password) {
-      dataToUpdate.password = encrypt(String(password));
+    if (parsed.title !== undefined) dataToUpdate.title = parsed.title;
+    if (parsed.username !== undefined) dataToUpdate.username = toNullableTrimmed(parsed.username);
+    if (parsed.url !== undefined) dataToUpdate.url = toNullableTrimmed(parsed.url);
+    if (parsed.notes !== undefined) dataToUpdate.notes = toNullableTrimmed(parsed.notes);
+    if (parsed.categoryId !== undefined) dataToUpdate.categoryId = parsed.categoryId;
+    if (parsed.password !== undefined) {
+      dataToUpdate.password = encrypt(parsed.password);
     }
 
     const updatedPwd = await prisma.password.update({
@@ -211,7 +237,15 @@ export const updatePassword = async (req: AuthRequest, res: Response) => {
       ...updatedPwd,
       password: decrypt(updatedPwd.password),
     });
-  } catch (error) {
+  } catch (error: any) {
+    if (error instanceof z.ZodError) {
+      return res.status(400).json({
+        error: error.issues[0]?.message || 'Dados inválidos.',
+      });
+    }
+    if (error?.code === 'P2025') {
+      return res.status(404).json({ error: 'Credencial não encontrada.' });
+    }
     console.error('Error updating password:', error);
     return res.status(500).json({ error: 'Falha ao atualizar credencial.' });
   }
@@ -250,7 +284,10 @@ export const deletePassword = async (req: AuthRequest, res: Response) => {
 
     await prisma.password.delete({ where: { id } });
     return res.json({ success: true });
-  } catch (error) {
+  } catch (error: any) {
+    if (error?.code === 'P2025') {
+      return res.status(404).json({ error: 'Credencial não encontrada.' });
+    }
     console.error('Error deleting password:', error);
     return res.status(500).json({ error: 'Falha ao excluir credencial.' });
   }

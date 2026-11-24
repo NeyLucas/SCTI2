@@ -4,11 +4,11 @@ import { z } from 'zod';
 import { AuthRequest } from '../middlewares/authMiddleware';
 
 const createSchema = z.object({
-  name: z.string().min(1, 'O nome é obrigatório'),
+  name: z.string().trim().min(1, 'O nome é obrigatório'),
 });
 
 const updateSchema = z.object({
-  name: z.string().min(1, 'O nome é obrigatório'),
+  name: z.string().trim().min(1, 'O nome é obrigatório'),
 });
 
 const priorityCreateSchema = z.object({
@@ -249,13 +249,16 @@ export const createPasswordCategory = async (req: AuthRequest, res: Response) =>
     }
 
     const category = await prisma.passwordCategory.create({
-      data: { name: name.trim(), vaultId },
+      data: { name, vaultId },
       include: { _count: { select: { passwords: true } } },
     });
     return res.status(201).json(category);
   } catch (error: any) {
+    if (error instanceof z.ZodError) {
+      return res.status(400).json({ error: error.issues[0]?.message || 'Dados inválidos.' });
+    }
     if (error.code === 'P2002') {
-      return res.status(400).json({ error: 'Já existe uma categoria com este nome neste cofre.' });
+      return res.status(400).json({ error: 'Categoria já cadastrada neste cofre' });
     }
     return res.status(400).json({ error: 'Erro ao criar categoria' });
   }
@@ -269,7 +272,7 @@ export const updatePasswordCategory = async (req: AuthRequest, res: Response) =>
 
     const existing = await prisma.passwordCategory.findUnique({ where: { id } });
     if (!existing) {
-      return res.status(404).json({ error: 'Categoria não encontrada.' });
+      return res.status(404).json({ error: 'Categoria não encontrada' });
     }
 
     const membership = await prisma.passwordVaultMember.findUnique({
@@ -281,13 +284,19 @@ export const updatePasswordCategory = async (req: AuthRequest, res: Response) =>
 
     const category = await prisma.passwordCategory.update({
       where: { id },
-      data: { name: name.trim() },
+      data: { name },
       include: { _count: { select: { passwords: true } } },
     });
     return res.json(category);
   } catch (error: any) {
+    if (error instanceof z.ZodError) {
+      return res.status(400).json({ error: error.issues[0]?.message || 'Dados inválidos.' });
+    }
     if (error.code === 'P2002') {
-      return res.status(400).json({ error: 'Já existe uma categoria com este nome neste cofre.' });
+      return res.status(400).json({ error: 'Categoria já cadastrada neste cofre' });
+    }
+    if (error.code === 'P2025') {
+      return res.status(404).json({ error: 'Categoria não encontrada' });
     }
     return res.status(400).json({ error: 'Erro ao atualizar categoria' });
   }

@@ -748,38 +748,48 @@ export const deleteVault = async (req: AuthRequest, res: Response) => {
   }
 
   const vaultId = String(req.params.vaultId);
+  const currentUserId = req.user.userId;
+  const isSystemAdmin = req.user.isSystemAdmin;
 
-  const vault = await prisma.passwordVault.findUnique({
-    where: { id: vaultId },
-    include: {
-      _count: {
-        select: { passwords: true },
+  const result = await prisma.$transaction(async (tx) => {
+    await tx.$executeRawUnsafe('SELECT pg_advisory_xact_lock(918273647)');
+
+    const vault = await tx.passwordVault.findUnique({
+      where: { id: vaultId },
+      include: {
+        _count: {
+          select: { passwords: true },
+        },
       },
-    },
-  });
-
-  if (!vault) {
-    return res.status(404).json({ error: 'Cofre não encontrado.' });
-  }
-
-  const membership = await getExplicitMembership(vaultId, req.user.userId);
-  const isVaultManager = membership?.role === 'MANAGER';
-
-  if (!isVaultManager && !req.user.isSystemAdmin) {
-    return res.status(403).json({
-      error: 'Acesso negado. Apenas gerentes do cofre ou o Administrador podem excluí-lo.',
     });
-  }
 
-  if (vault._count.passwords > 0) {
-    return res.status(400).json({
-      error: 'Remova todas as credenciais do cofre antes de excluí-lo.',
+    if (!vault) {
+      return { status: 404 as const, error: 'Cofre não encontrado.' };
+    }
+
+    const membership = await tx.passwordVaultMember.findUnique({
+      where: {
+        vaultId_userId: { vaultId, userId: currentUserId },
+      },
     });
-  }
+    const isVaultManager = membership?.role === 'MANAGER';
 
-  await prisma.$transaction(async (tx) => {
+    if (!isVaultManager && !isSystemAdmin) {
+      return {
+        status: 403 as const,
+        error: 'Acesso negado. Apenas gerentes do cofre ou o Administrador podem excluí-lo.',
+      };
+    }
+
+    if (vault._count.passwords > 0) {
+      return {
+        status: 400 as const,
+        error: 'Remova todas as credenciais do cofre antes de excluí-lo.',
+      };
+    }
+
     await recordVaultAudit(
-      req.user?.userId,
+      currentUserId,
       req.ip,
       'DELETE_VAULT',
       vaultId,
@@ -794,7 +804,13 @@ export const deleteVault = async (req: AuthRequest, res: Response) => {
     await tx.passwordVault.delete({
       where: { id: vaultId },
     });
+
+    return { status: 204 as const };
   });
+
+  if (result.status !== 204) {
+    return res.status(result.status).json({ error: result.error });
+  }
 
   return res.status(204).send();
 };
@@ -1150,13 +1166,20 @@ export const updateVaultMemberRole = async (req: AuthRequest, res: Response) => 
       where: {
         vaultId_userId: { vaultId, userId: targetUserId },
       },
+      include: {
+        user: { select: { status: true } },
+      },
     });
 
     if (!targetMember) {
       return { status: 404 as const, error: 'Membro não encontrado neste cofre.' };
     }
 
-    if (targetMember.role === 'MANAGER' && parsed.role !== 'MANAGER') {
+    if (
+      targetMember.role === 'MANAGER' &&
+      targetMember.user.status === 'ACTIVE' &&
+      parsed.role !== 'MANAGER'
+    ) {
       const activeManagersCount = await tx.passwordVaultMember.count({
         where: {
           vaultId,
@@ -1237,13 +1260,16 @@ export const removeVaultMember = async (req: AuthRequest, res: Response) => {
       where: {
         vaultId_userId: { vaultId, userId: targetUserId },
       },
+      include: {
+        user: { select: { status: true } },
+      },
     });
 
     if (!targetMember) {
       return { status: 404 as const, error: 'Membro não encontrado neste cofre.' };
     }
 
-    if (targetMember.role === 'MANAGER') {
+    if (targetMember.role === 'MANAGER' && targetMember.user.status === 'ACTIVE') {
       const activeManagersCount = await tx.passwordVaultMember.count({
         where: {
           vaultId,
@@ -1393,6 +1419,9 @@ export const updateVaultCategory = async (req: AuthRequest, res: Response) => {
     if (error.code === 'P2002') {
       return res.status(400).json({ error: 'Já existe uma categoria com este nome neste cofre.' });
     }
+    if (error.code === 'P2025') {
+      return res.status(404).json({ error: 'Categoria não encontrada neste cofre.' });
+    }
     throw error;
   }
 };
@@ -1430,9 +1459,20 @@ export const deleteVaultCategory = async (req: AuthRequest, res: Response) => {
     });
   }
 
-  await prisma.passwordCategory.delete({
-    where: { id: categoryId },
-  });
-
-  return res.status(204).send();
+  try {
+    await prisma.passwordCategory.delete({
+      where: { id: categoryId },
+    });
+    return res.status(204).send();
+  } catch (error: any) {
+    if (error.code === 'P2025') {
+      return res.status(404).json({ error: 'Categoria não encontrada neste cofre.' });
+    }
+    if (error.code === 'P2003') {
+      return res.status(400).json({
+        error: 'Esta categoria possui credenciais vinculadas e não pode ser excluída.',
+      });
+    }
+    throw error;
+  }
 };

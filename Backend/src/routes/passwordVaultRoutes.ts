@@ -29,8 +29,8 @@ router.get('/admin', requireAdmin, getAdminVaults);
 router.get('/admin/candidates', requireAdmin, getAdminVaultCandidates);
 
 router.post('/', createVault);
-router.put('/:vaultId', updateVault);
-router.delete('/:vaultId', deleteVault);
+router.put('/:vaultId', requirePermission('passwords', 'view'), updateVault);
+router.delete('/:vaultId', requirePermission('passwords', 'view'), deleteVault);
 router.post('/:vaultId/transfer-manager', requireAdmin, transferVaultManager);
 
 // Membros do cofre (ZERO bypass de Admin — somente MANAGER explícito do cofre)

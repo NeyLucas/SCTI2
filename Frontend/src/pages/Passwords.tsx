@@ -128,22 +128,31 @@ export function Passwords() {
   const vaults = vaultsData?.vaults ?? [];
   const canCreateSectorVault = Boolean(vaultsData?.canCreateSectorVault);
 
-  // Sincroniza activeVaultId com URL (?vault=...) ou primeiro cofre disponível
+  // Sincroniza activeVaultId com URL (?vault=...) ou primeiro cofre disponível (consome ?vault uma única vez)
   useEffect(() => {
-    if (vaults.length === 0) {
-      setActiveVaultId("");
+    if (loadingVaults) return;
+
+    const vaultParam = searchParams.get("vault");
+    if (vaultParam) {
+      if (vaults.some((v) => v.id === vaultParam)) {
+        if (activeVaultId !== vaultParam) {
+          setActiveVaultId(vaultParam);
+          setCategoryFilter("ALL");
+          setShowPasswords({});
+        }
+        if (isSystemAdmin && adminTab !== "mine") {
+          setAdminTab("mine");
+        }
+      }
+
+      const nextParams = new URLSearchParams(searchParams);
+      nextParams.delete("vault");
+      setSearchParams(nextParams, { replace: true });
       return;
     }
 
-    const vaultParam = searchParams.get("vault");
-    if (vaultParam && vaults.some((v) => v.id === vaultParam)) {
-      if (activeVaultId !== vaultParam) {
-        setActiveVaultId(vaultParam);
-        setCategoryFilter("ALL");
-      }
-      if (isSystemAdmin && adminTab !== "mine") {
-        setAdminTab("mine");
-      }
+    if (vaults.length === 0) {
+      if (activeVaultId) setActiveVaultId("");
       return;
     }
 
@@ -151,7 +160,7 @@ export function Passwords() {
       setActiveVaultId(vaults[0].id);
       setCategoryFilter("ALL");
     }
-  }, [vaults, activeVaultId, searchParams, isSystemAdmin, adminTab]);
+  }, [loadingVaults, vaults, activeVaultId, searchParams, setSearchParams, isSystemAdmin, adminTab]);
 
   const activeVault = useMemo(
     () => vaults.find((v) => v.id === activeVaultId) || null,
@@ -188,23 +197,35 @@ export function Passwords() {
     enabled: Boolean(activeVaultId),
   });
 
-  // Deep-link ?vault=<vaultId>&view=<pwdId> (somente leitura, inclusive para VIEWER)
+  // Deep-link ?view=<pwdId> (somente leitura, inclusive para VIEWER; limpa sempre após concluir)
   useEffect(() => {
+    if (loadingVaults) return;
+
     const viewId = searchParams.get("view");
+    if (!viewId) return;
+
     const vaultParam = searchParams.get("vault");
-    if (!viewId || passwords.length === 0) return;
-    if (vaultParam && vaultParam !== activeVaultId) return;
+    if (vaultParam) return;
+
+    if (vaults.length === 0) {
+      const nextParams = new URLSearchParams(searchParams);
+      nextParams.delete("view");
+      setSearchParams(nextParams, { replace: true });
+      return;
+    }
+
+    if (!activeVaultId || loadingPasswords) return;
 
     const pwd = passwords.find((p) => p.id === viewId);
     if (pwd) {
       setSelectedPassword(pwd);
       setDetailsModalOpen(true);
-      const nextParams = new URLSearchParams(searchParams);
-      nextParams.delete("view");
-      nextParams.delete("vault");
-      setSearchParams(nextParams, { replace: true });
     }
-  }, [searchParams, passwords, activeVaultId, setSearchParams]);
+
+    const nextParams = new URLSearchParams(searchParams);
+    nextParams.delete("view");
+    setSearchParams(nextParams, { replace: true });
+  }, [loadingVaults, vaults.length, activeVaultId, loadingPasswords, passwords, searchParams, setSearchParams]);
 
   const createMutation = useMutation({
     mutationFn: async (data: any) => {
