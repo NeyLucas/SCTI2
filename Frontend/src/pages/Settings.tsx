@@ -48,7 +48,7 @@ export function Settings() {
   }, [settingsTabs, activeTab]);
 
   return (
-    <div className="space-y-8 animate-in fade-in duration-500 max-w-4xl mx-auto">
+    <div className="space-y-8 animate-in fade-in duration-500 max-w-5xl mx-auto">
       <div>
         <h1 className="text-2xl font-semibold tracking-tight text-foreground">Configurações Gerais</h1>
       </div>

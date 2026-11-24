@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import { toast } from "sonner";
@@ -8,7 +8,6 @@ import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { Badge } from "@/components/ui/badge";
 import {
   Dialog,
   DialogContent,
@@ -27,7 +26,6 @@ import {
   Plus,
   Edit,
   Trash2,
-  Lock,
   Users,
 } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -61,18 +59,22 @@ export function PermissionMatrix() {
     },
   });
 
-  // Select first profile automatically when profiles load or current selection is removed
-  useEffect(() => {
-    if (profiles.length === 0) return;
-    const stillExists = profiles.some((p) => p.id === selectedProfileId);
-    if (!selectedProfileId || !stillExists) {
-      const preferred =
-        profiles.find((p) => !p.isSystemAdmin) || profiles[0];
-      setSelectedProfileId(preferred.id);
-    }
-  }, [profiles, selectedProfileId]);
+  const editableProfiles = useMemo(
+    () => profiles.filter((p) => !p.isSystemAdmin),
+    [profiles]
+  );
 
-  const selectedProfile = profiles.find((p) => p.id === selectedProfileId) || null;
+  // Select first editable profile automatically when profiles load or current selection is removed
+  useEffect(() => {
+    if (editableProfiles.length === 0) return;
+    const stillExists = editableProfiles.some((p) => p.id === selectedProfileId);
+    if (!selectedProfileId || !stillExists) {
+      setSelectedProfileId(editableProfiles[0].id);
+    }
+  }, [editableProfiles, selectedProfileId]);
+
+  const selectedProfile =
+    editableProfiles.find((p) => p.id === selectedProfileId) || null;
 
   // Keep local permissions synced with the selected profile
   useEffect(() => {
@@ -212,8 +214,7 @@ export function PermissionMatrix() {
     );
   }
 
-  const isSystemAdminProfile = Boolean(selectedProfile?.isSystemAdmin);
-  const isReadOnly = !canEdit || isSystemAdminProfile;
+  const isReadOnly = !canEdit;
 
   const handleToggle = (moduleId: string, action: string, checked: boolean) => {
     if (isReadOnly) return;
@@ -254,6 +255,26 @@ export function PermissionMatrix() {
     });
   };
 
+  const handleToggleGroupedAll = (
+    groupedItems: Array<{ id: string; action: string }>
+  ) => {
+    if (isReadOnly) return;
+
+    setLocalPermissions((prev) => {
+      const next: PermissionsMap = JSON.parse(JSON.stringify(prev || {}));
+      const allChecked = groupedItems.every(
+        (item) =>
+          Array.isArray(next[item.id]) && next[item.id].includes(item.action)
+      );
+
+      for (const item of groupedItems) {
+        next[item.id] = allChecked ? [] : [item.action];
+      }
+
+      return next;
+    });
+  };
+
   const handleSavePermissions = () => {
     if (!selectedProfile || isReadOnly) return;
     savePermissionsMutation.mutate({
@@ -270,27 +291,39 @@ export function PermissionMatrix() {
   };
 
   const renderModuleCard = (mod: any, isSubModule = false) => {
-    const currentPermissions: string[] = isSystemAdminProfile
-      ? [...mod.actions]
-      : Array.isArray(localPermissions?.[mod.id])
+    const groupedItems: Array<{
+      id: string;
+      label: string;
+      icon?: any;
+      action: string;
+    }> = Array.isArray(mod.groupedModules) ? mod.groupedModules : [];
+    const isGrouped = groupedItems.length > 0;
+
+    const currentPermissions: string[] = Array.isArray(localPermissions?.[mod.id])
       ? localPermissions[mod.id]
       : [];
 
+    const allGroupedChecked =
+      isGrouped &&
+      groupedItems.every(
+        (item) =>
+          Array.isArray(localPermissions?.[item.id]) &&
+          localPermissions[item.id].includes(item.action)
+      );
+
     const Icon = mod.icon;
-    const hasView = isSystemAdminProfile || currentPermissions.includes("view");
+    const hasView = currentPermissions.includes("view");
     const hasSubModules = mod.subModules && mod.subModules.length > 0;
-    const isExpanded =
-      isSystemAdminProfile ||
-      expandedParents[mod.id] !== false;
+    const isExpanded = expandedParents[mod.id] !== false;
 
     return (
       <div
         key={mod.id}
-        className={
+        className={cn(
           isSubModule
             ? "mt-4 ml-6 pl-4 border-l-2 border-primary/20 relative"
-            : ""
-        }
+            : mod.fullWidth && "lg:col-span-2"
+        )}
       >
         {isSubModule && (
           <div className="absolute -left-[2px] top-6 w-4 h-[2px] bg-primary/20" />
@@ -331,60 +364,111 @@ export function PermissionMatrix() {
                   )}
                 </CardTitle>
               </div>
-              {mod.actions.length > 1 && !isReadOnly && (
+              {(isGrouped || mod.actions.length > 1) && !isReadOnly && (
                 <Button
                   variant="ghost"
                   size="sm"
                   className="h-7 px-2 text-[11px] shrink-0"
-                  onClick={() => handleToggleAll(mod.id, mod.actions)}
+                  onClick={() =>
+                    isGrouped
+                      ? handleToggleGroupedAll(groupedItems)
+                      : handleToggleAll(mod.id, mod.actions)
+                  }
                 >
-                  {currentPermissions.length === mod.actions.length
+                  {isGrouped
+                    ? allGroupedChecked
+                      ? "Desmarcar Todos"
+                      : "Marcar Todos"
+                    : currentPermissions.length === mod.actions.length
                     ? "Desmarcar Todos"
                     : "Marcar Todos"}
                 </Button>
               )}
             </div>
           </CardHeader>
-          <CardContent className="p-4 grid grid-cols-2 gap-y-4 gap-x-2">
-            {ACTIONS.map((action) => {
-              if (!mod.actions.includes(action.id)) {
-                return null;
-              }
+          {isGrouped ? (
+            <CardContent className="p-4 grid grid-cols-1 sm:grid-cols-3 gap-4">
+              {groupedItems.map((item) => {
+                const ItemIcon = item.icon;
+                const itemPermissions = Array.isArray(localPermissions?.[item.id])
+                  ? localPermissions[item.id]
+                  : [];
+                const isChecked = itemPermissions.includes(item.action);
+                const switchId = `${selectedProfile?.id || "profile"}-${item.id}-${item.action}`;
 
-              const isChecked = isSystemAdminProfile
-                ? true
-                : currentPermissions.includes(action.id);
-              const requiresView = mod.actions.includes("view");
-              const isActionDisabled =
-                isReadOnly || (action.id !== "view" && requiresView && !hasView);
+                return (
+                  <div key={item.id} className="flex items-center space-x-2">
+                    <Switch
+                      id={switchId}
+                      checked={isChecked}
+                      onCheckedChange={(c) => handleToggle(item.id, item.action, c)}
+                      disabled={isReadOnly}
+                    />
+                    <Label
+                      htmlFor={switchId}
+                      className={cn(
+                        "text-sm flex items-center gap-1.5",
+                        isReadOnly
+                          ? "text-muted-foreground/60 cursor-not-allowed"
+                          : isChecked
+                          ? "text-foreground cursor-pointer"
+                          : "text-muted-foreground cursor-pointer"
+                      )}
+                    >
+                      {ItemIcon && (
+                        <ItemIcon
+                          className={cn(
+                            "w-3.5 h-3.5 shrink-0",
+                            isChecked ? "text-primary" : "text-muted-foreground/70"
+                          )}
+                        />
+                      )}
+                      <span>{item.label}</span>
+                    </Label>
+                  </div>
+                );
+              })}
+            </CardContent>
+          ) : (
+            <CardContent className="p-4 grid grid-cols-2 gap-y-4 gap-x-2">
+              {ACTIONS.map((action) => {
+                if (!mod.actions.includes(action.id)) {
+                  return null;
+                }
 
-              const switchId = `${selectedProfile?.id || "profile"}-${mod.id}-${action.id}`;
+                const isChecked = currentPermissions.includes(action.id);
+                const requiresView = mod.actions.includes("view");
+                const isActionDisabled =
+                  isReadOnly || (action.id !== "view" && requiresView && !hasView);
 
-              return (
-                <div key={action.id} className="flex items-center space-x-2">
-                  <Switch
-                    id={switchId}
-                    checked={isChecked}
-                    onCheckedChange={(c) => handleToggle(mod.id, action.id, c)}
-                    disabled={isActionDisabled}
-                  />
-                  <Label
-                    htmlFor={switchId}
-                    className={cn(
-                      "text-sm",
-                      isActionDisabled
-                        ? "text-muted-foreground/60 cursor-not-allowed"
-                        : isChecked
-                        ? "text-foreground cursor-pointer"
-                        : "text-muted-foreground cursor-pointer"
-                    )}
-                  >
-                    {action.label}
-                  </Label>
-                </div>
-              );
-            })}
-          </CardContent>
+                const switchId = `${selectedProfile?.id || "profile"}-${mod.id}-${action.id}`;
+
+                return (
+                  <div key={action.id} className="flex items-center space-x-2">
+                    <Switch
+                      id={switchId}
+                      checked={isChecked}
+                      onCheckedChange={(c) => handleToggle(mod.id, action.id, c)}
+                      disabled={isActionDisabled}
+                    />
+                    <Label
+                      htmlFor={switchId}
+                      className={cn(
+                        "text-sm",
+                        isActionDisabled
+                          ? "text-muted-foreground/60 cursor-not-allowed"
+                          : isChecked
+                          ? "text-foreground cursor-pointer"
+                          : "text-muted-foreground cursor-pointer"
+                      )}
+                    >
+                      {action.label}
+                    </Label>
+                  </div>
+                );
+              })}
+            </CardContent>
+          )}
         </Card>
 
         {hasSubModules && isExpanded && (
@@ -435,11 +519,11 @@ export function PermissionMatrix() {
 
       <div className="w-full flex flex-col md:flex-row gap-6 items-start">
         {/* Lista lateral de Perfis */}
-        <div className="flex flex-col w-full md:w-64 shrink-0 space-y-1.5">
-          {profiles.map((profile) => {
+        <div className="flex flex-col w-full md:w-56 shrink-0 space-y-1.5">
+          {editableProfiles.map((profile) => {
             const isSelected = profile.id === selectedProfile?.id;
             const usersCount = profile._count?.users ?? 0;
-            const isCustom = !profile.isSystemDefault && !profile.isSystemAdmin;
+            const isCustom = !profile.isSystemDefault;
 
             return (
               <div
@@ -457,9 +541,6 @@ export function PermissionMatrix() {
                   className="flex-1 text-left min-w-0 cursor-pointer"
                 >
                   <div className="flex items-center gap-1.5">
-                    {profile.isSystemAdmin && (
-                      <Lock className="w-3.5 h-3.5 text-primary shrink-0" />
-                    )}
                     <span
                       className={cn(
                         "text-sm truncate",
@@ -474,11 +555,6 @@ export function PermissionMatrix() {
                       <Users className="w-3 h-3" />
                       {usersCount} {usersCount === 1 ? "usuário" : "usuários"}
                     </span>
-                    {profile.isSystemDefault && !profile.isSystemAdmin && (
-                      <Badge variant="secondary" className="text-[10px] px-1.5 py-0 h-4">
-                        Padrão
-                      </Badge>
-                    )}
                   </div>
                 </button>
 
@@ -523,52 +599,29 @@ export function PermissionMatrix() {
         </div>
 
         {/* Matriz de Permissões do Perfil Selecionado */}
-        <div className="flex-1 w-full min-h-[400px] space-y-4">
+        <div className="flex-1 min-w-0 w-full min-h-[400px] space-y-4">
           {selectedProfile && (
-            <>
-              {isSystemAdminProfile ? (
-                <div className="p-4 rounded-lg bg-muted/50 border border-border flex items-start gap-3">
-                  <Lock className="w-5 h-5 text-primary shrink-0 mt-0.5" />
-                  <div className="space-y-1 text-sm">
-                    <p className="font-semibold text-foreground">
-                      Acesso Administrativo Integral
-                    </p>
-                    <p className="text-muted-foreground text-xs leading-relaxed">
-                      O perfil <strong>{selectedProfile.name}</strong> possui acesso completo a todos os módulos e configurações do sistema e não pode ser restringido. Por segurança, cofres de senhas vinculados a outros setores permanecem privados e isolados por setor.
-                    </p>
-                  </div>
-                </div>
-              ) : selectedProfile.description ? (
-                <div className="px-4 py-3 rounded-lg bg-muted/40 border border-border text-xs text-muted-foreground">
-                  <span className="font-semibold text-foreground mr-1">
-                    {selectedProfile.name}:
-                  </span>
-                  {selectedProfile.description}
-                </div>
-              ) : null}
-
-              <Tabs defaultValue="geral" className="w-full">
-                <TabsList className="mb-6 bg-transparent h-auto p-0 gap-6 border-b rounded-none w-full justify-start overflow-x-auto">
-                  {MODULE_GROUPS.map((g) => (
-                    <TabsTrigger
-                      key={g.id}
-                      value={g.id}
-                      className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:shadow-none px-2 py-3 text-xs sm:text-sm"
-                    >
-                      {g.label}
-                    </TabsTrigger>
-                  ))}
-                </TabsList>
-
+            <Tabs defaultValue="geral" className="w-full">
+              <TabsList className="mb-5 bg-transparent h-auto p-0 gap-4 sm:gap-5 border-b rounded-none w-full justify-start overflow-x-auto">
                 {MODULE_GROUPS.map((g) => (
-                  <TabsContent key={g.id} value={g.id}>
-                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
-                      {g.modules.map((mod) => renderModuleCard(mod))}
-                    </div>
-                  </TabsContent>
+                  <TabsTrigger
+                    key={g.id}
+                    value={g.id}
+                    className="shrink-0 rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:shadow-none px-2 py-3 text-xs sm:text-sm"
+                  >
+                    {g.label}
+                  </TabsTrigger>
                 ))}
-              </Tabs>
-            </>
+              </TabsList>
+
+              {MODULE_GROUPS.map((g) => (
+                <TabsContent key={g.id} value={g.id}>
+                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
+                    {g.modules.map((mod) => renderModuleCard(mod))}
+                  </div>
+                </TabsContent>
+              ))}
+            </Tabs>
           )}
         </div>
       </div>

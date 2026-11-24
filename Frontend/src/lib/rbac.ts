@@ -48,11 +48,20 @@ export const MODULE_GROUPS = [
     id: "geral",
     label: "Geral",
     modules: [
-      { id: "dashboard", label: "Dashboard", icon: LayoutDashboard, actions: ["view"] },
+      {
+        id: "general_screens",
+        label: "Acessos Gerais",
+        icon: LayoutDashboard,
+        fullWidth: true,
+        actions: [],
+        groupedModules: [
+          { id: "dashboard", label: "Dashboard", icon: LayoutDashboard, action: "view" },
+          { id: "messages", label: "Recados", icon: MessageSquare, action: "view" },
+          { id: "reminders", label: "Lembretes", icon: BellRing, action: "view" },
+        ],
+      },
       { id: "notices", label: "Mural de Avisos", icon: Bell, actions: ["view", "create", "edit", "delete"] },
-      { id: "messages", label: "Recados", icon: MessageSquare, actions: ["view"] },
       { id: "tasks", label: "Tarefas & Demandas", icon: LayoutList, actions: ["view", "create", "edit", "delete"] },
-      { id: "reminders", label: "Lembretes", icon: BellRing, actions: ["view"] },
       { id: "users", label: "Usuários & Equipe", icon: Users, actions: ["view", "create", "edit", "delete"] },
       { id: "contracts", label: "Contratos de TI", icon: FileSignature, actions: ["view", "create", "edit", "delete"] },
     ],
