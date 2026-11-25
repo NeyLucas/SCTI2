@@ -16,7 +16,6 @@ import {
   Users,
   Tags,
   Shield,
-  FolderKey,
   Settings,
   Settings2,
 } from "lucide-react";
@@ -56,7 +55,6 @@ import { FilterChips, type FilterDefinition } from "@/components/ui/filter-grid"
 import { isValidUrl } from "@/lib/masks";
 import { useAllPermissions } from "@/hooks/usePermissions";
 import { useAuth } from "@/store/useAuth";
-import { VaultModal } from "@/components/passwords/VaultModal";
 import { VaultMembersModal } from "@/components/passwords/VaultMembersModal";
 import { VaultCategoriesModal } from "@/components/passwords/VaultCategoriesModal";
 import { VaultManageModal } from "@/components/passwords/VaultManageModal";
@@ -97,8 +95,6 @@ export function Passwords() {
   const [selectedPassword, setSelectedPassword] = useState<PasswordItem | null>(null);
   const [pwdToDelete, setPwdToDelete] = useState<string | null>(null);
 
-  const [vaultModalOpen, setVaultModalOpen] = useState(false);
-  const [vaultToEdit, setVaultToEdit] = useState<PasswordVault | null>(null);
   const [membersModalOpen, setMembersModalOpen] = useState(false);
   const [categoriesModalOpen, setCategoriesModalOpen] = useState(false);
   const [manageModalOpen, setManageModalOpen] = useState(false);
@@ -421,8 +417,6 @@ export function Passwords() {
     paginatedItems: paginatedPasswords,
   } = usePagination(filteredPasswords, 10);
 
-  const showMineContent = !showAdminTab || adminTab === "mine";
-
   return (
     <div className="space-y-6 animate-in fade-in duration-500 max-w-6xl mx-auto">
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
@@ -544,27 +538,13 @@ export function Passwords() {
                 <Button
                   type="button"
                   variant="outline"
-                  size="icon"
-                  className="group h-9 w-9 shrink-0"
+                  size="sm"
+                  className="group h-9 text-xs shrink-0"
                   onClick={() => setManageModalOpen(true)}
                   title={`Gerenciar Cofre (${activeVault?.name})`}
                 >
                   <Settings className="w-3.5 h-3.5 transition-transform duration-500 ease-out group-hover:rotate-90 group-active:rotate-180" />
-                </Button>
-              )}
-
-              {showMineContent && canCreateVault && (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="h-9 text-xs shrink-0"
-                  onClick={() => {
-                    setVaultToEdit(null);
-                    setVaultModalOpen(true);
-                  }}
-                >
-                  <FolderKey className="w-3.5 h-3.5 mr-1.5" />
-                  Novo Cofre
+                  Config. Cofre
                 </Button>
               )}
 
@@ -1029,20 +1009,6 @@ export function Passwords() {
           ]}
         />
       )}
-
-      <VaultModal
-        open={vaultModalOpen}
-        onOpenChange={setVaultModalOpen}
-        vaultToEdit={vaultToEdit}
-        isSystemAdmin={isSystemAdmin}
-        userDepartment={department}
-        onSuccess={(createdOrUpdated) => {
-          if (!vaultToEdit && createdOrUpdated?.id) {
-            setActiveVaultId(createdOrUpdated.id);
-            setCategoryFilter("ALL");
-          }
-        }}
-      />
 
       <VaultManageModal
         open={manageModalOpen}

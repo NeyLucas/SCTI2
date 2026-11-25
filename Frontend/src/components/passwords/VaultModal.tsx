@@ -1,6 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Lock, Users, Loader2, Search } from 'lucide-react';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { useAuth } from '@/store/useAuth';
 import { api } from '@/lib/api';
 import { toast } from 'sonner';
 import {
@@ -31,7 +33,7 @@ import type {
   PasswordVault,
   VaultCandidate,
 } from '@/types';
-import { cn } from '@/lib/utils';
+import { cn, getAvatarColor, getAvatarUrl } from '@/lib/utils';
 
 interface VaultModalProps {
   open: boolean;
@@ -51,6 +53,7 @@ export function VaultModal({
   onSuccess,
 }: VaultModalProps) {
   const queryClient = useQueryClient();
+  const { user } = useAuth();
   const isEditing = Boolean(vaultToEdit);
 
   const [name, setName] = useState('');
@@ -459,6 +462,12 @@ export function VaultModal({
                                   checked={checked}
                                   onCheckedChange={() => toggleManager(cand.id)}
                                 />
+                                <Avatar className="h-7 w-7 shrink-0">
+                                  <AvatarImage src={getAvatarUrl(cand.avatar)} alt={cand.name} />
+                                  <AvatarFallback className={`${getAvatarColor(cand.name)} text-white text-xs`}>
+                                    {cand.name.slice(0, 2).toUpperCase()}
+                                  </AvatarFallback>
+                                </Avatar>
                                 <div className="min-w-0">
                                   <div className="text-xs font-medium text-foreground truncate">
                                     {cand.name}
@@ -486,13 +495,6 @@ export function VaultModal({
             {/* Setor e Gerentes (Usuário comum criando cofre) */}
             {!isEditing && !isSystemAdmin && (
               <div className="space-y-3">
-                <div className="space-y-1.5 p-3 rounded-lg bg-muted/40 border border-border">
-                  <div className="text-xs text-muted-foreground font-medium">Setor do Cofre</div>
-                  <div className="text-sm font-semibold text-foreground">
-                    {userDepartment?.name || 'Seu setor'}
-                  </div>
-                </div>
-
                 <div className="space-y-2">
                   <div className="flex items-center justify-between">
                     <Label>Gerentes do Cofre</Label>
@@ -503,11 +505,14 @@ export function VaultModal({
 
                   <div className="p-2.5 rounded-lg border border-border bg-muted/40 flex items-center justify-between">
                     <div className="flex items-center gap-2">
-                      <div className="w-7 h-7 rounded-full bg-primary/10 text-primary flex items-center justify-center text-xs font-semibold">
-                        Você
-                      </div>
+                      <Avatar className="h-7 w-7 shrink-0">
+                        <AvatarImage src={getAvatarUrl(user?.avatar)} alt={user?.name} />
+                        <AvatarFallback className={`${getAvatarColor(user?.name || '')} text-white text-xs`}>
+                          {(user?.name || 'V').slice(0, 2).toUpperCase()}
+                        </AvatarFallback>
+                      </Avatar>
                       <div>
-                        <div className="text-xs font-medium text-foreground">Você</div>
+                        <div className="text-xs font-medium text-foreground">{user?.name || 'Você'}</div>
                         <div className="text-[10px] text-muted-foreground">
                           {userDepartment?.name || 'Seu setor'}
                         </div>
@@ -551,6 +556,12 @@ export function VaultModal({
                                     checked={checked}
                                     onCheckedChange={() => toggleManager(cand.id)}
                                   />
+                                  <Avatar className="h-7 w-7 shrink-0">
+                                    <AvatarImage src={getAvatarUrl(cand.avatar)} alt={cand.name} />
+                                    <AvatarFallback className={`${getAvatarColor(cand.name)} text-white text-xs`}>
+                                      {cand.name.slice(0, 2).toUpperCase()}
+                                    </AvatarFallback>
+                                  </Avatar>
                                   <div className="min-w-0">
                                     <div className="text-xs font-medium text-foreground truncate">
                                       {cand.name}

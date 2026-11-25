@@ -694,3 +694,14 @@ Este arquivo contém todas as decisões-chave do projeto SCTI (Sistema de Contro
 - **Melhorias de Usabilidade:**
   - `VaultManageModal`: Unificação do gerenciamento de cofre em modal tabulado com abas na ordem **Membros → Categorias → Editar Cofre**, rascunho em memória e persistência atômica no botão "Salvar".
   - Filtros avançados com até 2 itens foram posicionados de forma inline ao lado da caixa de busca em `Passwords.tsx`, `Wifi.tsx` e `IPs.tsx`.
+
+### 43. Refinamento do Modal de Cofre e Correção da Persistência de Avatar
+- **Modal de Novo Cofre (`VaultModal.tsx`):**
+  - Removido o card redundante **"Setor do Cofre"** do fluxo de criação por usuário comum (o setor continua exibido no card "Cofre Setorial" no topo do formulário).
+  - No card do **Gerente Principal**, o avatar exibe a foto de perfil real do usuário logado (via `getAvatarUrl` + `<Avatar>`), em vez do placeholder textual "Você".
+  - Na lista de seleção de gerentes/candidatos (admin e usuário comum), cada colaborador agora exibe seu avatar com fallback de iniciais coloridas.
+- **Criação de Cofre centralizada na Governança (`Passwords.tsx`):**
+  - Removido o botão **"Novo Cofre"** da aba "Meus Cofres"; a criação passa a ocorrer exclusivamente na aba "Governança de Cofres" (`AdminVaultsPanel`).
+  - O botão de engrenagem (gerenciar cofre) mantém o ícone animado e passa a exibir o rótulo **"Config. Cofre"**.
+- **Persistência do Avatar (bug antigo):**
+  - Adicionada re-sincronização do usuário autenticado no `AppLayout.tsx` via `GET /auth/me` ao montar a aplicação, mesclando a resposta no store (`useAuth`) com `login({ ...current, ...fresh })`. Isso garante que o avatar (e demais dados de perfil) reflitam sempre o estado atual do banco após re-login/reload, eliminando o sintoma de "foto some ao sair e entrar na conta" causado por estado local defasado.

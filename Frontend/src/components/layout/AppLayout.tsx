@@ -5,11 +5,35 @@ import { Header } from "./Header";
 import { useAuth } from "@/store/useAuth";
 import { useQueryClient } from "@tanstack/react-query";
 import { getSocket } from "@/lib/socket";
+import { api } from "@/lib/api";
 
 export function AppLayout() {
   const { isAuthenticated, user, login, logout } = useAuth();
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const queryClient = useQueryClient();
+
+  // Re-sincroniza o usuário autenticado (incluindo avatar) com o servidor ao montar,
+  // garantindo que dados atualizados em outra sessão/dispositivo não fiquem defasados.
+  useEffect(() => {
+    if (!isAuthenticated) return;
+    let cancelled = false;
+
+    api
+      .get('/auth/me')
+      .then((res) => {
+        if (cancelled || !res.data?.user) return;
+        const current = useAuth.getState().user;
+        const currentToken = useAuth.getState().token || '';
+        login({ ...current, ...res.data.user }, currentToken);
+      })
+      .catch(() => {
+        // Sessão expirada/inválida é tratada pelo interceptor de 401.
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [isAuthenticated, login]);
 
   useEffect(() => {
     const socket = getSocket();
