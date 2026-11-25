@@ -216,11 +216,12 @@ export function Users() {
                 </div>
                 <Button
                   variant="outline"
-                  className="flex items-center gap-2"
+                  size="icon"
+                  className="h-9 w-9 shrink-0"
                   onClick={() => setShowAdvancedFilters(!showAdvancedFilters)}
+                  title="Filtros avançados"
                 >
                   <Filter className="w-4 h-4" />
-                  <span className="hidden sm:inline">Filtros Avançados</span>
                 </Button>
               </div>
 

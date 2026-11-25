@@ -472,12 +472,12 @@ export function TermsTab({ branches = [], categories = [] }: TermsTabProps) {
           <div className="flex flex-wrap items-center gap-2">
             <Button 
               variant="outline" 
-              size="sm" 
-              className="h-9 text-xs flex items-center gap-2 shrink-0"
+              size="icon" 
+              className="h-9 w-9 shrink-0"
               onClick={() => setShowAdvancedFilters(!showAdvancedFilters)}
+              title="Filtros avançados"
             >
               <Filter className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Filtros Avançados</span>
             </Button>
             <Button
               variant="outline"

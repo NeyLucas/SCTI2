@@ -509,31 +509,6 @@ export function Passwords() {
                     {activeVault.name}
                   </Badge>
                 )}
-
-                {/* Botão de engrenagem animado ao selecionar o cofre */}
-                <AnimatePresence>
-                  {(canCreateOrEdit || isManager) && (
-                    <motion.div
-                      key={`vault-gear-${activeVault.id}`}
-                      initial={{ opacity: 0, scale: 0.7, x: -6 }}
-                      animate={{ opacity: 1, scale: 1, x: 0 }}
-                      exit={{ opacity: 0, scale: 0.7, x: -6 }}
-                      transition={{ type: "spring", stiffness: 400, damping: 25 }}
-                      className="flex items-center"
-                    >
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="icon"
-                        className="h-8 w-8 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted/80 border border-border shadow-sm transition-transform hover:rotate-45 duration-300"
-                        onClick={() => setManageModalOpen(true)}
-                        title={`Gerenciar Cofre (${activeVault.name})`}
-                      >
-                        <Settings className="w-4 h-4" />
-                      </Button>
-                    </motion.div>
-                  )}
-                </AnimatePresence>
               </div>
             </div>
           )}
@@ -552,13 +527,26 @@ export function Passwords() {
               </div>
               <Button
                 variant="outline"
-                size="sm"
-                className="h-9 text-xs flex items-center gap-2 shrink-0"
+                size="icon"
+                className="h-9 w-9 shrink-0"
                 onClick={() => setShowAdvancedFilters(!showAdvancedFilters)}
+                title="Filtros avançados"
               >
                 <Filter className="w-3.5 h-3.5" />
-                <span className="hidden sm:inline">Filtros Avançados</span>
               </Button>
+
+              {(canCreateOrEdit || isManager) && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="icon"
+                  className="group h-9 w-9 shrink-0"
+                  onClick={() => setManageModalOpen(true)}
+                  title={`Gerenciar Cofre (${activeVault?.name})`}
+                >
+                  <Settings className="w-3.5 h-3.5 transition-transform duration-500 ease-out group-hover:rotate-90 group-active:rotate-180" />
+                </Button>
+              )}
 
               {showMineContent && canCreateSectorVault && !isSystemAdmin && (
                 <Button
