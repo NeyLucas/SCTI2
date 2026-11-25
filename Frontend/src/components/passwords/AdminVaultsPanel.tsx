@@ -51,11 +51,19 @@ import {
 } from '@/components/ui/select';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { DataTablePagination, usePagination } from '@/components/common/DataTablePagination';
+import { useAuth } from '@/store/useAuth';
+import { useAllPermissions } from '@/hooks/usePermissions';
 import { VaultModal } from './VaultModal';
 import type { AdminPasswordVault, VaultCandidate } from '@/types';
 
 export function AdminVaultsPanel() {
   const queryClient = useQueryClient();
+  const { user } = useAuth();
+  const { isSystemAdmin, department, checkPermission } = useAllPermissions();
+
+  const canEdit = Boolean(isSystemAdmin || checkPermission('passwords', 'edit'));
+  const canDelete = Boolean(isSystemAdmin || checkPermission('passwords', 'delete'));
+
   const [searchTerm, setSearchTerm] = useState('');
   const [vaultModalOpen, setVaultModalOpen] = useState(false);
   const [editingVault, setEditingVault] = useState<AdminPasswordVault | null>(null);
@@ -302,35 +310,41 @@ export function AdminVaultsPanel() {
                           </Button>
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="end">
-                          <DropdownMenuItem
-                            onClick={() => {
-                              setEditingVault(vault);
-                              setVaultModalOpen(true);
-                            }}
-                            className="cursor-pointer"
-                          >
-                            <Edit className="w-4 h-4 mr-2" /> Editar
-                          </DropdownMenuItem>
-                          <DropdownMenuItem
-                            onClick={() => openTransferDialog(vault)}
-                            className="cursor-pointer"
-                          >
-                            <UserCog className="w-4 h-4 mr-2" /> Transferir Gerência
-                          </DropdownMenuItem>
-                          <DropdownMenuItem
-                            onClick={() => {
-                              if (vault._count.passwords > 0) {
-                                toast.error(
-                                  'Remova todas as credenciais do cofre antes de excluí-lo.'
-                                );
-                                return;
-                              }
-                              setVaultToDelete(vault);
-                            }}
-                            className="cursor-pointer text-destructive focus:bg-destructive/10"
-                          >
-                            <Trash className="w-4 h-4 mr-2" /> Excluir
-                          </DropdownMenuItem>
+                          {(isSystemAdmin || (canEdit && vault.createdById === user?.id)) && (
+                            <DropdownMenuItem
+                              onClick={() => {
+                                setEditingVault(vault);
+                                setVaultModalOpen(true);
+                              }}
+                              className="cursor-pointer"
+                            >
+                              <Edit className="w-4 h-4 mr-2" /> Editar
+                            </DropdownMenuItem>
+                          )}
+                          {isSystemAdmin && (
+                            <DropdownMenuItem
+                              onClick={() => openTransferDialog(vault)}
+                              className="cursor-pointer"
+                            >
+                              <UserCog className="w-4 h-4 mr-2" /> Transferir Gerência
+                            </DropdownMenuItem>
+                          )}
+                          {(isSystemAdmin || (canDelete && vault.createdById === user?.id)) && (
+                            <DropdownMenuItem
+                              onClick={() => {
+                                if (vault._count.passwords > 0) {
+                                  toast.error(
+                                    'Remova todas as credenciais do cofre antes de excluí-lo.'
+                                  );
+                                  return;
+                                }
+                                setVaultToDelete(vault);
+                              }}
+                              className="cursor-pointer text-destructive focus:bg-destructive/10"
+                            >
+                              <Trash className="w-4 h-4 mr-2" /> Excluir
+                            </DropdownMenuItem>
+                          )}
                         </DropdownMenuContent>
                       </DropdownMenu>
                     </TableCell>
@@ -356,7 +370,8 @@ export function AdminVaultsPanel() {
         open={vaultModalOpen}
         onOpenChange={setVaultModalOpen}
         vaultToEdit={editingVault}
-        isSystemAdmin={true}
+        isSystemAdmin={isSystemAdmin}
+        userDepartment={department}
       />
 
       <Dialog

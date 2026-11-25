@@ -196,13 +196,7 @@ export const getMyVaults = async (req: AuthRequest, res: Response) => {
 
   const canCreateSectorVault = Boolean(
     req.user.isSystemAdmin ||
-      (req.user.departmentId &&
-        formatted.some(
-          (v) =>
-            !v.isShared &&
-            v.departmentId === req.user?.departmentId &&
-            v.myRole === 'MANAGER'
-        ))
+      (req.user.departmentId && hasUserPermission(req.user, 'passwords', 'create'))
   );
 
   const canCreateSharedVault = Boolean(req.user.isSystemAdmin);
@@ -219,7 +213,15 @@ export const getAdminVaults = async (req: AuthRequest, res: Response) => {
     return res.status(401).json({ error: 'Não autorizado.' });
   }
 
+  const isSystemAdmin = Boolean(req.user.isSystemAdmin);
+  const whereClause = isSystemAdmin
+    ? undefined
+    : {
+        createdById: req.user.userId,
+      };
+
   const vaults = await prisma.passwordVault.findMany({
+    where: whereClause,
     select: {
       id: true,
       name: true,
@@ -227,6 +229,7 @@ export const getAdminVaults = async (req: AuthRequest, res: Response) => {
       isShared: true,
       allDepartments: true,
       departmentId: true,
+      createdById: true,
       createdAt: true,
       department: {
         select: { id: true, name: true },
@@ -274,6 +277,7 @@ export const getAdminVaults = async (req: AuthRequest, res: Response) => {
       isShared: v.isShared,
       allDepartments: v.allDepartments,
       departmentId: v.departmentId,
+      createdById: v.createdById,
       department: v.department,
       allowedDepartments: v.allowedDepartments.map((ad) => ad.department),
       managers: v.members
@@ -300,12 +304,17 @@ export const getAdminVaultCandidates = async (req: AuthRequest, res: Response) =
   }
 
   const rawDeptIds = typeof req.query.departmentIds === 'string' ? req.query.departmentIds : '';
-  const departmentIds = rawDeptIds
+  let departmentIds = rawDeptIds
     .split(',')
     .map((s) => s.trim())
     .filter(Boolean);
 
-  const excludeSelf = req.query.excludeSelf === 'true';
+  // Se o usuário não for admin do sistema, restringe aos colaboradores do seu próprio setor
+  if (!req.user.isSystemAdmin) {
+    departmentIds = req.user.departmentId ? [req.user.departmentId] : ['__none__'];
+  }
+
+  const excludeSelf = req.query.excludeSelf === 'true' || !req.user.isSystemAdmin;
 
   const users = await prisma.user.findMany({
     where: {
@@ -439,9 +448,9 @@ export const createVault = async (req: AuthRequest, res: Response) => {
 
     finalManagerIds = requestedManagers;
   } else {
-    if (!hasUserPermission(req.user, 'passwords', 'view') || !req.user.departmentId) {
+    if (!hasUserPermission(req.user, 'passwords', 'create') || !req.user.departmentId) {
       return res.status(403).json({
-        error: 'Acesso negado. Você precisa possuir permissão de senhas e um setor vinculado.',
+        error: 'Acesso negado. Você precisa possuir permissão para criar cofres e um setor vinculado.',
       });
     }
 
@@ -457,27 +466,11 @@ export const createVault = async (req: AuthRequest, res: Response) => {
       });
     }
 
-    const isSectorManager = await prisma.passwordVaultMember.findFirst({
-      where: {
-        userId: req.user.userId,
-        role: 'MANAGER',
-        vault: {
-          isShared: false,
-          departmentId: req.user.departmentId,
-        },
-      },
-    });
-
-    if (!isSectorManager) {
-      return res.status(403).json({
-        error: 'Apenas gerentes de um cofre setorial do seu setor podem criar novos cofres.',
-      });
-    }
-
     departmentId = req.user.departmentId;
     allDepartments = false;
     allowedDepartmentIds = [];
 
+    // O criador do cofre é automaticamente definido como gerente
     const extraManagers = Array.from(
       new Set((parsed.managerIds || []).filter((id) => id !== req.user?.userId))
     );
@@ -623,10 +616,14 @@ export const updateVault = async (req: AuthRequest, res: Response) => {
 
   const membership = await getExplicitMembership(vaultId, req.user.userId);
   const isVaultManager = membership?.role === 'MANAGER';
+  const isCreator = vault.createdById === req.user.userId;
+  const canEdit =
+    req.user.isSystemAdmin ||
+    (hasUserPermission(req.user, 'passwords', 'edit') && (isCreator || isVaultManager));
 
-  if (!isVaultManager && !req.user.isSystemAdmin) {
+  if (!canEdit) {
     return res.status(403).json({
-      error: 'Acesso negado. Apenas gerentes do cofre ou o Administrador podem editá-lo.',
+      error: 'Acesso negado. Você não possui permissão para editar este cofre.',
     });
   }
 
@@ -773,11 +770,15 @@ export const deleteVault = async (req: AuthRequest, res: Response) => {
       },
     });
     const isVaultManager = membership?.role === 'MANAGER';
+    const isCreator = vault.createdById === currentUserId;
+    const canDelete =
+      isSystemAdmin ||
+      (hasUserPermission(req.user, 'passwords', 'delete') && (isCreator || isVaultManager));
 
-    if (!isVaultManager && !isSystemAdmin) {
+    if (!canDelete) {
       return {
         status: 403 as const,
-        error: 'Acesso negado. Apenas gerentes do cofre ou o Administrador podem excluí-lo.',
+        error: 'Acesso negado. Você não possui permissão para excluir este cofre.',
       };
     }
 

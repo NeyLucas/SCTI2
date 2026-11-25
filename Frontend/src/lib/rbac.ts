@@ -79,7 +79,7 @@ export const MODULE_GROUPS = [
     label: "Recursos",
     modules: [
       { id: "network", label: "Redes & IPs", icon: Wifi, actions: ["view", "create", "edit", "delete"] },
-      { id: "passwords", label: "Senhas", icon: KeyRound, actions: ["view", "create", "edit", "delete"] },
+      { id: "passwords", label: "Cofre de Senhas", icon: KeyRound, actions: ["view", "create", "edit", "delete"] },
       { id: "wifis", label: "Wi-Fis", icon: Wifi, actions: ["view", "create", "edit", "delete"] },
     ],
   },

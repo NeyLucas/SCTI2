@@ -96,7 +96,10 @@ export function VaultModal({
   });
 
   const candidateDeptParam = useMemo(() => {
-    if (!isSystemAdmin || isEditing) return null;
+    if (isEditing) return null;
+    if (!isSystemAdmin) {
+      return userDepartment?.id ? [userDepartment.id] : [];
+    }
     if (!isShared) {
       return departmentId ? [departmentId] : [];
     }
@@ -104,11 +107,10 @@ export function VaultModal({
       return 'ALL' as const;
     }
     return allowedDepartmentIds;
-  }, [isSystemAdmin, isEditing, isShared, departmentId, allDepartments, allowedDepartmentIds]);
+  }, [isSystemAdmin, isEditing, isShared, departmentId, allDepartments, allowedDepartmentIds, userDepartment?.id]);
 
   const shouldFetchCandidates =
     open &&
-    isSystemAdmin &&
     !isEditing &&
     (candidateDeptParam === 'ALL' ||
       (Array.isArray(candidateDeptParam) && candidateDeptParam.length > 0));
@@ -129,7 +131,7 @@ export function VaultModal({
 
   // Remove gerentes selecionados que saíram do escopo permitido
   useEffect(() => {
-    if (!open || isEditing || !isSystemAdmin) return;
+    if (!open || isEditing) return;
     if (!shouldFetchCandidates) {
       if (managerIds.length > 0) setManagerIds([]);
       return;
@@ -138,7 +140,7 @@ export function VaultModal({
       const validIds = new Set(candidates.map((c) => c.id));
       setManagerIds((prev) => prev.filter((id) => validIds.has(id)));
     }
-  }, [open, isEditing, isSystemAdmin, shouldFetchCandidates, loadingCandidates, candidates]);
+  }, [open, isEditing, shouldFetchCandidates, loadingCandidates, candidates]);
 
   const filteredCandidates = useMemo(() => {
     const q = candidateSearch.trim().toLowerCase();
@@ -202,6 +204,7 @@ export function VaultModal({
         if (userDepartment?.id) {
           payload.departmentId = userDepartment.id;
         }
+        payload.managerIds = managerIds;
       }
 
       const res = await api.post('/password-vaults', payload);
@@ -477,6 +480,94 @@ export function VaultModal({
                     </div>
                   </div>
                 )}
+              </div>
+            )}
+
+            {/* Setor e Gerentes (Usuário comum criando cofre) */}
+            {!isEditing && !isSystemAdmin && (
+              <div className="space-y-3">
+                <div className="space-y-1.5 p-3 rounded-lg bg-muted/40 border border-border">
+                  <div className="text-xs text-muted-foreground font-medium">Setor do Cofre</div>
+                  <div className="text-sm font-semibold text-foreground">
+                    {userDepartment?.name || 'Seu setor'}
+                  </div>
+                </div>
+
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between">
+                    <Label>Gerentes do Cofre</Label>
+                    <span className="text-xs text-muted-foreground tabular-nums">
+                      {1 + managerIds.length} selecionado(s)
+                    </span>
+                  </div>
+
+                  <div className="p-2.5 rounded-lg border border-border bg-muted/40 flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <div className="w-7 h-7 rounded-full bg-primary/10 text-primary flex items-center justify-center text-xs font-semibold">
+                        Você
+                      </div>
+                      <div>
+                        <div className="text-xs font-medium text-foreground">Você</div>
+                        <div className="text-[10px] text-muted-foreground">
+                          {userDepartment?.name || 'Seu setor'}
+                        </div>
+                      </div>
+                    </div>
+                    <Badge variant="secondary" className="text-[10px]">
+                      Gerente Principal
+                    </Badge>
+                  </div>
+
+                  {shouldFetchCandidates && (
+                    <div className="border border-border rounded-lg bg-background overflow-hidden">
+                      <div className="p-2 border-b border-border relative">
+                        <Search className="w-3.5 h-3.5 text-muted-foreground absolute left-4 top-1/2 -translate-y-1/2" />
+                        <Input
+                          value={candidateSearch}
+                          onChange={(e) => setCandidateSearch(e.target.value)}
+                          placeholder="Adicionar outros gerentes do seu setor..."
+                          className="h-8 pl-7 text-xs"
+                        />
+                      </div>
+                      <div className="max-h-40 overflow-y-auto divide-y divide-border">
+                        {loadingCandidates ? (
+                          <div className="p-4 flex items-center justify-center text-xs text-muted-foreground gap-2">
+                            <Loader2 className="w-3.5 h-3.5 animate-spin" /> Carregando colaboradores...
+                          </div>
+                        ) : filteredCandidates.length === 0 ? (
+                          <div className="p-4 text-center text-xs text-muted-foreground">
+                            Nenhum outro colaborador elegível no seu setor.
+                          </div>
+                        ) : (
+                          filteredCandidates.map((cand) => {
+                            const checked = managerIds.includes(cand.id);
+                            return (
+                              <label
+                                key={cand.id}
+                                className="flex items-center justify-between gap-2 px-3 py-2 cursor-pointer hover:bg-muted/50 transition-colors"
+                              >
+                                <div className="flex items-center gap-2.5 min-w-0">
+                                  <Checkbox
+                                    checked={checked}
+                                    onCheckedChange={() => toggleManager(cand.id)}
+                                  />
+                                  <div className="min-w-0">
+                                    <div className="text-xs font-medium text-foreground truncate">
+                                      {cand.name}
+                                    </div>
+                                    <div className="text-[11px] text-muted-foreground truncate">
+                                      {cand.email}
+                                    </div>
+                                  </div>
+                                </div>
+                              </label>
+                            );
+                          })
+                        )}
+                      </div>
+                    </div>
+                  )}
+                </div>
               </div>
             )}
           </div>

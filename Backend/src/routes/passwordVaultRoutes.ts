@@ -25,12 +25,12 @@ const router = Router();
 router.use(requireAuth);
 
 router.get('/mine', requirePermission('passwords', 'view'), getMyVaults);
-router.get('/admin', requireAdmin, getAdminVaults);
-router.get('/admin/candidates', requireAdmin, getAdminVaultCandidates);
+router.get('/admin', requirePermission('passwords', 'create'), getAdminVaults);
+router.get('/admin/candidates', requirePermission('passwords', 'create'), getAdminVaultCandidates);
 
-router.post('/', createVault);
-router.put('/:vaultId', requirePermission('passwords', 'view'), updateVault);
-router.delete('/:vaultId', requirePermission('passwords', 'view'), deleteVault);
+router.post('/', requirePermission('passwords', 'create'), createVault);
+router.put('/:vaultId', requirePermission('passwords', 'edit'), updateVault);
+router.delete('/:vaultId', requirePermission('passwords', 'delete'), deleteVault);
 router.post('/:vaultId/transfer-manager', requireAdmin, transferVaultManager);
 
 // Membros do cofre (ZERO bypass de Admin — somente MANAGER explícito do cofre)

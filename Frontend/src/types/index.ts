@@ -112,6 +112,7 @@ export interface PasswordVault {
   isShared: boolean;
   allDepartments: boolean;
   departmentId?: string | null;
+  createdById?: string | null;
   department?: Pick<Department, 'id' | 'name'> | null;
   allowedDepartments: Array<Pick<Department, 'id' | 'name'>>;
   myRole: VaultRole;
@@ -129,6 +130,7 @@ export interface AdminPasswordVault {
   isShared: boolean;
   allDepartments: boolean;
   departmentId?: string | null;
+  createdById?: string | null;
   department?: Pick<Department, 'id' | 'name'> | null;
   allowedDepartments: Array<Pick<Department, 'id' | 'name'>>;
   managers: Array<{

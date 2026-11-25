@@ -77,7 +77,10 @@ export function Passwords() {
   const queryClient = useQueryClient();
   const [searchParams, setSearchParams] = useSearchParams();
   const { user } = useAuth();
-  const { isSystemAdmin, department } = useAllPermissions();
+  const { isSystemAdmin, department, checkPermission } = useAllPermissions();
+
+  const canCreateVault = Boolean(isSystemAdmin || checkPermission("passwords", "create"));
+  const showAdminTab = canCreateVault;
 
   const [adminTab, setAdminTab] = useState<"mine" | "admin">("mine");
   const [activeVaultId, setActiveVaultId] = useState<string>("");
@@ -135,7 +138,7 @@ export function Passwords() {
           setCategoryFilter("ALL");
           setShowPasswords({});
         }
-        if (isSystemAdmin && adminTab !== "mine") {
+        if (showAdminTab && adminTab !== "mine") {
           setAdminTab("mine");
         }
       }
@@ -418,7 +421,7 @@ export function Passwords() {
     paginatedItems: paginatedPasswords,
   } = usePagination(filteredPasswords, 10);
 
-  const showMineContent = !isSystemAdmin || adminTab === "mine";
+  const showMineContent = !showAdminTab || adminTab === "mine";
 
   return (
     <div className="space-y-6 animate-in fade-in duration-500 max-w-6xl mx-auto">
@@ -430,7 +433,7 @@ export function Passwords() {
         </div>
       </div>
 
-      {isSystemAdmin && (
+      {showAdminTab && (
         <AnimatedTabs
           variant="underline"
           layoutId="passwords-admin-tabs"
@@ -443,7 +446,7 @@ export function Passwords() {
         />
       )}
 
-      {isSystemAdmin && adminTab === "admin" ? (
+      {showAdminTab && adminTab === "admin" ? (
         <AdminVaultsPanel />
       ) : loadingVaults ? (
         <Card>
@@ -466,7 +469,7 @@ export function Passwords() {
                 Solicite inclusão ao gerente do cofre do seu setor.
               </p>
             </div>
-            {isSystemAdmin && (
+            {showAdminTab && (
               <Button
                 variant="outline"
                 size="sm"
@@ -550,7 +553,7 @@ export function Passwords() {
                 </Button>
               )}
 
-              {showMineContent && canCreateSectorVault && !isSystemAdmin && (
+              {showMineContent && canCreateVault && (
                 <Button
                   variant="outline"
                   size="sm"

@@ -679,3 +679,18 @@ Este arquivo contém todas as decisões-chave do projeto SCTI (Sistema de Contro
   - `Passwords.tsx` exibe `<AnimatedTabs>` (`Meus Cofres` / `Governança de Cofres`) exclusivamente para `isSystemAdmin`; seletor inteligente oculta a barra quando há 1 cofre, exibe barra com contagem para 2+ cofres e empty state claro para 0 cofres; deep-link `?vault=&view=` seleciona o cofre e abre `DetailsModal` em modo leitura.
   - Criados `VaultModal.tsx`, `VaultMembersModal.tsx`, `VaultCategoriesModal.tsx` e `AdminVaultsPanel.tsx` (metadados + transferência emergencial auditada).
   - Removida a aba obsoleta `"Categorias de Senhas"` de `BaseRegisters.tsx`.
+
+### 42. Permissões Dinâmicas de RBAC para Cofres de Senhas
+- **Renomeação de Módulo no RBAC:**
+  - O módulo de senhas no catálogo RBAC (`Frontend/src/lib/rbac.ts`) foi renomeado de `"Senhas"` para `"Cofre de Senhas"`.
+- **Ações e Papéis Dinâmicos:**
+  - `view`: Acesso à visualização de credenciais e cofres dos quais o usuário é membro explícito.
+  - `create`: Permite ao usuário criar novos cofres para seu setor, independentemente de ser gerente de outro cofre. Desbloqueia automaticamente a aba **"Governança de Cofres"** no frontend.
+  - `edit`: Permite editar dados e configurações de cofres (para o criador ou gerente com essa permissão, ou administrador).
+  - `delete`: Permite excluir cofres vazios (para o criador com essa permissão, ou administrador).
+- **Escopo e Visibilidade na Governança:**
+  - Na aba "Governança de Cofres", usuários comuns com `passwords.create` visualizam **apenas os cofres criados por eles mesmos** (`createdById === user.id`), enquanto administradores do sistema mantêm visibilidade global.
+  - Criação de cofre por usuário comum: define automaticamente o usuário como **Gerente Principal** (`MANAGER`), restringe a escolha de novos gerentes adicionais exclusivamente aos colegas de seu próprio setor, e fixa o setor do cofre como seu setor de vínculo.
+- **Melhorias de Usabilidade:**
+  - `VaultManageModal`: Unificação do gerenciamento de cofre em modal tabulado com abas na ordem **Membros → Categorias → Editar Cofre**, rascunho em memória e persistência atômica no botão "Salvar".
+  - Filtros avançados com até 2 itens foram posicionados de forma inline ao lado da caixa de busca em `Passwords.tsx`, `Wifi.tsx` e `IPs.tsx`.
