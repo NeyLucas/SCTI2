@@ -18,8 +18,10 @@ import {
   Tags,
   Shield,
   FolderKey,
+  Settings,
   Settings2,
 } from "lucide-react";
+import { motion, AnimatePresence } from "framer-motion";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -58,6 +60,7 @@ import { useAuth } from "@/store/useAuth";
 import { VaultModal } from "@/components/passwords/VaultModal";
 import { VaultMembersModal } from "@/components/passwords/VaultMembersModal";
 import { VaultCategoriesModal } from "@/components/passwords/VaultCategoriesModal";
+import { VaultManageModal } from "@/components/passwords/VaultManageModal";
 import { AdminVaultsPanel } from "@/components/passwords/AdminVaultsPanel";
 import type {
   PasswordCategoryItem,
@@ -97,6 +100,7 @@ export function Passwords() {
   const [vaultToEdit, setVaultToEdit] = useState<PasswordVault | null>(null);
   const [membersModalOpen, setMembersModalOpen] = useState(false);
   const [categoriesModalOpen, setCategoriesModalOpen] = useState(false);
+  const [manageModalOpen, setManageModalOpen] = useState(false);
 
   const [customCategoryMode, setCustomCategoryMode] = useState(false);
   const [newCategoryName, setNewCategoryName] = useState("");
@@ -426,22 +430,6 @@ export function Passwords() {
             Senhas e Credenciais
           </h1>
         </div>
-
-        {showMineContent && canCreateSectorVault && !isSystemAdmin && (
-          <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => {
-                setVaultToEdit(null);
-                setVaultModalOpen(true);
-              }}
-            >
-              <FolderKey className="w-4 h-4 mr-1.5" />
-              Novo Cofre do Setor
-            </Button>
-          </div>
-        )}
       </div>
 
       {isSystemAdmin && (
@@ -495,9 +483,9 @@ export function Passwords() {
         </Card>
       ) : (
         <>
-          {/* Seletor Inteligente / Cabeçalho do Cofre Ativo */}
+          {/* Seletor Inteligente de Cofres (sem fundo branco) */}
           {activeVault && (
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-card px-4 py-3 rounded-lg border border-border">
+            <div className="flex items-center justify-between gap-3 min-h-[40px]">
               <div className="flex items-center gap-2.5 flex-wrap min-w-0">
                 {vaults.length >= 2 ? (
                   <FilterChips
@@ -512,7 +500,7 @@ export function Passwords() {
                     layoutId="password-vault-chips"
                   />
                 ) : (
-                  <Badge variant="outline" className="gap-1.5 py-1 px-2.5 text-xs font-semibold">
+                  <Badge variant="outline" className="gap-1.5 py-1.5 px-3 text-xs font-semibold">
                     {activeVault.isShared ? (
                       <Users className="w-3.5 h-3.5 text-primary" />
                     ) : (
@@ -521,51 +509,32 @@ export function Passwords() {
                     {activeVault.name}
                   </Badge>
                 )}
-              </div>
 
-              {(canCreateOrEdit || isManager) && (
-                <div className="flex flex-wrap items-center gap-2 shrink-0">
-                  {canCreateOrEdit && (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      className="h-8 text-xs"
-                      onClick={() => setCategoriesModalOpen(true)}
+                {/* Botão de engrenagem animado ao selecionar o cofre */}
+                <AnimatePresence>
+                  {(canCreateOrEdit || isManager) && (
+                    <motion.div
+                      key={`vault-gear-${activeVault.id}`}
+                      initial={{ opacity: 0, scale: 0.7, x: -6 }}
+                      animate={{ opacity: 1, scale: 1, x: 0 }}
+                      exit={{ opacity: 0, scale: 0.7, x: -6 }}
+                      transition={{ type: "spring", stiffness: 400, damping: 25 }}
+                      className="flex items-center"
                     >
-                      <Tags className="w-3.5 h-3.5 mr-1.5" />
-                      Categorias
-                    </Button>
-                  )}
-                  {isManager && (
-                    <>
                       <Button
                         type="button"
                         variant="outline"
-                        size="sm"
-                        className="h-8 text-xs"
-                        onClick={() => setMembersModalOpen(true)}
+                        size="icon"
+                        className="h-8 w-8 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted/80 border border-border shadow-sm transition-transform hover:rotate-45 duration-300"
+                        onClick={() => setManageModalOpen(true)}
+                        title={`Gerenciar Cofre (${activeVault.name})`}
                       >
-                        <Users className="w-3.5 h-3.5 mr-1.5" />
-                        Membros ({activeVault._count.members})
+                        <Settings className="w-4 h-4" />
                       </Button>
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        className="h-8 text-xs"
-                        onClick={() => {
-                          setVaultToEdit(activeVault);
-                          setVaultModalOpen(true);
-                        }}
-                      >
-                        <Settings2 className="w-3.5 h-3.5 mr-1.5" />
-                        Editar Cofre
-                      </Button>
-                    </>
+                    </motion.div>
                   )}
-                </div>
-              )}
+                </AnimatePresence>
+              </div>
             </div>
           )}
 
@@ -590,10 +559,26 @@ export function Passwords() {
                 <Filter className="w-3.5 h-3.5" />
                 <span className="hidden sm:inline">Filtros Avançados</span>
               </Button>
+
+              {showMineContent && canCreateSectorVault && !isSystemAdmin && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="h-9 text-xs shrink-0"
+                  onClick={() => {
+                    setVaultToEdit(null);
+                    setVaultModalOpen(true);
+                  }}
+                >
+                  <FolderKey className="w-3.5 h-3.5 mr-1.5" />
+                  Novo Cofre
+                </Button>
+              )}
+
               {activeVault && canCreateOrEdit && (
                 <Button onClick={openNewModal} size="sm" className="h-9 text-xs shrink-0">
                   <Plus className="w-4 h-4 mr-1.5" />
-                  Nova Credencial
+                  Nova Senha
                 </Button>
               )}
             </div>
@@ -1096,6 +1081,16 @@ export function Passwords() {
             setCategoryFilter("ALL");
           }
         }}
+      />
+
+      <VaultManageModal
+        open={manageModalOpen}
+        onOpenChange={setManageModalOpen}
+        vault={activeVault}
+        currentUserId={user?.id}
+        isManager={isManager}
+        canCreateOrEdit={canCreateOrEdit}
+        isSystemAdmin={isSystemAdmin}
       />
 
       <VaultMembersModal
