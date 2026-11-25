@@ -12,7 +12,6 @@ import {
   EyeOff,
   Check,
   FileText,
-  Filter,
   ExternalLink,
   Users,
   Tags,
@@ -85,7 +84,6 @@ export function Passwords() {
 
   const [searchTerm, setSearchTerm] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("ALL");
-  const [showAdvancedFilters, setShowAdvancedFilters] = useState(false);
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingPwd, setEditingPwd] = useState<PasswordItem | null>(null);
@@ -525,15 +523,19 @@ export function Passwords() {
                   className="pl-9 w-full h-9 text-xs"
                 />
               </div>
-              <Button
-                variant="outline"
-                size="icon"
-                className="h-9 w-9 shrink-0"
-                onClick={() => setShowAdvancedFilters(!showAdvancedFilters)}
-                title="Filtros avançados"
-              >
-                <Filter className="w-3.5 h-3.5" />
-              </Button>
+              <Select value={categoryFilter} onValueChange={setCategoryFilter}>
+                <SelectTrigger className="w-[170px] h-9 text-xs bg-background shrink-0">
+                  <SelectValue placeholder="Categoria" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="ALL">Todas as Categorias</SelectItem>
+                  {categories.map((c) => (
+                    <SelectItem key={c.id} value={c.id}>
+                      {c.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
 
               {(canCreateOrEdit || isManager) && (
                 <Button
@@ -570,38 +572,6 @@ export function Passwords() {
                 </Button>
               )}
             </div>
-
-            {showAdvancedFilters && (
-              <div className="flex flex-wrap items-center gap-3 animate-in slide-in-from-top-2 pt-1">
-                <Select value={categoryFilter} onValueChange={setCategoryFilter}>
-                  <SelectTrigger className="flex-1 min-w-[150px] h-9 text-xs bg-background">
-                    <SelectValue placeholder="Categoria" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="ALL">Todas as Categorias</SelectItem>
-                    {categories.map((c) => (
-                      <SelectItem key={c.id} value={c.id}>
-                        {c.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-
-                {(searchTerm || categoryFilter !== "ALL") && (
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => {
-                      setSearchTerm("");
-                      setCategoryFilter("ALL");
-                    }}
-                    className="text-muted-foreground hover:text-foreground h-9 text-xs"
-                  >
-                    Limpar filtros
-                  </Button>
-                )}
-              </div>
-            )}
           </div>
 
           <Card>

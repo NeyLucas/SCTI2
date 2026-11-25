@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Plus, Search, MoreHorizontal, Edit, Trash, Network as NetworkIcon, Copy, Check, Filter } from "lucide-react";
+import { Plus, Search, MoreHorizontal, Edit, Trash, Network as NetworkIcon, Copy, Check } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -23,7 +23,6 @@ export function IPs() {
   const [searchTerm, setSearchTerm] = useState('');
   const [branchFilter, setBranchFilter] = useState("ALL");
   const [typeFilter, setTypeFilter] = useState("ALL");
-  const [showAdvancedFilters, setShowAdvancedFilters] = useState(false);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingIp, setEditingIp] = useState<any>(null);
   const [customTypeMode, setCustomTypeMode] = useState(false);
@@ -192,59 +191,29 @@ export function IPs() {
               className="pl-9 w-full h-9 text-xs"
             />
           </div>
-          <Button 
-            variant="outline" 
-            size="icon" 
-            className="h-9 w-9 shrink-0"
-            onClick={() => setShowAdvancedFilters(!showAdvancedFilters)}
-            title="Filtros avançados"
-          >
-            <Filter className="w-3.5 h-3.5" />
-          </Button>
+          <Select value={typeFilter} onValueChange={setTypeFilter}>
+            <SelectTrigger className="w-[160px] h-9 text-xs bg-background shrink-0">
+              <SelectValue placeholder="Tipo" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="ALL">Todos os Tipos</SelectItem>
+              {ipTypes.map((t: any) => (
+                <SelectItem key={t.id} value={t.id}>{t.name}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <Select value={branchFilter} onValueChange={setBranchFilter}>
+            <SelectTrigger className="w-[160px] h-9 text-xs bg-background shrink-0">
+              <SelectValue placeholder="Filial" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="ALL">Todas as Filiais</SelectItem>
+              {branches.map((b: any) => (
+                <SelectItem key={b.id} value={b.id}>{b.name}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </div>
-
-        {showAdvancedFilters && (
-          <div className="flex flex-wrap items-center gap-3 animate-in slide-in-from-top-2 pt-1">
-            <Select value={typeFilter} onValueChange={setTypeFilter}>
-              <SelectTrigger className="flex-1 min-w-[150px] h-9 text-xs bg-background">
-                <SelectValue placeholder="Tipo" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="ALL">Todos os Tipos</SelectItem>
-                {ipTypes.map((t: any) => (
-                  <SelectItem key={t.id} value={t.id}>{t.name}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-
-            <Select value={branchFilter} onValueChange={setBranchFilter}>
-              <SelectTrigger className="flex-1 min-w-[150px] h-9 text-xs bg-background">
-                <SelectValue placeholder="Filial" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="ALL">Todas as Filiais</SelectItem>
-                {branches.map((b: any) => (
-                  <SelectItem key={b.id} value={b.id}>{b.name}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-
-            {(searchTerm || branchFilter !== "ALL" || typeFilter !== "ALL") && (
-              <Button 
-                variant="ghost" 
-                size="sm" 
-                onClick={() => {
-                  setSearchTerm("");
-                  setBranchFilter("ALL");
-                  setTypeFilter("ALL");
-                }}
-                className="text-muted-foreground hover:text-foreground h-9 text-xs"
-              >
-                Limpar filtros
-              </Button>
-            )}
-          </div>
-        )}
       </div>
 
       <Card>

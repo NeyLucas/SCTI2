@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { useSearchParams } from "react-router-dom";
-import { Plus, Search, Eye, Copy, MoreHorizontal, Wifi as WifiIcon, Edit, Trash, EyeOff, Check, FileText, Filter } from "lucide-react";
+import { Plus, Search, Eye, Copy, MoreHorizontal, Wifi as WifiIcon, Edit, Trash, EyeOff, Check, FileText } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -23,7 +23,6 @@ export function Wifi() {
   const queryClient = useQueryClient();
   const [searchTerm, setSearchTerm] = useState('');
   const [branchFilter, setBranchFilter] = useState("ALL");
-  const [showAdvancedFilters, setShowAdvancedFilters] = useState(false);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingWifi, setEditingWifi] = useState<any>(null);
   const [showPasswords, setShowPasswords] = useState<Record<string, boolean>>({});
@@ -198,46 +197,18 @@ export function Wifi() {
               className="pl-9 w-full h-9 text-xs"
             />
           </div>
-          <Button 
-            variant="outline" 
-            size="icon" 
-            className="h-9 w-9 shrink-0"
-            onClick={() => setShowAdvancedFilters(!showAdvancedFilters)}
-            title="Filtros avançados"
-          >
-            <Filter className="w-3.5 h-3.5" />
-          </Button>
+          <Select value={branchFilter} onValueChange={setBranchFilter}>
+            <SelectTrigger className="w-[170px] h-9 text-xs bg-background shrink-0">
+              <SelectValue placeholder="Filial" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="ALL">Todas as Filiais</SelectItem>
+              {branches.map((b: any) => (
+                <SelectItem key={b.id} value={b.id}>{b.name}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </div>
-
-        {showAdvancedFilters && (
-          <div className="flex flex-wrap items-center gap-3 animate-in slide-in-from-top-2 pt-1">
-            <Select value={branchFilter} onValueChange={setBranchFilter}>
-              <SelectTrigger className="flex-1 min-w-[150px] h-9 text-xs bg-background">
-                <SelectValue placeholder="Filial" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="ALL">Todas as Filiais</SelectItem>
-                {branches.map((b: any) => (
-                  <SelectItem key={b.id} value={b.id}>{b.name}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-
-            {(searchTerm || branchFilter !== "ALL") && (
-              <Button 
-                variant="ghost" 
-                size="sm" 
-                onClick={() => {
-                  setSearchTerm("");
-                  setBranchFilter("ALL");
-                }}
-                className="text-muted-foreground hover:text-foreground h-9 text-xs"
-              >
-                Limpar filtros
-              </Button>
-            )}
-          </div>
-        )}
       </div>
 
       <Card>
