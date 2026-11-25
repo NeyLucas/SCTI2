@@ -985,7 +985,6 @@ export const getVaultMemberCandidates = async (req: AuthRequest, res: Response) 
     where: { id: vaultId },
     include: {
       allowedDepartments: { select: { departmentId: true } },
-      members: { select: { userId: true } },
     },
   });
 
@@ -993,7 +992,6 @@ export const getVaultMemberCandidates = async (req: AuthRequest, res: Response) 
     return res.status(404).json({ error: 'Cofre não encontrado.' });
   }
 
-  const existingMemberIds = new Set(vault.members.map((m) => m.userId));
   const allowedDeptIds = vault.allowedDepartments.map((ad) => ad.departmentId);
 
   let departmentFilter: any = {};
@@ -1005,10 +1003,12 @@ export const getVaultMemberCandidates = async (req: AuthRequest, res: Response) 
     departmentFilter = { departmentId: { in: allowedDeptIds } };
   }
 
+  // Retorna todos os colaboradores elegíveis do escopo (sem excluir membros atuais):
+  // a exclusão dos já-membros é feita no cliente a partir do rascunho local (localMembers),
+  // permitindo que um membro removido sem salvar volte a aparecer como candidato imediatamente.
   const users = await prisma.user.findMany({
     where: {
       status: 'ACTIVE',
-      id: { notIn: Array.from(existingMemberIds) },
       ...departmentFilter,
     },
     select: {
