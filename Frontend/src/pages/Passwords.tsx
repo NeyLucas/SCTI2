@@ -543,7 +543,7 @@ export function Passwords() {
                   onClick={() => setManageModalOpen(true)}
                   title={`Gerenciar Cofre (${activeVault?.name})`}
                 >
-                  <Settings className="w-3.5 h-3.5 transition-transform duration-500 ease-out group-hover:rotate-90 group-active:rotate-180" />
+                  <Settings className="w-3.5 h-3.5 mr-1.5 transition-transform duration-500 ease-out group-hover:rotate-90 group-active:rotate-180" />
                   Config. Cofre
                 </Button>
               )}

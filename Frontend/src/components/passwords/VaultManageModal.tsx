@@ -481,7 +481,7 @@ export function VaultManageModal({
   return (
     <>
       <Dialog open={open} onOpenChange={onOpenChange}>
-        <DialogContent className="sm:max-w-[620px] max-h-[90vh] flex flex-col p-6">
+        <DialogContent className="sm:max-w-[500px] max-h-[90vh] flex flex-col p-6">
           <DialogHeader className="pb-3 border-b border-border/60">
             <div className="flex items-center gap-2.5">
               <div className="w-9 h-9 rounded-lg bg-primary/10 border border-primary/20 flex items-center justify-center text-primary shrink-0">
@@ -491,8 +491,8 @@ export function VaultManageModal({
                 <DialogTitle className="text-base font-semibold truncate">
                   Gerenciar Cofre: {vault?.name}
                 </DialogTitle>
-                <DialogDescription className="text-xs text-muted-foreground truncate">
-                  Categorias, membros autorizados e configurações do cofre.
+                <DialogDescription className="sr-only">
+                  Gerencie membros, categorias e dados do cofre.
                 </DialogDescription>
               </div>
             </div>
