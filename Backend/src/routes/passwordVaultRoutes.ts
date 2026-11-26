@@ -25,7 +25,7 @@ const router = Router();
 router.use(requireAuth);
 
 router.get('/mine', requirePermission('passwords', 'view'), getMyVaults);
-router.get('/admin', requirePermission('passwords', 'create'), getAdminVaults);
+router.get('/admin', requirePermission('passwords', 'view'), getAdminVaults);
 router.get('/admin/candidates', requirePermission('passwords', 'create'), getAdminVaultCandidates);
 
 router.post('/', requirePermission('passwords', 'create'), createVault);

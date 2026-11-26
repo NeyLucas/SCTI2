@@ -719,3 +719,13 @@ Este arquivo contém todas as decisões-chave do projeto SCTI (Sistema de Contro
 - **Alinhamento RBAC e Salvamento Determinístico (`Passwords.tsx`, `VaultManageModal.tsx`):**
   - Aba `"Editar Cofre"` no `VaultManageModal` condicionada a `isManager && canEditVault` (`passwords:edit`).
   - Substituído `Promise.all` heterogêneo em `handleSaveAll` por execução sequencial determinística (edição do cofre -> categorias -> adições/promoções de membros -> remoções de terceiros -> auto-rebaixamento/auto-remoção por último) com restauração de ex-membro no rascunho a partir de `serverMembers` e invalidação garantida no `finally` quando houver mutação parcial.
+
+### 45. Governança por Gerência Ativa e Travas de Integridade em Usuários
+- **Governança de Cofres baseada em `MANAGER` explícito (`passwordVaultRoutes.ts`, `passwordVaultController.ts`, `Passwords.tsx`, `AdminVaultsPanel.tsx`):**
+  - `GET /api/password-vaults/admin` exige `passwords:view` na rota e valida no controller acesso para `isSystemAdmin` ou qualquer permissão administrativa de cofre (`create`/`edit`/`delete`).
+  - Para não-admins, a aba **Governança de Cofres** lista todos os cofres compatíveis com seu setor onde o usuário possui papel explícito `MANAGER` (removendo o filtro restritivo por `createdById`). Assim, gerentes promovidos passam a governar o cofre e ex-gerentes rebaixados/removidos deixam de vê-lo; o botão **`Novo Cofre`** permanece exclusivo de `passwords:create`.
+- **Travas de Integridade em Usuários (`UserController.ts`):**
+  - `deleteUser` e `updateUser` adquirem os advisory locks em ordem determinística (`918273646 -> 918273647`).
+  - **Inativação (`status: 'INACTIVE'`):** bloqueada com HTTP `400` se o usuário for o único `MANAGER` ativo de algum cofre ou possuir tarefas em aberto (`TODO`, `IN_PROGRESS`, `AWAITING_CONFIRMATION`) como responsável ou solicitante.
+  - **Troca de setor (`departmentId`):** bloqueada com HTTP `400` se o usuário for o único `MANAGER` ativo de algum cofre setorial do setor de origem.
+  - **Exclusão (`deleteUser`):** bloqueada com HTTP `400` se for único `MANAGER` ativo de cofre, tiver tarefas em aberto ou possuir qualquer vínculo histórico (`tasks`, `avisos`, `recados`, `movimentações/alocações de inventário`, `termos`, `artigos`, `arquivos`), orientando o uso de **Inativar** para preservar auditoria e evitar cofres órfãos ou erro de FK.

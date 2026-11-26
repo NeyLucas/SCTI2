@@ -6,6 +6,126 @@ import { getIO, disconnectUserSockets, syncConnectedSocketRooms } from '../lib/s
 import { AuthRequest } from '../middlewares/authMiddleware';
 import { hasUserPermission, invalidateUserAuthCache } from '../middlewares/rbacMiddleware';
 
+const USER_MUTATION_LOCK_KEY = 918273646;
+const VAULT_MEMBER_LOCK_KEY = 918273647;
+const OPEN_TASK_STATUSES = ['TODO', 'IN_PROGRESS', 'AWAITING_CONFIRMATION'] as const;
+
+type TxClient = Parameters<Parameters<typeof prisma.$transaction>[0]>[0];
+
+function formatVaultNames(vaults: Array<{ name: string }>): string {
+  const shown = vaults.slice(0, 3).map((v) => v.name);
+  if (vaults.length > 3) {
+    return `${shown.join(', ')} e mais ${vaults.length - 3}`;
+  }
+  return shown.join(', ');
+}
+
+async function findSoleActiveManagerVaults(
+  tx: TxClient,
+  userId: string,
+  onlySectorDepartmentId?: string | null
+) {
+  const managedVaults = await tx.passwordVault.findMany({
+    where: {
+      ...(onlySectorDepartmentId ? { isShared: false, departmentId: onlySectorDepartmentId } : {}),
+      members: {
+        some: {
+          userId,
+          role: 'MANAGER',
+        },
+      },
+    },
+    select: {
+      id: true,
+      name: true,
+      members: {
+        where: {
+          role: 'MANAGER',
+          userId: { not: userId },
+          user: { status: 'ACTIVE' },
+        },
+        select: { userId: true },
+      },
+    },
+  });
+
+  return managedVaults.filter((v) => v.members.length === 0);
+}
+
+async function findOpenTaskBlockers(tx: TxClient, userId: string) {
+  const openStatuses = [...OPEN_TASK_STATUSES];
+  const [assignedOpenCount, requestedOpenCount] = await Promise.all([
+    tx.task.count({
+      where: {
+        assigneeId: userId,
+        status: { in: openStatuses },
+      },
+    }),
+    tx.taskRequest.count({
+      where: {
+        requesterId: userId,
+        tasks: {
+          some: {
+            status: { in: openStatuses },
+          },
+        },
+      },
+    }),
+  ]);
+
+  return { assignedOpenCount, requestedOpenCount };
+}
+
+function formatOpenTaskSummary(assignedOpenCount: number, requestedOpenCount: number): string {
+  const parts: string[] = [];
+  if (assignedOpenCount > 0) {
+    parts.push(
+      `responsável por ${assignedOpenCount} ${assignedOpenCount === 1 ? 'tarefa em aberto' : 'tarefas em aberto'}`
+    );
+  }
+  if (requestedOpenCount > 0) {
+    parts.push(
+      `solicitante de ${requestedOpenCount} ${requestedOpenCount === 1 ? 'demanda em andamento' : 'demandas em andamento'}`
+    );
+  }
+  return parts.join(' e ');
+}
+
+async function findHistoricalRecordLabels(tx: TxClient, userId: string): Promise<string[]> {
+  const [
+    assignedTasksCount,
+    requestedTasksCount,
+    noticesCount,
+    messagesCount,
+    inventoryTxCount,
+    allocationsCount,
+    termsCount,
+    articlesCount,
+    filesCount,
+  ] = await Promise.all([
+    tx.task.count({ where: { assigneeId: userId } }),
+    tx.taskRequest.count({ where: { requesterId: userId } }),
+    tx.notice.count({ where: { authorId: userId } }),
+    tx.message.count({ where: { OR: [{ senderId: userId }, { receiverId: userId }] } }),
+    tx.inventoryTransaction.count({ where: { userId } }),
+    tx.inventoryAllocation.count({ where: { OR: [{ userId }, { returnedByUserId: userId }] } }),
+    tx.responsibilityTerm.count({ where: { technicianId: userId } }),
+    tx.knowledgeArticle.count({ where: { authorId: userId } }),
+    tx.sharedFile.count({ where: { uploadedById: userId } }),
+  ]);
+
+  const labels: string[] = [];
+  if (assignedTasksCount + requestedTasksCount > 0) labels.push('tarefas');
+  if (noticesCount > 0) labels.push('avisos');
+  if (messagesCount > 0) labels.push('recados');
+  if (inventoryTxCount > 0) labels.push('movimentações de inventário');
+  if (allocationsCount > 0) labels.push('alocações de inventário');
+  if (termsCount > 0) labels.push('termos de responsabilidade');
+  if (articlesCount > 0) labels.push('artigos da base de conhecimento');
+  if (filesCount > 0) labels.push('arquivos compartilhados');
+  return labels;
+}
+
 const createUserSchema = z
   .object({
     name: z.string().trim().min(2, 'O nome deve ter no mínimo 2 caracteres.'),
@@ -207,7 +327,7 @@ export const updateUser = async (req: AuthRequest, res: Response) => {
   const data = updateUserSchema.parse(req.body);
 
   const txResult = await prisma.$transaction(async (tx) => {
-    await tx.$executeRawUnsafe('SELECT pg_advisory_xact_lock(918273646)');
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(${USER_MUTATION_LOCK_KEY})`;
 
     const existing = await tx.user.findUnique({
       where: { id },
@@ -215,6 +335,14 @@ export const updateUser = async (req: AuthRequest, res: Response) => {
     });
     if (!existing) {
       return { status: 404 as const, error: 'Usuário não encontrado' };
+    }
+
+    const isInactivating = data.status === 'INACTIVE' && existing.status !== 'INACTIVE';
+    const isChangingDepartment =
+      data.departmentId !== undefined && data.departmentId !== existing.departmentId;
+
+    if (isInactivating || isChangingDepartment) {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(${VAULT_MEMBER_LOCK_KEY})`;
     }
 
     const firstAdmin = await tx.user.findFirst({ orderBy: { createdAt: 'asc' } });
@@ -274,6 +402,34 @@ export const updateUser = async (req: AuthRequest, res: Response) => {
       const emailInUse = await tx.user.findUnique({ where: { email: data.email } });
       if (emailInUse) {
         return { status: 400 as const, error: 'E-mail já está em uso' };
+      }
+    }
+
+    if (isInactivating) {
+      const soleManagedVaults = await findSoleActiveManagerVaults(tx, id);
+      if (soleManagedVaults.length > 0) {
+        return {
+          status: 400 as const,
+          error: `Não é possível inativar o usuário pois ele é o único gerente ativo do(s) cofre(s): ${formatVaultNames(soleManagedVaults)}. Promova ou transfira a gerência para outro colaborador antes de inativar.`,
+        };
+      }
+
+      const { assignedOpenCount, requestedOpenCount } = await findOpenTaskBlockers(tx, id);
+      if (assignedOpenCount > 0 || requestedOpenCount > 0) {
+        return {
+          status: 400 as const,
+          error: `Não é possível inativar o usuário pois ele está ${formatOpenTaskSummary(assignedOpenCount, requestedOpenCount)}. Reatribua ou conclua essas demandas antes de inativar.`,
+        };
+      }
+    }
+
+    if (isChangingDepartment && existing.departmentId) {
+      const soleSectorVaults = await findSoleActiveManagerVaults(tx, id, existing.departmentId);
+      if (soleSectorVaults.length > 0) {
+        return {
+          status: 400 as const,
+          error: `Não é possível alterar o setor do usuário pois ele é o único gerente ativo do(s) cofre(s) setorial(is): ${formatVaultNames(soleSectorVaults)}. Transfira a gerência antes de alterar o setor.`,
+        };
       }
     }
 
@@ -377,7 +533,8 @@ export const deleteUser = async (req: AuthRequest, res: Response) => {
   }
 
   const txResult = await prisma.$transaction(async (tx) => {
-    await tx.$executeRawUnsafe('SELECT pg_advisory_xact_lock(918273646)');
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(${USER_MUTATION_LOCK_KEY})`;
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(${VAULT_MEMBER_LOCK_KEY})`;
 
     const firstAdmin = await tx.user.findFirst({ orderBy: { createdAt: 'asc' } });
     if (firstAdmin && id === firstAdmin.id) {
@@ -410,6 +567,30 @@ export const deleteUser = async (req: AuthRequest, res: Response) => {
       if (adminCount === 0) {
         return { status: 400 as const, error: 'Não é possível excluir o único administrador ativo do sistema.' };
       }
+    }
+
+    const soleManagedVaults = await findSoleActiveManagerVaults(tx, id);
+    if (soleManagedVaults.length > 0) {
+      return {
+        status: 400 as const,
+        error: `Não é possível excluir o usuário pois ele é o único gerente ativo do(s) cofre(s): ${formatVaultNames(soleManagedVaults)}. Promova ou transfira a gerência para outro colaborador antes de excluir.`,
+      };
+    }
+
+    const { assignedOpenCount, requestedOpenCount } = await findOpenTaskBlockers(tx, id);
+    if (assignedOpenCount > 0 || requestedOpenCount > 0) {
+      return {
+        status: 400 as const,
+        error: `Não é possível excluir o usuário pois ele está ${formatOpenTaskSummary(assignedOpenCount, requestedOpenCount)}. Reatribua ou conclua essas demandas antes de prosseguir.`,
+      };
+    }
+
+    const historyLabels = await findHistoricalRecordLabels(tx, id);
+    if (historyLabels.length > 0) {
+      return {
+        status: 400 as const,
+        error: `Não é possível excluir este usuário pois há registros vinculados ao histórico operacional (${historyLabels.join(', ')}). Para revogar o acesso preservando a auditoria, utilize a opção Inativar.`,
+      };
     }
 
     await tx.user.delete({ where: { id } });

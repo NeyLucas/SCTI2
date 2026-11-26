@@ -222,10 +222,21 @@ export const getAdminVaults = async (req: AuthRequest, res: Response) => {
   }
 
   const isSystemAdmin = Boolean(req.user.isSystemAdmin);
+  const canAccessGovernance =
+    isSystemAdmin ||
+    hasUserPermission(req.user, 'passwords', 'create') ||
+    hasUserPermission(req.user, 'passwords', 'edit') ||
+    hasUserPermission(req.user, 'passwords', 'delete');
+
+  if (!canAccessGovernance) {
+    return res.status(403).json({
+      error: 'Acesso negado. Você não possui permissão para acessar a governança de cofres.',
+    });
+  }
+
   const whereClause = isSystemAdmin
     ? undefined
     : {
-        createdById: req.user.userId,
         members: {
           some: {
             userId: req.user.userId,

@@ -79,7 +79,7 @@ export function Passwords() {
 
   const canCreateVault = Boolean(isSystemAdmin || checkPermission("passwords", "create"));
   const canEditVault = Boolean(isSystemAdmin || checkPermission("passwords", "edit"));
-  const showAdminTab = canCreateVault;
+  const canDeleteVault = Boolean(isSystemAdmin || checkPermission("passwords", "delete"));
 
   const [adminTab, setAdminTab] = useState<"mine" | "admin">("mine");
   const [activeVaultId, setActiveVaultId] = useState<string>("");
@@ -121,6 +121,10 @@ export function Passwords() {
   });
 
   const vaults = vaultsData?.vaults ?? [];
+  const hasManagedVault = vaults.some((v) => v.myRole === "MANAGER");
+  const showAdminTab = Boolean(
+    isSystemAdmin || canCreateVault || ((canEditVault || canDeleteVault) && hasManagedVault)
+  );
   const canCreateSectorVault = Boolean(vaultsData?.canCreateSectorVault);
 
   // Sincroniza activeVaultId com URL (?vault=...) ou primeiro cofre disponível (consome ?vault uma única vez)

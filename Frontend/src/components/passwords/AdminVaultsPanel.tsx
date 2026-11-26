@@ -59,6 +59,7 @@ export function AdminVaultsPanel() {
   const queryClient = useQueryClient();
   const { isSystemAdmin, department, checkPermission } = useAllPermissions();
 
+  const canCreate = Boolean(isSystemAdmin || checkPermission('passwords', 'create'));
   const canEdit = Boolean(isSystemAdmin || checkPermission('passwords', 'edit'));
   const canDelete = Boolean(isSystemAdmin || checkPermission('passwords', 'delete'));
 
@@ -198,17 +199,19 @@ export function AdminVaultsPanel() {
             className="pl-9 w-full h-9 text-xs"
           />
         </div>
-        <Button
-          size="sm"
-          className="h-9 shrink-0"
-          onClick={() => {
-            setEditingVault(null);
-            setVaultModalOpen(true);
-          }}
-        >
-          <Plus className="w-4 h-4 mr-1.5" />
-          Novo Cofre
-        </Button>
+        {canCreate && (
+          <Button
+            size="sm"
+            className="h-9 shrink-0"
+            onClick={() => {
+              setEditingVault(null);
+              setVaultModalOpen(true);
+            }}
+          >
+            <Plus className="w-4 h-4 mr-1.5" />
+            Novo Cofre
+          </Button>
+        )}
       </div>
 
       <Card>
