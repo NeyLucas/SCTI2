@@ -3,7 +3,7 @@ import { useAuth } from "@/store/useAuth";
 import { api } from "@/lib/api";
 import type { AccessProfile, Department } from "@/types";
 
-export type ResourceAction = "view" | "create" | "edit" | "delete" | "attach_signed";
+export type ResourceAction = "view" | "create" | "edit" | "delete" | "attach_signed" | "return";
 
 interface MyAccessProfileResponse {
   profile: Pick<
@@ -53,6 +53,7 @@ export function usePermissions(resource: string) {
     canEdit: checkPermission(resource, "edit"),
     canDelete: checkPermission(resource, "delete"),
     canAttachSigned: checkPermission(resource, "attach_signed"),
+    canReturn: checkPermission(resource, "return"),
     isSystemAdmin,
     isLoading,
   };

@@ -514,12 +514,12 @@ function buildBaselinePermissions(
   if (invActions.includes('view')) {
     derivedTerms.add('view');
     if (invActions.includes('create')) {
-      derivedTerms.add('create');
       derivedTerms.add('attach_signed');
     }
     if (invActions.includes('edit')) {
       derivedTerms.add('edit');
       derivedTerms.add('attach_signed');
+      derivedTerms.add('return');
     }
     if (invActions.includes('delete')) {
       derivedTerms.add('delete');
@@ -589,6 +589,41 @@ export async function seedAndBackfillAccessControl(prisma: PrismaClient): Promis
     }
 
     profileByRole.set(def.legacyRole, profile);
+  }
+
+  // Migração idempotente única: substitui action legada 'create' em terms por 'return' (quando edit presente)
+  const existingNonAdminProfiles = await prisma.accessProfile.findMany({
+    where: { isSystemAdmin: false },
+    select: { id: true, permissions: true },
+  });
+
+  for (const prof of existingNonAdminProfiles) {
+    const permsObj =
+      prof.permissions && typeof prof.permissions === 'object' && !Array.isArray(prof.permissions)
+        ? (prof.permissions as Record<string, unknown>)
+        : null;
+    if (!permsObj) continue;
+
+    const rawTerms = Array.isArray(permsObj.terms) ? permsObj.terms : null;
+    if (!rawTerms || !rawTerms.includes('create')) continue;
+
+    const invList = Array.isArray(permsObj.inventory) ? permsObj.inventory : [];
+    const nextTerms = new Set(
+      rawTerms.filter((a): a is string => typeof a === 'string' && a !== 'create')
+    );
+    if (nextTerms.has('edit') || invList.includes('edit')) {
+      nextTerms.add('return');
+    }
+
+    const sanitized = sanitizePermissions({
+      ...permsObj,
+      terms: Array.from(nextTerms),
+    });
+
+    await prisma.accessProfile.update({
+      where: { id: prof.id },
+      data: { permissions: sanitized },
+    });
   }
 
   const adminProfile = profileByRole.get('ADMIN');

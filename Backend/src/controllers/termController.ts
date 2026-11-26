@@ -365,12 +365,6 @@ export const returnTerm = async (req: AuthRequest, res: Response) => {
       return res.status(404).json({ error: 'Termo não encontrado' });
     }
 
-    if (term.allocation && (!req.user || !hasUserPermission(req.user, 'inventory', 'edit'))) {
-      return res.status(403).json({
-        error: 'Acesso negado. Devolução de termo vinculado ao inventário requer permissão de edição no Inventário.',
-      });
-    }
-
     const resolvedReturnDate = returnDate ? parseLocalDate(returnDate) : new Date();
     const isDefectiveReturn = returnCondition && returnCondition.toLowerCase().includes('avaria');
 

@@ -731,11 +731,13 @@ Este arquivo contém todas as decisões-chave do projeto SCTI (Sistema de Contro
   - **Exclusão (`deleteUser`):** bloqueada com HTTP `400` se for único `MANAGER` ativo de cofre, tiver tarefas em aberto ou possuir qualquer vínculo histórico (`tasks`, `avisos`, `recados`, `movimentações/alocações de inventário`, `termos`, `artigos`, `arquivos`), orientando o uso de **Inativar** para preservar auditoria e evitar cofres órfãos ou erro de FK.
 
 ### 46. Fase 3 — Termos de Responsabilidade Granulares e Blindagem de `/uploads`
-- **RBAC Granular de Termos (`termRoutes.ts`, `termController.ts`, `TermsTab.tsx`, `SearchController.ts`):**
-  - Todas as rotas de `/api/terms` foram desacopladas de `inventory` e passam a validar estritamente o recurso `terms` (`view`, `attach_signed`, `create`, `edit`, `delete`).
+- **RBAC Granular de Termos (`rbacCatalog.ts`, `rbac.ts`, `dbInit.ts`, `termRoutes.ts`, `termController.ts`, `TermsTab.tsx`, `ReturnAllocationModal.tsx`, `SearchController.ts`):**
+  - Todas as rotas de `/api/terms` foram desacopladas de `inventory`: `terms` passa a possuir exatamente as ações `['view', 'attach_signed', 'edit', 'return', 'delete']` (removendo `create`, pois termos só nascem vinculados a uma saída de inventário; `POST /api/terms` fica protegido por `inventory:edit`).
+  - Adicionada ação dedicada `terms:return` ("Registrar Devolução") em `POST /api/terms/:id/return`, permitindo que perfis com acesso apenas a Termos realizem a devolução (com estorno automático de estoque, baixa em Saídas & Em Uso e trilha em `InventoryTransaction`) sem liberar acesso/edição direta no módulo de Inventário.
+  - `dbInit.ts` realiza migração idempotente única nos perfis não-admin existentes que ainda possuem `'create'` em `terms` (removendo `'create'` e derivando `'return'` quando aplicável).
   - Adicionado endpoint `GET /api/terms/devices` (`terms:view`) para popular o filtro de dispositivos sem expor nem depender de `/api/inventory/items`.
   - Adicionada busca em Termos de Responsabilidade em `SearchController.ts` condicionada a `terms:view` (link para `/inventario?tab=terms&view=...` quando possui `inventory:view`, ou `/termos?view=...` quando possui apenas `terms:view`).
-  - No `TermsTab.tsx`, anexar/substituir/remover termo assinado exige `terms:attach_signed`; editar/excluir termo exige `terms:edit`/`delete`; devolução exige `terms:edit` (e `inventory:edit` quando vinculado a alocação); visualizar PDF, baixar assinado, detalhes e exportar exigem apenas `terms:view`.
+  - No `TermsTab.tsx`, anexar/substituir/remover termo assinado exige `terms:attach_signed`; devolver exige `terms:return` (chamando `POST /api/terms/:id/return` via `ReturnAllocationModal` com flag `returnViaTermEndpoint`); editar/excluir termo exige `terms:edit`/`delete`; visualizar PDF, baixar assinado, detalhes e exportar exigem apenas `terms:view`.
 - **Navegação Híbrida (`/termos` vs `/inventario`):**
   - Criada página dedicada `Frontend/src/pages/Terms.tsx` (`/termos`, `ProtectedRoute resource="terms"`), exibida na Sidebar para usuários com `terms:view` que **não** possuem `inventory:view` (`hideWhenResource: 'inventory'`); quem tem `inventory:view` continua acessando pela aba em `/inventario` (também condicionada a `terms:view`).
   - Atualizado `LANDING_ROUTE_ORDER` em `Frontend/src/lib/rbac.ts` com `/termos`.

@@ -28,6 +28,7 @@ export const ACTIONS = [
   { id: "attach_signed", label: "Anexar Assinado" },
   { id: "create", label: "Criar" },
   { id: "edit", label: "Editar" },
+  { id: "return", label: "Registrar Devolução" },
   { id: "delete", label: "Excluir" },
 ];
 
@@ -71,7 +72,7 @@ export const MODULE_GROUPS = [
     label: "Inventário",
     modules: [
       { id: "inventory", label: "Inventário Geral", icon: Package, actions: ["view", "create", "edit", "delete"] },
-      { id: "terms", label: "Termos de Responsabilidade", icon: FileCheck, actions: ["view", "attach_signed", "create", "edit", "delete"] },
+      { id: "terms", label: "Termos de Responsabilidade", icon: FileCheck, actions: ["view", "attach_signed", "edit", "return", "delete"] },
     ],
   },
   {

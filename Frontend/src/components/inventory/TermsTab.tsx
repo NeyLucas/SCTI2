@@ -51,8 +51,7 @@ interface TermsTabProps {
 }
 
 export function TermsTab({ branches = [], categories = [] }: TermsTabProps) {
-  const { canEdit: canEditTerm, canDelete: canDeleteTerm, canAttachSigned } = usePermissions("terms");
-  const { canEdit: canEditInventory } = usePermissions("inventory");
+  const { canEdit: canEditTerm, canDelete: canDeleteTerm, canAttachSigned, canReturn: canReturnTerm } = usePermissions("terms");
   const { user } = useAuth();
   const queryClient = useQueryClient();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -306,20 +305,24 @@ export function TermsTab({ branches = [], categories = [] }: TermsTabProps) {
     }
   };
 
-  // Ao clicar em Devolver, abre o ReturnAllocationModal para a alocação vinculada
+  // Ao clicar em Devolver, abre o ReturnAllocationModal usando a rota dedicada /terms/:id/return
   const handleOpenReturnModal = (term: any) => {
     const alloc = term.allocation ? {
       ...term.allocation,
       branch: term.allocation.branch || term.branch,
+      termId: term.id,
+      returnViaTermEndpoint: true,
       isTermOnly: false,
     } : {
       id: term.id,
+      termId: term.id,
       item: { name: term.deviceName },
       recipient: term.recipientName,
       branch: term.branch,
       quantity: term.quantity || 1,
       returnedQuantity: term.status === 'RETURNED' ? (term.quantity || 1) : 0,
       isDefective: false,
+      returnViaTermEndpoint: true,
       isTermOnly: true,
     };
     setAllocationToReturn(alloc);
@@ -763,7 +766,7 @@ export function TermsTab({ branches = [], categories = [] }: TermsTabProps) {
                         )}
 
                         {/* Registrar Devolução */}
-                        {isActive && canEditTerm && (!term.allocation || canEditInventory) && (
+                        {isActive && canReturnTerm && (
                           <Button
                             type="button"
                             variant="ghost"

@@ -49,8 +49,9 @@ export function ReturnAllocationModal({
 
     try {
       setIsLoading(true);
-      if (allocation.isTermOnly) {
-        await api.post(`/terms/${allocation.id}/return`, {
+      if (allocation.isTermOnly || allocation.returnViaTermEndpoint) {
+        const targetTermId = allocation.termId || allocation.id;
+        await api.post(`/terms/${targetTermId}/return`, {
           quantity: numQty,
           returnCondition: condition === 'DEFECTIVE' ? 'Devolvido com avaria' : 'Devolvido em bom estado',
           notes: notes.trim() || undefined

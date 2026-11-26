@@ -7,7 +7,7 @@ export const ALLOWED_RESOURCE_ACTIONS: Record<string, string[]> = {
   users: ['view', 'create', 'edit', 'delete'],
   contracts: ['view', 'create', 'edit', 'delete'],
   inventory: ['view', 'create', 'edit', 'delete'],
-  terms: ['view', 'attach_signed', 'create', 'edit', 'delete'],
+  terms: ['view', 'attach_signed', 'edit', 'return', 'delete'],
   network: ['view', 'create', 'edit', 'delete'],
   passwords: ['view', 'create', 'edit', 'delete'],
   wifis: ['view', 'create', 'edit', 'delete'],

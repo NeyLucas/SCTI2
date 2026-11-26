@@ -19,9 +19,9 @@ const router = Router();
 router.get('/', requireAuth, requirePermission('terms', 'view'), getTerms);
 router.get('/devices', requireAuth, requirePermission('terms', 'view'), getTermDevices);
 router.get('/:id', requireAuth, requirePermission('terms', 'view'), getTermById);
-router.post('/', requireAuth, requirePermission('terms', 'create'), createTerm);
+router.post('/', requireAuth, requirePermission('inventory', 'edit'), createTerm);
 router.put('/:id', requireAuth, requirePermission('terms', 'edit'), updateTerm);
-router.post('/:id/return', requireAuth, requirePermission('terms', 'edit'), returnTerm);
+router.post('/:id/return', requireAuth, requirePermission('terms', 'return'), returnTerm);
 router.delete('/:id', requireAuth, requirePermission('terms', 'delete'), deleteTerm);
 
 // Gestão de Termo Assinado pelo Colaborador
