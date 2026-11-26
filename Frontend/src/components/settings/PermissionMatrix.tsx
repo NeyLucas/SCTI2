@@ -461,7 +461,7 @@ export function PermissionMatrix() {
                 const switchId = `${selectedProfile?.id || "profile"}-${mod.id}-${action.id}`;
 
                 return (
-                  <div key={action.id} className="flex items-center space-x-2">
+                  <div key={action.id} className="flex items-center space-x-2 min-w-0">
                     <Switch
                       id={switchId}
                       checked={isChecked}
@@ -471,7 +471,7 @@ export function PermissionMatrix() {
                     <Label
                       htmlFor={switchId}
                       className={cn(
-                        "text-sm",
+                        action.id === "return" ? "text-xs whitespace-nowrap leading-tight" : "text-sm",
                         isActionDisabled
                           ? "text-muted-foreground/60 cursor-not-allowed"
                           : isChecked
