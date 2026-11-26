@@ -706,3 +706,16 @@ Este arquivo contém todas as decisões-chave do projeto SCTI (Sistema de Contro
 - **Persistência do Avatar (bug antigo):**
   - Adicionada re-sincronização do usuário autenticado no `AppLayout.tsx` via `GET /auth/me` ao montar a aplicação, mesclando a resposta no store (`useAuth`) com `login({ ...current, ...fresh })`. Isso garante que o avatar (e demais dados de perfil) reflitam sempre o estado atual do banco após re-login/reload, eliminando o sintoma de "foto some ao sair e entrar na conta" causado por estado local defasado.
   - **Candidatos a membros (`getVaultMemberCandidates`):** o endpoint passou a retornar **todos** os colaboradores elegíveis do escopo (sem excluir os já-membros no servidor). A exclusão dos já-membros é feita no cliente via `availableCandidates = candidates - localMembers`, permitindo que um membro removido apenas no rascunho local (sem salvar) volte a aparecer imediatamente na lista de elegíveis.
+
+### 44. Hardening de Segurança Pós-Auditoria (Cofres, Avatar e Sessão)
+- **Autorização de Cofres sem Bypass do Criador (`passwordVaultController.ts`, `AdminVaultsPanel.tsx`):**
+  - Removida a autorização residual baseada em `isCreator` em `updateVault` e `deleteVault`; não-admins agora precisam cumulativamente da permissão RBAC (`passwords:edit`/`delete`), vínculo explícito ativo como `MANAGER` no cofre e compatibilidade de setor (`departmentId === req.user.departmentId` para cofres setoriais).
+  - `getAdminVaults` para não-admins filtra também por `members: { some: { userId, role: 'MANAGER' } }` e setor compatível, evitando acesso/enumeração por ex-membros ou usuários transferidos.
+  - `updateVaultMemberRole` e `removeVaultMember` verificam o papel `MANAGER` do requisitante dentro de `prisma.$transaction` após `pg_advisory_xact_lock`, eliminando TOCTOU; `$executeRawUnsafe` restantes em `passwordVaultController.ts` e `AuthController.ts` padronizados para `$executeRaw`.
+- **Upload Seguro de Avatar (`uploadMiddleware.ts`, `authRoutes.ts`):**
+  - `PATCH /api/auth/me` passa a usar `avatarUpload` com `avatarFileFilter` exigindo **MIME e extensão** estritamente de imagens raster seguras (`.jpg`, `.jpeg`, `.png`, `.webp`, `.gif`), bloqueando `.svg`/`.html` e prevenindo Stored XSS same-origin; erros de Multer/fileFilter em `withDynamicLimit` retornam HTTP `400`.
+- **Sincronização Segura de Sessão (`useAuth.ts`, `AppLayout.tsx`, `Profile.tsx`):**
+  - Criada ação `updateUser(partialUser)` no `useAuth` que aborta se `!isAuthenticated || !token || !user`, preserva `localStorage`/`sessionStorage` ativo e não reinicia o Socket.IO, evitando ressurreição pós-logout com token vazio; `AppLayout.tsx` trata HTTP `403` no `/auth/me` com `logout()`.
+- **Alinhamento RBAC e Salvamento Determinístico (`Passwords.tsx`, `VaultManageModal.tsx`):**
+  - Aba `"Editar Cofre"` no `VaultManageModal` condicionada a `isManager && canEditVault` (`passwords:edit`).
+  - Substituído `Promise.all` heterogêneo em `handleSaveAll` por execução sequencial determinística (edição do cofre -> categorias -> adições/promoções de membros -> remoções de terceiros -> auto-rebaixamento/auto-remoção por último) com restauração de ex-membro no rascunho a partir de `serverMembers` e invalidação garantida no `finally` quando houver mutação parcial.

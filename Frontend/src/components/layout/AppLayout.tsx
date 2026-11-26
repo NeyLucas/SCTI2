@@ -8,7 +8,7 @@ import { getSocket } from "@/lib/socket";
 import { api } from "@/lib/api";
 
 export function AppLayout() {
-  const { isAuthenticated, user, login, logout } = useAuth();
+  const { isAuthenticated, updateUser, logout } = useAuth();
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const queryClient = useQueryClient();
 
@@ -22,18 +22,20 @@ export function AppLayout() {
       .get('/auth/me')
       .then((res) => {
         if (cancelled || !res.data?.user) return;
-        const current = useAuth.getState().user;
-        const currentToken = useAuth.getState().token || '';
-        login({ ...current, ...res.data.user }, currentToken);
+        const state = useAuth.getState();
+        if (!state.isAuthenticated || !state.token) return;
+        updateUser(res.data.user);
       })
-      .catch(() => {
-        // Sessão expirada/inválida é tratada pelo interceptor de 401.
+      .catch((err: any) => {
+        if (!cancelled && err?.response?.status === 403) {
+          logout();
+        }
       });
 
     return () => {
       cancelled = true;
     };
-  }, [isAuthenticated, login]);
+  }, [isAuthenticated, updateUser, logout]);
 
   useEffect(() => {
     const socket = getSocket();
@@ -42,13 +44,13 @@ export function AppLayout() {
     const handleUserUpdated = (updatedUser: any) => {
       if (!updatedUser) return;
 
-      if (user && user.id === updatedUser.id) {
-        if (updatedUser.status === 'INACTIVE') {
+      const currentUser = useAuth.getState().user;
+      if (currentUser && currentUser.id === updatedUser.id) {
+        if (updatedUser.status === 'INACTIVE' || updatedUser.deleted) {
           logout();
           return;
         }
-        const currentToken = useAuth.getState().token || '';
-        login({ ...user, ...updatedUser }, currentToken);
+        updateUser(updatedUser);
         queryClient.invalidateQueries({ queryKey: ['my-access-profile'] });
       }
 
@@ -79,7 +81,7 @@ export function AppLayout() {
       socket.off('rbac:updated', handleRbacUpdated);
       socket.off('settings:updated', handleRbacUpdated);
     };
-  }, [user, queryClient, login, logout]);
+  }, [isAuthenticated, queryClient, updateUser, logout]);
 
   if (!isAuthenticated) {
     return <Navigate to="/login" replace />;

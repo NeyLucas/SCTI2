@@ -78,6 +78,7 @@ export function Passwords() {
   const { isSystemAdmin, department, checkPermission } = useAllPermissions();
 
   const canCreateVault = Boolean(isSystemAdmin || checkPermission("passwords", "create"));
+  const canEditVault = Boolean(isSystemAdmin || checkPermission("passwords", "edit"));
   const showAdminTab = canCreateVault;
 
   const [adminTab, setAdminTab] = useState<"mine" | "admin">("mine");
@@ -1017,6 +1018,7 @@ export function Passwords() {
         currentUserId={user?.id}
         isManager={isManager}
         canCreateOrEdit={canCreateOrEdit}
+        canEditVault={canEditVault}
         isSystemAdmin={isSystemAdmin}
       />
 

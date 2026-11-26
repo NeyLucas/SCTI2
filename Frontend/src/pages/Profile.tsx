@@ -13,7 +13,7 @@ import { toast } from "sonner";
 import { useAllPermissions } from "@/hooks/usePermissions";
 
 export function Profile() {
-  const { user, logout, login } = useAuth();
+  const { user, logout, updateUser } = useAuth();
   const { profile, department } = useAllPermissions();
   const navigate = useNavigate();
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -40,11 +40,11 @@ export function Profile() {
         });
         
         if (data.user && user) {
-          login({ ...user, ...data.user }, useAuth.getState().token || '');
+          updateUser(data.user);
           toast.success("Foto atualizada com sucesso!");
         }
       } catch (err) {
-        toast.error("Erro ao atualizar foto.");
+        toast.error((err as any)?.response?.data?.error || "Erro ao atualizar foto.");
       } finally {
         setIsLoading(false);
       }
@@ -56,7 +56,7 @@ export function Profile() {
       setIsLoading(true);
       const { data } = await api.patch("/auth/me", { name });
       if (data.user && user) {
-        login({ ...user, ...data.user }, useAuth.getState().token || '');
+        updateUser(data.user);
         toast.success("Perfil atualizado com sucesso!");
       }
     } catch (err) {

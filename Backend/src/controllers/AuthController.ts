@@ -169,7 +169,7 @@ export const register = async (req: Request, res: Response) => {
   const hashedPassword = await bcrypt.hash(password, 10);
 
   const result = await prisma.$transaction(async (tx) => {
-    await tx.$executeRawUnsafe('SELECT pg_advisory_xact_lock(918273645)');
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(918273645)`;
 
     const totalUsers = await tx.user.count();
     if (totalUsers > 0) {
@@ -259,7 +259,7 @@ export const setupSystem = async (req: Request, res: Response) => {
   const hashedPassword = await bcrypt.hash(newPassword, 10);
 
   const result = await prisma.$transaction(async (tx) => {
-    await tx.$executeRawUnsafe('SELECT pg_advisory_xact_lock(918273645)');
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(918273645)`;
 
     const totalUsers = await tx.user.count();
     if (totalUsers > 0) {

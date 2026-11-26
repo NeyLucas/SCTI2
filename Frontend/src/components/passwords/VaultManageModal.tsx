@@ -75,6 +75,7 @@ interface VaultManageModalProps {
   currentUserId?: string;
   isManager: boolean;
   canCreateOrEdit: boolean;
+  canEditVault?: boolean;
   isSystemAdmin?: boolean;
 }
 
@@ -91,6 +92,7 @@ export function VaultManageModal({
   currentUserId,
   isManager,
   canCreateOrEdit,
+  canEditVault = false,
 }: VaultManageModalProps) {
   const queryClient = useQueryClient();
   const vaultId = vault?.id;
@@ -189,9 +191,11 @@ export function VaultManageModal({
     if (!vault) return false;
 
     // 1. Mudança de nome ou descrição do cofre
-    const nameChanged = editName.trim() !== (vault.name || '').trim();
-    const descChanged = (editDescription.trim() || '') !== (vault.description || '').trim();
-    if (nameChanged || descChanged) return true;
+    if (isManager && canEditVault) {
+      const nameChanged = editName.trim() !== (vault.name || '').trim();
+      const descChanged = (editDescription.trim() || '') !== (vault.description || '').trim();
+      if (nameChanged || descChanged) return true;
+    }
 
     // 2. Mudança em categorias
     const addedCats = localCategories.some((c) => c.isNew);
@@ -202,17 +206,33 @@ export function VaultManageModal({
     });
     if (addedCats || deletedCats || renamedCats) return true;
 
-    // 3. Mudança em membros
-    const addedMems = localMembers.some((m) => m.isNew);
-    const deletedMems = serverMembers.some((sm) => !localMembers.some((lm) => lm.user.id === sm.user.id));
-    const roleChangedMems = localMembers.some((lm) => {
-      const orig = serverMembers.find((sm) => sm.user.id === lm.user.id);
-      return orig && orig.role !== lm.role;
-    });
-    if (addedMems || deletedMems || roleChangedMems) return true;
+    // 3. Mudança em membros (comparação real por user.id contra serverMembers)
+    if (isManager) {
+      const addedMems = localMembers.some(
+        (lm) => !serverMembers.some((sm) => sm.user.id === lm.user.id)
+      );
+      const deletedMems = serverMembers.some(
+        (sm) => !localMembers.some((lm) => lm.user.id === sm.user.id)
+      );
+      const roleChangedMems = localMembers.some((lm) => {
+        const orig = serverMembers.find((sm) => sm.user.id === lm.user.id);
+        return Boolean(orig && orig.role !== lm.role);
+      });
+      if (addedMems || deletedMems || roleChangedMems) return true;
+    }
 
     return false;
-  }, [vault, editName, editDescription, localCategories, serverCategories, localMembers, serverMembers]);
+  }, [
+    vault,
+    isManager,
+    canEditVault,
+    editName,
+    editDescription,
+    localCategories,
+    serverCategories,
+    localMembers,
+    serverMembers,
+  ]);
 
   // ==================== AÇÕES LOCAIS (SEM EFEITO IMEDIATO NO BANCO) ====================
 
@@ -286,6 +306,21 @@ export function VaultManageModal({
     const candidate = candidates.find((c) => c.id === selectedUserId);
     if (!candidate) return;
 
+    const existingServerMember = serverMembers.find((sm) => sm.user.id === candidate.id);
+    if (existingServerMember) {
+      setLocalMembers((prev) => [
+        ...prev,
+        {
+          ...existingServerMember,
+          role: selectedRole,
+          isNew: false,
+        },
+      ]);
+      setSelectedUserId('');
+      setSelectedRole('VIEWER');
+      return;
+    }
+
     const now = new Date().toISOString();
     const tempMember: LocalMemberItem = {
       id: `temp-mem-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
@@ -348,7 +383,11 @@ export function VaultManageModal({
 
   const handleSaveAll = async () => {
     const trimmedName = editName.trim();
-    if (trimmedName.length < 2) {
+    const nameChanged = trimmedName !== (vault?.name || '').trim();
+    const descChanged = (editDescription.trim() || '') !== (vault?.description || '').trim();
+    const canSubmitVaultEdit = isManager && canEditVault && (nameChanged || descChanged);
+
+    if (canSubmitVaultEdit && trimmedName.length < 2) {
       toast.error('O nome do cofre deve ter no mínimo 2 caracteres.');
       return;
     }
@@ -360,22 +399,19 @@ export function VaultManageModal({
     }
 
     setIsSaving(true);
-    try {
-      const promises: Promise<any>[] = [];
+    let anyMutated = false;
 
-      // 1. Dados cadastrais do cofre
-      const nameChanged = trimmedName !== (vault?.name || '').trim();
-      const descChanged = (editDescription.trim() || '') !== (vault?.description || '').trim();
-      if (nameChanged || descChanged) {
-        promises.push(
-          api.put(`/password-vaults/${vaultId}`, {
-            name: trimmedName,
-            description: editDescription.trim() || null,
-          })
-        );
+    try {
+      // 1. Dados cadastrais do cofre (exige permissão global passwords:edit + papel MANAGER)
+      if (canSubmitVaultEdit) {
+        await api.put(`/password-vaults/${vaultId}`, {
+          name: trimmedName,
+          description: editDescription.trim() || null,
+        });
+        anyMutated = true;
       }
 
-      // 2. Categorias (adicionadas, renomeadas, removidas)
+      // 2. Categorias em ordem determinística (exclusões -> renomeações -> adições)
       const addedCategories = localCategories.filter((c) => c.isNew || c.id.startsWith('temp-cat-'));
       const deletedCategories = serverCategories.filter(
         (sc) => !localCategories.some((lc) => lc.id === sc.id)
@@ -387,66 +423,88 @@ export function VaultManageModal({
       });
 
       for (const cat of deletedCategories) {
-        promises.push(api.delete(`/password-vaults/${vaultId}/categories/${cat.id}`));
+        await api.delete(`/password-vaults/${vaultId}/categories/${cat.id}`);
+        anyMutated = true;
       }
       for (const cat of renamedCategories) {
-        promises.push(
-          api.put(`/password-vaults/${vaultId}/categories/${cat.id}`, { name: cat.name.trim() })
-        );
+        await api.put(`/password-vaults/${vaultId}/categories/${cat.id}`, { name: cat.name.trim() });
+        anyMutated = true;
       }
       for (const cat of addedCategories) {
-        promises.push(
-          api.post(`/password-vaults/${vaultId}/categories`, { name: cat.name.trim() })
-        );
+        await api.post(`/password-vaults/${vaultId}/categories`, { name: cat.name.trim() });
+        anyMutated = true;
       }
 
-      // 3. Membros (adicionados, papéis alterados, removidos)
+      // 3. Membros em ordem determinística para preservar trava do último gerente ativo
+      //    e permissões do próprio requisitante até o final do lote
       if (isManager) {
-        const addedMembers = localMembers.filter((m) => m.isNew || m.id.startsWith('temp-mem-'));
+        const addedMembers = localMembers.filter(
+          (lm) => !serverMembers.some((sm) => sm.user.id === lm.user.id)
+        );
         const deletedMembers = serverMembers.filter(
           (sm) => !localMembers.some((lm) => lm.user.id === sm.user.id)
         );
         const roleChangedMembers = localMembers.filter((lm) => {
-          if (lm.isNew) return false;
           const orig = serverMembers.find((sm) => sm.user.id === lm.user.id);
-          return orig && orig.role !== lm.role;
+          return Boolean(orig && orig.role !== lm.role);
         });
 
-        for (const mem of deletedMembers) {
-          promises.push(api.delete(`/password-vaults/${vaultId}/members/${mem.user.id}`));
-        }
-        for (const mem of roleChangedMembers) {
-          promises.push(
-            api.put(`/password-vaults/${vaultId}/members/${mem.user.id}`, { role: mem.role })
-          );
-        }
+        const promotionsToManager = roleChangedMembers.filter((m) => m.role === 'MANAGER');
+        const otherRoleChanges = roleChangedMembers.filter(
+          (m) => m.role !== 'MANAGER' && m.user.id !== currentUserId
+        );
+        const selfDemotion = roleChangedMembers.find(
+          (m) => m.role !== 'MANAGER' && m.user.id === currentUserId
+        );
+        const otherDeletions = deletedMembers.filter((m) => m.user.id !== currentUserId);
+        const selfDeletion = deletedMembers.find((m) => m.user.id === currentUserId);
+
         for (const mem of addedMembers) {
-          promises.push(
-            api.post(`/password-vaults/${vaultId}/members`, {
-              userId: mem.user.id,
-              role: mem.role,
-            })
-          );
+          await api.post(`/password-vaults/${vaultId}/members`, {
+            userId: mem.user.id,
+            role: mem.role,
+          });
+          anyMutated = true;
+        }
+        for (const mem of promotionsToManager) {
+          await api.put(`/password-vaults/${vaultId}/members/${mem.user.id}`, { role: mem.role });
+          anyMutated = true;
+        }
+        for (const mem of otherRoleChanges) {
+          await api.put(`/password-vaults/${vaultId}/members/${mem.user.id}`, { role: mem.role });
+          anyMutated = true;
+        }
+        for (const mem of otherDeletions) {
+          await api.delete(`/password-vaults/${vaultId}/members/${mem.user.id}`);
+          anyMutated = true;
+        }
+        if (selfDemotion) {
+          await api.put(`/password-vaults/${vaultId}/members/${selfDemotion.user.id}`, {
+            role: selfDemotion.role,
+          });
+          anyMutated = true;
+        }
+        if (selfDeletion) {
+          await api.delete(`/password-vaults/${vaultId}/members/${selfDeletion.user.id}`);
+          anyMutated = true;
         }
       }
-
-      await Promise.all(promises);
-
-      // Invalidação das consultas no cache
-      if (vaultId) {
-        queryClient.invalidateQueries({ queryKey: ['password-categories', vaultId] });
-        queryClient.invalidateQueries({ queryKey: ['password-vault-members', vaultId] });
-        queryClient.invalidateQueries({ queryKey: ['password-vault-candidates', vaultId] });
-        queryClient.invalidateQueries({ queryKey: ['passwords', vaultId] });
-      }
-      queryClient.invalidateQueries({ queryKey: ['password-vaults', 'mine'] });
-      queryClient.invalidateQueries({ queryKey: ['password-vaults', 'admin'] });
 
       toast.success('Alterações salvas com sucesso!');
       onOpenChange(false);
     } catch (error: any) {
       toast.error(error?.response?.data?.error || 'Erro ao salvar alterações no cofre.');
     } finally {
+      if (anyMutated) {
+        if (vaultId) {
+          queryClient.invalidateQueries({ queryKey: ['password-categories', vaultId] });
+          queryClient.invalidateQueries({ queryKey: ['password-vault-members', vaultId] });
+          queryClient.invalidateQueries({ queryKey: ['password-vault-candidates', vaultId] });
+          queryClient.invalidateQueries({ queryKey: ['passwords', vaultId] });
+        }
+        queryClient.invalidateQueries({ queryKey: ['password-vaults', 'mine'] });
+        queryClient.invalidateQueries({ queryKey: ['password-vaults', 'admin'] });
+      }
       setIsSaving(false);
     }
   };
@@ -467,7 +525,7 @@ export function VaultManageModal({
       label: `Categorias (${localCategories.length})`,
       icon: <Tags className="w-4 h-4" />,
     },
-    ...(isManager
+    ...(isManager && canEditVault
       ? [
           {
             id: 'edit' as const,
@@ -800,8 +858,8 @@ export function VaultManageModal({
               </div>
             )}
 
-            {/* ABA 3: EDITAR COFRE (apenas gerente) */}
-            {activeTab === 'edit' && isManager && (
+            {/* ABA 3: EDITAR COFRE (gerente com permissão passwords:edit) */}
+            {activeTab === 'edit' && isManager && canEditVault && (
               <div className="space-y-4 pt-1">
                 <div className="grid gap-2">
                   <Label htmlFor="vault-manage-name" className="text-xs font-medium">

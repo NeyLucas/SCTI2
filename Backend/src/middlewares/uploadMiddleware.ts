@@ -53,7 +53,9 @@ const baseUpload = multer({
 const withDynamicLimit = (multerMiddleware: RequestHandler): RequestHandler => {
   return (req: Request, res: Response, next: NextFunction) => {
     multerMiddleware(req, res, async (err: any) => {
-      if (err) return next(err);
+      if (err) {
+        return res.status(400).json({ error: err.message || 'Erro ao processar arquivo enviado.' });
+      }
       
       try {
         const setting = await prisma.appSetting.findUnique({ where: { key: 'UPLOAD_LIMIT_MB' } });
@@ -91,6 +93,26 @@ export const upload = {
   single: (field: string) => withDynamicLimit(baseUpload.single(field)),
   array: (field: string, maxCount?: number) => withDynamicLimit(baseUpload.array(field, maxCount)),
   fields: (fields: multer.Field[]) => withDynamicLimit(baseUpload.fields(fields))
+};
+
+const avatarFileFilter = (req: any, file: Express.Multer.File, cb: multer.FileFilterCallback) => {
+  const allowedMimes = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
+  const allowedExts = ['.jpg', '.jpeg', '.png', '.webp', '.gif'];
+  const ext = path.extname(file.originalname).toLowerCase();
+  if (allowedMimes.includes(file.mimetype.toLowerCase()) && allowedExts.includes(ext)) {
+    cb(null, true);
+  } else {
+    cb(new Error('Formato de imagem inválido. Apenas JPEG, PNG, WEBP e GIF são permitidos.'));
+  }
+};
+
+const baseAvatarUpload = multer({
+  storage,
+  fileFilter: avatarFileFilter,
+});
+
+export const avatarUpload = {
+  single: (field: string) => withDynamicLimit(baseAvatarUpload.single(field)),
 };
 
 export const brandUpload = multer({

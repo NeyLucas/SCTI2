@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { login, register, getMe, changePassword, updateMe, getSetupStatus, setupSystem } from '../controllers/AuthController';
 import { requireAuth } from '../middlewares/authMiddleware';
-import { upload } from '../middlewares/uploadMiddleware';
+import { avatarUpload } from '../middlewares/uploadMiddleware';
 import rateLimit from 'express-rate-limit';
 
 const authRoutes = Router();
@@ -20,7 +20,7 @@ authRoutes.post('/setup', loginLimiter, setupSystem);
 authRoutes.post('/login', loginLimiter, login);
 authRoutes.post('/register', loginLimiter, register);
 authRoutes.get('/me', requireAuth, getMe);
-authRoutes.patch('/me', requireAuth, upload.single('avatar'), updateMe);
+authRoutes.patch('/me', requireAuth, avatarUpload.single('avatar'), updateMe);
 authRoutes.post('/change-password', requireAuth, changePassword);
 
 export default authRoutes;

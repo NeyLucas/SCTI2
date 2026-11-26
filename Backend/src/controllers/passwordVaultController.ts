@@ -113,6 +113,14 @@ function isUserCompatibleWithVaultScope(
   return Boolean(userDepartmentId && vaultScope.allowedDepartmentIds.includes(userDepartmentId));
 }
 
+function isUserInVaultSector(
+  vault: { isShared: boolean; departmentId: string | null },
+  userDepartmentId: string | null | undefined
+): boolean {
+  if (vault.isShared) return true;
+  return Boolean(userDepartmentId && vault.departmentId === userDepartmentId);
+}
+
 async function getExplicitMembership(vaultId: string, userId: string) {
   return prisma.passwordVaultMember.findUnique({
     where: {
@@ -218,6 +226,15 @@ export const getAdminVaults = async (req: AuthRequest, res: Response) => {
     ? undefined
     : {
         createdById: req.user.userId,
+        members: {
+          some: {
+            userId: req.user.userId,
+            role: 'MANAGER' as const,
+          },
+        },
+        ...(req.user.departmentId
+          ? { OR: [{ isShared: true }, { departmentId: req.user.departmentId }] }
+          : { isShared: true }),
       };
 
   const vaults = await prisma.passwordVault.findMany({
@@ -311,7 +328,10 @@ export const getAdminVaultCandidates = async (req: AuthRequest, res: Response) =
 
   // Se o usuário não for admin do sistema, restringe aos colaboradores do seu próprio setor
   if (!req.user.isSystemAdmin) {
-    departmentIds = req.user.departmentId ? [req.user.departmentId] : ['__none__'];
+    if (!req.user.departmentId) {
+      return res.json([]);
+    }
+    departmentIds = [req.user.departmentId];
   }
 
   const excludeSelf = req.query.excludeSelf === 'true' || !req.user.isSystemAdmin;
@@ -616,10 +636,10 @@ export const updateVault = async (req: AuthRequest, res: Response) => {
 
   const membership = await getExplicitMembership(vaultId, req.user.userId);
   const isVaultManager = membership?.role === 'MANAGER';
-  const isCreator = vault.createdById === req.user.userId;
+  const inSector = isUserInVaultSector(vault, req.user.departmentId);
   const canEdit =
     req.user.isSystemAdmin ||
-    (hasUserPermission(req.user, 'passwords', 'edit') && (isCreator || isVaultManager));
+    (hasUserPermission(req.user, 'passwords', 'edit') && isVaultManager && inSector);
 
   if (!canEdit) {
     return res.status(403).json({
@@ -749,7 +769,7 @@ export const deleteVault = async (req: AuthRequest, res: Response) => {
   const isSystemAdmin = req.user.isSystemAdmin;
 
   const result = await prisma.$transaction(async (tx) => {
-    await tx.$executeRawUnsafe('SELECT pg_advisory_xact_lock(918273647)');
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(${VAULT_MEMBER_LOCK_KEY})`;
 
     const vault = await tx.passwordVault.findUnique({
       where: { id: vaultId },
@@ -770,10 +790,10 @@ export const deleteVault = async (req: AuthRequest, res: Response) => {
       },
     });
     const isVaultManager = membership?.role === 'MANAGER';
-    const isCreator = vault.createdById === currentUserId;
+    const inSector = isUserInVaultSector(vault, req.user?.departmentId);
     const canDelete =
       isSystemAdmin ||
-      (hasUserPermission(req.user, 'passwords', 'delete') && (isCreator || isVaultManager));
+      (hasUserPermission(req.user, 'passwords', 'delete') && isVaultManager && inSector);
 
     if (!canDelete) {
       return {
@@ -1150,18 +1170,24 @@ export const updateVaultMemberRole = async (req: AuthRequest, res: Response) => 
 
   const vaultId = String(req.params.vaultId);
   const targetUserId = String(req.params.userId);
-  const membership = await getExplicitMembership(vaultId, req.user.userId);
-
-  if (!membership || membership.role !== 'MANAGER') {
-    return res.status(403).json({
-      error: 'Acesso negado. Apenas gerentes explícitos do cofre podem alterar papéis.',
-    });
-  }
-
+  const currentUserId = req.user.userId;
   const parsed = updateMemberRoleSchema.parse(req.body);
 
   const result = await prisma.$transaction(async (tx) => {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(${VAULT_MEMBER_LOCK_KEY})`;
+
+    const actorMembership = await tx.passwordVaultMember.findUnique({
+      where: {
+        vaultId_userId: { vaultId, userId: currentUserId },
+      },
+    });
+
+    if (!actorMembership || actorMembership.role !== 'MANAGER') {
+      return {
+        status: 403 as const,
+        error: 'Acesso negado. Apenas gerentes explícitos do cofre podem alterar papéis.',
+      };
+    }
 
     const targetMember = await tx.passwordVaultMember.findUnique({
       where: {
@@ -1246,16 +1272,23 @@ export const removeVaultMember = async (req: AuthRequest, res: Response) => {
 
   const vaultId = String(req.params.vaultId);
   const targetUserId = String(req.params.userId);
-  const membership = await getExplicitMembership(vaultId, req.user.userId);
-
-  if (!membership || membership.role !== 'MANAGER') {
-    return res.status(403).json({
-      error: 'Acesso negado. Apenas gerentes explícitos do cofre podem remover membros.',
-    });
-  }
+  const currentUserId = req.user.userId;
 
   const result = await prisma.$transaction(async (tx) => {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(${VAULT_MEMBER_LOCK_KEY})`;
+
+    const actorMembership = await tx.passwordVaultMember.findUnique({
+      where: {
+        vaultId_userId: { vaultId, userId: currentUserId },
+      },
+    });
+
+    if (!actorMembership || actorMembership.role !== 'MANAGER') {
+      return {
+        status: 403 as const,
+        error: 'Acesso negado. Apenas gerentes explícitos do cofre podem remover membros.',
+      };
+    }
 
     const targetMember = await tx.passwordVaultMember.findUnique({
       where: {

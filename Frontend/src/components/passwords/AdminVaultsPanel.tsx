@@ -51,14 +51,12 @@ import {
 } from '@/components/ui/select';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { DataTablePagination, usePagination } from '@/components/common/DataTablePagination';
-import { useAuth } from '@/store/useAuth';
 import { useAllPermissions } from '@/hooks/usePermissions';
 import { VaultModal } from './VaultModal';
 import type { AdminPasswordVault, VaultCandidate } from '@/types';
 
 export function AdminVaultsPanel() {
   const queryClient = useQueryClient();
-  const { user } = useAuth();
   const { isSystemAdmin, department, checkPermission } = useAllPermissions();
 
   const canEdit = Boolean(isSystemAdmin || checkPermission('passwords', 'edit'));
@@ -303,50 +301,62 @@ export function AdminVaultsPanel() {
                       {vault._count.passwords}
                     </TableCell>
                     <TableCell className="text-right">
-                      <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                          <Button variant="ghost" size="icon">
-                            <MoreVertical className="w-4 h-4" />
-                          </Button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end">
-                          {(isSystemAdmin || (canEdit && vault.createdById === user?.id)) && (
-                            <DropdownMenuItem
-                              onClick={() => {
-                                setEditingVault(vault);
-                                setVaultModalOpen(true);
-                              }}
-                              className="cursor-pointer"
-                            >
-                              <Edit className="w-4 h-4 mr-2" /> Editar
-                            </DropdownMenuItem>
-                          )}
-                          {isSystemAdmin && (
-                            <DropdownMenuItem
-                              onClick={() => openTransferDialog(vault)}
-                              className="cursor-pointer"
-                            >
-                              <UserCog className="w-4 h-4 mr-2" /> Transferir Gerência
-                            </DropdownMenuItem>
-                          )}
-                          {(isSystemAdmin || (canDelete && vault.createdById === user?.id)) && (
-                            <DropdownMenuItem
-                              onClick={() => {
-                                if (vault._count.passwords > 0) {
-                                  toast.error(
-                                    'Remova todas as credenciais do cofre antes de excluí-lo.'
-                                  );
-                                  return;
-                                }
-                                setVaultToDelete(vault);
-                              }}
-                              className="cursor-pointer text-destructive focus:bg-destructive/10"
-                            >
-                              <Trash className="w-4 h-4 mr-2" /> Excluir
-                            </DropdownMenuItem>
-                          )}
-                        </DropdownMenuContent>
-                      </DropdownMenu>
+                      {(() => {
+                        const canEditVaultRow = isSystemAdmin || (canEdit && vault.myRole === 'MANAGER');
+                        const canDeleteVaultRow = isSystemAdmin || (canDelete && vault.myRole === 'MANAGER');
+                        const hasAnyAction = canEditVaultRow || isSystemAdmin || canDeleteVaultRow;
+
+                        if (!hasAnyAction) {
+                          return <span className="text-xs text-muted-foreground">-</span>;
+                        }
+
+                        return (
+                          <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                              <Button variant="ghost" size="icon">
+                                <MoreVertical className="w-4 h-4" />
+                              </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end">
+                              {canEditVaultRow && (
+                                <DropdownMenuItem
+                                  onClick={() => {
+                                    setEditingVault(vault);
+                                    setVaultModalOpen(true);
+                                  }}
+                                  className="cursor-pointer"
+                                >
+                                  <Edit className="w-4 h-4 mr-2" /> Editar
+                                </DropdownMenuItem>
+                              )}
+                              {isSystemAdmin && (
+                                <DropdownMenuItem
+                                  onClick={() => openTransferDialog(vault)}
+                                  className="cursor-pointer"
+                                >
+                                  <UserCog className="w-4 h-4 mr-2" /> Transferir Gerência
+                                </DropdownMenuItem>
+                              )}
+                              {canDeleteVaultRow && (
+                                <DropdownMenuItem
+                                  onClick={() => {
+                                    if (vault._count.passwords > 0) {
+                                      toast.error(
+                                        'Remova todas as credenciais do cofre antes de excluí-lo.'
+                                      );
+                                      return;
+                                    }
+                                    setVaultToDelete(vault);
+                                  }}
+                                  className="cursor-pointer text-destructive focus:bg-destructive/10"
+                                >
+                                  <Trash className="w-4 h-4 mr-2" /> Excluir
+                                </DropdownMenuItem>
+                              )}
+                            </DropdownMenuContent>
+                          </DropdownMenu>
+                        );
+                      })()}
                     </TableCell>
                   </TableRow>
                 ))

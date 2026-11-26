@@ -30,10 +30,11 @@ interface AuthState {
   token: string | null;
   isAuthenticated: boolean;
   login: (user: AuthUser, token: string, remember?: boolean) => void;
+  updateUser: (partialUser: Partial<AuthUser>) => void;
   logout: () => void;
 }
 
-export const useAuth = create<AuthState>((set) => {
+export const useAuth = create<AuthState>((set, get) => {
   const getStoredItem = (key: string) => {
     return localStorage.getItem(key) || sessionStorage.getItem(key);
   };
@@ -59,6 +60,17 @@ export const useAuth = create<AuthState>((set) => {
       storage.setItem('user', JSON.stringify(user));
       connectSocket(token);
       set({ user, token, isAuthenticated: true });
+    },
+    updateUser: (partialUser) => {
+      const state = get();
+      if (!state.isAuthenticated || !state.token || !state.user) return;
+      const nextUser = { ...state.user, ...partialUser };
+      if (localStorage.getItem('token') !== null) {
+        localStorage.setItem('user', JSON.stringify(nextUser));
+      } else if (sessionStorage.getItem('token') !== null) {
+        sessionStorage.setItem('user', JSON.stringify(nextUser));
+      }
+      set({ user: nextUser });
     },
     logout: () => {
       localStorage.removeItem('token');
