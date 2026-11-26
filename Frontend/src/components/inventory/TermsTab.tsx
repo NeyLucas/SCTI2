@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { 
   FileText, 
@@ -50,9 +51,11 @@ interface TermsTabProps {
 }
 
 export function TermsTab({ branches = [], categories = [] }: TermsTabProps) {
-  const { canEdit, canDelete } = usePermissions("inventory");
+  const { canEdit: canEditTerm, canDelete: canDeleteTerm, canAttachSigned } = usePermissions("terms");
+  const { canEdit: canEditInventory } = usePermissions("inventory");
   const { user } = useAuth();
   const queryClient = useQueryClient();
+  const [searchParams, setSearchParams] = useSearchParams();
 
   // Filtros
   const [search, setSearch] = useState('');
@@ -98,11 +101,11 @@ export function TermsTab({ branches = [], categories = [] }: TermsTabProps) {
     enabled: categories.length === 0,
   });
 
-  // Busca itens de inventário para o filtro de Dispositivo
+  // Busca itens/dispositivos para o filtro de Dispositivo (sem depender de inventory:view)
   const { data: inventoryItems = [] } = useQuery<any[]>({
-    queryKey: ['inventoryItems'],
+    queryKey: ['termDevices'],
     queryFn: async () => {
-      const res = await api.get('/inventory/items');
+      const res = await api.get('/terms/devices');
       return res.data;
     },
   });
@@ -149,6 +152,44 @@ export function TermsTab({ branches = [], categories = [] }: TermsTabProps) {
       return res.data;
     },
   });
+
+  // Deep-link ?view=<termId> vindo da Busca Global
+  useEffect(() => {
+    const viewId = searchParams.get('view');
+    if (!viewId || isLoading) return;
+
+    const clearViewParam = () => {
+      const next = new URLSearchParams(searchParams);
+      next.delete('view');
+      setSearchParams(next, { replace: true });
+    };
+
+    const match = terms.find((t: any) => t.id === viewId || t.authCode === viewId);
+    if (match) {
+      setSelectedTermDetails(match);
+      clearViewParam();
+      return;
+    }
+
+    let cancelled = false;
+    api
+      .get(`/terms/${encodeURIComponent(viewId)}`)
+      .then((res) => {
+        if (!cancelled && res.data) {
+          setSelectedTermDetails(res.data);
+        }
+      })
+      .catch(() => {
+        // Termo inexistente ou sem acesso
+      })
+      .finally(() => {
+        if (!cancelled) clearViewParam();
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [searchParams, setSearchParams, terms, isLoading]);
 
   // Filtra localmente por Dispositivo (Item)
   const filteredTerms = terms.filter((term: any) => {
@@ -708,7 +749,7 @@ export function TermsTab({ branches = [], categories = [] }: TermsTabProps) {
                         </Button>
 
                         {/* Anexar ou Substituir Termo Assinado */}
-                        {canEdit && (
+                        {canAttachSigned && (
                           <Button
                             type="button"
                             variant="ghost"
@@ -722,7 +763,7 @@ export function TermsTab({ branches = [], categories = [] }: TermsTabProps) {
                         )}
 
                         {/* Registrar Devolução */}
-                        {isActive && canEdit && (
+                        {isActive && canEditTerm && (!term.allocation || canEditInventory) && (
                           <Button
                             type="button"
                             variant="ghost"
@@ -736,7 +777,7 @@ export function TermsTab({ branches = [], categories = [] }: TermsTabProps) {
                         )}
 
                         {/* Menu de Ações (...) */}
-                        {(canEdit || canDelete) && (
+                        {(canEditTerm || canDeleteTerm) && (
                           <DropdownMenu>
                             <DropdownMenuTrigger asChild>
                               <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-foreground">
@@ -744,13 +785,13 @@ export function TermsTab({ branches = [], categories = [] }: TermsTabProps) {
                               </Button>
                             </DropdownMenuTrigger>
                             <DropdownMenuContent align="end">
-                              {canEdit && (
+                              {canEditTerm && (
                                 <DropdownMenuItem onClick={() => handleOpenEditModal(term)} className="cursor-pointer">
                                   <Edit className="w-4 h-4 mr-2" />
                                   Editar
                                 </DropdownMenuItem>
                               )}
-                              {canDelete && (
+                              {canDeleteTerm && (
                                 <DropdownMenuItem
                                   onClick={() => setTermToDelete(term.id)}
                                   className="cursor-pointer text-destructive focus:bg-destructive/10 focus:text-destructive"
@@ -1084,9 +1125,9 @@ export function TermsTab({ branches = [], categories = [] }: TermsTabProps) {
                     e.stopPropagation();
                     if (e.dataTransfer.files && e.dataTransfer.files[0]) {
                       const file = e.dataTransfer.files[0];
-                      const valid = ['application/pdf', 'image/jpeg', 'image/png', 'image/webp'].includes(file.type.toLowerCase()) ||
-                                    /\.(pdf|jpe?g|png|webp)$/i.test(file.name);
-                      if (!valid) {
+                      const validMime = ['application/pdf', 'image/jpeg', 'image/png', 'image/webp'].includes(file.type.toLowerCase());
+                      const validExt = /\.(pdf|jpe?g|png|webp)$/i.test(file.name);
+                      if (!validMime || !validExt) {
                         toast.error('Formato não suportado. Envie PDF ou Imagem (JPG, PNG, WEBP).');
                         return;
                       }
@@ -1098,7 +1139,7 @@ export function TermsTab({ branches = [], categories = [] }: TermsTabProps) {
                     id="signed-file-input"
                     type="file"
                     className="hidden"
-                    accept=".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/*"
+                    accept=".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp"
                     onChange={(e) => {
                       if (e.target.files && e.target.files[0]) {
                         setSelectedFile(e.target.files[0]);
@@ -1164,7 +1205,7 @@ export function TermsTab({ branches = [], categories = [] }: TermsTabProps) {
                 >
                   Cancelar
                 </Button>
-                {termToUpload.signedFileUrl && (
+                {termToUpload.signedFileUrl && canAttachSigned && (
                   <Button
                     type="button"
                     variant="destructive"

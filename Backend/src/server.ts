@@ -38,6 +38,9 @@ import termRoutes from './routes/termRoutes';
 import contractRoutes from './routes/contractRoutes';
 import shareRoutes from './routes/shareRoutes';
 import accessProfileRoutes from './routes/accessProfileRoutes';
+import { requireAuth } from './middlewares/authMiddleware';
+import { requirePermission } from './middlewares/rbacMiddleware';
+import { serveProtectedUpload } from './controllers/protectedUploadController';
 
 dotenv.config();
 
@@ -78,7 +81,38 @@ app.use('/api', (req, res, next) => {
   next();
 });
 
-// Servir arquivos estáticos da pasta uploads
+// Arquivos sensíveis exigem JWT + permissão RBAC (nunca expostos no express.static público)
+app.get('/uploads/terms/:filename', requireAuth, requirePermission('terms', 'view'), serveProtectedUpload('terms'));
+app.get('/uploads/contracts/:filename', requireAuth, requirePermission('contracts', 'view'), serveProtectedUpload('contracts'));
+
+// Barreira anti-bypass para pastas protegidas antes do static público
+// (URL encoding, barra invertida, pontos/espaços finais Win32, nomes curtos 8.3 '~' e streams ':')
+app.use('/uploads', (req, res, next) => {
+  let decoded = req.path;
+  try {
+    decoded = decodeURIComponent(req.path);
+  } catch {
+    return res.status(400).json({ error: 'Caminho inválido.' });
+  }
+  const normalized = path.posix.normalize(decoded.replace(/\\/g, '/'));
+  const segments = normalized.split('/').filter(Boolean);
+  const hasBlockedSegment = segments.some((seg) => {
+    const cleaned = seg.replace(/[. ]+$/, '').toLowerCase();
+    return (
+      cleaned === 'terms' ||
+      cleaned === 'contracts' ||
+      seg.includes('~') ||
+      seg.includes(':')
+    );
+  });
+
+  if (hasBlockedSegment) {
+    return res.status(403).json({ error: 'Acesso negado.' });
+  }
+  next();
+});
+
+// Servir arquivos estáticos da pasta uploads (ex.: brand e avatares)
 app.use('/uploads', express.static(path.join(__dirname, '../uploads'), {
   setHeaders: (res, filePath) => {
     if (res.req.query.download) {

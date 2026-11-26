@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from "react";
-import { Search, Loader2, FileText, CheckSquare, Bell, User, Key, Wifi, Smartphone, LayoutTemplate } from "lucide-react";
+import { Search, Loader2, FileText, FileCheck, CheckSquare, Bell, User, Key, Wifi, Smartphone, LayoutTemplate } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "@/lib/api";
@@ -28,6 +28,7 @@ const STATIC_ROUTES = [
   { id: 'menu-ips', type: 'page', path: 'Recursos', title: 'IPs', link: '/ips', resource: 'network', keywords: ['ips', 'enderecos ip', 'rede', 'mapeamento'] },
   { id: 'menu-rede', type: 'page', path: 'Recursos', title: 'Rede', link: '/rede', resource: 'network', keywords: ['rede', 'switches', 'roteadores', 'infraestrutura', 'ativos'] },
   { id: 'menu-inventario', type: 'page', path: 'Inventário', title: 'Inventário Geral', link: '/inventario', resource: 'inventory', keywords: ['inventario', 'equipamentos', 'patrimonio', 'maquinas', 'computadores', 'monitores', 'celulares', 'tablets', 'coletores', 'notebooks'] },
+  { id: 'menu-termos', type: 'page', path: 'Inventário', title: 'Termos de Posse', link: '/termos', resource: 'terms', keywords: ['termos', 'posse', 'responsabilidade', 'termo assinado', 'comprovante', 'equipamentos'] },
   { id: 'menu-links', type: 'page', path: 'Biblioteca', title: 'Links Úteis', link: '/links', resource: 'links', keywords: ['links', 'atalhos', 'sistemas', 'sites'] },
   { id: 'menu-arquivos', type: 'page', path: 'Biblioteca', title: 'Arquivos', link: '/arquivos', resource: 'files', keywords: ['arquivos', 'documentos', 'pdfs', 'planilhas', 'compartilhados', 'pastas'] },
   { id: 'menu-ferramentas', type: 'page', path: 'Biblioteca', title: 'Ferramentas', link: '/ferramentas', resource: 'tools', keywords: ['ferramentas', 'utilitarios', 'scripts', 'programas', 'executaveis'] },
@@ -85,7 +86,7 @@ export function GlobalSearch() {
         path: `Página do Sistema > ${route.path}`,
         title: route.title,
         snippet: `Navegar para a página: ${route.title}`,
-        link: route.link
+        link: route.id === 'menu-termos' && checkPermission('inventory', 'view') ? '/inventario?tab=terms' : route.link
       }));
 
       const res = await api.get(`/search?q=${encodeURIComponent(debouncedTerm)}`);
@@ -105,6 +106,7 @@ export function GlobalSearch() {
       case 'password': return <Key className="w-4 h-4 text-rose-600 dark:text-rose-400" />;
       case 'wifi': return <Wifi className="w-4 h-4 text-cyan-600 dark:text-cyan-400" />;
       case 'mobile': return <Smartphone className="w-4 h-4 text-teal-600 dark:text-teal-400" />;
+      case 'term': return <FileCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />;
       case 'page': return <LayoutTemplate className="w-4 h-4 text-primary" />;
       default: return <Search className="w-4 h-4 text-muted-foreground" />;
     }
@@ -112,7 +114,8 @@ export function GlobalSearch() {
 
   const highlightText = (text: string, highlight: string) => {
     if (!text || !highlight) return text;
-    const parts = text.split(new RegExp(`(${highlight})`, 'gi'));
+    const escaped = highlight.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const parts = text.split(new RegExp(`(${escaped})`, 'gi'));
     return (
       <span>
         {parts.map((part, i) => 

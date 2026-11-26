@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { atomicCache } from '@/lib/cacheUtils';
 import { Package, ArrowUpDown, ChevronDown, ChevronUp, MoreHorizontal, Plus, Search, Edit, Trash, Tags, Filter, Download, RotateCcw, FileText } from 'lucide-react';
@@ -31,6 +32,7 @@ import { DataTablePagination, usePagination } from "@/components/common/DataTabl
 import { FilePreviewModal } from "@/components/common/FilePreviewModal";
 
 export function Inventory() {
+  const [searchParams, setSearchParams] = useSearchParams();
   const [activeTab, setActiveTab] = useState<'inventory' | 'allocations' | 'terms'>('inventory');
   const [previewFile, setPreviewFile] = useState<{
     url: string;
@@ -72,7 +74,23 @@ export function Inventory() {
   const [showAdvancedFilters, setShowAdvancedFilters] = useState(false);
   const [sortConfig, setSortConfig] = useState<{ key: string, direction: 'asc' | 'desc' } | null>(null);
   const { canCreate, canEdit, canDelete } = usePermissions("inventory");
+  const { canView: canViewTerms } = usePermissions("terms");
   const { canView: canViewCat, canCreate: canCreateCat, canEdit: canEditCat, canDelete: canDeleteCat } = usePermissions("inventory_integration");
+
+  useEffect(() => {
+    const tabParam = searchParams.get('tab');
+    if (tabParam === 'terms' && canViewTerms) {
+      setActiveTab('terms');
+      const next = new URLSearchParams(searchParams);
+      next.delete('tab');
+      setSearchParams(next, { replace: true });
+    } else if (tabParam === 'allocations') {
+      setActiveTab('allocations');
+      const next = new URLSearchParams(searchParams);
+      next.delete('tab');
+      setSearchParams(next, { replace: true });
+    }
+  }, [searchParams, setSearchParams, canViewTerms]);
   
   const [isItemModalOpen, setIsItemModalOpen] = useState(false);
   const [isCategoryModalOpen, setIsCategoryModalOpen] = useState(false);
@@ -375,7 +393,9 @@ export function Inventory() {
             tabs={[
               { id: 'inventory', label: 'Estoque Geral', icon: <Package className="w-4 h-4" /> },
               { id: 'allocations', label: 'Saídas & Em Uso', icon: <RotateCcw className="w-4 h-4" /> },
-              { id: 'terms', label: 'Termos de Posse', icon: <FileText className="w-4 h-4" /> },
+              ...(canViewTerms
+                ? [{ id: 'terms', label: 'Termos de Posse', icon: <FileText className="w-4 h-4" /> }]
+                : []),
             ]}
             activeTab={activeTab}
             onChange={(v) => setActiveTab(v as any)}
@@ -565,9 +585,11 @@ export function Inventory() {
         <AllocationsTable />
       </TabsContent>
 
-      <TabsContent value="terms" className="space-y-4 m-0">
-        <TermsTab branches={branches} categories={categories} />
-      </TabsContent>
+      {canViewTerms && (
+        <TabsContent value="terms" className="space-y-4 m-0">
+          <TermsTab branches={branches} categories={categories} />
+        </TabsContent>
+      )}
     </Tabs>
 
       {/* Modal Item */}

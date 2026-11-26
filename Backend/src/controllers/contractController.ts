@@ -1,5 +1,6 @@
 import { Response } from 'express';
 import { AuthRequest } from '../middlewares/authMiddleware';
+import { sanitizeFilename } from '../middlewares/uploadMiddleware';
 import { prisma } from '../server';
 import { parseLocalDate } from '../utils/dateHelper';
 import fs from 'fs';
@@ -265,7 +266,7 @@ export const createContract = async (req: AuthRequest, res: Response) => {
 
     if (req.file) {
       fileUrl = `/uploads/contracts/${req.file.filename}`;
-      fileName = req.file.originalname;
+      fileName = sanitizeFilename(req.file.originalname);
       fileSize = req.file.size;
       fileType = req.file.mimetype;
     }
@@ -407,7 +408,7 @@ export const updateContract = async (req: AuthRequest, res: Response) => {
         }
       }
       updateData.fileUrl = `/uploads/contracts/${req.file.filename}`;
-      updateData.fileName = req.file.originalname;
+      updateData.fileName = sanitizeFilename(req.file.originalname);
       updateData.fileSize = req.file.size;
       updateData.fileType = req.file.mimetype;
     } else if (removeFile === 'true' || removeFile === true) {

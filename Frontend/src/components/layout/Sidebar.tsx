@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { NavLink, useLocation } from "react-router-dom";
 import { cn, getFileUrl } from "@/lib/utils";
-import { LayoutDashboard, MessageSquare, CheckSquare, Server, Library, Users, Settings, UserCircle, BellRing, PackageSearch, ChevronLeft, ChevronRight, Mountain, X, FileSignature } from "lucide-react";
+import { LayoutDashboard, MessageSquare, CheckSquare, Server, Library, Users, Settings, UserCircle, BellRing, PackageSearch, ChevronLeft, ChevronRight, Mountain, X, FileSignature, FileCheck } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useAllPermissions } from "@/hooks/usePermissions";
 import { SETTINGS_RESOURCES } from "@/lib/rbac";
@@ -33,6 +33,7 @@ const NAV_ITEMS = [
     ]
   },
   { name: 'Inventário', path: '/inventario', icon: PackageSearch, resource: 'inventory' },
+  { name: 'Termos de Posse', path: '/termos', icon: FileCheck, resource: 'terms', hideWhenResource: 'inventory' },
   {
     name: 'Biblioteca', path: '/biblioteca', icon: Library,
     subItems: [
@@ -182,6 +183,10 @@ export function Sidebar({ isMobileOpen = false, onMobileClose }: SidebarProps) {
           let allowedSubItems = item.subItems;
 
           if (item.resource && !checkPermission(item.resource, 'view')) {
+            canViewItem = false;
+          }
+
+          if ((item as any).hideWhenResource && checkPermission((item as any).hideWhenResource, 'view')) {
             canViewItem = false;
           }
 

@@ -121,6 +121,7 @@ const LANDING_ROUTE_ORDER: Array<{ path: string; resource?: string; resources?: 
   { path: "/", resource: "dashboard" },
   { path: "/senhas", resource: "passwords" },
   { path: "/inventario", resource: "inventory" },
+  { path: "/termos", resource: "terms" },
   { path: "/tarefas", resource: "tasks" },
   { path: "/avisos", resource: "notices" },
   { path: "/recados", resource: "messages" },

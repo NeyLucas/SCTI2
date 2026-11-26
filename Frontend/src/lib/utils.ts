@@ -1,5 +1,7 @@
 import { clsx, type ClassValue } from "clsx"
 import { twMerge } from "tailwind-merge"
+import { toast } from "sonner"
+import { useAuth } from "@/store/useAuth"
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs))
@@ -35,17 +37,27 @@ export function getAvatarUrl(avatarPath?: string | null) {
   return getFileUrl(avatarPath);
 }
 
+export function isProtectedUploadUrl(filePath?: string | null): boolean {
+  if (!filePath) return false;
+  const normalized = filePath.replace(/\\/g, '/').toLowerCase();
+  return normalized.includes('/uploads/terms/') || normalized.includes('/uploads/contracts/');
+}
+
 /**
  * Baixa um arquivo preservando o nome original de exibição,
- * contornando a restrição de cross-origin dos navegadores via Blob URL.
+ * enviando o token JWT quando aplicável e contornando cross-origin via Blob URL.
  */
 export async function downloadFile(fileUrl?: string | null, fileName?: string | null): Promise<void> {
   if (!fileUrl) return;
   const fullUrl = getFileUrl(fileUrl);
   const targetName = fileName || fileUrl.split(/[/\\]/).pop() || 'download';
+  const protectedUpload = isProtectedUploadUrl(fileUrl);
+  const token = useAuth.getState().token;
 
   try {
-    const response = await fetch(fullUrl);
+    const response = await fetch(fullUrl, {
+      headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+    });
     if (!response.ok) throw new Error(`Falha HTTP ${response.status} ao baixar arquivo`);
     
     const blob = await response.blob();
@@ -62,9 +74,14 @@ export async function downloadFile(fileUrl?: string | null, fileName?: string | 
       window.URL.revokeObjectURL(blobUrl);
     }, 1000);
   } catch (error) {
+    if (protectedUpload) {
+      toast.error('Você não tem permissão ou ocorreu um erro ao baixar este documento.');
+      return;
+    }
+
     console.warn('Download via Blob falhou, acionando fallback com Content-Disposition:', error);
     
-    // Fallback: anexa os parâmetros download e filename para o backend forçar Content-Disposition
+    // Fallback para uploads não protegidos: anexa os parâmetros download e filename para Content-Disposition
     const urlObj = new URL(fullUrl, window.location.origin);
     urlObj.searchParams.set('download', 'true');
     urlObj.searchParams.set('filename', targetName);

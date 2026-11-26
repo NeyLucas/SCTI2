@@ -4,6 +4,14 @@ import fs from 'fs';
 import { RequestHandler, Request, Response, NextFunction } from 'express';
 import { prisma } from '../server';
 
+export function sanitizeFilename(rawName: string): string {
+  const cleaned = path
+    .basename(String(rawName || 'arquivo'))
+    .replace(/[\x00-\x1f\x7f<>:"'/\\|?*]+/g, '_')
+    .trim();
+  return cleaned.slice(0, 180) || 'arquivo';
+}
+
 const uploadDir = path.join(__dirname, '../../uploads');
 if (!fs.existsSync(uploadDir)) {
   fs.mkdirSync(uploadDir, { recursive: true });
@@ -135,7 +143,9 @@ const signedTermStorage = multer.diskStorage({
 
 const signedTermFileFilter = (req: any, file: Express.Multer.File, cb: multer.FileFilterCallback) => {
   const allowedMimes = ['application/pdf', 'image/jpeg', 'image/png', 'image/webp'];
-  if (allowedMimes.includes(file.mimetype.toLowerCase())) {
+  const allowedExts = ['.pdf', '.jpg', '.jpeg', '.png', '.webp'];
+  const ext = path.extname(file.originalname).toLowerCase();
+  if (allowedMimes.includes(file.mimetype.toLowerCase()) && allowedExts.includes(ext)) {
     cb(null, true);
   } else {
     cb(new Error('Formato de arquivo inválido. Apenas arquivos PDF e imagens (JPEG, PNG, WEBP) são permitidos.'));

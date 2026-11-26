@@ -15,6 +15,7 @@ import { Passwords } from './pages/Passwords';
 import { IPs } from './pages/IPs';
 import { Network } from './pages/Network';
 import { Inventory } from './pages/Inventory';
+import { Terms } from './pages/Terms';
 import { Links } from './pages/Links';
 import { Files } from './pages/Files';
 import { Tools } from './pages/Tools';
@@ -88,6 +89,7 @@ export default function App() {
                   <Route path="/rede" element={<ProtectedRoute resource="network"><Network /></ProtectedRoute>} />
 
                   <Route path="/inventario" element={<ProtectedRoute resource="inventory"><Inventory /></ProtectedRoute>} />
+                  <Route path="/termos" element={<ProtectedRoute resource="terms"><Terms /></ProtectedRoute>} />
                   <Route path="/controle" element={<Navigate to="/inventario" replace />} />
                   <Route path="/controle/*" element={<Navigate to="/inventario" replace />} />
 

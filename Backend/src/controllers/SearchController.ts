@@ -248,6 +248,41 @@ export const globalSearch = async (req: AuthRequest, res: Response) => {
       );
     }
 
+    // 8. Termos de Responsabilidade
+    if (hasUserPermission(req.user, 'terms', 'view')) {
+      const canViewInventory = hasUserPermission(req.user, 'inventory', 'view');
+      const cleanDigits = query.replace(/\D/g, '');
+      searchPromises.push(
+        prisma.responsibilityTerm.findMany({
+          where: {
+            OR: [
+              { recipientName: { contains: query, mode: 'insensitive' } },
+              { recipientCpf: { contains: cleanDigits || query, mode: 'insensitive' } },
+              { authCode: { contains: query, mode: 'insensitive' } },
+              { deviceName: { contains: query, mode: 'insensitive' } },
+              { serialOrImei: { contains: query, mode: 'insensitive' } },
+            ]
+          },
+          include: {
+            branch: { select: { name: true } },
+          },
+          orderBy: { createdAt: 'desc' },
+          take: 8,
+        }).then((items) => {
+          items.forEach((item) => {
+            results.push({
+              id: item.id,
+              type: 'term',
+              path: `Termos de Posse${item.branch ? ` > ${item.branch.name}` : ''}`,
+              title: `${item.authCode || `TR-${item.termNumber}`} · ${item.recipientName}`,
+              snippet: `${item.deviceName}${item.serialOrImei ? ` | ${item.serialOrImei}` : ''}`,
+              link: canViewInventory ? `/inventario?tab=terms&view=${item.id}` : `/termos?view=${item.id}`,
+            });
+          });
+        })
+      );
+    }
+
     await Promise.all(searchPromises);
 
     return res.json(results);

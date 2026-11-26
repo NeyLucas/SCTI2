@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import {
   getTerms,
+  getTermDevices,
   getTermById,
   createTerm,
   updateTerm,
@@ -15,16 +16,17 @@ import { signedTermUpload } from '../middlewares/uploadMiddleware';
 
 const router = Router();
 
-router.get('/', requireAuth, requirePermission('inventory', 'view'), getTerms);
-router.get('/:id', requireAuth, requirePermission('inventory', 'view'), getTermById);
-router.post('/', requireAuth, requirePermission('inventory', 'create'), createTerm);
-router.put('/:id', requireAuth, requirePermission('inventory', 'edit'), updateTerm);
-router.post('/:id/return', requireAuth, requirePermission('inventory', 'edit'), returnTerm);
-router.delete('/:id', requireAuth, requirePermission('inventory', 'delete'), deleteTerm);
+router.get('/', requireAuth, requirePermission('terms', 'view'), getTerms);
+router.get('/devices', requireAuth, requirePermission('terms', 'view'), getTermDevices);
+router.get('/:id', requireAuth, requirePermission('terms', 'view'), getTermById);
+router.post('/', requireAuth, requirePermission('terms', 'create'), createTerm);
+router.put('/:id', requireAuth, requirePermission('terms', 'edit'), updateTerm);
+router.post('/:id/return', requireAuth, requirePermission('terms', 'edit'), returnTerm);
+router.delete('/:id', requireAuth, requirePermission('terms', 'delete'), deleteTerm);
 
 // Gestão de Termo Assinado pelo Colaborador
-router.post('/:id/signed-term', requireAuth, requirePermission('inventory', 'edit'), signedTermUpload.single('file'), uploadSignedTerm);
-router.delete('/:id/signed-term', requireAuth, requirePermission('inventory', 'edit'), removeSignedTerm);
+router.post('/:id/signed-term', requireAuth, requirePermission('terms', 'attach_signed'), signedTermUpload.single('file'), uploadSignedTerm);
+router.delete('/:id/signed-term', requireAuth, requirePermission('terms', 'attach_signed'), removeSignedTerm);
 
 export default router;
 

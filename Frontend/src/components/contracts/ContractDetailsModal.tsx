@@ -298,6 +298,7 @@ export function ContractDetailsModal({
           fileName={contract.fileName || 'contrato.pdf'}
           title={`Contrato · ${contract.title}`}
           fileSize={contract.fileSize}
+          onDownload={handleDownload}
         />
       </DialogContent>
     </Dialog>

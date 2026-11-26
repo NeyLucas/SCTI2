@@ -4,6 +4,33 @@ import crypto from 'crypto';
 import { parseLocalDate } from '../utils/dateHelper';
 import path from 'path';
 import fs from 'fs';
+import { AuthRequest } from '../middlewares/authMiddleware';
+import { hasUserPermission } from '../middlewares/rbacMiddleware';
+import { sanitizeFilename } from '../middlewares/uploadMiddleware';
+
+const termsUploadDir = path.resolve(__dirname, '../../uploads/terms');
+
+const safeTermInclude = {
+  branch: true,
+  technician: {
+    select: { id: true, name: true, email: true, role: true },
+  },
+  signedUploadedBy: {
+    select: { id: true, name: true, email: true, avatar: true },
+  },
+  allocation: {
+    select: {
+      id: true,
+      itemId: true,
+      recipient: true,
+      quantity: true,
+      returnedQuantity: true,
+      branchId: true,
+      branch: { select: { id: true, name: true } },
+      item: { select: { id: true, name: true } },
+    },
+  },
+};
 
 export const generateAuthCode = (prefix = 'SCTI-TR') => {
   const year = new Date().getFullYear();
@@ -72,18 +99,7 @@ export const getTerms = async (req: Request, res: Response) => {
 
     const terms = await prisma.responsibilityTerm.findMany({
       where,
-      include: {
-        branch: true,
-        technician: {
-          select: { id: true, name: true, email: true, role: true }
-        },
-        signedUploadedBy: {
-          select: { id: true, name: true, email: true, avatar: true }
-        },
-        allocation: {
-          include: { item: true }
-        },
-      },
+      include: safeTermInclude,
       orderBy: { createdAt: 'desc' },
     });
 
@@ -105,18 +121,7 @@ export const getTermById = async (req: Request, res: Response) => {
           { authCode: id }
         ]
       },
-      include: {
-        branch: true,
-        technician: {
-          select: { id: true, name: true, email: true, role: true }
-        },
-        signedUploadedBy: {
-          select: { id: true, name: true, email: true, avatar: true }
-        },
-        allocation: {
-          include: { item: true }
-        },
-      }
+      include: safeTermInclude,
     });
 
     if (!term) {
@@ -127,6 +132,19 @@ export const getTermById = async (req: Request, res: Response) => {
   } catch (error) {
     console.error('Error fetching term by id:', error);
     res.status(500).json({ error: 'Internal server error' });
+  }
+};
+
+export const getTermDevices = async (_req: Request, res: Response) => {
+  try {
+    const items = await prisma.inventoryItem.findMany({
+      select: { id: true, name: true },
+      orderBy: { name: 'asc' },
+    });
+    return res.json(items);
+  } catch (error) {
+    console.error('Error fetching term devices:', error);
+    return res.status(500).json({ error: 'Erro ao listar dispositivos para filtro.' });
   }
 };
 
@@ -302,15 +320,7 @@ export const updateTerm = async (req: Request, res: Response) => {
       const updated = await tx.responsibilityTerm.update({
         where: { id },
         data: dataToUpdate,
-        include: {
-          branch: true,
-          technician: {
-            select: { id: true, name: true, email: true, role: true }
-          },
-          allocation: {
-            include: { item: true }
-          }
-        }
+        include: safeTermInclude,
       });
 
       // Se tiver alocação vinculada, sincroniza com os dados correspondentes
@@ -340,11 +350,11 @@ export const updateTerm = async (req: Request, res: Response) => {
   }
 };
 
-export const returnTerm = async (req: Request, res: Response) => {
+export const returnTerm = async (req: AuthRequest, res: Response) => {
   try {
     const id = String(req.params.id);
     const { returnCondition, returnDate, quantity, notes } = req.body;
-    const userId = (req as any).user?.userId;
+    const userId = req.user?.userId;
 
     const term = await prisma.responsibilityTerm.findUnique({
       where: { id },
@@ -353,6 +363,12 @@ export const returnTerm = async (req: Request, res: Response) => {
 
     if (!term) {
       return res.status(404).json({ error: 'Termo não encontrado' });
+    }
+
+    if (term.allocation && (!req.user || !hasUserPermission(req.user, 'inventory', 'edit'))) {
+      return res.status(403).json({
+        error: 'Acesso negado. Devolução de termo vinculado ao inventário requer permissão de edição no Inventário.',
+      });
     }
 
     const resolvedReturnDate = returnDate ? parseLocalDate(returnDate) : new Date();
@@ -419,15 +435,7 @@ export const returnTerm = async (req: Request, res: Response) => {
             returnCondition: returnCondition?.trim() || (isDefectiveReturn ? 'Devolvido com avaria' : 'Devolvido em bom estado'),
             notes: notes ? (term.notes ? `${term.notes} | Devolução: ${notes}` : `Devolução: ${notes}`) : term.notes
           },
-          include: {
-            branch: true,
-            technician: {
-              select: { id: true, name: true, email: true, role: true }
-            },
-            allocation: {
-              include: { item: true }
-            }
-          }
+          include: safeTermInclude,
         });
 
         return updatedTerm;
@@ -440,12 +448,7 @@ export const returnTerm = async (req: Request, res: Response) => {
             returnDate: resolvedReturnDate,
             returnCondition: returnCondition?.trim() || 'Devolvido',
           },
-          include: {
-            branch: true,
-            technician: {
-              select: { id: true, name: true, email: true, role: true }
-            }
-          }
+          include: safeTermInclude,
         });
 
         return updatedTerm;
@@ -480,7 +483,7 @@ export const uploadSignedTerm = async (req: Request, res: Response) => {
     // Se já havia um arquivo anexado anteriormente, remove o antigo do disco com segurança
     if (term.signedFileUrl) {
       try {
-        const oldFilePath = path.join(process.cwd(), 'uploads', 'terms', path.basename(term.signedFileUrl));
+        const oldFilePath = path.join(termsUploadDir, path.basename(term.signedFileUrl));
         if (fs.existsSync(oldFilePath)) {
           fs.unlinkSync(oldFilePath);
         }
@@ -496,25 +499,14 @@ export const uploadSignedTerm = async (req: Request, res: Response) => {
       where: { id },
       data: {
         signedFileUrl: relativeUrl,
-        signedFileName: file.originalname,
+        signedFileName: sanitizeFilename(file.originalname),
         signedFileSize: file.size,
         signedMimeType: file.mimetype,
         signedUploadedAt: new Date(),
         signedUploadedById: userId || null,
         signedNotes: notes?.trim() || null,
       },
-      include: {
-        branch: true,
-        technician: {
-          select: { id: true, name: true, email: true, role: true }
-        },
-        signedUploadedBy: {
-          select: { id: true, name: true, email: true, avatar: true }
-        },
-        allocation: {
-          include: { item: true }
-        },
-      }
+      include: safeTermInclude,
     });
 
     res.json(updated);
@@ -535,7 +527,7 @@ export const removeSignedTerm = async (req: Request, res: Response) => {
 
     if (term.signedFileUrl) {
       try {
-        const filePath = path.join(process.cwd(), 'uploads', 'terms', path.basename(term.signedFileUrl));
+        const filePath = path.join(termsUploadDir, path.basename(term.signedFileUrl));
         if (fs.existsSync(filePath)) {
           fs.unlinkSync(filePath);
         }
@@ -555,18 +547,7 @@ export const removeSignedTerm = async (req: Request, res: Response) => {
         signedUploadedById: null,
         signedNotes: null,
       },
-      include: {
-        branch: true,
-        technician: {
-          select: { id: true, name: true, email: true, role: true }
-        },
-        signedUploadedBy: {
-          select: { id: true, name: true, email: true, avatar: true }
-        },
-        allocation: {
-          include: { item: true }
-        },
-      }
+      include: safeTermInclude,
     });
 
     res.json(updated);
@@ -576,10 +557,10 @@ export const removeSignedTerm = async (req: Request, res: Response) => {
   }
 };
 
-export const deleteTerm = async (req: Request, res: Response) => {
+export const deleteTerm = async (req: AuthRequest, res: Response) => {
   try {
     const id = String(req.params.id);
-    const userId = (req as any).user?.userId;
+    const userId = req.user?.userId;
 
     const term = await prisma.responsibilityTerm.findUnique({
       where: { id },
@@ -589,10 +570,21 @@ export const deleteTerm = async (req: Request, res: Response) => {
       return res.status(404).json({ error: 'Termo não encontrado' });
     }
 
+    if (
+      term.allocation &&
+      (!req.user ||
+        (!hasUserPermission(req.user, 'inventory', 'edit') &&
+          !hasUserPermission(req.user, 'inventory', 'delete')))
+    ) {
+      return res.status(403).json({
+        error: 'Acesso negado. Exclusão de termo vinculado ao inventário requer permissão de edição ou exclusão no Inventário.',
+      });
+    }
+
     // Limpa anexo do termo assinado se existir
     if (term.signedFileUrl) {
       try {
-        const filePath = path.join(process.cwd(), 'uploads', 'terms', path.basename(term.signedFileUrl));
+        const filePath = path.join(termsUploadDir, path.basename(term.signedFileUrl));
         if (fs.existsSync(filePath)) {
           fs.unlinkSync(filePath);
         }

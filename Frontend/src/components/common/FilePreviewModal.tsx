@@ -19,7 +19,8 @@ import {
   ZoomOut,
   RotateCw
 } from 'lucide-react';
-import { getFileUrl, downloadFile, cn } from '@/lib/utils';
+import { getFileUrl, downloadFile, isProtectedUploadUrl, cn } from '@/lib/utils';
+import { useAuth } from '@/store/useAuth';
 
 export interface FilePreviewModalProps {
   isOpen: boolean;
@@ -50,6 +51,8 @@ export function FilePreviewModal({
   const [isLoading, setIsLoading] = useState(true);
   const [zoom, setZoom] = useState(1);
   const [rotation, setRotation] = useState(0);
+  const [resolvedBlobUrl, setResolvedBlobUrl] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   // Inspeciona extensão ou mime type para determinar tipo de arquivo
   const resolvedType = React.useMemo(() => {
@@ -79,14 +82,74 @@ export function FilePreviewModal({
     return getFileUrl(url);
   }, [url]);
 
-  // Reseta estados visuais ao abrir novo arquivo
+  const needsAuthFetch = Boolean(
+    url && !url.startsWith('blob:') && !url.startsWith('data:') && isProtectedUploadUrl(url)
+  );
+
+  // Reseta estados visuais ao abrir novo arquivo e carrega Blob autenticado quando protegido
   useEffect(() => {
-    if (isOpen) {
-      setIsLoading(true);
-      setZoom(1);
-      setRotation(0);
+    if (!isOpen || !url) {
+      setResolvedBlobUrl(null);
+      setLoadError(null);
+      return;
     }
-  }, [isOpen, url]);
+
+    setIsLoading(true);
+    setZoom(1);
+    setRotation(0);
+    setLoadError(null);
+
+    if (!needsAuthFetch) {
+      setResolvedBlobUrl(null);
+      return;
+    }
+
+    const controller = new AbortController();
+    let createdObjectUrl: string | null = null;
+    const token = useAuth.getState().token;
+
+    fetch(fullUrl, {
+      headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+      signal: controller.signal,
+    })
+      .then(async (res) => {
+        if (!res.ok) {
+          if (res.status === 403) {
+            throw new Error('Você não tem permissão para visualizar este documento.');
+          }
+          if (res.status === 404) {
+            throw new Error('Documento não encontrado no servidor.');
+          }
+          throw new Error('Erro ao carregar visualização do documento.');
+        }
+        return res.blob();
+      })
+      .then((blob) => {
+        if (controller.signal.aborted) return;
+        createdObjectUrl = URL.createObjectURL(blob);
+        setResolvedBlobUrl(createdObjectUrl);
+      })
+      .catch((err: any) => {
+        if (err?.name === 'AbortError') return;
+        setResolvedBlobUrl(null);
+        setLoadError(err?.message || 'Erro ao carregar visualização do documento.');
+        setIsLoading(false);
+      });
+
+    return () => {
+      controller.abort();
+      if (createdObjectUrl) {
+        try {
+          URL.revokeObjectURL(createdObjectUrl);
+        } catch (err) {
+          console.warn('Erro ao revogar Blob URL:', err);
+        }
+      }
+      setResolvedBlobUrl(null);
+    };
+  }, [isOpen, url, fullUrl, needsAuthFetch]);
+
+  const displayUrl = needsAuthFetch ? (resolvedBlobUrl || '') : fullUrl;
 
   // Cleanup de Blob URL se tiver sido criada dinamicamente
   const handleClose = () => {
@@ -105,8 +168,8 @@ export function FilePreviewModal({
       onDownload();
       return;
     }
-    if (!fullUrl) return;
-    downloadFile(fullUrl, fileName);
+    if (!url) return;
+    downloadFile(url, fileName);
   };
 
   const handlePrintClick = () => {
@@ -114,6 +177,8 @@ export function FilePreviewModal({
       onPrint();
       return;
     }
+
+    if (!displayUrl || loadError) return;
 
     if (resolvedType === 'pdf') {
       try {
@@ -127,7 +192,7 @@ export function FilePreviewModal({
       }
 
       // Fallback para impressão segura
-      const printWin = window.open(fullUrl, '_blank');
+      const printWin = window.open(displayUrl, '_blank');
       if (printWin) {
         printWin.focus();
         setTimeout(() => {
@@ -139,37 +204,50 @@ export function FilePreviewModal({
         }, 800);
       }
     } else {
-      // Impressão de Imagem
+      // Impressão de Imagem via DOM API segura (previne XSS por fileName/URL)
+      const isSafeUrl =
+        displayUrl.startsWith('blob:') ||
+        displayUrl.startsWith('http://') ||
+        displayUrl.startsWith('https://') ||
+        displayUrl.startsWith('/') ||
+        displayUrl.startsWith('data:image/');
+      if (!isSafeUrl) return;
+
       const printWindow = window.open('', '_blank');
       if (printWindow) {
-        printWindow.document.write(`
-          <!DOCTYPE html>
-          <html>
-            <head>
-              <title>${fileName || 'Impressão de Imagem'}</title>
-              <style>
-                @page { margin: 10mm; }
-                body {
-                  margin: 0;
-                  display: flex;
-                  align-items: center;
-                  justify-content: center;
-                  min-height: 100vh;
-                  background: #fff;
-                }
-                img {
-                  max-width: 100%;
-                  max-height: 95vh;
-                  object-fit: contain;
-                }
-              </style>
-            </head>
-            <body>
-              <img src="${fullUrl}" onload="window.print();window.close();" />
-            </body>
-          </html>
-        `);
-        printWindow.document.close();
+        const doc = printWindow.document;
+        doc.open();
+        doc.close();
+        doc.title = fileName || 'Impressão de Imagem';
+
+        const style = doc.createElement('style');
+        style.textContent = `
+          @page { margin: 10mm; }
+          body {
+            margin: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            background: #fff;
+          }
+          img {
+            max-width: 100%;
+            max-height: 95vh;
+            object-fit: contain;
+          }
+        `;
+        doc.head.appendChild(style);
+
+        const img = doc.createElement('img');
+        img.src = displayUrl;
+        img.alt = fileName || 'Imagem';
+        img.onload = () => {
+          printWindow.focus();
+          printWindow.print();
+          printWindow.close();
+        };
+        doc.body.appendChild(img);
       }
     }
   };
@@ -267,6 +345,7 @@ export function FilePreviewModal({
               variant="outline"
               size="sm"
               onClick={handlePrintClick}
+              disabled={!displayUrl || !!loadError}
               className="h-8 text-xs gap-1.5"
               title="Imprimir documento"
             >
@@ -308,10 +387,14 @@ export function FilePreviewModal({
             </div>
           )}
 
-          {resolvedType === 'pdf' ? (
+          {loadError ? (
+            <div className="p-6 text-center space-y-2 max-w-md">
+              <p className="text-sm font-medium text-destructive">{loadError}</p>
+            </div>
+          ) : !displayUrl ? null : resolvedType === 'pdf' ? (
             <iframe
               ref={iframeRef}
-              src={`${fullUrl}#toolbar=1&navpanes=0`}
+              src={`${displayUrl}#toolbar=1&navpanes=0`}
               className="w-full h-full border-0 bg-white"
               title={fileName}
               onLoad={() => setIsLoading(false)}
@@ -319,7 +402,7 @@ export function FilePreviewModal({
           ) : (
             <div className="w-full h-full overflow-auto p-4 flex items-center justify-center">
               <img
-                src={fullUrl}
+                src={displayUrl}
                 alt={fileName}
                 style={{
                   transform: `scale(${zoom}) rotate(${rotation}deg)`,
