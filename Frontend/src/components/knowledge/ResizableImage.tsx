@@ -34,6 +34,8 @@ export const ResizableImageComponent = (props: any) => {
         <img
           src={node.attrs.src}
           alt={node.attrs.alt || 'Imagem'}
+          loading="lazy"
+          decoding="async"
           className={`rounded-xl border border-border max-w-full h-auto object-contain transition-colors ${
             selected ? 'ring-2 ring-primary ring-offset-2' : ''
           }`}
@@ -150,6 +152,8 @@ export const ResizableImage = Image.extend({
         renderHTML: (attributes) => {
           return {
             'data-width': attributes.width,
+            loading: 'lazy',
+            decoding: 'async',
             style: `width: ${attributes.width}; max-width: 100%; height: auto; display: block; margin-${attributes.alignment === 'left' ? 'right' : attributes.alignment === 'right' ? 'left' : 'inline'}: auto;`,
           };
         },

@@ -44,7 +44,8 @@ export default function CreateTaskModal({ open, onOpenChange, onSuccess }: Creat
     queryFn: async () => {
       const res = await api.get('/task-priorities');
       return res.data;
-    }
+    },
+    enabled: open,
   });
 
   useEffect(() => {

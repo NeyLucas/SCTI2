@@ -55,7 +55,8 @@ export function BatchAddModal({ isOpen, onClose, onSuccess }: BatchAddModalProps
     queryFn: async () => {
       const res = await api.get('/branches');
       return res.data;
-    }
+    },
+    enabled: isOpen,
   });
 
   const resetForm = () => {

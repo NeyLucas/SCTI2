@@ -46,7 +46,8 @@ export default function EditTaskModal({ request, open, onOpenChange, onSuccess }
     queryFn: async () => {
       const res = await api.get('/task-priorities');
       return res.data;
-    }
+    },
+    enabled: open,
   });
 
   useEffect(() => {

@@ -77,7 +77,7 @@ export function Profile() {
         <CardHeader className="flex flex-row items-start gap-6 pb-6">
           <div className="flex flex-col items-center gap-3">
             <Avatar className="w-20 h-20 border border-border">
-              <AvatarImage src={getAvatarUrl(user?.avatar)} className="object-cover" />
+              <AvatarImage src={getAvatarUrl(user?.avatar)} loading="eager" className="object-cover" />
               <AvatarFallback className={`${getAvatarColor(user?.name || '')} text-white font-bold text-4xl`}>
                 {user?.name?.charAt(0).toUpperCase()}
               </AvatarFallback>

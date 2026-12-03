@@ -23,6 +23,7 @@ import { useNotifications } from '@/contexts/NotificationContext';
 import { FilePreviewModal } from '@/components/common/FilePreviewModal';
 import AnimatedTabs from '@/components/ui/animated-tabs';
 import { useKeyedAsyncAction } from '@/hooks/useAsyncAction';
+import { toast } from 'sonner';
 
 interface User {
   id: string;
@@ -276,9 +277,7 @@ export function Messages() {
       }, 1000);
     } catch (err) {
       console.error("Erro ao acessar microfone", err);
-      import('sonner').then(({ toast }) => {
-        toast.error('Não foi possível acessar o microfone. Verifique as permissões do navegador.');
-      });
+      toast.error('Não foi possível acessar o microfone. Verifique as permissões do navegador.');
       cancelRecording();
     }
   };
@@ -358,9 +357,7 @@ export function Messages() {
   const handleFiles = (files: File[]) => {
     const validFiles = files.filter(f => f.size <= uploadLimitMb * 1024 * 1024);
     if (validFiles.length < files.length) {
-      import('sonner').then(({ toast }) => {
-        toast.error(`Alguns arquivos excederam o limite máximo de ${uploadLimitMb}MB e foram ignorados.`);
-      });
+      toast.error(`Alguns arquivos excederam o limite máximo de ${uploadLimitMb}MB e foram ignorados.`);
     }
 
     if (validFiles.length > 0) {
@@ -594,7 +591,7 @@ export function Messages() {
                                       onClick={() => setPreviewFile({ url: att.fileUrl, fileName: att.fileName, title: att.fileName })}
                                       className="relative group cursor-pointer overflow-hidden rounded-lg border border-border bg-background/50 max-w-sm"
                                     >
-                                      <img src={url} alt={att.fileName} className="max-h-48 w-auto object-cover" />
+                                      <img src={url} alt={att.fileName} loading="lazy" decoding="async" className="max-h-48 w-auto object-cover" />
                                       <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
                                         <Maximize2 className="text-white w-6 h-6" />
                                       </div>
@@ -607,7 +604,7 @@ export function Messages() {
                                     <Dialog key={att.id || idx}>
                                       <DialogTrigger asChild>
                                         <div className="relative group cursor-pointer overflow-hidden rounded-lg border border-border bg-background/50 max-w-sm">
-                                          <video src={url} className="max-h-48 w-auto object-cover" />
+                                          <video src={url} preload="metadata" className="max-h-48 w-auto object-cover" />
                                           <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
                                             <Maximize2 className="text-white w-6 h-6" />
                                           </div>

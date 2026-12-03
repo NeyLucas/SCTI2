@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { NavLink, useLocation } from "react-router-dom";
 import { cn, getFileUrl } from "@/lib/utils";
 import { LayoutDashboard, MessageSquare, CheckSquare, Server, Library, Users, Settings, UserCircle, BellRing, PackageSearch, ChevronLeft, ChevronRight, Mountain, X, FileSignature, FileCheck } from "lucide-react";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion, AnimatePresence } from "motion/react";
 import { useAllPermissions } from "@/hooks/usePermissions";
 import { SETTINGS_RESOURCES } from "@/lib/rbac";
 import { useSettings } from "@/contexts/SettingsContext";

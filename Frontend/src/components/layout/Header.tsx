@@ -192,7 +192,7 @@ export function Header({ onMenuClick }: HeaderProps) {
             <p className="text-xs text-muted-foreground mt-1">{profile?.name || user?.profile?.name || user?.role}</p>
           </div>
           <Avatar className="h-8 w-8 sm:h-9 sm:w-9">
-            <AvatarImage src={getAvatarUrl(user?.avatar)} />
+            <AvatarImage src={getAvatarUrl(user?.avatar)} loading="eager" />
             <AvatarFallback className={`${getAvatarColor(user?.name || '')} text-white font-semibold text-xs`}>
               {user?.name?.charAt(0).toUpperCase()}
             </AvatarFallback>

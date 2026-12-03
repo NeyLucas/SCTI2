@@ -54,6 +54,7 @@ export function ContractModal({ isOpen, onClose, onSave, contract }: ContractMod
   const { data: categories = [] } = useQuery<ContractCategory[]>({
     queryKey: ['contract-categories'],
     queryFn: contractService.getCategories,
+    enabled: isOpen,
   });
 
   const [title, setTitle] = useState('');
