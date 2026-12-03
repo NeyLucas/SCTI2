@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, Suspense, lazy } from "react";
 import { Plus, LayoutDashboard, Send, Archive, AlertCircle } from "lucide-react";
 import { useAuth } from "@/store/useAuth";
 import { taskService } from "@/services/taskService";
@@ -15,11 +15,13 @@ import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 
 import KanbanBoard from "@/components/tasks/KanbanBoard";
-import RequestedTasksTable from "@/components/tasks/RequestedTasksTable";
-import HistoryTasksTable from "@/components/tasks/HistoryTasksTable";
-import CreateTaskModal from "@/components/tasks/CreateTaskModal";
-import EditTaskModal from "@/components/tasks/EditTaskModal";
+import { RouteLoader } from "@/components/common/RouteLoader";
 import { useSearchParams } from "react-router-dom";
+
+const RequestedTasksTable = lazy(() => import("@/components/tasks/RequestedTasksTable"));
+const HistoryTasksTable = lazy(() => import("@/components/tasks/HistoryTasksTable"));
+const CreateTaskModal = lazy(() => import("@/components/tasks/CreateTaskModal"));
+const EditTaskModal = lazy(() => import("@/components/tasks/EditTaskModal"));
 
 export function Tasks() {
   const { user } = useAuth();
@@ -209,40 +211,50 @@ export function Tasks() {
 
           <TabsContent value="requests" className="m-0">
             <div className="w-full">
-              <RequestedTasksTable 
-                requests={requestedTasks} 
-                onConfirmTask={handleConfirmTask} 
-                onConfirmRequestAll={handleConfirmRequestAll}
-                isConfirmingTask={(id) => confirmAction.isLoading(`task:${id}`)}
-                isConfirmingRequest={(id) => confirmAction.isLoading(`req:${id}`)}
-                onEdit={canEdit ? handleEditRequestClick : undefined}
-                onDelete={canDelete ? (requestId) => setRequestToDelete(requestId) : undefined}
-              />
+              <Suspense fallback={<RouteLoader compact />}>
+                <RequestedTasksTable 
+                  requests={requestedTasks} 
+                  onConfirmTask={handleConfirmTask} 
+                  onConfirmRequestAll={handleConfirmRequestAll}
+                  isConfirmingTask={(id) => confirmAction.isLoading(`task:${id}`)}
+                  isConfirmingRequest={(id) => confirmAction.isLoading(`req:${id}`)}
+                  onEdit={canEdit ? handleEditRequestClick : undefined}
+                  onDelete={canDelete ? (requestId) => setRequestToDelete(requestId) : undefined}
+                />
+              </Suspense>
             </div>
           </TabsContent>
 
           <TabsContent value="history" className="m-0">
             <div className="w-full">
-              <HistoryTasksTable 
-                tasks={historyTasks} 
-              />
+              <Suspense fallback={<RouteLoader compact />}>
+                <HistoryTasksTable 
+                  tasks={historyTasks} 
+                />
+              </Suspense>
             </div>
           </TabsContent>
         </div>
       </Tabs>
 
-      <CreateTaskModal 
-        open={isCreateModalOpen} 
-        onOpenChange={setIsCreateModalOpen}
-        onSuccess={loadTasks}
-      />
+      <Suspense fallback={null}>
+        {isCreateModalOpen && (
+          <CreateTaskModal 
+            open={isCreateModalOpen} 
+            onOpenChange={setIsCreateModalOpen}
+            onSuccess={loadTasks}
+          />
+        )}
 
-      <EditTaskModal 
-        request={requestToEdit}
-        open={isEditModalOpen} 
-        onOpenChange={setIsEditModalOpen}
-        onSuccess={loadTasks}
-      />
+        {isEditModalOpen && (
+          <EditTaskModal 
+            request={requestToEdit}
+            open={isEditModalOpen} 
+            onOpenChange={setIsEditModalOpen}
+            onSuccess={loadTasks}
+          />
+        )}
+      </Suspense>
 
       {/* Confirmação de Exclusão de Demanda */}
       <ConfirmDialog

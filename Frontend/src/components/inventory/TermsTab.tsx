@@ -33,7 +33,6 @@ import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { DetailsModal } from '@/components/ui/details-modal';
 import { toast } from 'sonner';
 import { api } from '@/lib/api';
-import { generateResponsibilityTermPdf, exportTermsReport } from '@/services/reportService';
 import { ExportReportModal, FilterOptions } from '@/components/reports/ExportReportModal';
 import { ReturnAllocationModal } from './ReturnAllocationModal';
 import { isValidCpf, isValidEmail, isValidPhone } from '@/lib/masks';
@@ -209,6 +208,7 @@ export function TermsTab({ branches = [], categories = [] }: TermsTabProps) {
 
   const handlePreviewPdf = async (term: any) => {
     try {
+      const { generateResponsibilityTermPdf } = await import('@/services/reportService');
       const result = await generateResponsibilityTermPdf(term, { preview: true });
       if (result) {
         setPreviewFile({
@@ -460,6 +460,7 @@ export function TermsTab({ branches = [], categories = [] }: TermsTabProps) {
       summaryParts.push(`Busca: "${filters.search}"`);
     }
 
+    const { exportTermsReport } = await import('@/services/reportService');
     const result = await exportTermsReport({
       terms: target,
       filtersSummary: summaryParts.join(" | "),

@@ -1,14 +1,17 @@
-import React, { useState, useEffect, useMemo } from "react";
+import React, { useState, useEffect, useMemo, Suspense } from "react";
 import { Settings as SettingsIcon, Shield, LayoutGrid, ShieldAlert, Activity } from "lucide-react";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
 import AnimatedTabs from "@/components/ui/animated-tabs";
-import { PermissionMatrix } from "@/components/settings/PermissionMatrix";
-import { BaseRegisters } from "@/components/settings/BaseRegisters";
-import { IdentitySettings } from "@/components/settings/IdentitySettings";
-import { PolicySettings } from "@/components/settings/PolicySettings";
-import { DiagnosticSettings } from "@/components/settings/DiagnosticSettings";
-import { NotificationSettings } from "@/components/settings/NotificationSettings";
 import { usePermissions } from "@/hooks/usePermissions";
+import { RouteLoader } from "@/components/common/RouteLoader";
+import { lazyNamed } from "@/lib/lazyNamed";
+
+const PermissionMatrix = lazyNamed(() => import("@/components/settings/PermissionMatrix"), "PermissionMatrix");
+const BaseRegisters = lazyNamed(() => import("@/components/settings/BaseRegisters"), "BaseRegisters");
+const IdentitySettings = lazyNamed(() => import("@/components/settings/IdentitySettings"), "IdentitySettings");
+const PolicySettings = lazyNamed(() => import("@/components/settings/PolicySettings"), "PolicySettings");
+const DiagnosticSettings = lazyNamed(() => import("@/components/settings/DiagnosticSettings"), "DiagnosticSettings");
+const NotificationSettings = lazyNamed(() => import("@/components/settings/NotificationSettings"), "NotificationSettings");
 
 export function Settings() {
   const { canView: canViewIdentity, canEdit: canEditIdentity } = usePermissions("settings_identity");
@@ -65,33 +68,43 @@ export function Settings() {
         </div>
 
         <TabsContent value="geral" className="space-y-6 animate-in fade-in duration-300">
-          {canViewIdentity && (
-            <IdentitySettings canEdit={canEditIdentity} />
-          )}
-          <NotificationSettings />
+          <Suspense fallback={<RouteLoader compact />}>
+            {canViewIdentity && (
+              <IdentitySettings canEdit={canEditIdentity} />
+            )}
+            <NotificationSettings />
+          </Suspense>
         </TabsContent>
 
         {canViewPolicies && (
           <TabsContent value="politicas" className="animate-in fade-in duration-300">
-            <PolicySettings canEdit={canEditPolicies} />
+            <Suspense fallback={<RouteLoader compact />}>
+              <PolicySettings canEdit={canEditPolicies} />
+            </Suspense>
           </TabsContent>
         )}
 
         {canViewRBAC && (
           <TabsContent value="permissions" className="m-0 mt-6">
-            <PermissionMatrix />
+            <Suspense fallback={<RouteLoader compact />}>
+              <PermissionMatrix />
+            </Suspense>
           </TabsContent>
         )}
 
         {showBaseRegisters && (
           <TabsContent value="base_registers" className="m-0 mt-6">
-            <BaseRegisters />
+            <Suspense fallback={<RouteLoader compact />}>
+              <BaseRegisters />
+            </Suspense>
           </TabsContent>
         )}
 
         {canViewDiagnostic && (
           <TabsContent value="diagnostic" className="animate-in fade-in duration-300">
-            <DiagnosticSettings />
+            <Suspense fallback={<RouteLoader compact />}>
+              <DiagnosticSettings />
+            </Suspense>
           </TabsContent>
         )}
       </Tabs>

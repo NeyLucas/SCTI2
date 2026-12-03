@@ -17,7 +17,6 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { ArrowDownToLine, ArrowUpFromLine, Minus, Plus, X, User, FileText, Check, ChevronDown, Smartphone, Laptop, ScanBarcode, Box, Eye, EyeOff } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Checkbox } from "@/components/ui/checkbox";
-import { generateResponsibilityTermPdf } from "@/services/reportService";
 import { format } from "date-fns";
 import { isValidCpf, isValidEmail, isValidPhone } from "@/lib/masks";
 import { useAsyncAction } from "@/hooks/useAsyncAction";
@@ -89,7 +88,8 @@ export function QuickAddModal({
     queryFn: async () => {
       const res = await api.get('/branches');
       return res.data;
-    }
+    },
+    enabled: isOpen,
   });
 
   useEffect(() => {
@@ -259,6 +259,7 @@ export function QuickAddModal({
       // Se gerou termo, gera o PDF e abre a pré-visualização no modal integrado
       if (type === 'OUT' && isTransfer && generateTerm && res.data?.term) {
         try {
+          const { generateResponsibilityTermPdf } = await import("@/services/reportService");
           if (onPreviewTerm) {
             const result = await generateResponsibilityTermPdf(res.data.term, { preview: true });
             if (result) {

@@ -11,7 +11,6 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { ReturnAllocationModal } from './ReturnAllocationModal';
 import { ExportReportModal, FilterOptions } from '@/components/reports/ExportReportModal';
-import { exportAllocationsReport } from '@/services/reportService';
 import { useAuth } from '@/store/useAuth';
 import { 
   Search, 
@@ -38,7 +37,6 @@ import { format } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 import { usePermissions } from '@/hooks/usePermissions';
 import { toast } from 'sonner';
-import { generateResponsibilityTermPdf } from '@/services/reportService';
 import { cn } from '@/lib/utils';
 import { isValidEmail, isValidPhone, maskCurrency } from '@/lib/masks';
 import { DataTablePagination, usePagination } from '@/components/common/DataTablePagination';
@@ -154,6 +152,7 @@ export function AllocationsTable({ initialItemId }: AllocationsTableProps) {
         allocation: term?.allocation || allocFallback,
         quantity: term?.quantity || allocFallback?.quantity,
       };
+      const { generateResponsibilityTermPdf } = await import('@/services/reportService');
       const result = await generateResponsibilityTermPdf(termPayload, { preview: true });
       if (result) {
         setPreviewFile({
@@ -287,6 +286,7 @@ export function AllocationsTable({ initialItemId }: AllocationsTableProps) {
       summaryParts.push(`Busca: "${filters.search}"`);
     }
 
+    const { exportAllocationsReport } = await import('@/services/reportService');
     const result = await exportAllocationsReport({
       allocations: target,
       filtersSummary: summaryParts.join(" | "),

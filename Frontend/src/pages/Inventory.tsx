@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, Suspense } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { atomicCache } from '@/lib/cacheUtils';
@@ -19,18 +19,21 @@ import { cn } from "@/lib/utils";
 import { api } from "@/lib/api";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useAsyncAction } from "@/hooks/useAsyncAction";
-import { QuickAddModal } from "@/components/inventory/QuickAddModal";
-import { BatchAddModal } from "@/components/inventory/BatchAddModal";
-import { AllocationsTable } from "@/components/inventory/AllocationsTable";
-import { TermsTab } from "@/components/inventory/TermsTab";
 import { ItemDetailsModal } from "@/components/inventory/ItemDetailsModal";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
 import AnimatedTabs from "@/components/ui/animated-tabs";
 import { useAuth } from "@/store/useAuth";
-import { ExportReportModal, FilterOptions } from "@/components/reports/ExportReportModal";
-import { exportInventoryReport } from "@/services/reportService";
+import type { FilterOptions } from "@/components/reports/ExportReportModal";
 import { DataTablePagination, usePagination } from "@/components/common/DataTablePagination";
 import { FilePreviewModal } from "@/components/common/FilePreviewModal";
+import { RouteLoader } from "@/components/common/RouteLoader";
+import { lazyNamed } from "@/lib/lazyNamed";
+
+const QuickAddModal = lazyNamed(() => import("@/components/inventory/QuickAddModal"), "QuickAddModal");
+const BatchAddModal = lazyNamed(() => import("@/components/inventory/BatchAddModal"), "BatchAddModal");
+const AllocationsTable = lazyNamed(() => import("@/components/inventory/AllocationsTable"), "AllocationsTable");
+const TermsTab = lazyNamed(() => import("@/components/inventory/TermsTab"), "TermsTab");
+const ExportReportModal = lazyNamed(() => import("@/components/reports/ExportReportModal"), "ExportReportModal");
 
 export function Inventory() {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -334,6 +337,7 @@ export function Inventory() {
       summaryParts.push(`Termo: "${filters.search}"`);
     }
 
+    const { exportInventoryReport } = await import("@/services/reportService");
     const result = await exportInventoryReport({
       items: targetItems,
       allocations: allocationsData,
@@ -585,12 +589,16 @@ export function Inventory() {
       </TabsContent>
 
       <TabsContent value="allocations" className="space-y-4 m-0">
-        <AllocationsTable />
+        <Suspense fallback={<RouteLoader compact />}>
+          <AllocationsTable />
+        </Suspense>
       </TabsContent>
 
       {canViewTerms && (
         <TabsContent value="terms" className="space-y-4 m-0">
-          <TermsTab branches={branches} categories={categories} />
+          <Suspense fallback={<RouteLoader compact />}>
+            <TermsTab branches={branches} categories={categories} />
+          </Suspense>
         </TabsContent>
       )}
     </Tabs>
@@ -794,24 +802,30 @@ export function Inventory() {
         variant="destructive"
       />
 
-      <QuickAddModal 
-        isOpen={isQuickAddOpen} 
-        onClose={() => {
-          setIsQuickAddOpen(false);
-          setQuickAddItem(null);
-          setQuickAddType('IN');
-        }} 
-        onSuccess={() => fetchItems()}
-        defaultType={quickAddType}
-        initialItem={quickAddItem}
-        onPreviewTerm={(previewData) => setPreviewFile(previewData)}
-      />
-      
-      <BatchAddModal 
-        isOpen={isBatchAddOpen} 
-        onClose={() => setIsBatchAddOpen(false)} 
-        onSuccess={() => fetchItems()}
-      />
+      <Suspense fallback={null}>
+        {isQuickAddOpen && (
+          <QuickAddModal 
+            isOpen={isQuickAddOpen} 
+            onClose={() => {
+              setIsQuickAddOpen(false);
+              setQuickAddItem(null);
+              setQuickAddType('IN');
+            }} 
+            onSuccess={() => fetchItems()}
+            defaultType={quickAddType}
+            initialItem={quickAddItem}
+            onPreviewTerm={(previewData) => setPreviewFile(previewData)}
+          />
+        )}
+        
+        {isBatchAddOpen && (
+          <BatchAddModal 
+            isOpen={isBatchAddOpen} 
+            onClose={() => setIsBatchAddOpen(false)} 
+            onSuccess={() => fetchItems()}
+          />
+        )}
+      </Suspense>
 
       {selectedItemDetails && (
         <ItemDetailsModal
@@ -827,21 +841,25 @@ export function Inventory() {
         />
       )}
 
-      <ExportReportModal
-        isOpen={isExportModalOpen}
-        onClose={() => setIsExportModalOpen(false)}
-        module="inventory"
-        title="Exportar Relatório de Inventário"
-        branches={branches}
-        categories={categories}
-        initialFilters={{
-          typeOrCategory: categoryFilter,
-          search: search,
-          includeCustody: true,
-        }}
-        filteredCount={filteredItems.length}
-        onExport={handleExportInventory}
-      />
+      <Suspense fallback={null}>
+        {isExportModalOpen && (
+          <ExportReportModal
+            isOpen={isExportModalOpen}
+            onClose={() => setIsExportModalOpen(false)}
+            module="inventory"
+            title="Exportar Relatório de Inventário"
+            branches={branches}
+            categories={categories}
+            initialFilters={{
+              typeOrCategory: categoryFilter,
+              search: search,
+              includeCustody: true,
+            }}
+            filteredCount={filteredItems.length}
+            onExport={handleExportInventory}
+          />
+        )}
+      </Suspense>
 
       <FilePreviewModal
         isOpen={!!previewFile}

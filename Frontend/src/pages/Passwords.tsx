@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState, Suspense } from "react";
 import { useSearchParams } from "react-router-dom";
 import {
   Plus,
@@ -19,7 +19,7 @@ import {
   Settings,
   Settings2,
 } from "lucide-react";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion, AnimatePresence } from "motion/react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -56,10 +56,13 @@ import { isValidUrl } from "@/lib/masks";
 import { useAllPermissions } from "@/hooks/usePermissions";
 import { useAsyncAction } from "@/hooks/useAsyncAction";
 import { useAuth } from "@/store/useAuth";
-import { VaultMembersModal } from "@/components/passwords/VaultMembersModal";
-import { VaultCategoriesModal } from "@/components/passwords/VaultCategoriesModal";
-import { VaultManageModal } from "@/components/passwords/VaultManageModal";
-import { AdminVaultsPanel } from "@/components/passwords/AdminVaultsPanel";
+import { RouteLoader } from "@/components/common/RouteLoader";
+import { lazyNamed } from "@/lib/lazyNamed";
+
+const VaultMembersModal = lazyNamed(() => import("@/components/passwords/VaultMembersModal"), "VaultMembersModal");
+const VaultCategoriesModal = lazyNamed(() => import("@/components/passwords/VaultCategoriesModal"), "VaultCategoriesModal");
+const VaultManageModal = lazyNamed(() => import("@/components/passwords/VaultManageModal"), "VaultManageModal");
+const AdminVaultsPanel = lazyNamed(() => import("@/components/passwords/AdminVaultsPanel"), "AdminVaultsPanel");
 import type {
   PasswordCategoryItem,
   PasswordItem,
@@ -456,7 +459,9 @@ export function Passwords() {
       )}
 
       {showAdminTab && adminTab === "admin" ? (
-        <AdminVaultsPanel />
+        <Suspense fallback={<RouteLoader compact />}>
+          <AdminVaultsPanel />
+        </Suspense>
       ) : loadingVaults ? (
         <Card>
           <CardContent className="py-12 text-center text-sm text-muted-foreground">
@@ -1037,30 +1042,38 @@ export function Passwords() {
         />
       )}
 
-      <VaultManageModal
-        open={manageModalOpen}
-        onOpenChange={setManageModalOpen}
-        vault={activeVault}
-        currentUserId={user?.id}
-        isManager={isManager}
-        canCreateOrEdit={canCreateOrEdit}
-        canEditVault={canEditVault}
-        isSystemAdmin={isSystemAdmin}
-      />
+      <Suspense fallback={null}>
+        {manageModalOpen && (
+          <VaultManageModal
+            open={manageModalOpen}
+            onOpenChange={setManageModalOpen}
+            vault={activeVault}
+            currentUserId={user?.id}
+            isManager={isManager}
+            canCreateOrEdit={canCreateOrEdit}
+            canEditVault={canEditVault}
+            isSystemAdmin={isSystemAdmin}
+          />
+        )}
 
-      <VaultMembersModal
-        open={membersModalOpen}
-        onOpenChange={setMembersModalOpen}
-        vault={activeVault}
-        currentUserId={user?.id}
-      />
+        {membersModalOpen && (
+          <VaultMembersModal
+            open={membersModalOpen}
+            onOpenChange={setMembersModalOpen}
+            vault={activeVault}
+            currentUserId={user?.id}
+          />
+        )}
 
-      <VaultCategoriesModal
-        open={categoriesModalOpen}
-        onOpenChange={setCategoriesModalOpen}
-        vault={activeVault}
-        canManageDelete={isManager}
-      />
+        {categoriesModalOpen && (
+          <VaultCategoriesModal
+            open={categoriesModalOpen}
+            onOpenChange={setCategoriesModalOpen}
+            vault={activeVault}
+            canManageDelete={isManager}
+          />
+        )}
+      </Suspense>
     </div>
   );
 }

@@ -1,3 +1,4 @@
+import { Suspense } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { Toaster } from 'sonner';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -5,26 +6,29 @@ import { Loader2 } from 'lucide-react';
 import { AppLayout } from './components/layout/AppLayout';
 import { ProtectedRoute } from './components/layout/ProtectedRoute';
 import { ThemeProvider } from './components/theme-provider';
-import { Login } from './pages/Login';
-import { Dashboard } from './pages/Dashboard';
-import { Tasks } from './pages/Tasks';
-import { Wifi } from './pages/Wifi';
-import { Notices } from './pages/Notices';
-import { Messages } from './pages/Messages';
-import { Passwords } from './pages/Passwords';
-import { IPs } from './pages/IPs';
-import { Network } from './pages/Network';
-import { Inventory } from './pages/Inventory';
-import { Terms } from './pages/Terms';
-import { Links } from './pages/Links';
-import { Files } from './pages/Files';
-import { Tools } from './pages/Tools';
-import { Knowledge } from './pages/Knowledge';
-import { Users } from './pages/Users';
-import { Settings } from './pages/Settings';
-import { Profile } from './pages/Profile';
-import { Reminders } from './pages/Reminders';
-import { Contracts } from './pages/Contracts';
+import { RouteLoader } from './components/common/RouteLoader';
+import { lazyNamed } from './lib/lazyNamed';
+
+const Login = lazyNamed(() => import('./pages/Login'), 'Login');
+const Dashboard = lazyNamed(() => import('./pages/Dashboard'), 'Dashboard');
+const Tasks = lazyNamed(() => import('./pages/Tasks'), 'Tasks');
+const Wifi = lazyNamed(() => import('./pages/Wifi'), 'Wifi');
+const Notices = lazyNamed(() => import('./pages/Notices'), 'Notices');
+const Messages = lazyNamed(() => import('./pages/Messages'), 'Messages');
+const Passwords = lazyNamed(() => import('./pages/Passwords'), 'Passwords');
+const IPs = lazyNamed(() => import('./pages/IPs'), 'IPs');
+const Network = lazyNamed(() => import('./pages/Network'), 'Network');
+const Inventory = lazyNamed(() => import('./pages/Inventory'), 'Inventory');
+const Terms = lazyNamed(() => import('./pages/Terms'), 'Terms');
+const Links = lazyNamed(() => import('./pages/Links'), 'Links');
+const Files = lazyNamed(() => import('./pages/Files'), 'Files');
+const Tools = lazyNamed(() => import('./pages/Tools'), 'Tools');
+const Knowledge = lazyNamed(() => import('./pages/Knowledge'), 'Knowledge');
+const Users = lazyNamed(() => import('./pages/Users'), 'Users');
+const Settings = lazyNamed(() => import('./pages/Settings'), 'Settings');
+const Profile = lazyNamed(() => import('./pages/Profile'), 'Profile');
+const Reminders = lazyNamed(() => import('./pages/Reminders'), 'Reminders');
+const Contracts = lazyNamed(() => import('./pages/Contracts'), 'Contracts');
 
 import { SettingsProvider } from './contexts/SettingsContext';
 import { NotificationProvider } from './contexts/NotificationContext';
@@ -68,7 +72,8 @@ export default function App() {
         <SettingsProvider>
           <BrowserRouter>
             <NotificationProvider>
-              <Routes>
+              <Suspense fallback={<RouteLoader />}>
+                <Routes>
                 <Route path="/login" element={<Login />} />
 
                 <Route element={<AppLayout />}>
@@ -106,7 +111,8 @@ export default function App() {
 
                   <Route path="*" element={<div className="p-8 text-center text-muted-foreground mt-20"><h2>Página em construção</h2></div>} />
                 </Route>
-              </Routes>
+                </Routes>
+              </Suspense>
             </NotificationProvider>
           </BrowserRouter>
         </SettingsProvider>

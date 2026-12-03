@@ -56,13 +56,18 @@ import {
   KnowledgeArticle,
   KnowledgeAttachment,
 } from '@/services/knowledgeService';
-import { exportKnowledgeArticlePdf } from '@/services/reportService';
-import { RichTextEditor } from '@/components/knowledge/RichTextEditor';
 import { useSearchParams } from 'react-router-dom';
 import { motion, AnimatePresence } from 'motion/react';
 import { FilterChips, type FilterDefinition } from '@/components/ui/filter-grid';
 import { usePermissions } from '@/hooks/usePermissions';
 import { useAsyncAction } from '@/hooks/useAsyncAction';
+import { lazyNamed } from '@/lib/lazyNamed';
+import { Suspense } from 'react';
+
+const RichTextEditor = lazyNamed(
+  () => import('@/components/knowledge/RichTextEditor'),
+  'RichTextEditor'
+);
 
 interface ArticleReaderContentProps {
   content: string;
@@ -515,6 +520,7 @@ export function Knowledge() {
       } catch {
         // fallback to cached article
       }
+      const { exportKnowledgeArticlePdf } = await import('@/services/reportService');
       await exportKnowledgeArticlePdf(fullArticle);
       toast.success('Artigo exportado como PDF!');
     } catch (err) {
@@ -1219,11 +1225,19 @@ export function Knowledge() {
 
             {/* Middle Area: Rich Text Editor Workspace */}
             <div className="flex-1 p-4 md:p-6 overflow-hidden flex flex-col min-h-0 bg-background/40">
-              <RichTextEditor
-                content={formContent}
-                onChange={setFormContent}
-                placeholder="Comece a redigir o procedimento técnico detalhado..."
-              />
+              <Suspense
+                fallback={
+                  <div className="h-[480px] rounded-2xl bg-card border border-border animate-pulse flex items-center justify-center text-muted-foreground text-sm">
+                    Carregando editor...
+                  </div>
+                }
+              >
+                <RichTextEditor
+                  content={formContent}
+                  onChange={setFormContent}
+                  placeholder="Comece a redigir o procedimento técnico detalhado..."
+                />
+              </Suspense>
             </div>
 
             {/* Bottom Collapsible Bar: Anexos e Documentos seguindo Regra 2 do DECISOES.md */}

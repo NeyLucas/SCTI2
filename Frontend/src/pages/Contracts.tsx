@@ -9,7 +9,6 @@ import { ContractModal } from '@/components/contracts/ContractModal';
 import { ContractDetailsModal } from '@/components/contracts/ContractDetailsModal';
 import { FilePreviewModal } from '@/components/common/FilePreviewModal';
 import { ExportContractsModal } from '@/components/contracts/ExportContractsModal';
-import { exportContractsReport } from '@/services/reportService';
 import { useAuth } from '@/store/useAuth';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Button } from '@/components/ui/button';
@@ -214,6 +213,7 @@ export function Contracts() {
   }, [cycleFilter, statusFilter, search]);
 
   const handleExport = async (format: 'pdf' | 'excel') => {
+    const { exportContractsReport } = await import('@/services/reportService');
     const result = await exportContractsReport({
       contracts: filteredContracts,
       filtersSummary: currentFiltersSummary,

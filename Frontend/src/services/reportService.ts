@@ -1,6 +1,17 @@
-import jsPDF from "jspdf";
-import autoTable from "jspdf-autotable";
-import ExcelJS from "exceljs";
+import type jsPDF from "jspdf";
+
+async function loadPdfLibs() {
+  const [{ default: JsPDF }, { default: autoTable }] = await Promise.all([
+    import("jspdf"),
+    import("jspdf-autotable"),
+  ]);
+  return { JsPDF, autoTable };
+}
+
+async function loadExcelJS() {
+  const mod = await import("exceljs");
+  return mod.default;
+}
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { api } from "@/lib/api";
@@ -453,7 +464,8 @@ export async function exportInventoryReport(params: ExportInventoryParams) {
   const now = new Date();
 
   if (exportFormat === "pdf") {
-    const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
+    const { JsPDF, autoTable } = await loadPdfLibs();
+    const doc = new JsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
     const logos = await getGroupLogosBase64();
     let currentY = renderPdfHeader(
       doc,
@@ -613,6 +625,7 @@ export async function exportInventoryReport(params: ExportInventoryParams) {
   }
 
   // GERAÇÃO EM EXCEL (.xlsx)
+  const ExcelJS = await loadExcelJS();
   const workbook = new ExcelJS.Workbook();
   workbook.creator = currentUser?.name || systemName;
   workbook.created = new Date();
@@ -807,7 +820,8 @@ export async function exportAllocationsReport(params: ExportAllocationsParams) {
   };
 
   if (exportFormat === "pdf") {
-    const doc = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
+    const { JsPDF, autoTable } = await loadPdfLibs();
+    const doc = new JsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
     const logos = await getGroupLogosBase64();
     const currentY = renderPdfHeader(
       doc,
@@ -918,6 +932,7 @@ export async function exportAllocationsReport(params: ExportAllocationsParams) {
   }
 
   // EXCEL
+  const ExcelJS = await loadExcelJS();
   const workbook = new ExcelJS.Workbook();
   workbook.creator = currentUser?.name || systemName;
   const sheet = workbook.addWorksheet("Saídas e Em Uso", { views: [{ showGridLines: true }] });
@@ -1070,7 +1085,8 @@ export async function exportTermsReport(params: ExportTermsParams) {
   };
 
   if (exportFormat === "pdf") {
-    const doc = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
+    const { JsPDF, autoTable } = await loadPdfLibs();
+    const doc = new JsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
     const logos = await getGroupLogosBase64();
     let currentY = renderPdfHeader(
       doc,
@@ -1160,6 +1176,7 @@ export async function exportTermsReport(params: ExportTermsParams) {
   }
 
   // EXCEL
+  const ExcelJS = await loadExcelJS();
   const workbook = new ExcelJS.Workbook();
   workbook.creator = currentUser?.name || systemName;
   const sheet = workbook.addWorksheet("Termos de Responsabilidade", { views: [{ showGridLines: true }] });
@@ -1255,7 +1272,8 @@ export async function generateResponsibilityTermPdf(
   term: any,
   options?: { preview?: boolean }
 ): Promise<{ blob: Blob; blobUrl: string; filename: string } | void> {
-  const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
+  const { JsPDF, autoTable } = await loadPdfLibs();
+  const doc = new JsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
   const pageWidth = doc.internal.pageSize.getWidth();
   const margin = 14;
   const contentWidth = pageWidth - margin * 2;
@@ -1685,7 +1703,8 @@ export async function exportContractsReport(params: ExportContractsParams) {
   }
 
   if (exportFormat === "pdf") {
-    const doc = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
+    const { JsPDF, autoTable } = await loadPdfLibs();
+    const doc = new JsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
     const logos = await getGroupLogosBase64();
     let currentY = renderPdfHeader(
       doc,
@@ -1837,6 +1856,7 @@ export async function exportContractsReport(params: ExportContractsParams) {
   }
 
   // EXCEL (.xlsx)
+  const ExcelJS = await loadExcelJS();
   const workbook = new ExcelJS.Workbook();
   workbook.creator = currentUser?.name || systemName;
   workbook.created = new Date();
@@ -2181,7 +2201,8 @@ export async function exportKnowledgeArticlePdf(article: {
   tags?: string[];
   attachments?: { fileName: string }[];
 }) {
-  const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
+  const { JsPDF, autoTable } = await loadPdfLibs();
+  const doc = new JsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
   const logos = await getGroupLogosBase64();
   const systemName = await getSystemName();
   const pageWidth = doc.internal.pageSize.getWidth();
