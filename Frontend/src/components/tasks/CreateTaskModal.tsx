@@ -15,12 +15,13 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { User, TaskPrioritySla } from '@/types';
 import { api } from '@/lib/api';
 import { taskService } from '@/services/taskService';
-import { X, Loader2 } from 'lucide-react';
+import { X } from 'lucide-react';
 import { toast } from 'sonner';
 import { useSettings } from '@/contexts/SettingsContext';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { getAvatarUrl, getAvatarColor } from '@/lib/utils';
 import { FileDropzone } from '@/components/common/FileDropzone';
+import { useAsyncAction } from '@/hooks/useAsyncAction';
 
 interface CreateTaskModalProps {
   open: boolean;
@@ -31,7 +32,6 @@ interface CreateTaskModalProps {
 export default function CreateTaskModal({ open, onOpenChange, onSuccess }: CreateTaskModalProps) {
   const { uploadLimitMb } = useSettings();
   const [users, setUsers] = useState<User[]>([]);
-  const [loading, setLoading] = useState(false);
 
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
@@ -55,12 +55,10 @@ export default function CreateTaskModal({ open, onOpenChange, onSuccess }: Creat
     }
   }, [open]);
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const submitAction = useAsyncAction(async () => {
     if (!title) return toast.error('O título é obrigatório.');
     if (assigneeIds.length === 0) return toast.error('Selecione pelo menos um responsável.');
 
-    setLoading(true);
     try {
       const formData = new FormData();
       formData.append('title', title);
@@ -88,9 +86,14 @@ export default function CreateTaskModal({ open, onOpenChange, onSuccess }: Creat
     } catch (error) {
       console.error('Erro ao criar tarefa', error);
       toast.error('Erro ao criar tarefa');
-    } finally {
-      setLoading(false);
     }
+  });
+
+  const loading = submitAction.isLoading;
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    submitAction.execute();
   };
 
   const toggleAssignee = (userId: string) => {
@@ -100,7 +103,13 @@ export default function CreateTaskModal({ open, onOpenChange, onSuccess }: Creat
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog
+      open={open}
+      onOpenChange={(nextOpen) => {
+        if (loading && !nextOpen) return;
+        onOpenChange(nextOpen);
+      }}
+    >
       <DialogContent className="sm:max-w-[540px] max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Nova Demanda</DialogTitle>
@@ -209,11 +218,15 @@ export default function CreateTaskModal({ open, onOpenChange, onSuccess }: Creat
           </div>
 
           <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => onOpenChange(false)}
+              disabled={loading}
+            >
               Cancelar
             </Button>
-            <Button type="submit" disabled={loading}>
-              {loading && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
+            <Button type="submit" loading={loading} loadingText="Salvando...">
               Salvar
             </Button>
           </DialogFooter>

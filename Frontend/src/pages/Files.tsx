@@ -61,6 +61,7 @@ import { DataTablePagination, usePagination } from '@/components/common/DataTabl
 import { fileService, SharedFile } from '@/services/fileService';
 import { shareService, FileKiwiShareResult } from '@/services/shareService';
 import { useSettings } from '@/contexts/SettingsContext';
+import { useAsyncAction, useKeyedAsyncAction } from '@/hooks/useAsyncAction';
 import { cn, downloadFile } from '@/lib/utils';
 import { motion, AnimatePresence } from 'motion/react';
 import { FilterChips, type FilterDefinition } from '@/components/ui/filter-grid';
@@ -274,8 +275,11 @@ export function Files() {
     setFormIsFavorite(file.isFavorite);
   };
 
-  const handleUploadSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
+  const favoriteAction = useKeyedAsyncAction<string>();
+  const shareLockRef = useRef(false);
+  const batchDownloadRef = useRef(false);
+
+  const uploadAction = useAsyncAction(async () => {
     if (!selectedFile) {
       toast.error('Selecione um arquivo para enviar.');
       return;
@@ -290,23 +294,40 @@ export function Files() {
     if (formDescription.trim()) formData.append('description', formDescription.trim());
     formData.append('isFavorite', String(formIsFavorite));
 
-    uploadMutation.mutate(formData);
+    try {
+      await uploadMutation.mutateAsync(formData);
+    } catch {
+      // Erro já tratado pelo onError da mutation
+    }
+  });
+
+  const handleUploadSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    uploadAction.execute();
   };
+
+  const editAction = useAsyncAction(async () => {
+    if (!fileToEdit) return;
+
+    try {
+      await updateMutation.mutateAsync({
+        id: fileToEdit.id,
+        data: {
+          name: formName.trim() || fileToEdit.name,
+          categoryId: !isCustomCategory ? formCategoryId : undefined,
+          categoryName: isCustomCategory ? customCategoryInput.trim() : undefined,
+          description: formDescription.trim() || undefined,
+          isFavorite: formIsFavorite,
+        },
+      });
+    } catch {
+      // Erro já tratado pelo onError da mutation
+    }
+  });
 
   const handleEditSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!fileToEdit) return;
-
-    updateMutation.mutate({
-      id: fileToEdit.id,
-      data: {
-        name: formName.trim() || fileToEdit.name,
-        categoryId: !isCustomCategory ? formCategoryId : undefined,
-        categoryName: isCustomCategory ? customCategoryInput.trim() : undefined,
-        description: formDescription.trim() || undefined,
-        isFavorite: formIsFavorite,
-      },
-    });
+    editAction.execute();
   };
 
   const handleDownload = (fileUrl: string, originalName?: string | null) => {
@@ -335,11 +356,13 @@ export function Files() {
   };
 
   const handleBatchDownload = async () => {
+    if (batchDownloadRef.current) return;
     const targetFiles = filteredFiles.filter(
       (f) => selectedFileIds.includes(f.id) && !!f.fileUrl
     );
     if (targetFiles.length === 0) return;
 
+    batchDownloadRef.current = true;
     setIsBatchDownloading(true);
     toast.info(
       `Iniciando download de ${targetFiles.length} ${
@@ -362,13 +385,16 @@ export function Files() {
       );
       handleCancelSelection();
     } finally {
+      batchDownloadRef.current = false;
       setIsBatchDownloading(false);
     }
   };
 
   const handleGenerateShareLink = async (customIds?: string[]) => {
+    if (shareLockRef.current || isSharing) return;
     const targetIds = customIds || selectedFileIds;
     if (targetIds.length === 0) return;
+    shareLockRef.current = true;
     setIsShareModalOpen(true);
     setIsSharing(true);
     setShareResult(null);
@@ -381,6 +407,7 @@ export function Files() {
       toast.error(err?.response?.data?.error || 'Erro ao gerar link de compartilhamento.');
       setIsShareModalOpen(false);
     } finally {
+      shareLockRef.current = false;
       setIsSharing(false);
     }
   };
@@ -434,7 +461,7 @@ export function Files() {
                 variant="ghost"
                 size="sm"
                 onClick={handleCancelSelection}
-                disabled={isBatchDownloading}
+                disabled={isBatchDownloading || isSharing}
                 className="text-xs h-8"
               >
                 Cancelar
@@ -443,7 +470,7 @@ export function Files() {
                 variant="outline"
                 size="sm"
                 onClick={handleSelectAllFiles}
-                disabled={isBatchDownloading}
+                disabled={isBatchDownloading || isSharing}
                 className="text-xs h-8"
               >
                 {selectedFileIds.length > 0 &&
@@ -455,6 +482,8 @@ export function Files() {
                 size="sm"
                 onClick={() => handleGenerateShareLink()}
                 disabled={selectedFileIds.length === 0 || isBatchDownloading}
+                loading={isSharing}
+                loadingText="Compartilhando..."
                 className="text-xs h-8 gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white border-transparent"
               >
                 <Share2 className="w-3.5 h-3.5" />
@@ -463,17 +492,13 @@ export function Files() {
               <Button
                 size="sm"
                 onClick={handleBatchDownload}
-                disabled={selectedFileIds.length === 0 || isBatchDownloading}
+                disabled={selectedFileIds.length === 0 || isSharing}
+                loading={isBatchDownloading}
+                loadingText="Baixando..."
                 className="text-xs h-8 gap-1.5 bg-blue-600 hover:bg-blue-700 text-white border-transparent"
               >
-                {isBatchDownloading ? (
-                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                ) : (
-                  <Download className="w-3.5 h-3.5" />
-                )}
-                {isBatchDownloading
-                  ? 'Baixando...'
-                  : `Baixar (${selectedFileIds.length})`}
+                <Download className="w-3.5 h-3.5" />
+                {`Baixar (${selectedFileIds.length})`}
               </Button>
             </div>
           )}
@@ -633,9 +658,16 @@ export function Files() {
                       type="button"
                       variant="ghost"
                       size="icon"
+                      loading={favoriteAction.isLoading(file.id)}
                       onClick={(e) => {
                         e.stopPropagation();
-                        toggleFavoriteMutation.mutate(file.id);
+                        favoriteAction.run(file.id, async () => {
+                          try {
+                            await toggleFavoriteMutation.mutateAsync(file.id);
+                          } catch {
+                            // Erro já tratado no onError da mutation
+                          }
+                        });
                       }}
                       title={file.isFavorite ? 'Remover dos favoritos' : 'Favoritar'}
                       className={cn(
@@ -682,6 +714,7 @@ export function Files() {
                           Editar
                         </DropdownMenuItem>
                         <DropdownMenuItem
+                          disabled={isSharing}
                           onClick={() => {
                             setSelectedFileIds([file.id]);
                             handleGenerateShareLink([file.id]);
@@ -877,7 +910,13 @@ export function Files() {
       )}
 
       {/* Dialog: Upload File Padrão SCTI */}
-      <Dialog open={isUploadOpen} onOpenChange={(open) => !open && handleCloseUpload()}>
+      <Dialog
+        open={isUploadOpen}
+        onOpenChange={(open) => {
+          if ((uploadAction.isLoading || uploadMutation.isPending) && !open) return;
+          if (!open) handleCloseUpload();
+        }}
+      >
         <DialogContent className="sm:max-w-[500px] max-h-[90vh] overflow-y-auto">
           <DialogHeader className="border-b pb-3">
             <DialogTitle className="flex items-center gap-2">
@@ -1019,14 +1058,21 @@ export function Files() {
             </div>
 
             <DialogFooter className="pt-4 border-t mt-2 flex flex-row justify-end gap-3">
-              <Button type="button" variant="outline" onClick={handleCloseUpload}>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={handleCloseUpload}
+                disabled={uploadAction.isLoading || uploadMutation.isPending}
+              >
                 Cancelar
               </Button>
               <Button
                 type="submit"
-                disabled={uploadMutation.isPending || !selectedFile}
+                disabled={!selectedFile}
+                loading={uploadAction.isLoading || uploadMutation.isPending}
+                loadingText="Enviando..."
               >
-                {uploadMutation.isPending ? 'Enviando...' : 'Salvar'}
+                Salvar
               </Button>
             </DialogFooter>
           </form>
@@ -1034,7 +1080,13 @@ export function Files() {
       </Dialog>
 
       {/* Dialog: Edit File metadata Padrão SCTI */}
-      <Dialog open={!!fileToEdit} onOpenChange={(open) => !open && setFileToEdit(null)}>
+      <Dialog
+        open={!!fileToEdit}
+        onOpenChange={(open) => {
+          if ((editAction.isLoading || updateMutation.isPending) && !open) return;
+          if (!open) setFileToEdit(null);
+        }}
+      >
         <DialogContent className="sm:max-w-[500px]">
           <DialogHeader className="border-b pb-3">
             <DialogTitle className="flex items-center gap-2">
@@ -1129,11 +1181,20 @@ export function Files() {
             </div>
 
             <DialogFooter className="pt-4 border-t mt-2 flex flex-row justify-end gap-3">
-              <Button type="button" variant="outline" onClick={() => setFileToEdit(null)}>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setFileToEdit(null)}
+                disabled={editAction.isLoading || updateMutation.isPending}
+              >
                 Cancelar
               </Button>
-              <Button type="submit" disabled={updateMutation.isPending}>
-                {updateMutation.isPending ? 'Salvando...' : 'Salvar'}
+              <Button
+                type="submit"
+                loading={editAction.isLoading || updateMutation.isPending}
+                loadingText="Salvando..."
+              >
+                Salvar
               </Button>
             </DialogFooter>
           </form>
@@ -1144,7 +1205,12 @@ export function Files() {
       <ConfirmDialog
         open={!!fileToDelete}
         onOpenChange={(open) => !open && setFileToDelete(null)}
-        onConfirm={() => fileToDelete && deleteMutation.mutate(fileToDelete)}
+        onConfirm={async () => {
+          if (fileToDelete) {
+            await deleteMutation.mutateAsync(fileToDelete);
+          }
+        }}
+        loadingText="Excluindo..."
         title="Excluir Arquivo"
         description="Tem certeza que deseja excluir este arquivo do repositório? Ele será removido permanentemente do disco."
       />

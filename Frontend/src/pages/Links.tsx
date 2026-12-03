@@ -56,6 +56,7 @@ import { isValidUrl } from '@/lib/masks';
 import { cn } from '@/lib/utils';
 import { motion, AnimatePresence } from 'motion/react';
 import { FilterChips, type FilterDefinition } from '@/components/ui/filter-grid';
+import { useAsyncAction, useKeyedAsyncAction } from '@/hooks/useAsyncAction';
 
 export function Links() {
   const queryClient = useQueryClient();
@@ -223,8 +224,9 @@ export function Links() {
     setLinkToEdit(null);
   };
 
-  const handleSave = (e: React.FormEvent) => {
-    e.preventDefault();
+  const favoriteAction = useKeyedAsyncAction<string>();
+
+  const saveAction = useAsyncAction(async () => {
     if (!formTitle.trim() || !formUrl.trim()) {
       toast.error('Preencha o título e a URL do link.');
       return;
@@ -249,11 +251,20 @@ export function Links() {
       isFavorite: formIsFavorite,
     };
 
-    if (linkToEdit) {
-      updateMutation.mutate({ id: linkToEdit.id, data: payload });
-    } else {
-      createMutation.mutate(payload);
+    try {
+      if (linkToEdit) {
+        await updateMutation.mutateAsync({ id: linkToEdit.id, data: payload });
+      } else {
+        await createMutation.mutateAsync(payload);
+      }
+    } catch {
+      // Erro já tratado no onError da mutation
     }
+  });
+
+  const handleSave = (e: React.FormEvent) => {
+    e.preventDefault();
+    saveAction.execute();
   };
 
   const handleCopy = async (e: React.MouseEvent, id: string, url: string) => {
@@ -437,9 +448,16 @@ export function Links() {
                     type="button"
                     variant="ghost"
                     size="icon"
+                    loading={favoriteAction.isLoading(link.id)}
                     onClick={(e) => {
                       e.stopPropagation();
-                      toggleFavoriteMutation.mutate(link.id);
+                      favoriteAction.run(link.id, async () => {
+                        try {
+                          await toggleFavoriteMutation.mutateAsync(link.id);
+                        } catch {
+                          // Erro já tratado no onError da mutation
+                        }
+                      });
                     }}
                     title={link.isFavorite ? 'Remover dos favoritos' : 'Favoritar'}
                     className={cn(
@@ -620,7 +638,13 @@ export function Links() {
       )}
 
       {/* Dialog: Create / Edit Padrão SCTI */}
-      <Dialog open={isDialogOpen} onOpenChange={(open) => !open && handleCloseDialog()}>
+      <Dialog
+        open={isDialogOpen}
+        onOpenChange={(open) => {
+          if ((saveAction.isLoading || createMutation.isPending || updateMutation.isPending) && !open) return;
+          if (!open) handleCloseDialog();
+        }}
+      >
         <DialogContent className="sm:max-w-[480px]">
           <DialogHeader className="border-b pb-3">
             <DialogTitle className="flex items-center gap-2">
@@ -732,16 +756,20 @@ export function Links() {
             </div>
 
             <DialogFooter className="pt-4 border-t mt-2 flex flex-row justify-end gap-3">
-              <Button type="button" variant="outline" onClick={handleCloseDialog}>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={handleCloseDialog}
+                disabled={saveAction.isLoading || createMutation.isPending || updateMutation.isPending}
+              >
                 Cancelar
               </Button>
               <Button
                 type="submit"
-                disabled={createMutation.isPending || updateMutation.isPending}
+                loading={saveAction.isLoading || createMutation.isPending || updateMutation.isPending}
+                loadingText="Salvando..."
               >
-                {createMutation.isPending || updateMutation.isPending
-                  ? 'Salvando...'
-                  : 'Salvar'}
+                Salvar
               </Button>
             </DialogFooter>
           </form>
@@ -752,7 +780,12 @@ export function Links() {
       <ConfirmDialog
         open={!!linkToDelete}
         onOpenChange={(open) => !open && setLinkToDelete(null)}
-        onConfirm={() => linkToDelete && deleteMutation.mutate(linkToDelete)}
+        onConfirm={async () => {
+          if (linkToDelete) {
+            await deleteMutation.mutateAsync(linkToDelete);
+          }
+        }}
+        loadingText="Excluindo..."
         title="Excluir Link Útil"
         description="Tem certeza que deseja excluir este link rápido? Esta ação não pode ser desfeita."
       />

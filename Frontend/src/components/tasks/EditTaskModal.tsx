@@ -15,11 +15,12 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { TaskRequest, TaskPrioritySla, User } from '@/types';
 import { taskService } from '@/services/taskService';
 import { api } from '@/lib/api';
-import { X, UploadCloud, Loader2, Paperclip } from 'lucide-react';
+import { X, UploadCloud, Paperclip } from 'lucide-react';
 import { toast } from 'sonner';
 import { useSettings } from '@/contexts/SettingsContext';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { getAvatarUrl, getAvatarColor } from '@/lib/utils';
+import { useAsyncAction } from '@/hooks/useAsyncAction';
 
 interface EditTaskModalProps {
   request: TaskRequest | null;
@@ -31,7 +32,6 @@ interface EditTaskModalProps {
 export default function EditTaskModal({ request, open, onOpenChange, onSuccess }: EditTaskModalProps) {
   const { uploadLimitMb } = useSettings();
   const [users, setUsers] = useState<User[]>([]);
-  const [loading, setLoading] = useState(false);
 
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
@@ -73,13 +73,11 @@ export default function EditTaskModal({ request, open, onOpenChange, onSuccess }
     }
   }, [open, request]);
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const submitAction = useAsyncAction(async () => {
     if (!request) return;
     if (!title) return toast.error('O título é obrigatório.');
     if (assigneeIds.length === 0) return toast.error('Selecione pelo menos um responsável.');
 
-    setLoading(true);
     try {
       const formData = new FormData();
       formData.append('title', title);
@@ -105,9 +103,14 @@ export default function EditTaskModal({ request, open, onOpenChange, onSuccess }
     } catch (error) {
       console.error('Erro ao editar demanda', error);
       toast.error('Erro ao editar demanda');
-    } finally {
-      setLoading(false);
     }
+  });
+
+  const loading = submitAction.isLoading;
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    submitAction.execute();
   };
 
   const toggleAssignee = (userId: string) => {
@@ -149,7 +152,13 @@ export default function EditTaskModal({ request, open, onOpenChange, onSuccess }
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog
+      open={open}
+      onOpenChange={(nextOpen) => {
+        if (loading && !nextOpen) return;
+        onOpenChange(nextOpen);
+      }}
+    >
       <DialogContent className="sm:max-w-[540px]">
         <DialogHeader>
           <DialogTitle>Editar Demanda</DialogTitle>
@@ -273,11 +282,15 @@ export default function EditTaskModal({ request, open, onOpenChange, onSuccess }
           </div>
 
           <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => onOpenChange(false)}
+              disabled={loading}
+            >
               Cancelar
             </Button>
-            <Button type="submit" disabled={loading}>
-              {loading && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
+            <Button type="submit" loading={loading} loadingText="Salvando...">
               Salvar
             </Button>
           </DialogFooter>

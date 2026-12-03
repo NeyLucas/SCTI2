@@ -18,6 +18,7 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { DetailsModal } from "@/components/ui/details-modal";
 import { copyToClipboard as copyToClipboardUtil } from "@/lib/clipboard";
 import { DataTablePagination, usePagination } from "@/components/common/DataTablePagination";
+import { useAsyncAction } from "@/hooks/useAsyncAction";
 
 export function Wifi() {
   const queryClient = useQueryClient();
@@ -110,13 +111,21 @@ export function Wifi() {
     }
   });
 
+  const saveAction = useAsyncAction(async () => {
+    try {
+      if (editingWifi) {
+        await updateMutation.mutateAsync(formData);
+      } else {
+        await createMutation.mutateAsync(formData);
+      }
+    } catch (err: any) {
+      toast.error(err?.response?.data?.error || "Erro ao salvar rede Wi-Fi.");
+    }
+  });
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (editingWifi) {
-      updateMutation.mutate(formData);
-    } else {
-      createMutation.mutate(formData);
-    }
+    saveAction.execute();
   };
 
   const handleEdit = (wifi: any) => {
@@ -324,7 +333,13 @@ export function Wifi() {
       </Card>
 
       {/* Modal de Criação / Edição */}
-      <Dialog open={isModalOpen} onOpenChange={setIsModalOpen}>
+      <Dialog
+        open={isModalOpen}
+        onOpenChange={(open) => {
+          if ((saveAction.isLoading || createMutation.isPending || updateMutation.isPending) && !open) return;
+          setIsModalOpen(open);
+        }}
+      >
         <DialogContent className="sm:max-w-[425px]">
           <form onSubmit={handleSubmit} autoComplete="off">
             <DialogHeader>
@@ -383,8 +398,19 @@ export function Wifi() {
               </div>
             </div>
             <DialogFooter>
-              <Button type="button" variant="outline" onClick={() => setIsModalOpen(false)}>Cancelar</Button>
-              <Button type="submit" disabled={createMutation.isPending || updateMutation.isPending}>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setIsModalOpen(false)}
+                disabled={saveAction.isLoading || createMutation.isPending || updateMutation.isPending}
+              >
+                Cancelar
+              </Button>
+              <Button
+                type="submit"
+                loading={saveAction.isLoading || createMutation.isPending || updateMutation.isPending}
+                loadingText="Salvando..."
+              >
                 Salvar
               </Button>
             </DialogFooter>
@@ -412,10 +438,15 @@ export function Wifi() {
         onOpenChange={(open) => !open && setWifiToDelete(null)}
         title="Excluir Rede Wi-Fi"
         description="Tem certeza que deseja excluir esta rede Wi-Fi?"
-        onConfirm={() => {
+        loadingText="Excluindo..."
+        onConfirm={async () => {
           if (wifiToDelete) {
-            deleteMutation.mutate(wifiToDelete);
-            setWifiToDelete(null);
+            try {
+              await deleteMutation.mutateAsync(wifiToDelete);
+            } catch (err: any) {
+              toast.error(err?.response?.data?.error || "Erro ao excluir rede Wi-Fi.");
+              throw err;
+            }
           }
         }}
       />

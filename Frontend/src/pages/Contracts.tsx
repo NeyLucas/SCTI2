@@ -37,6 +37,7 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { useAllPermissions } from '@/hooks/usePermissions';
+import { useKeyedAsyncAction } from '@/hooks/useAsyncAction';
 import { maskCurrency } from '@/lib/masks';
 import { downloadFile, cn } from '@/lib/utils';
 import { toast } from 'sonner';
@@ -142,10 +143,14 @@ export function Contracts() {
     }
   };
 
-  const handleDownloadAttachment = async (contract: Contract) => {
+  const downloadAction = useKeyedAsyncAction<string>();
+
+  const handleDownloadAttachment = (contract: Contract) => {
     if (!contract.fileUrl || !contract.fileName) return;
-    await contractService.logDownload(contract.id);
-    downloadFile(contract.fileUrl, contract.fileName);
+    return downloadAction.run(contract.id, async () => {
+      await contractService.logDownload(contract.id);
+      downloadFile(contract.fileUrl!, contract.fileName!);
+    });
   };
 
   const filteredContracts = useMemo(() => {
@@ -588,6 +593,7 @@ export function Contracts() {
                               Visualizar Documento
                             </DropdownMenuItem>
                             <DropdownMenuItem
+                              disabled={downloadAction.isLoading(contract.id)}
                               onClick={() => handleDownloadAttachment(contract)}
                               className="gap-2 cursor-pointer text-xs"
                             >
@@ -675,15 +681,19 @@ export function Contracts() {
 
       <ConfirmDialog
         open={deleteConfirmOpen}
-        onOpenChange={setDeleteConfirmOpen}
+        onOpenChange={(open) => {
+          setDeleteConfirmOpen(open);
+          if (!open) setContractToDelete(null);
+        }}
         title="Excluir Contrato"
         description={`Tem certeza que deseja excluir o contrato "${contractToDelete?.title}" (${contractToDelete?.provider})? O histórico de auditoria será mantido permanentemente no banco.`}
         confirmText="Sim, Excluir"
+        loadingText="Excluindo..."
         cancelText="Cancelar"
         variant="destructive"
-        onConfirm={() => {
+        onConfirm={async () => {
           if (contractToDelete) {
-            deleteMutation.mutate(contractToDelete.id);
+            await deleteMutation.mutateAsync(contractToDelete.id);
           }
         }}
       />

@@ -427,9 +427,14 @@ export function Users() {
         title="Excluir Usuário"
         description={`Tem certeza que deseja excluir o usuário ${userToDelete?.name}? Essa ação não poderá ser desfeita e todos os dados vinculados a ele poderão ser afetados.`}
         confirmText="Excluir"
+        loadingText="Excluindo..."
         variant="destructive"
         isLoading={deleteMutation.isPending}
-        onConfirm={() => userToDelete && deleteMutation.mutate(userToDelete.id)}
+        onConfirm={async () => {
+          if (userToDelete) {
+            await deleteMutation.mutateAsync(userToDelete.id);
+          }
+        }}
       />
 
       <ConfirmDialog
@@ -438,9 +443,14 @@ export function Users() {
         title="Redefinir Senha"
         description={`Tem certeza que deseja redefinir a senha de ${userToReset?.name}? A senha dele voltará para o padrão do sistema e ele será obrigado a criar uma nova senha no próximo login.`}
         confirmText="Redefinir Senha"
+        loadingText="Redefinindo..."
         variant="destructive"
         isLoading={resetPasswordMutation.isPending}
-        onConfirm={() => userToReset && resetPasswordMutation.mutate(userToReset.id)}
+        onConfirm={async () => {
+          if (userToReset) {
+            await resetPasswordMutation.mutateAsync(userToReset.id);
+          }
+        }}
       />
 
       <ConfirmDialog
@@ -453,12 +463,17 @@ export function Users() {
             : `Tem certeza que deseja reativar o acesso de ${userToToggleStatus?.name}? Ele voltará a ter acesso ao sistema.`
         }
         confirmText={userToToggleStatus?.status === 'ACTIVE' ? "Desativar" : "Ativar"}
+        loadingText="Atualizando..."
         variant={userToToggleStatus?.status === 'ACTIVE' ? "destructive" : "default"}
         isLoading={toggleStatusMutation.isPending}
-        onConfirm={() => userToToggleStatus && toggleStatusMutation.mutate({
-          id: userToToggleStatus.id,
-          status: userToToggleStatus.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE'
-        })}
+        onConfirm={async () => {
+          if (userToToggleStatus) {
+            await toggleStatusMutation.mutateAsync({
+              id: userToToggleStatus.id,
+              status: userToToggleStatus.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE'
+            });
+          }
+        }}
       />
 
       {selectedUserDetails && (

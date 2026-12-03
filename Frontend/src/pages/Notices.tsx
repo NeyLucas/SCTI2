@@ -25,6 +25,8 @@ import { getAvatarUrl, getAvatarColor, getFileUrl, cn } from '@/lib/utils';
 import { FilePreviewModal } from '@/components/common/FilePreviewModal';
 import { FileDropzone } from '@/components/common/FileDropzone';
 import { usePermissions } from '@/hooks/usePermissions';
+import { useAsyncAction, useKeyedAsyncAction } from '@/hooks/useAsyncAction';
+import { toast } from 'sonner';
 
 export function Notices() {
   const { user } = useAuth();
@@ -163,8 +165,9 @@ export function Notices() {
     setExistingAttachments(prev => prev.filter((_, i) => i !== index));
   };
 
-  const onSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
+  const pinAction = useKeyedAsyncAction<string>();
+
+  const saveAction = useAsyncAction(async () => {
     if (!title || !content) return;
 
     let finalExpirationDate = new Date();
@@ -186,14 +189,23 @@ export function Notices() {
       formData.append('files', f);
     });
 
-    if (editNoticeId) {
-      // Pass retained attachment IDs to the backend
-      const retainedIds = existingAttachments.map(att => att.id);
-      formData.append('retainedAttachments', JSON.stringify(retainedIds));
-      updateMutation.mutate({ id: editNoticeId, data: formData });
-    } else {
-      createMutation.mutate(formData);
+    try {
+      if (editNoticeId) {
+        // Pass retained attachment IDs to the backend
+        const retainedIds = existingAttachments.map(att => att.id);
+        formData.append('retainedAttachments', JSON.stringify(retainedIds));
+        await updateMutation.mutateAsync({ id: editNoticeId, data: formData });
+      } else {
+        await createMutation.mutateAsync(formData);
+      }
+    } catch {
+      toast.error('Erro ao salvar aviso.');
     }
+  });
+
+  const onSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    saveAction.execute();
   };
 
   const getPriorityColor = (p?: NoticePriority) => {
@@ -247,7 +259,22 @@ export function Notices() {
           <div className="flex gap-1" onClick={e => e.stopPropagation()}>
             {canEditNotice(notice) && !isHistory && (
               <>
-                <Button variant="ghost" size="icon" className={`h-7 w-7 ${notice.pinned ? 'text-primary' : 'text-muted-foreground'}`} onClick={() => pinMutation.mutate({ id: notice.id, pinned: !notice.pinned })} title={notice.pinned ? "Desfixar" : "Fixar"}>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  loading={pinAction.isLoading(notice.id)}
+                  className={`h-7 w-7 ${notice.pinned ? 'text-primary' : 'text-muted-foreground'}`}
+                  onClick={() =>
+                    pinAction.run(notice.id, async () => {
+                      try {
+                        await pinMutation.mutateAsync({ id: notice.id, pinned: !notice.pinned });
+                      } catch {
+                        toast.error('Erro ao fixar aviso.');
+                      }
+                    })
+                  }
+                  title={notice.pinned ? "Desfixar" : "Fixar"}
+                >
                   <Pin className={`w-4 h-4 ${notice.pinned ? 'fill-primary' : ''}`} />
                 </Button>
                 <Button variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground" onClick={() => handleOpenDialog(notice)}>
@@ -315,7 +342,13 @@ export function Notices() {
         </div>
         
         {canCreateNotices && (
-          <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
+          <Dialog
+            open={isDialogOpen}
+            onOpenChange={(open) => {
+              if ((saveAction.isLoading || createMutation.isPending || updateMutation.isPending) && !open) return;
+              setIsDialogOpen(open);
+            }}
+          >
             <DialogTrigger asChild>
               <Button className="w-full sm:w-auto shrink-0" onClick={() => handleOpenDialog()}>
                 <Plus className="w-4 h-4 mr-2" />
@@ -433,8 +466,19 @@ export function Notices() {
                 </div>
 
                 <DialogFooter className="pt-4">
-                  <Button type="button" variant="ghost" onClick={() => setIsDialogOpen(false)}>Cancelar</Button>
-                  <Button type="submit" disabled={createMutation.isPending || updateMutation.isPending}>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    disabled={saveAction.isLoading || createMutation.isPending || updateMutation.isPending}
+                    onClick={() => setIsDialogOpen(false)}
+                  >
+                    Cancelar
+                  </Button>
+                  <Button
+                    type="submit"
+                    loading={saveAction.isLoading || createMutation.isPending || updateMutation.isPending}
+                    loadingText="Salvando..."
+                  >
                     Salvar
                   </Button>
                 </DialogFooter>
@@ -663,10 +707,15 @@ export function Notices() {
         onOpenChange={(open) => !open && setNoticeToDelete(null)}
         title="Excluir Aviso"
         description="Tem certeza que deseja excluir permanentemente este comunicado do mural de avisos?"
-        onConfirm={() => {
+        loadingText="Excluindo..."
+        onConfirm={async () => {
           if (noticeToDelete) {
-            deleteMutation.mutate(noticeToDelete);
-            setNoticeToDelete(null);
+            try {
+              await deleteMutation.mutateAsync(noticeToDelete);
+            } catch (err) {
+              toast.error('Erro ao excluir aviso.');
+              throw err;
+            }
           }
         }}
       />

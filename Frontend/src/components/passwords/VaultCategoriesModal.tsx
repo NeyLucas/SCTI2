@@ -15,6 +15,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import { useAsyncAction } from '@/hooks/useAsyncAction';
 import type { PasswordCategoryItem, PasswordVault } from '@/types';
 
 interface VaultCategoriesModalProps {
@@ -100,18 +101,34 @@ export function VaultCategoriesModal({
     },
   });
 
+  const createAction = useAsyncAction(async (name: string) => {
+    try {
+      await createMutation.mutateAsync(name);
+    } catch {
+      // Erro já tratado no onError da mutation
+    }
+  });
+
+  const updateAction = useAsyncAction(async ({ id, name }: { id: string; name: string }) => {
+    try {
+      await updateMutation.mutateAsync({ id, name });
+    } catch {
+      // Erro já tratado no onError da mutation
+    }
+  });
+
   const handleCreate = (e: React.FormEvent) => {
     e.preventDefault();
     const trimmed = newName.trim();
     if (!trimmed) return;
-    createMutation.mutate(trimmed);
+    createAction.execute(trimmed);
   };
 
   const handleUpdate = (e: React.FormEvent, id: string) => {
     e.preventDefault();
     const trimmed = editValue.trim();
     if (!trimmed) return;
-    updateMutation.mutate({ id, name: trimmed });
+    updateAction.execute({ id, name: trimmed });
   };
 
   return (
@@ -137,13 +154,11 @@ export function VaultCategoriesModal({
               type="submit"
               size="sm"
               className="h-9 shrink-0"
-              disabled={!newName.trim() || createMutation.isPending}
+              disabled={!newName.trim()}
+              loading={createAction.isLoading || createMutation.isPending}
+              loadingText="Adicionando..."
             >
-              {createMutation.isPending ? (
-                <Loader2 className="w-4 h-4 mr-1.5 animate-spin" />
-              ) : (
-                <Plus className="w-4 h-4 mr-1.5" />
-              )}
+              <Plus className="w-4 h-4 mr-1.5" />
               Adicionar
             </Button>
           </form>
@@ -181,7 +196,9 @@ export function VaultCategoriesModal({
                           <Button
                             type="submit"
                             size="sm"
-                            disabled={!editValue.trim() || updateMutation.isPending}
+                            disabled={!editValue.trim()}
+                            loading={updateAction.isLoading || updateMutation.isPending}
+                            loadingText="Salvando..."
                           >
                             Salvar
                           </Button>
@@ -189,6 +206,7 @@ export function VaultCategoriesModal({
                             type="button"
                             size="sm"
                             variant="ghost"
+                            disabled={updateAction.isLoading || updateMutation.isPending}
                             onClick={() => setEditingId(null)}
                           >
                             Cancelar
@@ -261,9 +279,10 @@ export function VaultCategoriesModal({
         title="Excluir Categoria"
         description={`Excluir a categoria "${categoryToDelete?.name}"?`}
         confirmText="Excluir"
-        onConfirm={() => {
+        loadingText="Excluindo..."
+        onConfirm={async () => {
           if (categoryToDelete) {
-            deleteMutation.mutate(categoryToDelete.id);
+            await deleteMutation.mutateAsync(categoryToDelete.id);
           }
         }}
       />

@@ -1,9 +1,10 @@
-import { Plus, Trash2, CheckCircle2, Circle } from "lucide-react";
+import { Plus, Trash2, CheckCircle2, Circle, Loader2 } from "lucide-react";
 import { format, parseISO } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { ReminderService, Reminder } from "@/services/reminderService";
+import { useAsyncAction, useKeyedAsyncAction } from "@/hooks/useAsyncAction";
 
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
@@ -43,17 +44,26 @@ export function Reminders() {
     }
   });
 
+  const addReminderAction = useAsyncAction(async () => {
+    if (!newTask.trim()) return;
+    await createMutation.mutateAsync(newTask.trim());
+  });
+
+  const itemAction = useKeyedAsyncAction<string>();
+
   const toggleReminder = (id: string, currentDone: boolean) => {
-    updateMutation.mutate({ id, done: !currentDone });
+    itemAction.run(`toggle:${id}`, () =>
+      updateMutation.mutateAsync({ id, done: !currentDone })
+    );
   };
 
   const addReminder = () => {
     if (!newTask.trim()) return;
-    createMutation.mutate(newTask.trim());
+    addReminderAction.execute();
   };
 
   const removeReminder = (id: string) => {
-    deleteMutation.mutate(id);
+    itemAction.run(`delete:${id}`, () => deleteMutation.mutateAsync(id));
   };
 
   return (
@@ -80,12 +90,14 @@ export function Reminders() {
               }}
               rows={3}
               className="min-h-[85px] text-base py-3 resize-y"
-              disabled={createMutation.isPending}
+              disabled={addReminderAction.isLoading || createMutation.isPending}
             />
             <div className="flex justify-end">
               <Button 
                 onClick={addReminder} 
-                disabled={createMutation.isPending || !newTask.trim()} 
+                disabled={!newTask.trim()} 
+                loading={addReminderAction.isLoading || createMutation.isPending}
+                loadingText="Adicionando..."
                 className="w-full sm:w-auto shrink-0 h-11 px-6 cursor-pointer"
               >
                 <Plus className="w-5 h-5 mr-2" />
@@ -120,8 +132,18 @@ export function Reminders() {
                 className={`flex items-start justify-between p-4 rounded-xl border transition-colors ${reminder.done ? 'bg-muted/50 border-transparent opacity-70' : 'bg-card border-border hover:border-primary/40'}`}
               >
                 <div className="flex items-start gap-4 flex-1 min-w-0">
-                  <button onClick={() => toggleReminder(reminder.id, reminder.done)} className="shrink-0 text-muted-foreground hover:text-primary transition-colors mt-0.5">
-                    {reminder.done ? <CheckCircle2 className="w-6 h-6 text-success" /> : <Circle className="w-6 h-6" />}
+                  <button
+                    onClick={() => toggleReminder(reminder.id, reminder.done)}
+                    disabled={itemAction.isLoading(`toggle:${reminder.id}`)}
+                    className="shrink-0 text-muted-foreground hover:text-primary transition-colors mt-0.5 disabled:opacity-60 disabled:cursor-not-allowed"
+                  >
+                    {itemAction.isLoading(`toggle:${reminder.id}`) ? (
+                      <Loader2 className="w-6 h-6 animate-spin text-primary" />
+                    ) : reminder.done ? (
+                      <CheckCircle2 className="w-6 h-6 text-success" />
+                    ) : (
+                      <Circle className="w-6 h-6" />
+                    )}
                   </button>
                   <div className="flex-1 min-w-0">
                     <p className={`font-medium text-base whitespace-pre-wrap break-words ${reminder.done ? 'line-through text-muted-foreground' : 'text-foreground'}`}>
@@ -132,7 +154,13 @@ export function Reminders() {
                     </p>
                   </div>
                 </div>
-                <Button variant="ghost" size="icon" onClick={() => removeReminder(reminder.id)} className="text-muted-foreground hover:text-destructive hover:bg-destructive/10 shrink-0 ml-2">
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  onClick={() => removeReminder(reminder.id)}
+                  loading={itemAction.isLoading(`delete:${reminder.id}`)}
+                  className="text-muted-foreground hover:text-destructive hover:bg-destructive/10 shrink-0 ml-2"
+                >
                   <Trash2 className="w-4 h-4" />
                 </Button>
               </div>

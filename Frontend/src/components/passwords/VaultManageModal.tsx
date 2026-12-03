@@ -381,7 +381,10 @@ export function VaultManageModal({
 
   // ==================== SALVAMENTO EM LOTE (BOTÃO SALVAR) ====================
 
+  const saveLockRef = React.useRef(false);
+
   const handleSaveAll = async () => {
+    if (saveLockRef.current || isSaving) return;
     const trimmedName = editName.trim();
     const nameChanged = trimmedName !== (vault?.name || '').trim();
     const descChanged = (editDescription.trim() || '') !== (vault?.description || '').trim();
@@ -398,6 +401,7 @@ export function VaultManageModal({
       return;
     }
 
+    saveLockRef.current = true;
     setIsSaving(true);
     let anyMutated = false;
 
@@ -505,6 +509,7 @@ export function VaultManageModal({
         queryClient.invalidateQueries({ queryKey: ['password-vaults', 'mine'] });
         queryClient.invalidateQueries({ queryKey: ['password-vaults', 'admin'] });
       }
+      saveLockRef.current = false;
       setIsSaving(false);
     }
   };
@@ -538,7 +543,13 @@ export function VaultManageModal({
 
   return (
     <>
-      <Dialog open={open} onOpenChange={onOpenChange}>
+      <Dialog
+        open={open}
+        onOpenChange={(nextOpen) => {
+          if (isSaving && !nextOpen) return;
+          onOpenChange(nextOpen);
+        }}
+      >
         <DialogContent className="sm:max-w-[500px] max-h-[90vh] flex flex-col p-6">
           <DialogHeader className="pb-3 border-b border-border/60">
             <div className="flex items-center gap-2.5">
@@ -911,13 +922,10 @@ export function VaultManageModal({
               size="sm"
               className="h-9 text-xs gap-1.5"
               onClick={handleSaveAll}
-              disabled={isSaving}
+              loading={isSaving}
+              loadingText="Salvando..."
             >
-              {isSaving ? (
-                <Loader2 className="w-3.5 h-3.5 animate-spin" />
-              ) : (
-                <Save className="w-3.5 h-3.5" />
-              )}
+              <Save className="w-3.5 h-3.5" />
               Salvar
             </Button>
           </DialogFooter>

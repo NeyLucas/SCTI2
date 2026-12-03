@@ -8,12 +8,12 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Save, Shield, MessageSquare, HardDrive } from "lucide-react";
 import { toast } from "sonner";
 import { api } from "@/lib/api";
+import { useAsyncAction } from "@/hooks/useAsyncAction";
 
 export function PolicySettings({ canEdit = true }: { canEdit?: boolean }) {
   const [minPasswordLength, setMinPasswordLength] = useState('6');
   const [defaultPassword, setDefaultPassword] = useState('');
   const [uploadLimitMb, setUploadLimitMb] = useState('5');
-  const [isLoading, setIsLoading] = useState(false);
 
   useEffect(() => {
     fetchSettings();
@@ -35,7 +35,7 @@ export function PolicySettings({ canEdit = true }: { canEdit?: boolean }) {
     }
   };
 
-  const handleSave = async () => {
+  const saveAction = useAsyncAction(async () => {
     const minLen = parseInt(minPasswordLength, 10);
     if (isNaN(minLen) || minLen < 4 || minLen > 64) {
       toast.error("O tamanho mínimo de senha deve ser um número inteiro entre 4 e 64.");
@@ -53,7 +53,6 @@ export function PolicySettings({ canEdit = true }: { canEdit?: boolean }) {
       return;
     }
 
-    setIsLoading(true);
     try {
       const settingsToSave = [
         { key: 'MIN_PASSWORD_LENGTH', value: String(minLen) },
@@ -64,18 +63,22 @@ export function PolicySettings({ canEdit = true }: { canEdit?: boolean }) {
       toast.success("Políticas atualizadas com sucesso!");
     } catch (e: any) {
       toast.error(e.response?.data?.error || "Erro ao salvar políticas.");
-    } finally {
-      setIsLoading(false);
     }
-  };
+  });
+
+  const handleSave = () => saveAction.execute();
 
   return (
     <div className="grid gap-6">
       <div className="flex justify-end">
         {canEdit && (
-          <Button onClick={handleSave} disabled={isLoading}>
+          <Button
+            onClick={handleSave}
+            loading={saveAction.isLoading}
+            loadingText="Salvando..."
+          >
             <Save className="w-4 h-4 mr-2" />
-            {isLoading ? "Salvando..." : "Salvar Todas as Políticas"}
+            Salvar Todas as Políticas
           </Button>
         )}
       </div>

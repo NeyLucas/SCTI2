@@ -62,6 +62,7 @@ import { useSearchParams } from 'react-router-dom';
 import { motion, AnimatePresence } from 'motion/react';
 import { FilterChips, type FilterDefinition } from '@/components/ui/filter-grid';
 import { usePermissions } from '@/hooks/usePermissions';
+import { useAsyncAction } from '@/hooks/useAsyncAction';
 
 interface ArticleReaderContentProps {
   content: string;
@@ -426,9 +427,7 @@ export function Knowledge() {
   };
 
   // Submit Form
-  const handleSubmitForm = (e: React.FormEvent) => {
-    e.preventDefault();
-
+  const saveArticleAction = useAsyncAction(async () => {
     if (!formTitle.trim()) {
       toast.error('Informe o título do artigo');
       return;
@@ -454,14 +453,23 @@ export function Knowledge() {
       formData.append('files', file);
     });
 
-    if (articleToEdit) {
-      if (removedAttachmentIds.length > 0) {
-        formData.append('removedAttachmentIds', JSON.stringify(removedAttachmentIds));
+    try {
+      if (articleToEdit) {
+        if (removedAttachmentIds.length > 0) {
+          formData.append('removedAttachmentIds', JSON.stringify(removedAttachmentIds));
+        }
+        await updateArticleMutation.mutateAsync({ id: articleToEdit.id, formData });
+      } else {
+        await createArticleMutation.mutateAsync(formData);
       }
-      updateArticleMutation.mutate({ id: articleToEdit.id, formData });
-    } else {
-      createArticleMutation.mutate(formData);
+    } catch {
+      // Erro já tratado no onError da mutation
     }
+  });
+
+  const handleSubmitForm = (e: React.FormEvent) => {
+    e.preventDefault();
+    saveArticleAction.execute();
   };
 
   const htmlToPlainText = (html: string): string => {
@@ -1063,7 +1071,13 @@ export function Knowledge() {
       </Dialog>
 
       {/* Create / Edit Article Dialog (Full Workspace Modal) Padrão SCTI */}
-      <Dialog open={isFormDialogOpen} onOpenChange={setIsFormDialogOpen}>
+      <Dialog
+        open={isFormDialogOpen}
+        onOpenChange={(open) => {
+          if ((saveArticleAction.isLoading || createArticleMutation.isPending || updateArticleMutation.isPending) && !open) return;
+          setIsFormDialogOpen(open);
+        }}
+      >
         <DialogContent
           hideCloseButton
           className="max-w-[96vw] w-[96vw] h-[94vh] max-h-[94vh] flex flex-col p-0 overflow-hidden rounded-xl bg-card border-border shadow-2xl"
@@ -1164,6 +1178,7 @@ export function Knowledge() {
                   variant="outline"
                   size="sm"
                   onClick={closeFormDialog}
+                  disabled={saveArticleAction.isLoading || createArticleMutation.isPending || updateArticleMutation.isPending}
                   className="h-9"
                 >
                   Cancelar
@@ -1171,15 +1186,12 @@ export function Knowledge() {
                 <Button
                   type="submit"
                   size="sm"
-                  disabled={createArticleMutation.isPending || updateArticleMutation.isPending}
+                  loading={saveArticleAction.isLoading || createArticleMutation.isPending || updateArticleMutation.isPending}
+                  loadingText="Salvando..."
                   className="h-9 gap-2"
                 >
                   <Check className="w-4 h-4" />
-                  {createArticleMutation.isPending || updateArticleMutation.isPending
-                    ? 'Salvando...'
-                    : articleToEdit
-                    ? 'Salvar'
-                    : 'Publicar'}
+                  {articleToEdit ? 'Salvar' : 'Publicar'}
                 </Button>
               </div>
             </div>
@@ -1313,11 +1325,12 @@ export function Knowledge() {
       <ConfirmDialog
         open={!!articleToDelete}
         onOpenChange={(open) => !open && setArticleToDelete(null)}
-        onConfirm={() => {
+        onConfirm={async () => {
           if (articleToDelete) {
-            deleteArticleMutation.mutate(articleToDelete);
+            await deleteArticleMutation.mutateAsync(articleToDelete);
           }
         }}
+        loadingText="Excluindo..."
         title="Excluir Artigo da Base de Conhecimento"
         description="Tem certeza que deseja excluir este artigo e todos os seus anexos permanentemente? Esta ação não pode ser desfeita."
         confirmText="Sim, Excluir"

@@ -3,12 +3,13 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
-import { Save, Image as ImageIcon } from "lucide-react";
+import { Save, Image as ImageIcon, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { isValidEmail, isValidPhoneOrRamal, maskPhone } from "@/lib/masks";
 import { api } from "@/lib/api";
 import { getFileUrl } from "@/lib/utils";
 import { useSettings } from "@/contexts/SettingsContext";
+import { useAsyncAction } from "@/hooks/useAsyncAction";
 
 export function IdentitySettings({ canEdit = true }: { canEdit?: boolean }) {
   const { refreshSettings } = useSettings();
@@ -16,7 +17,6 @@ export function IdentitySettings({ canEdit = true }: { canEdit?: boolean }) {
   const [supportEmail, setSupportEmail] = useState('ti@serrana.com.br');
   const [phone, setPhone] = useState('');
   const [logoUrl, setLogoUrl] = useState('');
-  const [isLoading, setIsLoading] = useState(false);
 
   useEffect(() => {
     fetchSettings();
@@ -48,7 +48,7 @@ export function IdentitySettings({ canEdit = true }: { canEdit?: boolean }) {
     }
   };
 
-  const handleSave = async () => {
+  const saveAction = useAsyncAction(async () => {
     if (!companyName || !companyName.trim()) {
       toast.error("O nome do sistema/empresa não pode ser vazio.");
       return;
@@ -62,7 +62,6 @@ export function IdentitySettings({ canEdit = true }: { canEdit?: boolean }) {
       return;
     }
 
-    setIsLoading(true);
     try {
       const settingsToSave = [
         { key: 'COMPANY_NAME', value: companyName.trim() },
@@ -74,12 +73,12 @@ export function IdentitySettings({ canEdit = true }: { canEdit?: boolean }) {
       toast.success("Identidade salva com sucesso!");
     } catch (e: any) {
       toast.error(e.response?.data?.error || "Erro ao salvar identidade.");
-    } finally {
-      setIsLoading(false);
     }
-  };
+  });
 
-  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>, key: string) => {
+  const handleSave = () => saveAction.execute();
+
+  const uploadLogoAction = useAsyncAction(async (e: React.ChangeEvent<HTMLInputElement>, key: string) => {
     if (!e.target.files || e.target.files.length === 0) return;
     
     const file = e.target.files[0];
@@ -95,8 +94,13 @@ export function IdentitySettings({ canEdit = true }: { canEdit?: boolean }) {
       toast.success("Imagem atualizada com sucesso!");
     } catch (err: any) {
       toast.error(err.response?.data?.error || "Erro no upload da imagem.");
+    } finally {
+      e.target.value = '';
     }
-  };
+  });
+
+  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>, key: string) =>
+    uploadLogoAction.execute(e, key);
 
   return (
     <div className="grid gap-6">
@@ -127,9 +131,14 @@ export function IdentitySettings({ canEdit = true }: { canEdit?: boolean }) {
             </div>
           </div>
           {canEdit && (
-            <Button onClick={handleSave} disabled={isLoading} className="mt-2">
+            <Button
+              onClick={handleSave}
+              loading={saveAction.isLoading}
+              loadingText="Salvando..."
+              className="mt-2"
+            >
               <Save className="w-4 h-4 mr-2" /> 
-              {isLoading ? "Salvando..." : "Salvar Alterações"}
+              Salvar Alterações
             </Button>
           )}
         </CardContent>
@@ -143,7 +152,22 @@ export function IdentitySettings({ canEdit = true }: { canEdit?: boolean }) {
           <div className="flex items-start gap-6">
             <div className="flex-1 space-y-2">
               <Label>Logo Principal</Label>
-              {canEdit && <Input type="file" accept="image/*" onChange={(e) => handleFileUpload(e, 'BRAND_LOGO')} />}
+              {canEdit && (
+                <div className="space-y-2">
+                  <Input
+                    type="file"
+                    accept="image/*"
+                    disabled={uploadLogoAction.isLoading}
+                    onChange={(e) => handleFileUpload(e, 'BRAND_LOGO')}
+                  />
+                  {uploadLogoAction.isLoading && (
+                    <p className="text-xs text-muted-foreground flex items-center gap-1.5">
+                      <Loader2 className="w-3.5 h-3.5 animate-spin text-primary" />
+                      Enviando imagem...
+                    </p>
+                  )}
+                </div>
+              )}
             </div>
             {logoUrl ? (
               <div className="w-32 h-16 rounded-md bg-muted flex items-center justify-center p-2 border">

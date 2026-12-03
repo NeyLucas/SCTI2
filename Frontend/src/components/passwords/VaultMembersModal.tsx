@@ -23,6 +23,7 @@ import {
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { getAvatarColor, getAvatarUrl } from '@/lib/utils';
+import { useKeyedAsyncAction } from '@/hooks/useAsyncAction';
 import type {
   PasswordVault,
   PasswordVaultMember,
@@ -53,6 +54,7 @@ export function VaultMembersModal({
   const [selectedUserId, setSelectedUserId] = useState('');
   const [selectedRole, setSelectedRole] = useState<VaultRole>('VIEWER');
   const [memberToRemove, setMemberToRemove] = useState<PasswordVaultMember | null>(null);
+  const roleAction = useKeyedAsyncAction<string>();
 
   const vaultId = vault?.id;
 
@@ -269,12 +271,18 @@ export function VaultMembersModal({
                         <Select
                           value={member.role}
                           onValueChange={(val) =>
-                            updateRoleMutation.mutate({
-                              userId: member.user.id,
-                              role: val as VaultRole,
+                            roleAction.run(member.user.id, async () => {
+                              try {
+                                await updateRoleMutation.mutateAsync({
+                                  userId: member.user.id,
+                                  role: val as VaultRole,
+                                });
+                              } catch {
+                                // Erro já tratado no onError da mutation
+                              }
                             })
                           }
-                          disabled={updateRoleMutation.isPending}
+                          disabled={roleAction.isLoading(member.user.id)}
                         >
                           <SelectTrigger
                             className="h-8 w-[132px] text-xs bg-background"
@@ -344,9 +352,10 @@ export function VaultMembersModal({
         title="Remover Membro"
         description={`Remover "${memberToRemove?.user.name}" do cofre "${vault?.name}"?`}
         confirmText="Remover"
-        onConfirm={() => {
+        loadingText="Removendo..."
+        onConfirm={async () => {
           if (memberToRemove) {
-            removeMemberMutation.mutate(memberToRemove.user.id);
+            await removeMemberMutation.mutateAsync(memberToRemove.user.id);
           }
         }}
       />

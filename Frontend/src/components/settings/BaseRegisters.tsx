@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Plus, Trash, Edit, Network, Building2, Package, Flag, Link, Folder, Wrench, BookOpen, ArrowLeft, LayoutGrid, FileSignature, Briefcase } from "lucide-react";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { usePermissions } from "@/hooks/usePermissions";
+import { useAsyncAction } from "@/hooks/useAsyncAction";
 import { cn } from "@/lib/utils";
 
 export function BaseRegisters() {
@@ -239,16 +240,32 @@ function PriorityTable({ title, endpoint, queryKey, canCreate, canEdit, canDelet
     }
   });
 
+  const createAction = useAsyncAction(async (data: { name: string; color: string }) => {
+    try {
+      await createMutation.mutateAsync(data);
+    } catch {
+      // Erro já tratado no onError da mutation
+    }
+  });
+
+  const updateAction = useAsyncAction(async (data: { id: string; name: string; color: string }) => {
+    try {
+      await updateMutation.mutateAsync(data);
+    } catch {
+      // Erro já tratado no onError da mutation
+    }
+  });
+
   const handleCreate = (e: React.FormEvent) => {
     e.preventDefault();
     if (!newValue.trim()) return;
-    createMutation.mutate({ name: newValue.trim(), color: newColor });
+    createAction.execute({ name: newValue.trim(), color: newColor });
   };
 
   const handleUpdate = (e: React.FormEvent, id: string) => {
     e.preventDefault();
     if (!editValue.trim()) return;
-    updateMutation.mutate({ id, name: editValue.trim(), color: editColor });
+    updateAction.execute({ id, name: editValue.trim(), color: editColor });
   };
 
   return (
@@ -272,18 +289,23 @@ function PriorityTable({ title, endpoint, queryKey, canCreate, canEdit, canDelet
               placeholder={`Novo nome`}
               value={newValue}
               onChange={(e) => setNewValue(e.target.value)}
-              disabled={createMutation.isPending}
+              disabled={createAction.isLoading || createMutation.isPending}
               className="bg-background flex-1"
             />
             <Input 
               type="color"
               value={newColor}
               onChange={(e) => setNewColor(e.target.value)}
-              disabled={createMutation.isPending}
+              disabled={createAction.isLoading || createMutation.isPending}
               className="w-14 h-10 p-1 cursor-pointer bg-background"
               title="Cor da etiqueta"
             />
-            <Button type="submit" disabled={createMutation.isPending || !newValue.trim()}>
+            <Button
+              type="submit"
+              disabled={!newValue.trim()}
+              loading={createAction.isLoading || createMutation.isPending}
+              loadingText="Adicionando..."
+            >
               <Plus className="w-4 h-4 mr-2" /> Adicionar
             </Button>
           </form>
@@ -313,10 +335,23 @@ function PriorityTable({ title, endpoint, queryKey, canCreate, canEdit, canDelet
                           onChange={(e) => setEditColor(e.target.value)}
                           className="w-10 h-8 p-0 border-0 cursor-pointer"
                         />
-                        <Button type="submit" size="sm" variant="default" disabled={!editValue.trim() || updateMutation.isPending}>
+                        <Button
+                          type="submit"
+                          size="sm"
+                          variant="default"
+                          disabled={!editValue.trim()}
+                          loading={updateAction.isLoading || updateMutation.isPending}
+                          loadingText="Salvando..."
+                        >
                           Salvar
                         </Button>
-                        <Button type="button" size="sm" variant="ghost" onClick={() => setEditingId(null)}>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="ghost"
+                          disabled={updateAction.isLoading || updateMutation.isPending}
+                          onClick={() => setEditingId(null)}
+                        >
                           Cancelar
                         </Button>
                       </form>
@@ -364,10 +399,15 @@ function PriorityTable({ title, endpoint, queryKey, canCreate, canEdit, canDelet
         <ConfirmDialog 
           open={!!itemToDelete}
           onOpenChange={(open) => !open && setItemToDelete(null)}
-          onConfirm={() => itemToDelete && deleteMutation.mutate(itemToDelete.id)}
+          onConfirm={async () => {
+            if (itemToDelete) {
+              await deleteMutation.mutateAsync(itemToDelete.id);
+            }
+          }}
           title="Excluir Registro"
           description={`Tem certeza que deseja excluir "${itemToDelete?.name}"? Esta ação não pode ser desfeita.`}
           confirmText="Excluir"
+          loadingText="Excluindo..."
           cancelText="Cancelar"
           variant="destructive"
         />
@@ -437,16 +477,32 @@ function RegisterTable({ title, endpoint, queryKey, canCreate, canEdit, canDelet
     }
   });
 
+  const createAction = useAsyncAction(async (name: string) => {
+    try {
+      await createMutation.mutateAsync(name);
+    } catch {
+      // Erro já tratado no onError da mutation
+    }
+  });
+
+  const updateAction = useAsyncAction(async (data: { id: string; name: string }) => {
+    try {
+      await updateMutation.mutateAsync(data);
+    } catch {
+      // Erro já tratado no onError da mutation
+    }
+  });
+
   const handleCreate = (e: React.FormEvent) => {
     e.preventDefault();
     if (!newValue.trim()) return;
-    createMutation.mutate(newValue.trim());
+    createAction.execute(newValue.trim());
   };
 
   const handleUpdate = (e: React.FormEvent, id: string) => {
     e.preventDefault();
     if (!editValue.trim()) return;
-    updateMutation.mutate({ id, name: editValue.trim() });
+    updateAction.execute({ id, name: editValue.trim() });
   };
 
   return (
@@ -470,10 +526,15 @@ function RegisterTable({ title, endpoint, queryKey, canCreate, canEdit, canDelet
               placeholder={`Novo nome para ${title.toLowerCase()}`}
               value={newValue}
               onChange={(e) => setNewValue(e.target.value)}
-              disabled={createMutation.isPending}
+              disabled={createAction.isLoading || createMutation.isPending}
               className="bg-background"
             />
-            <Button type="submit" disabled={createMutation.isPending || !newValue.trim()}>
+            <Button
+              type="submit"
+              disabled={!newValue.trim()}
+              loading={createAction.isLoading || createMutation.isPending}
+              loadingText="Adicionando..."
+            >
               <Plus className="w-4 h-4 mr-2" /> Adicionar
             </Button>
           </form>
@@ -497,10 +558,23 @@ function RegisterTable({ title, endpoint, queryKey, canCreate, canEdit, canDelet
                           onChange={(e) => setEditValue(e.target.value)}
                           className="h-8 text-sm bg-background"
                         />
-                        <Button type="submit" size="sm" variant="default" disabled={!editValue.trim() || updateMutation.isPending}>
+                        <Button
+                          type="submit"
+                          size="sm"
+                          variant="default"
+                          disabled={!editValue.trim()}
+                          loading={updateAction.isLoading || updateMutation.isPending}
+                          loadingText="Salvando..."
+                        >
                           Salvar
                         </Button>
-                        <Button type="button" size="sm" variant="ghost" onClick={() => setEditingId(null)}>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="ghost"
+                          disabled={updateAction.isLoading || updateMutation.isPending}
+                          onClick={() => setEditingId(null)}
+                        >
                           Cancelar
                         </Button>
                       </form>
@@ -544,10 +618,15 @@ function RegisterTable({ title, endpoint, queryKey, canCreate, canEdit, canDelet
         <ConfirmDialog 
           open={!!itemToDelete}
           onOpenChange={(open) => !open && setItemToDelete(null)}
-          onConfirm={() => itemToDelete && deleteMutation.mutate(itemToDelete.id)}
+          onConfirm={async () => {
+            if (itemToDelete) {
+              await deleteMutation.mutateAsync(itemToDelete.id);
+            }
+          }}
           title="Excluir Registro"
           description={`Tem certeza que deseja excluir "${itemToDelete?.name}"? Esta ação não pode ser desfeita.`}
           confirmText="Excluir"
+          loadingText="Excluindo..."
           cancelText="Cancelar"
           variant="destructive"
         />

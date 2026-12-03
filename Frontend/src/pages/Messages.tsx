@@ -16,12 +16,13 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from 
 import { AudioPlayer } from '@/components/AudioPlayer';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { getAvatarUrl, getAvatarColor, getFileUrl, cn } from '@/lib/utils';
-import { Pin, Send, Search, Paperclip, X, FileText, Download, Mic, Square, ImageIcon, FileIcon, Maximize2, ArrowLeft, Trash2, Pause, Eye } from 'lucide-react';
+import { Pin, Send, Search, Paperclip, X, FileText, Download, Mic, Square, ImageIcon, FileIcon, Maximize2, ArrowLeft, Trash2, Pause, Eye, Loader2 } from 'lucide-react';
 import { format } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 import { useNotifications } from '@/contexts/NotificationContext';
 import { FilePreviewModal } from '@/components/common/FilePreviewModal';
 import AnimatedTabs from '@/components/ui/animated-tabs';
+import { useKeyedAsyncAction } from '@/hooks/useAsyncAction';
 
 interface User {
   id: string;
@@ -61,6 +62,8 @@ export function Messages() {
   const recordingIntervalRef = useRef<NodeJS.Timeout | null>(null);
   const shouldSendRef = useRef<boolean>(false);
   const recordingTargetUserIdRef = useRef<string | null>(null);
+  const sendLockRef = useRef<boolean>(false);
+  const pinAction = useKeyedAsyncAction<string>();
 
   // Preview State
   const [previewMedia, setPreviewMedia] = useState<{url: string, type: string, file: File} | null>(null);
@@ -308,6 +311,7 @@ export function Messages() {
   };
 
   const sendRecording = () => {
+    if (sendLockRef.current || sendMessageMutation.isPending) return;
     if (mediaRecorderRef.current && isRecording) {
       shouldSendRef.current = true;
       if (recordingIntervalRef.current) {
@@ -384,7 +388,8 @@ export function Messages() {
 
   const handleSend = (e?: React.FormEvent) => {
     e?.preventDefault();
-    if ((!messageInput.trim() && attachments.length === 0) || !selectedUserId || sendMessageMutation.isPending) return;
+    if ((!messageInput.trim() && attachments.length === 0) || !selectedUserId || sendLockRef.current || sendMessageMutation.isPending) return;
+    sendLockRef.current = true;
     const content = messageInput;
     const files = attachments;
     setMessageInput('');
@@ -399,6 +404,7 @@ export function Messages() {
     }
     sendMessageMutation.mutate({ content, files }, {
       onSettled: () => {
+        sendLockRef.current = false;
         setTimeout(() => {
           textareaRef.current?.focus();
         }, 10);
@@ -665,11 +671,25 @@ export function Messages() {
                           )}
 
                           <button 
-                            onClick={() => pinMessageMutation.mutate(msg.id)}
-                            className={`absolute top-1/2 -translate-y-1/2 p-1.5 rounded-full transition-opacity ${isMine ? '-left-10' : '-right-10'} ${pinned ? 'opacity-100 text-warning bg-warning/10' : 'opacity-0 group-hover:opacity-100 text-muted-foreground hover:bg-muted'}`}
+                            type="button"
+                            disabled={pinAction.isLoading(msg.id)}
+                            onClick={() =>
+                              pinAction.run(msg.id, async () => {
+                                try {
+                                  await pinMessageMutation.mutateAsync(msg.id);
+                                } catch {
+                                  // Silencioso ou tratado pelo caller
+                                }
+                              })
+                            }
+                            className={`absolute top-1/2 -translate-y-1/2 p-1.5 rounded-full transition-opacity disabled:opacity-70 disabled:cursor-not-allowed ${isMine ? '-left-10' : '-right-10'} ${pinned || pinAction.isLoading(msg.id) ? 'opacity-100 text-warning bg-warning/10' : 'opacity-0 group-hover:opacity-100 text-muted-foreground hover:bg-muted'}`}
                             title={pinned ? "Desfixar recado" : "Fixar recado"}
                           >
-                            <Pin className={`w-4 h-4 ${pinned ? 'fill-current' : ''}`} />
+                            {pinAction.isLoading(msg.id) ? (
+                              <Loader2 className="w-4 h-4 animate-spin" />
+                            ) : (
+                              <Pin className={`w-4 h-4 ${pinned ? 'fill-current' : ''}`} />
+                            )}
                           </button>
                         </div>
                         <div className="grid grid-rows-[0fr] group-hover:grid-rows-[1fr] transition-colors duration-200 opacity-0 group-hover:opacity-100">
@@ -786,7 +806,7 @@ export function Messages() {
                       onClick={sendRecording}
                       className="h-11 w-11 shrink-0 bg-primary hover:bg-primary/90 text-primary-foreground cursor-pointer"
                       title="Enviar áudio"
-                      disabled={sendMessageMutation.isPending}
+                      loading={sendMessageMutation.isPending}
                     >
                       <Send className="w-4 h-4" />
                     </Button>
@@ -857,8 +877,8 @@ export function Messages() {
                       rows={1}
                     />
 
-                    {messageInput.trim() || attachments.length > 0 ? (
-                      <Button type="submit" size="icon" className="mb-1 shrink-0" disabled={sendMessageMutation.isPending}>
+                    {messageInput.trim() || attachments.length > 0 || sendMessageMutation.isPending ? (
+                      <Button type="submit" size="icon" className="mb-1 shrink-0" loading={sendMessageMutation.isPending}>
                         <Send className="w-4 h-4" />
                       </Button>
                     ) : (
@@ -867,6 +887,7 @@ export function Messages() {
                         size="icon" 
                         variant="default" 
                         onClick={startRecording}
+                        disabled={sendMessageMutation.isPending}
                         className="mb-1 shrink-0 cursor-pointer"
                         title="Gravar áudio"
                       >

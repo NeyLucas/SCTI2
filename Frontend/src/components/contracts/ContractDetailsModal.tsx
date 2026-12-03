@@ -13,6 +13,7 @@ import { Contract, contractService } from '@/services/contractService';
 import { maskCurrency } from '@/lib/masks';
 import { downloadFile, getAvatarColor, getAvatarUrl, cn } from '@/lib/utils';
 import { FilePreviewModal } from '@/components/common/FilePreviewModal';
+import { useAsyncAction } from '@/hooks/useAsyncAction';
 import {
   Building2,
   Calendar,
@@ -45,13 +46,16 @@ export function ContractDetailsModal({
   onEdit,
 }: ContractDetailsModalProps) {
   const [isPreviewOpen, setIsPreviewOpen] = useState(false);
-  if (!contract) return null;
 
-  const handleDownload = async () => {
-    if (!contract.fileUrl || !contract.fileName) return;
+  const downloadAction = useAsyncAction(async () => {
+    if (!contract?.fileUrl || !contract?.fileName) return;
     await contractService.logDownload(contract.id);
     downloadFile(contract.fileUrl, contract.fileName);
-  };
+  });
+
+  if (!contract) return null;
+
+  const handleDownload = () => downloadAction.execute();
 
   const effStatus = contract.effectiveStatus || contract.status;
 
@@ -260,6 +264,7 @@ export function ContractDetailsModal({
                     size="sm"
                     variant="outline"
                     onClick={handleDownload}
+                    loading={downloadAction.isLoading}
                     className="h-8 w-8 p-0"
                     title="Baixar"
                   >

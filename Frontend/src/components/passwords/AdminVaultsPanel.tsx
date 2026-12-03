@@ -474,9 +474,10 @@ export function AdminVaultsPanel() {
         title="Excluir Cofre"
         description={`Tem certeza que deseja excluir o cofre "${vaultToDelete?.name}"?`}
         confirmText="Excluir"
-        onConfirm={() => {
+        loadingText="Excluindo..."
+        onConfirm={async () => {
           if (vaultToDelete) {
-            deleteMutation.mutate(vaultToDelete.id);
+            await deleteMutation.mutateAsync(vaultToDelete.id);
           }
         }}
       />

@@ -14,6 +14,7 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { DetailsModal } from "@/components/ui/details-modal";
 import { copyToClipboard as copyToClipboardUtil } from "@/lib/clipboard";
 import { DataTablePagination, usePagination } from "@/components/common/DataTablePagination";
+import { useAsyncAction } from "@/hooks/useAsyncAction";
 
 export function Network() {
   const queryClient = useQueryClient();
@@ -73,13 +74,21 @@ export function Network() {
     }
   });
 
+  const saveAction = useAsyncAction(async () => {
+    try {
+      if (editingNetwork) {
+        await updateMutation.mutateAsync(formData);
+      } else {
+        await createMutation.mutateAsync(formData);
+      }
+    } catch {
+      // Erro já tratado no onError da mutation
+    }
+  });
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (editingNetwork) {
-      updateMutation.mutate(formData);
-    } else {
-      createMutation.mutate(formData);
-    }
+    saveAction.execute();
   };
 
   const handleEdit = (networkEntry: any) => {
@@ -261,7 +270,13 @@ export function Network() {
         </CardContent>
       </Card>
 
-      <Dialog open={isModalOpen} onOpenChange={setIsModalOpen}>
+      <Dialog
+        open={isModalOpen}
+        onOpenChange={(open) => {
+          if ((saveAction.isLoading || createMutation.isPending || updateMutation.isPending) && !open) return;
+          setIsModalOpen(open);
+        }}
+      >
         <DialogContent className="sm:max-w-[425px]">
           <form onSubmit={handleSubmit} autoComplete="off">
             <DialogHeader>
@@ -299,8 +314,19 @@ export function Network() {
               </div>
             </div>
             <DialogFooter>
-              <Button type="button" variant="outline" onClick={() => setIsModalOpen(false)}>Cancelar</Button>
-              <Button type="submit" disabled={createMutation.isPending || updateMutation.isPending}>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setIsModalOpen(false)}
+                disabled={saveAction.isLoading || createMutation.isPending || updateMutation.isPending}
+              >
+                Cancelar
+              </Button>
+              <Button
+                type="submit"
+                loading={saveAction.isLoading || createMutation.isPending || updateMutation.isPending}
+                loadingText="Salvando..."
+              >
                 Salvar
               </Button>
             </DialogFooter>
@@ -328,10 +354,15 @@ export function Network() {
         onOpenChange={(open) => !open && setNetworkToDelete(null)}
         title="Excluir Recurso de Rede"
         description="Tem certeza que deseja excluir este recurso / pasta de rede?"
-        onConfirm={() => {
+        loadingText="Excluindo..."
+        onConfirm={async () => {
           if (networkToDelete) {
-            deleteMutation.mutate(networkToDelete);
-            setNetworkToDelete(null);
+            try {
+              await deleteMutation.mutateAsync(networkToDelete);
+            } catch (err) {
+              toast.error("Erro ao excluir recurso de rede.");
+              throw err;
+            }
           }
         }}
       />

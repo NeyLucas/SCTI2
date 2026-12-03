@@ -720,12 +720,15 @@ export function PermissionMatrix() {
         title="Excluir Perfil de Acesso"
         description={`Tem certeza que deseja excluir o perfil "${profileToDelete?.name}"? Esta ação não pode ser desfeita.`}
         confirmText="Excluir"
+        loadingText="Excluindo..."
         cancelText="Cancelar"
         variant="destructive"
         isLoading={deleteProfileMutation.isPending}
-        onConfirm={() =>
-          profileToDelete && deleteProfileMutation.mutate(profileToDelete.id)
-        }
+        onConfirm={async () => {
+          if (profileToDelete) {
+            await deleteProfileMutation.mutateAsync(profileToDelete.id);
+          }
+        }}
       />
     </div>
   );

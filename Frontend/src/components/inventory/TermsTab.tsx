@@ -44,6 +44,7 @@ import { DataTablePagination, usePagination } from '@/components/common/DataTabl
 import { FilePreviewModal } from '@/components/common/FilePreviewModal';
 import { usePermissions } from '@/hooks/usePermissions';
 import { useAuth } from '@/store/useAuth';
+import { useAsyncAction } from '@/hooks/useAsyncAction';
 
 interface TermsTabProps {
   branches?: any[];
@@ -294,12 +295,12 @@ export function TermsTab({ branches = [], categories = [] }: TermsTabProps) {
       await api.delete(`/terms/${termToRemoveSigned.id}/signed-term`);
       toast.success('Anexo do termo assinado removido com sucesso!');
       queryClient.invalidateQueries({ queryKey: ['responsibilityTerms'] });
-      setRemoveSignedConfirmOpen(false);
       setTermToRemoveSigned(null);
     } catch (error: any) {
       console.error(error);
       const msg = error.response?.data?.error || 'Erro ao remover anexo do termo assinado.';
       toast.error(msg);
+      throw error;
     } finally {
       setIsRemovingSigned(false);
     }
@@ -350,7 +351,7 @@ export function TermsTab({ branches = [], categories = [] }: TermsTabProps) {
     setEditModalOpen(true);
   };
 
-  const handleConfirmEdit = async () => {
+  const editTermAction = useAsyncAction(async () => {
     if (!termToEdit) return;
     if (!editFormData.recipientName?.trim() || !editFormData.recipientCpf?.trim() || !editFormData.recipientEmail?.trim() || !editFormData.recipientPhone?.trim() || !editFormData.deviceName?.trim() || !editFormData.serialOrImei?.trim()) {
       toast.error('Preencha os campos obrigatórios: Nome, CPF, E-mail, Telefone, Dispositivo e Serial/IMEI.');
@@ -396,7 +397,9 @@ export function TermsTab({ branches = [], categories = [] }: TermsTabProps) {
     } finally {
       setIsSubmittingEdit(false);
     }
-  };
+  });
+
+  const handleConfirmEdit = () => editTermAction.execute();
 
   const handleDeleteTerm = async () => {
     if (!termToDelete) return;
@@ -406,10 +409,10 @@ export function TermsTab({ branches = [], categories = [] }: TermsTabProps) {
       queryClient.invalidateQueries({ queryKey: ['responsibilityTerms'] });
       queryClient.invalidateQueries({ queryKey: ['inventoryAllocations'] });
       queryClient.invalidateQueries({ queryKey: ['inventoryItems'] });
-      setTermToDelete(null);
     } catch (error: any) {
       console.error(error);
       toast.error(error.response?.data?.error || 'Erro ao excluir termo');
+      throw error;
     }
   };
 
@@ -852,7 +855,13 @@ export function TermsTab({ branches = [], categories = [] }: TermsTabProps) {
       />
 
       {/* Modal de Edição de Termo */}
-      <Dialog open={editModalOpen} onOpenChange={setEditModalOpen}>
+      <Dialog
+        open={editModalOpen}
+        onOpenChange={(open) => {
+          if ((isSubmittingEdit || editTermAction.isLoading) && !open) return;
+          setEditModalOpen(open);
+        }}
+      >
         <DialogContent className="max-w-lg rounded-xl max-h-[85vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="text-base font-bold flex items-center gap-2">
@@ -1051,6 +1060,7 @@ export function TermsTab({ branches = [], categories = [] }: TermsTabProps) {
               type="button"
               variant="outline"
               size="sm"
+              disabled={isSubmittingEdit || editTermAction.isLoading}
               onClick={() => setEditModalOpen(false)}
               className="rounded-xl"
             >
@@ -1059,11 +1069,12 @@ export function TermsTab({ branches = [], categories = [] }: TermsTabProps) {
             <Button
               type="button"
               size="sm"
-              disabled={isSubmittingEdit}
+              loading={isSubmittingEdit || editTermAction.isLoading}
+              loadingText="Salvando..."
               onClick={handleConfirmEdit}
               className="rounded-xl"
             >
-              {isSubmittingEdit ? 'Salvando...' : 'Salvar'}
+              Salvar
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -1251,12 +1262,17 @@ export function TermsTab({ branches = [], categories = [] }: TermsTabProps) {
       {/* Confirmação de Remoção de Termo Assinado */}
       <ConfirmDialog
         open={removeSignedConfirmOpen}
-        onOpenChange={setRemoveSignedConfirmOpen}
+        onOpenChange={(open) => {
+          setRemoveSignedConfirmOpen(open);
+          if (!open) setTermToRemoveSigned(null);
+        }}
         title="Remover Termo Assinado"
         description="Tem certeza que deseja remover o anexo assinado deste termo? O documento será excluído permanentemente do servidor."
-        confirmText={isRemovingSigned ? "Removendo..." : "Sim, Remover"}
+        confirmText="Sim, Remover"
+        loadingText="Removendo..."
         cancelText="Cancelar"
         variant="destructive"
+        isLoading={isRemovingSigned}
         onConfirm={handleConfirmRemoveSigned}
       />
 
@@ -1319,6 +1335,7 @@ export function TermsTab({ branches = [], categories = [] }: TermsTabProps) {
         open={!!termToDelete}
         onOpenChange={(open) => !open && setTermToDelete(null)}
         onConfirm={handleDeleteTerm}
+        loadingText="Excluindo..."
         title="Excluir Termo de Responsabilidade"
         description="Tem certeza que deseja excluir permanentemente este termo de responsabilidade? O registro não poderá ser recuperado."
       />

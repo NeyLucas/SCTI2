@@ -21,13 +21,23 @@ import { DataTablePagination, usePagination } from '@/components/common/DataTabl
 
 interface RequestedTasksTableProps {
   requests: TaskRequest[];
-  onConfirmTask: (taskId: string) => void;
-  onConfirmRequestAll: (requestId: string) => void;
+  onConfirmTask: (taskId: string) => void | Promise<unknown>;
+  onConfirmRequestAll: (requestId: string) => void | Promise<unknown>;
+  isConfirmingTask?: (taskId: string) => boolean;
+  isConfirmingRequest?: (requestId: string) => boolean;
   onEdit?: (request: TaskRequest) => void;
   onDelete?: (requestId: string) => void;
 }
 
-export default function RequestedTasksTable({ requests, onConfirmTask, onConfirmRequestAll, onEdit, onDelete }: RequestedTasksTableProps) {
+export default function RequestedTasksTable({
+  requests,
+  onConfirmTask,
+  onConfirmRequestAll,
+  isConfirmingTask,
+  isConfirmingRequest,
+  onEdit,
+  onDelete,
+}: RequestedTasksTableProps) {
   const [expandedRows, setExpandedRows] = useState<Record<string, boolean>>({});
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [selectedRequest, setSelectedRequest] = useState<TaskRequest | null>(null);
@@ -345,6 +355,8 @@ export default function RequestedTasksTable({ requests, onConfirmTask, onConfirm
                           <Button
                             size="sm"
                             className="h-7 text-xs bg-emerald-600 hover:bg-emerald-700 text-white font-medium gap-1 px-2.5 shadow-2xs"
+                            loading={isConfirmingRequest?.(request.id)}
+                            loadingText="Aprovando..."
                             onClick={(e) => {
                               e.stopPropagation();
                               onConfirmRequestAll(request.id);
@@ -441,6 +453,8 @@ export default function RequestedTasksTable({ requests, onConfirmTask, onConfirm
                                           <Button 
                                             size="sm" 
                                             className="h-6 text-[11px] bg-emerald-600 hover:bg-emerald-700 text-white font-medium gap-1 px-2 shadow-2xs" 
+                                            loading={isConfirmingTask?.(task.id)}
+                                            loadingText="Aprovando..."
                                             onClick={(e) => {
                                               e.stopPropagation();
                                               onConfirmTask(task.id);
@@ -466,7 +480,13 @@ export default function RequestedTasksTable({ requests, onConfirmTask, onConfirm
                           
                           {(request.tasks?.filter(t => t.status === 'AWAITING_CONFIRMATION').length || 0) > 1 && !request.groupCompletedAt && (
                             <div className="mt-4 flex justify-center">
-                              <Button size="sm" className="bg-green-600 hover:bg-green-700" onClick={() => onConfirmRequestAll(request.id)}>
+                              <Button
+                                size="sm"
+                                className="bg-green-600 hover:bg-green-700"
+                                loading={isConfirmingRequest?.(request.id)}
+                                loadingText="Aprovando..."
+                                onClick={() => onConfirmRequestAll(request.id)}
+                              >
                                 <CheckCircle className="w-4 h-4 mr-2" />
                                 Aprovar Tudo
                               </Button>

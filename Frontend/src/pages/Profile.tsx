@@ -11,6 +11,7 @@ import { api } from "@/lib/api";
 import { getAvatarColor, getAvatarUrl } from "@/lib/utils";
 import { toast } from "sonner";
 import { useAllPermissions } from "@/hooks/usePermissions";
+import { useAsyncAction } from "@/hooks/useAsyncAction";
 
 export function Profile() {
   const { user, logout, updateUser } = useAuth();
@@ -24,13 +25,11 @@ export function Profile() {
   };
 
   const [name, setName] = useState(user?.name || "");
-  const [isLoading, setIsLoading] = useState(false);
 
-  const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  const uploadPhotoAction = useAsyncAction(async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
       try {
-        setIsLoading(true);
         const formData = new FormData();
         formData.append("avatar", file);
         const { data } = await api.patch("/auth/me", formData, {
@@ -46,14 +45,13 @@ export function Profile() {
       } catch (err) {
         toast.error((err as any)?.response?.data?.error || "Erro ao atualizar foto.");
       } finally {
-        setIsLoading(false);
+        e.target.value = "";
       }
     }
-  };
+  });
 
-  const handleUpdateProfile = async () => {
+  const updateProfileAction = useAsyncAction(async () => {
     try {
-      setIsLoading(true);
       const { data } = await api.patch("/auth/me", { name });
       if (data.user && user) {
         updateUser(data.user);
@@ -61,10 +59,13 @@ export function Profile() {
       }
     } catch (err) {
       toast.error("Erro ao atualizar perfil.");
-    } finally {
-      setIsLoading(false);
     }
-  };
+  });
+
+  const handlePhotoUpload = (e: React.ChangeEvent<HTMLInputElement>) =>
+    uploadPhotoAction.execute(e);
+
+  const handleUpdateProfile = () => updateProfileAction.execute();
 
   return (
     <div className="space-y-8 animate-in fade-in duration-500 max-w-3xl mx-auto">
@@ -88,7 +89,13 @@ export function Profile() {
               ref={fileInputRef} 
               onChange={handlePhotoUpload} 
             />
-            <Button variant="outline" size="sm" onClick={() => fileInputRef.current?.click()} disabled={isLoading}>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => fileInputRef.current?.click()}
+              loading={uploadPhotoAction.isLoading}
+              loadingText="Enviando..."
+            >
               <Upload className="w-4 h-4 mr-2" />
               Enviar Foto
             </Button>
@@ -124,8 +131,13 @@ export function Profile() {
                 </div>
               </div>
             </div>
-            <Button onClick={handleUpdateProfile} disabled={isLoading || name === user?.name}>
-              {isLoading ? "Salvando..." : "Atualizar Dados"}
+            <Button
+              onClick={handleUpdateProfile}
+              disabled={name === user?.name}
+              loading={updateProfileAction.isLoading}
+              loadingText="Salvando..."
+            >
+              Atualizar Dados
             </Button>
           </div>
           

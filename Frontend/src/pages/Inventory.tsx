@@ -18,6 +18,7 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { cn } from "@/lib/utils";
 import { api } from "@/lib/api";
 import { usePermissions } from "@/hooks/usePermissions";
+import { useAsyncAction } from "@/hooks/useAsyncAction";
 import { QuickAddModal } from "@/components/inventory/QuickAddModal";
 import { BatchAddModal } from "@/components/inventory/BatchAddModal";
 import { AllocationsTable } from "@/components/inventory/AllocationsTable";
@@ -121,7 +122,7 @@ export function Inventory() {
   const [categoryToDelete, setCategoryToDelete] = useState<string | null>(null);
   const [selectedDescription, setSelectedDescription] = useState<{ name: string; description: string } | null>(null);
 
-  const handleSaveItem = async () => {
+  const saveItemAction = useAsyncAction(async () => {
     if (!formData.name || (!customCategoryMode && !formData.categoryId) || (customCategoryMode && !newCategoryName.trim())) {
       toast.error("Nome e Categoria são obrigatórios!");
       return;
@@ -160,7 +161,9 @@ export function Inventory() {
     } catch (e) {
       toast.error("Erro ao salvar item.");
     }
-  };
+  });
+
+  const handleSaveItem = () => saveItemAction.execute();
 
   const handleDeleteItem = async () => {
     if (!itemToDelete) return;
@@ -170,12 +173,11 @@ export function Inventory() {
       toast.success("Excluído com sucesso!");
     } catch (e) {
       toast.error("Erro ao excluir item.");
-    } finally {
-      setItemToDelete(null);
+      throw e;
     }
   };
 
-  const handleSaveCategory = async () => {
+  const saveCategoryAction = useAsyncAction(async () => {
     if (!categoryName) return toast.error("Nome da categoria é obrigatório");
     
     try {
@@ -192,7 +194,9 @@ export function Inventory() {
     } catch (e) {
       toast.error("Erro ao salvar categoria.");
     }
-  };
+  });
+
+  const handleSaveCategory = () => saveCategoryAction.execute();
 
   const handleDeleteCategory = async () => {
     if (!categoryToDelete) return;
@@ -202,8 +206,7 @@ export function Inventory() {
       toast.success("Excluída com sucesso!");
     } catch (e) {
       toast.error("Erro ao excluir categoria.");
-    } finally {
-      setCategoryToDelete(null);
+      throw e;
     }
   };
 
@@ -593,7 +596,13 @@ export function Inventory() {
     </Tabs>
 
       {/* Modal Item */}
-      <Dialog open={isItemModalOpen} onOpenChange={setIsItemModalOpen}>
+      <Dialog
+        open={isItemModalOpen}
+        onOpenChange={(open) => {
+          if (saveItemAction.isLoading && !open) return;
+          setIsItemModalOpen(open);
+        }}
+      >
         <DialogContent className="max-w-md">
           <DialogHeader>
             <DialogTitle>{formData.id ? "Editar Item" : "Novo Item de Inventário"}</DialogTitle>
@@ -666,14 +675,32 @@ export function Inventory() {
             </div>
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setIsItemModalOpen(false)}>Cancelar</Button>
-            <Button onClick={handleSaveItem}>Salvar</Button>
+            <Button
+              variant="outline"
+              onClick={() => setIsItemModalOpen(false)}
+              disabled={saveItemAction.isLoading}
+            >
+              Cancelar
+            </Button>
+            <Button
+              onClick={handleSaveItem}
+              loading={saveItemAction.isLoading}
+              loadingText="Salvando..."
+            >
+              Salvar
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
 
       {/* Modal Categorias */}
-      <Dialog open={isCategoryModalOpen} onOpenChange={setIsCategoryModalOpen}>
+      <Dialog
+        open={isCategoryModalOpen}
+        onOpenChange={(open) => {
+          if (saveCategoryAction.isLoading && !open) return;
+          setIsCategoryModalOpen(open);
+        }}
+      >
         <DialogContent className="max-w-md">
           <DialogHeader>
             <DialogTitle>Gerenciar Categorias de Inventário</DialogTitle>
@@ -686,12 +713,21 @@ export function Inventory() {
                     placeholder="Nome da Categoria" 
                     value={categoryName} 
                     onChange={e => setCategoryName(e.target.value)} 
+                    disabled={saveCategoryAction.isLoading}
                   />
-                  <Button onClick={handleSaveCategory}>
+                  <Button
+                    onClick={handleSaveCategory}
+                    loading={saveCategoryAction.isLoading}
+                    loadingText={editingCategoryId ? "Atualizando..." : "Adicionando..."}
+                  >
                     {editingCategoryId ? "Atualizar" : "Adicionar"}
                   </Button>
                   {editingCategoryId && (
-                    <Button variant="ghost" onClick={() => { setEditingCategoryId(""); setCategoryName(""); }}>
+                    <Button
+                      variant="ghost"
+                      onClick={() => { setEditingCategoryId(""); setCategoryName(""); }}
+                      disabled={saveCategoryAction.isLoading}
+                    >
                       Cancelar
                     </Button>
                   )}
@@ -743,6 +779,7 @@ export function Inventory() {
         onOpenChange={(open) => !open && setItemToDelete(null)}
         title="Excluir Item de Inventário"
         description="Tem certeza que deseja excluir este item do inventário? Todas as quantidades associadas serão removidas."
+        loadingText="Excluindo..."
         onConfirm={handleDeleteItem}
       />
 
@@ -752,6 +789,7 @@ export function Inventory() {
         onOpenChange={(open) => !open && setCategoryToDelete(null)}
         title="Excluir Categoria"
         description="Tem certeza? Itens pertencentes a esta categoria ficarão sem categoria (null)."
+        loadingText="Excluindo..."
         onConfirm={handleDeleteCategory}
         variant="destructive"
       />

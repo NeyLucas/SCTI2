@@ -57,6 +57,7 @@ import { DataTablePagination, usePagination } from '@/components/common/DataTabl
 import { toolService, InternalTool } from '@/services/toolService';
 import { shareService, FileKiwiShareResult } from '@/services/shareService';
 import { useSettings } from '@/contexts/SettingsContext';
+import { useAsyncAction, useKeyedAsyncAction } from '@/hooks/useAsyncAction';
 import { isValidUrl } from '@/lib/masks';
 import { cn, downloadFile } from '@/lib/utils';
 import { motion, AnimatePresence } from 'motion/react';
@@ -248,8 +249,11 @@ export function Tools() {
     setSelectedFile(null);
   };
 
-  const handleSave = (e: React.FormEvent) => {
-    e.preventDefault();
+  const favoriteAction = useKeyedAsyncAction<string>();
+  const shareLockRef = useRef(false);
+  const batchDownloadRef = useRef(false);
+
+  const saveAction = useAsyncAction(async () => {
     if (!formName.trim()) {
       toast.error('Informe o nome da ferramenta.');
       return;
@@ -274,14 +278,23 @@ export function Tools() {
       formData.append('file', selectedFile);
     }
 
-    if (toolToEdit) {
-      if (removeExistingFile) {
-        formData.append('removeFile', 'true');
+    try {
+      if (toolToEdit) {
+        if (removeExistingFile) {
+          formData.append('removeFile', 'true');
+        }
+        await updateMutation.mutateAsync({ id: toolToEdit.id, formData });
+      } else {
+        await createMutation.mutateAsync(formData);
       }
-      updateMutation.mutate({ id: toolToEdit.id, formData });
-    } else {
-      createMutation.mutate(formData);
+    } catch {
+      // Erro já tratado no onError da mutation
     }
+  });
+
+  const handleSave = (e: React.FormEvent) => {
+    e.preventDefault();
+    saveAction.execute();
   };
 
   const handleDownload = (fileUrl: string, fileName?: string | null) => {
@@ -319,11 +332,13 @@ export function Tools() {
   };
 
   const handleBatchDownload = async () => {
+    if (batchDownloadRef.current) return;
     const targetTools = filteredTools.filter(
       (t) => selectedToolIds.includes(t.id) && !!t.fileUrl
     );
     if (targetTools.length === 0) return;
 
+    batchDownloadRef.current = true;
     setIsBatchDownloading(true);
     toast.info(
       `Iniciando download de ${targetTools.length} ${
@@ -346,13 +361,16 @@ export function Tools() {
       );
       handleCancelSelection();
     } finally {
+      batchDownloadRef.current = false;
       setIsBatchDownloading(false);
     }
   };
 
   const handleGenerateShareLink = async (customIds?: string[]) => {
+    if (shareLockRef.current || isSharing) return;
     const targetIds = customIds || selectedToolIds;
     if (targetIds.length === 0) return;
+    shareLockRef.current = true;
     setIsShareModalOpen(true);
     setIsSharing(true);
     setShareResult(null);
@@ -365,6 +383,7 @@ export function Tools() {
       toast.error(err?.response?.data?.error || 'Erro ao gerar link de compartilhamento.');
       setIsShareModalOpen(false);
     } finally {
+      shareLockRef.current = false;
       setIsSharing(false);
     }
   };
@@ -413,7 +432,7 @@ export function Tools() {
                 variant="ghost"
                 size="sm"
                 onClick={handleCancelSelection}
-                disabled={isBatchDownloading}
+                disabled={isBatchDownloading || isSharing}
                 className="text-xs h-8"
               >
                 Cancelar
@@ -422,7 +441,7 @@ export function Tools() {
                 variant="outline"
                 size="sm"
                 onClick={handleSelectAllTools}
-                disabled={isBatchDownloading}
+                disabled={isBatchDownloading || isSharing}
                 className="text-xs h-8"
               >
                 {selectedToolIds.length > 0 &&
@@ -434,6 +453,8 @@ export function Tools() {
                 size="sm"
                 onClick={() => handleGenerateShareLink()}
                 disabled={selectedToolIds.length === 0 || isBatchDownloading}
+                loading={isSharing}
+                loadingText="Compartilhando..."
                 className="text-xs h-8 gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white border-transparent"
               >
                 <Share2 className="w-3.5 h-3.5" />
@@ -442,17 +463,13 @@ export function Tools() {
               <Button
                 size="sm"
                 onClick={handleBatchDownload}
-                disabled={selectedToolIds.length === 0 || isBatchDownloading}
+                disabled={selectedToolIds.length === 0 || isSharing}
+                loading={isBatchDownloading}
+                loadingText="Baixando..."
                 className="text-xs h-8 gap-1.5 bg-blue-600 hover:bg-blue-700 text-white border-transparent"
               >
-                {isBatchDownloading ? (
-                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                ) : (
-                  <Download className="w-3.5 h-3.5" />
-                )}
-                {isBatchDownloading
-                  ? 'Baixando...'
-                  : `Baixar (${selectedToolIds.length})`}
+                <Download className="w-3.5 h-3.5" />
+                {`Baixar (${selectedToolIds.length})`}
               </Button>
             </div>
           )}
@@ -616,9 +633,16 @@ export function Tools() {
                       type="button"
                       variant="ghost"
                       size="icon"
+                      loading={favoriteAction.isLoading(tool.id)}
                       onClick={(e) => {
                         e.stopPropagation();
-                        toggleFavoriteMutation.mutate(tool.id);
+                        favoriteAction.run(tool.id, async () => {
+                          try {
+                            await toggleFavoriteMutation.mutateAsync(tool.id);
+                          } catch {
+                            // Erro já tratado no onError da mutation
+                          }
+                        });
                       }}
                       title={tool.isFavorite ? 'Remover dos favoritos' : 'Favoritar'}
                       className={cn(
@@ -655,6 +679,7 @@ export function Tools() {
                         </DropdownMenuItem>
                         {hasFile && (
                           <DropdownMenuItem
+                            disabled={isSharing}
                             onClick={() => {
                               setSelectedToolIds([tool.id]);
                               handleGenerateShareLink([tool.id]);
@@ -875,7 +900,13 @@ export function Tools() {
       )}
 
       {/* Dialog: Create / Edit Padrão SCTI */}
-      <Dialog open={isDialogOpen} onOpenChange={(open) => !open && handleCloseDialog()}>
+      <Dialog
+        open={isDialogOpen}
+        onOpenChange={(open) => {
+          if ((saveAction.isLoading || createMutation.isPending || updateMutation.isPending) && !open) return;
+          if (!open) handleCloseDialog();
+        }}
+      >
         <DialogContent className="sm:max-w-[500px] max-h-[90vh] overflow-y-auto">
           <DialogHeader className="border-b pb-3">
             <DialogTitle className="flex items-center gap-2">
@@ -1066,16 +1097,20 @@ export function Tools() {
             </div>
 
             <DialogFooter className="pt-4 border-t mt-2 flex flex-row justify-end gap-3">
-              <Button type="button" variant="outline" onClick={handleCloseDialog}>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={handleCloseDialog}
+                disabled={saveAction.isLoading || createMutation.isPending || updateMutation.isPending}
+              >
                 Cancelar
               </Button>
               <Button
                 type="submit"
-                disabled={createMutation.isPending || updateMutation.isPending}
+                loading={saveAction.isLoading || createMutation.isPending || updateMutation.isPending}
+                loadingText="Salvando..."
               >
-                {createMutation.isPending || updateMutation.isPending
-                  ? 'Salvando...'
-                  : 'Salvar'}
+                Salvar
               </Button>
             </DialogFooter>
           </form>
@@ -1086,7 +1121,12 @@ export function Tools() {
       <ConfirmDialog
         open={!!toolToDelete}
         onOpenChange={(open) => !open && setToolToDelete(null)}
-        onConfirm={() => toolToDelete && deleteMutation.mutate(toolToDelete)}
+        onConfirm={async () => {
+          if (toolToDelete) {
+            await deleteMutation.mutateAsync(toolToDelete);
+          }
+        }}
+        loadingText="Excluindo..."
         title="Excluir Ferramenta"
         description="Tem certeza que deseja excluir esta ferramenta? O executável associado também será removido do servidor."
       />

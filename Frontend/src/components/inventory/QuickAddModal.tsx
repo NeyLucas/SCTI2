@@ -20,6 +20,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { generateResponsibilityTermPdf } from "@/services/reportService";
 import { format } from "date-fns";
 import { isValidCpf, isValidEmail, isValidPhone } from "@/lib/masks";
+import { useAsyncAction } from "@/hooks/useAsyncAction";
 
 interface QuickAddModalProps {
   isOpen: boolean;
@@ -49,7 +50,6 @@ export function QuickAddModal({
   const [recipient, setRecipient] = useState("");
   const [branchId, setBranchId] = useState("");
   const [checkoutDate, setCheckoutDate] = useState(() => format(new Date(), "yyyy-MM-dd'T'HH:mm"));
-  const [isLoading, setIsLoading] = useState(false);
   const queryClient = useQueryClient();
 
   // Estados dos Tipos e Campos de Alocação
@@ -149,7 +149,7 @@ export function QuickAddModal({
     });
   };
 
-  const handleSave = async () => {
+  const saveAction = useAsyncAction(async () => {
     if (!selectedItem) {
       toast.error("Selecione um item primeiro!");
       return;
@@ -217,7 +217,6 @@ export function QuickAddModal({
     }
 
     try {
-      setIsLoading(true);
       const res = await api.post('/inventory/transaction', {
         itemId: selectedItem.id,
         type,
@@ -283,13 +282,20 @@ export function QuickAddModal({
     } catch (error: any) {
       console.error(error);
       toast.error(error.response?.data?.error || "Erro ao registrar transação");
-    } finally {
-      setIsLoading(false);
     }
-  };
+  });
+
+  const isLoading = saveAction.isLoading;
+  const handleSave = () => saveAction.execute();
 
   return (
-    <Dialog open={isOpen} onOpenChange={(open) => !open && handleClose()}>
+    <Dialog
+      open={isOpen}
+      onOpenChange={(open) => {
+        if (isLoading && !open) return;
+        if (!open) handleClose();
+      }}
+    >
       <DialogContent className={cn("sm:max-w-[540px]", !selectedItem ? "overflow-visible overflow-y-visible overflow-x-visible" : "max-h-[90vh] overflow-y-auto overflow-x-hidden")}>
         <DialogHeader>
           <DialogTitle>Lançamento Rápido</DialogTitle>
@@ -813,13 +819,17 @@ export function QuickAddModal({
         </div>
 
         <div className="flex justify-end gap-3 mt-2">
-          <Button variant="outline" onClick={handleClose}>Cancelar</Button>
+          <Button variant="outline" onClick={handleClose} disabled={isLoading}>
+            Cancelar
+          </Button>
           <Button 
             onClick={handleSave} 
-            disabled={!selectedItem || isLoading}
+            disabled={!selectedItem}
+            loading={isLoading}
+            loadingText="Salvando..."
             className={type === 'IN' ? "bg-emerald-600 hover:bg-emerald-700" : "bg-rose-600 hover:bg-rose-700"}
           >
-            {isLoading ? "Salvando..." : type === 'IN' ? "Confirmar Entrada" : "Confirmar Saída"}
+            {type === 'IN' ? "Confirmar Entrada" : "Confirmar Saída"}
           </Button>
         </div>
       </DialogContent>

@@ -17,6 +17,7 @@ import { DetailsModal } from "@/components/ui/details-modal";
 import { isValidIp, isValidMac } from "@/lib/masks";
 import { copyToClipboard as copyToClipboardUtil } from "@/lib/clipboard";
 import { DataTablePagination, usePagination } from "@/components/common/DataTablePagination";
+import { useAsyncAction } from "@/hooks/useAsyncAction";
 
 export function IPs() {
   const queryClient = useQueryClient();
@@ -96,8 +97,7 @@ export function IPs() {
     }
   });
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
+  const saveAction = useAsyncAction(async () => {
     if (!isValidIp(formData.ip)) {
       toast.error("Endereço IP inválido! Ex: 192.168.1.100");
       return;
@@ -107,11 +107,20 @@ export function IPs() {
       return;
     }
 
-    if (editingIp) {
-      updateMutation.mutate(formData);
-    } else {
-      createMutation.mutate(formData);
+    try {
+      if (editingIp) {
+        await updateMutation.mutateAsync(formData);
+      } else {
+        await createMutation.mutateAsync(formData);
+      }
+    } catch {
+      // Erro já tratado no onError da mutation
     }
+  });
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    saveAction.execute();
   };
 
   const handleEdit = (ipEntry: any) => {
@@ -321,7 +330,13 @@ export function IPs() {
         </CardContent>
       </Card>
 
-      <Dialog open={isModalOpen} onOpenChange={setIsModalOpen}>
+      <Dialog
+        open={isModalOpen}
+        onOpenChange={(open) => {
+          if ((saveAction.isLoading || createMutation.isPending || updateMutation.isPending) && !open) return;
+          setIsModalOpen(open);
+        }}
+      >
         <DialogContent className="sm:max-w-[425px]">
           <form onSubmit={handleSubmit} autoComplete="off">
             <DialogHeader>
@@ -411,8 +426,19 @@ export function IPs() {
               </div>
             </div>
             <DialogFooter>
-              <Button type="button" variant="outline" onClick={() => setIsModalOpen(false)}>Cancelar</Button>
-              <Button type="submit" disabled={createMutation.isPending || updateMutation.isPending}>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setIsModalOpen(false)}
+                disabled={saveAction.isLoading || createMutation.isPending || updateMutation.isPending}
+              >
+                Cancelar
+              </Button>
+              <Button
+                type="submit"
+                loading={saveAction.isLoading || createMutation.isPending || updateMutation.isPending}
+                loadingText="Salvando..."
+              >
                 Salvar
               </Button>
             </DialogFooter>
@@ -426,10 +452,15 @@ export function IPs() {
         onOpenChange={(open) => !open && setIpToDelete(null)}
         title="Excluir Endereço IP"
         description="Tem certeza que deseja excluir este endereço IP cadastrado?"
-        onConfirm={() => {
+        loadingText="Excluindo..."
+        onConfirm={async () => {
           if (ipToDelete) {
-            deleteMutation.mutate(ipToDelete);
-            setIpToDelete(null);
+            try {
+              await deleteMutation.mutateAsync(ipToDelete);
+            } catch (err: any) {
+              toast.error(err?.response?.data?.error || "Erro ao excluir IP");
+              throw err;
+            }
           }
         }}
       />

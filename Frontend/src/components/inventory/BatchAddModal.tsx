@@ -18,6 +18,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { cn } from "@/lib/utils";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Checkbox } from "@/components/ui/checkbox";
+import { useAsyncAction } from "@/hooks/useAsyncAction";
 
 interface BatchAddModalProps {
   isOpen: boolean;
@@ -46,7 +47,6 @@ export function BatchAddModal({ isOpen, onClose, onSuccess }: BatchAddModalProps
   const [globalReason, setGlobalReason] = useState("");
   const [recipient, setRecipient] = useState("");
   const [branchId, setBranchId] = useState("none");
-  const [isLoading, setIsLoading] = useState(false);
   
   const queryClient = useQueryClient();
 
@@ -147,7 +147,7 @@ export function BatchAddModal({ isOpen, onClose, onSuccess }: BatchAddModalProps
     setCart(cart.filter(c => c.id !== id));
   };
 
-  const handleSaveBatch = async () => {
+  const saveBatchAction = useAsyncAction(async () => {
     if (cart.length === 0) {
       toast.error("O lote está vazio!");
       return;
@@ -160,8 +160,6 @@ export function BatchAddModal({ isOpen, onClose, onSuccess }: BatchAddModalProps
     }
 
     try {
-      setIsLoading(true);
-      
       const payload = {
         reason: globalReason,
         recipient: hasAllocations ? recipient.trim() : undefined,
@@ -185,13 +183,20 @@ export function BatchAddModal({ isOpen, onClose, onSuccess }: BatchAddModalProps
     } catch (error: any) {
       console.error(error);
       toast.error(error.response?.data?.error || "Erro ao registrar lote");
-    } finally {
-      setIsLoading(false);
     }
-  };
+  });
+
+  const isLoading = saveBatchAction.isLoading;
+  const handleSaveBatch = () => saveBatchAction.execute();
 
   return (
-    <Dialog open={isOpen} onOpenChange={(open) => !open && handleClose()}>
+    <Dialog
+      open={isOpen}
+      onOpenChange={(open) => {
+        if (isLoading && !open) return;
+        if (!open) handleClose();
+      }}
+    >
       <DialogContent className={cn("sm:max-w-[600px] max-h-[90vh] flex flex-col p-0", !selectedItem ? "overflow-visible overflow-y-visible overflow-x-visible" : "")}>
         <DialogHeader className="p-6 pb-2 border-b">
           <DialogTitle>Lançamento em Lote</DialogTitle>
@@ -421,13 +426,17 @@ export function BatchAddModal({ isOpen, onClose, onSuccess }: BatchAddModalProps
         </div>
 
         <div className="p-4 border-t flex justify-end gap-3 bg-muted/20">
-          <Button variant="outline" onClick={handleClose}>Cancelar</Button>
+          <Button variant="outline" onClick={handleClose} disabled={isLoading}>
+            Cancelar
+          </Button>
           <Button 
             onClick={handleSaveBatch} 
-            disabled={cart.length === 0 || isLoading}
+            disabled={cart.length === 0}
+            loading={isLoading}
+            loadingText="Processando..."
             className="px-8"
           >
-            {isLoading ? "Processando..." : "Confirmar"}
+            Confirmar
           </Button>
         </div>
       </DialogContent>

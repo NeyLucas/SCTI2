@@ -4,6 +4,7 @@ import { useAuth } from "@/store/useAuth";
 import { taskService } from "@/services/taskService";
 import { Task, TaskRequest, TaskStatus } from "@/types";
 import { useAllPermissions } from "@/hooks/usePermissions";
+import { useKeyedAsyncAction } from "@/hooks/useAsyncAction";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNotifications } from "@/contexts/NotificationContext";
 
@@ -107,33 +108,39 @@ export function Tasks() {
     }
   };
 
+  const confirmAction = useKeyedAsyncAction<string>();
+
   const handleConfirmTask = async (taskId: string) => {
-    try {
-      await taskService.confirmTask(taskId);
-      clearEntityNotifications(`${taskId}_awaiting`);
-      queryClient.invalidateQueries({ queryKey: ['myTasksCount'] });
-      toast.success("Tarefa confirmada!");
-      loadTasks();
-    } catch (error) {
-      console.error("Erro ao confirmar tarefa", error);
-      toast.error("Erro ao confirmar tarefa");
-    }
+    await confirmAction.run(`task:${taskId}`, async () => {
+      try {
+        await taskService.confirmTask(taskId);
+        clearEntityNotifications(`${taskId}_awaiting`);
+        queryClient.invalidateQueries({ queryKey: ['myTasksCount'] });
+        toast.success("Tarefa confirmada!");
+        loadTasks();
+      } catch (error) {
+        console.error("Erro ao confirmar tarefa", error);
+        toast.error("Erro ao confirmar tarefa");
+      }
+    });
   };
 
   const handleConfirmRequestAll = async (requestId: string) => {
-    try {
-      await taskService.confirmRequestAll(requestId);
-      const req = requestedTasks.find(r => r.id === requestId);
-      if (req && req.tasks) {
-        req.tasks.forEach(t => clearEntityNotifications(`${t.id}_awaiting`));
+    await confirmAction.run(`req:${requestId}`, async () => {
+      try {
+        await taskService.confirmRequestAll(requestId);
+        const req = requestedTasks.find(r => r.id === requestId);
+        if (req && req.tasks) {
+          req.tasks.forEach(t => clearEntityNotifications(`${t.id}_awaiting`));
+        }
+        queryClient.invalidateQueries({ queryKey: ['myTasksCount'] });
+        toast.success("Grupo de tarefas confirmado!");
+        loadTasks();
+      } catch (error) {
+        console.error("Erro ao confirmar grupo", error);
+        toast.error("Erro ao confirmar grupo de tarefas");
       }
-      queryClient.invalidateQueries({ queryKey: ['myTasksCount'] });
-      toast.success("Grupo de tarefas confirmado!");
-      loadTasks();
-    } catch (error) {
-      console.error("Erro ao confirmar grupo", error);
-      toast.error("Erro ao confirmar grupo de tarefas");
-    }
+    });
   };
 
   const handleEditRequestClick = (request: TaskRequest) => {
@@ -150,8 +157,7 @@ export function Tasks() {
     } catch (error) {
       console.error("Erro ao apagar solicitação", error);
       toast.error("Erro ao apagar solicitação");
-    } finally {
-      setRequestToDelete(null);
+      throw error;
     }
   };
 
@@ -207,6 +213,8 @@ export function Tasks() {
                 requests={requestedTasks} 
                 onConfirmTask={handleConfirmTask} 
                 onConfirmRequestAll={handleConfirmRequestAll}
+                isConfirmingTask={(id) => confirmAction.isLoading(`task:${id}`)}
+                isConfirmingRequest={(id) => confirmAction.isLoading(`req:${id}`)}
                 onEdit={canEdit ? handleEditRequestClick : undefined}
                 onDelete={canDelete ? (requestId) => setRequestToDelete(requestId) : undefined}
               />
@@ -242,6 +250,7 @@ export function Tasks() {
         onOpenChange={(open) => !open && setRequestToDelete(null)}
         title="Excluir Solicitação"
         description="Tem certeza que deseja apagar esta solicitação por completo? Isso apagará a tarefa para todos os técnicos atribuídos."
+        loadingText="Excluindo..."
         onConfirm={handleDeleteRequest}
       />
     </div>

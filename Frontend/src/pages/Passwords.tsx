@@ -54,6 +54,7 @@ import { AnimatedTabs } from "@/components/ui/animated-tabs";
 import { FilterChips, type FilterDefinition } from "@/components/ui/filter-grid";
 import { isValidUrl } from "@/lib/masks";
 import { useAllPermissions } from "@/hooks/usePermissions";
+import { useAsyncAction } from "@/hooks/useAsyncAction";
 import { useAuth } from "@/store/useAuth";
 import { VaultMembersModal } from "@/components/passwords/VaultMembersModal";
 import { VaultCategoriesModal } from "@/components/passwords/VaultCategoriesModal";
@@ -307,7 +308,7 @@ export function Passwords() {
     },
   });
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const submitCredentialAction = useAsyncAction(async (e: React.FormEvent) => {
     e.preventDefault();
     if (!activeVaultId) return;
 
@@ -336,18 +337,27 @@ export function Passwords() {
       return;
     }
 
-    if (editingPwd) {
-      updateMutation.mutate({
-        ...formData,
-        categoryId: finalCategoryId,
-      });
-    } else {
-      createMutation.mutate({
-        ...formData,
-        vaultId: activeVaultId,
-        categoryId: finalCategoryId,
-      });
+    try {
+      if (editingPwd) {
+        await updateMutation.mutateAsync({
+          ...formData,
+          categoryId: finalCategoryId,
+        });
+      } else {
+        await createMutation.mutateAsync({
+          ...formData,
+          vaultId: activeVaultId,
+          categoryId: finalCategoryId,
+        });
+      }
+    } catch {
+      // Erro já tratado no onError da mutation
     }
+  });
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    submitCredentialAction.execute(e);
   };
 
   const handleEdit = (pwd: PasswordItem) => {
@@ -786,7 +796,13 @@ export function Passwords() {
       )}
 
       {/* Modal Criar / Editar Credencial */}
-      <Dialog open={isModalOpen} onOpenChange={setIsModalOpen}>
+      <Dialog
+        open={isModalOpen}
+        onOpenChange={(open) => {
+          if (submitCredentialAction.isLoading && !open) return;
+          setIsModalOpen(open);
+        }}
+      >
         <DialogContent className="sm:max-w-[425px]">
           <form onSubmit={handleSubmit} autoComplete="off">
             <DialogHeader>
@@ -912,12 +928,18 @@ export function Passwords() {
               </div>
             </div>
             <DialogFooter className="gap-3 pt-4 border-t mt-2 flex flex-row justify-end">
-              <Button type="button" variant="outline" onClick={() => setIsModalOpen(false)}>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setIsModalOpen(false)}
+                disabled={submitCredentialAction.isLoading}
+              >
                 Cancelar
               </Button>
               <Button
                 type="submit"
-                disabled={createMutation.isPending || updateMutation.isPending}
+                loading={submitCredentialAction.isLoading || createMutation.isPending || updateMutation.isPending}
+                loadingText="Salvando..."
               >
                 Salvar
               </Button>
@@ -931,10 +953,10 @@ export function Passwords() {
         onOpenChange={(open) => !open && setPwdToDelete(null)}
         title="Excluir Credencial"
         description="Tem certeza que deseja excluir esta credencial?"
-        onConfirm={() => {
+        loadingText="Excluindo..."
+        onConfirm={async () => {
           if (pwdToDelete) {
-            deleteMutation.mutate(pwdToDelete);
-            setPwdToDelete(null);
+            await deleteMutation.mutateAsync(pwdToDelete);
           }
         }}
       />

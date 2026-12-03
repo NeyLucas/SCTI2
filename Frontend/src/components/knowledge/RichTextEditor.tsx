@@ -53,6 +53,7 @@ export function RichTextEditor({ content, onChange, placeholder = "Comece a redi
   const [customTableRows, setCustomTableRows] = useState(3);
   const [customTableCols, setCustomTableCols] = useState(3);
   const [isUploadingImage, setIsUploadingImage] = useState(false);
+  const imageUploadLockRef = useRef(false);
   const imageUploadInputRef = useRef<HTMLInputElement>(null);
 
   const editor = useEditor({
@@ -170,6 +171,8 @@ export function RichTextEditor({ content, onChange, placeholder = "Comece a redi
 
   // Upload inline image to server
   const handleUploadAndInsertImage = async (file: File | Blob) => {
+    if (imageUploadLockRef.current) return;
+    imageUploadLockRef.current = true;
     try {
       setIsUploadingImage(true);
       const actualFile = file instanceof File ? file : new File([file], `imagem_${Date.now()}.png`, { type: 'image/png' });
@@ -182,6 +185,7 @@ export function RichTextEditor({ content, onChange, placeholder = "Comece a redi
       console.error(error);
       toast.error('Erro ao enviar imagem para o servidor.');
     } finally {
+      imageUploadLockRef.current = false;
       setIsUploadingImage(false);
       if (imageUploadInputRef.current) imageUploadInputRef.current.value = '';
     }
@@ -463,7 +467,8 @@ export function RichTextEditor({ content, onChange, placeholder = "Comece a redi
                 type="button"
                 size="sm"
                 variant="ghost"
-                disabled={isUploadingImage}
+                loading={isUploadingImage}
+                loadingText="Enviando..."
                 className="h-7 px-2 text-xs rounded-md gap-1"
                 title="Inserir Imagem (Redimensionável)"
               >
