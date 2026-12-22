@@ -99,7 +99,16 @@ const ShareModalContent: React.FC<ShareModalProps> = ({
 
   const handleOpen = () => {
     if (!result?.webfolderUrl) return;
-    window.open(result.webfolderUrl, '_blank', 'noopener,noreferrer');
+    try {
+      const parsed = new URL(result.webfolderUrl);
+      if (parsed.protocol !== 'https:') {
+        toast.error('Link de compartilhamento inválido.');
+        return;
+      }
+      window.open(parsed.toString(), '_blank', 'noopener,noreferrer');
+    } catch {
+      toast.error('Link de compartilhamento inválido.');
+    }
   };
 
   const formatBytes = (bytes: number) => {

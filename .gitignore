@@ -18,6 +18,7 @@ Thumbs.db
 
 # Project Specific
 uploads/
+Backend/tmp-share/
 logs/
 
 # IDEs and Editors

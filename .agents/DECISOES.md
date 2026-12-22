@@ -774,3 +774,16 @@ Este arquivo contém todas as decisões-chave do projeto SCTI (Sistema de Contro
   - Adicionado `loading="lazy"` + `decoding="async"` padrão em `AvatarImage` (`avatar.tsx`, com `loading="eager"` preservado em `Header.tsx` e `Profile.tsx`), imagens do chat (`Messages.tsx`, com `preload="metadata"` em vídeo) e `ResizableImage.tsx`.
 - **Resultado Real no Build (`vite build`):**
   - Entry chunk `index-*.js` reduzido de **3.525,87 kB (1.024,56 kB gzip)** para **123,77 kB (37,19 kB gzip)** (`-96,5%` no JS de entrada), com `excel-vendor` (`940,20 kB`), `tiptap-vendor` (`461,23 kB`) e `pdf-vendor` (`423,19 kB`) carregados apenas sob demanda.
+
+### 49. Migração do Compartilhamento FileKiwi para API v3 (`@file-kiwi/node@2.0.0`)
+- **Descarte Técnico do Wormhole (`wormhole.app`):** Não possui API pública oficial (REST ou SDK). Soluções da comunidade (`wormhole-cli`) dependem de Chromium headless/Puppeteer (~250 MB), sendo inviáveis/frágeis para produção no Windows Server.
+- **Migração para FileKiwi API v3 (`Backend/package.json`, `shareController.ts`):**
+  - Atualizado `@file-kiwi/node` de `1.0.9` (endpoint depreciado `/v1/delivery-webfolder`) para `2.0.0` (API v3 `/v3/folders` com OAuth 2.0 PKCE).
+  - A autenticação no servidor é realizada uma única vez via `npx --prefix Backend filekiwi login`, salvando `accessToken` e `refreshToken` em `auth.json` (`~/.config/filekiwi/auth.json` ou caminho customizado via `FILEKIWI_AUTH_FILE`) com renovação automática pela própria biblioteca. Também suporta `FILEKIWI_ACCESS_TOKEN`.
+  - Mantido 100% de compatibilidade do contrato JSON de resposta consumido pelo Frontend (`webfolderUrl`, `webfolderId`, `retentionHours`, `fileCount`, `totalSize`, `status`, `progress`), com mapeamento de erros claros para ausência de login (`503`), limite diário (`429`) e endpoint depreciado/indisponível (`502`).
+- **Endurecimento de Segurança Aplicado (`shareController.ts`, `ShareModalContent.tsx`, `.gitignore`):**
+  - Staging movido de `uploads/temp-filekiwi/` (público) para `Backend/tmp-share/` (fora do `express.static('/uploads')` e ignorado no `.gitignore`), preservando hardlinks no mesmo volume.
+  - Validação contra path traversal reforçada com `uploadsDir + path.sep`.
+  - Deduplicação e limite máximo de `50` itens por compartilhamento.
+  - Verificação de ownership (`ownerUserId`) na consulta de progresso (`GET /api/share/filekiwi/:webfolderId/progress`).
+  - Validação explícita de protocolo `https:` antes de `window.open` no `ShareModalContent.tsx`.
