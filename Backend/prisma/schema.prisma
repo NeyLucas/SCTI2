@@ -71,6 +71,7 @@ model User {
   auditLogs          AuditLog[]            @relation("UserAuditLogs")
   createdVaults      PasswordVault[]       @relation("CreatedVaults")
   vaultMemberships   PasswordVaultMember[]
+  createdPrintingBatches PrintingMonthlyBatch[] @relation("CreatedPrintingBatches")
 
   @@index([profileId])
   @@index([departmentId])
@@ -737,6 +738,74 @@ model AuditLog {
   @@index([entity])
   @@index([entityId])
   @@index([createdAt])
+}
+
+// =========================================================================
+// FASE 8: CUSTOS DE IMPRESSÃO & COMANDAS
+// =========================================================================
+
+enum PrintingRecordType {
+  CONSUMPTION
+  COMANDA
+}
+
+model Printer {
+  id           String          @id @default(uuid())
+  name         String
+  serialNumber String          @unique
+  sector       String
+  active       Boolean         @default(true)
+  createdAt    DateTime        @default(now())
+  updatedAt    DateTime        @updatedAt
+
+  entries      PrintingEntry[]
+
+  @@index([active])
+  @@index([sector])
+}
+
+model PrintingMonthlyBatch {
+  id               String          @id @default(uuid())
+  referenceMonth   String          @unique
+  pageUnitPrice    Float
+  notes            String?
+  totalPages       Int             @default(0)
+  consumptionTotal Float           @default(0)
+  comandaTotal     Float           @default(0)
+  grandTotal       Float           @default(0)
+  createdById      String?
+  createdBy        User?           @relation("CreatedPrintingBatches", fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt        DateTime        @default(now())
+  updatedAt        DateTime        @updatedAt
+
+  entries          PrintingEntry[]
+
+  @@index([referenceMonth])
+  @@index([createdAt])
+}
+
+model PrintingEntry {
+  id              String               @id @default(uuid())
+  batchId         String
+  batch           PrintingMonthlyBatch @relation(fields: [batchId], references: [id], onDelete: Cascade)
+  type            PrintingRecordType
+  printerId       String?
+  printer         Printer?             @relation(fields: [printerId], references: [id], onDelete: SetNull)
+  label           String
+  sector          String
+  serialNumber    String?
+  consumptionType String?
+  previousReading Int?
+  currentReading  Int?
+  consumption     Int?
+  unitPrice       Float?
+  amount          Float
+  sortOrder       Int                  @default(0)
+  createdAt       DateTime             @default(now())
+
+  @@index([batchId])
+  @@index([printerId])
+  @@index([type])
 }
 
 

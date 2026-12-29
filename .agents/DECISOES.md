@@ -787,3 +787,20 @@ Este arquivo contém todas as decisões-chave do projeto SCTI (Sistema de Contro
   - Deduplicação e limite máximo de `50` itens por compartilhamento.
   - Verificação de ownership (`ownerUserId`) na consulta de progresso (`GET /api/share/filekiwi/:webfolderId/progress`).
   - Validação explícita de protocolo `https:` antes de `window.open` no `ShareModalContent.tsx`.
+
+### 50. Módulo de Custos de Impressão e Comandas (`/impressoes`)
+- **Escopo e Regras de Negócio:**
+  - Modelos Prisma: `Printer` (`serialNumber @unique`, `active`), `PrintingMonthlyBatch` (`referenceMonth @unique` em `YYYY-MM`, `pageUnitPrice` snapshot, `notes` opcional para Obs./Nº NF, totais persistidos) e `PrintingEntry` (`type: CONSUMPTION | COMANDA`, snapshots de `label`/`serialNumber`/`sector`/`unitPrice`).
+  - Configuração global `PRINTING_PAGE_PRICE` em `AppSetting` (padrão `0.03`), alterável por `printing:edit` sem impactar meses já salvos.
+  - Mês salvo é estritamente imutável: para refazer, usuário com `printing:delete` exclui o fechamento no Histórico e lança novamente.
+  - Leitura anterior (`CONSUMPTION`) busca automaticamente a última `currentReading` da impressora em meses `< referenceMonth`. Quando encontrada, é travada no modal e imposta pelo backend; se ausente, permite digitação manual (`>= 0`). Proíbe `previousReading > currentReading` e impressora duplicada no mesmo mês.
+  - Campo de setor em impressoras e comandas é texto livre com sugestões (`<datalist>`) combinando `Department` + setores já utilizados.
+  - Todos os cálculos (`consumption = currentReading - previousReading`, `amount = roundCurrency(consumption * pageUnitPrice)`) e totais são recalculados dentro de `prisma.$transaction` no backend com `AuditLog`.
+  - Impressoras com vínculo no histórico não podem ser excluídas fisicamente (orienta desativação).
+- **RBAC e Navegação:**
+  - Recurso `printing` no grupo `Geral` (`view`, `create`, `edit`, `delete`): `view` habilita menu/histórico/relatórios; `create` lança mês (adiciona/edita/exclui linhas do rascunho); `edit` gerencia impressoras e valor por página; `delete` exclui lançamento mensal no Histórico.
+  - Item próprio `Impressões` abaixo de `Contratos` na `Sidebar` e entrada estática na `GlobalSearch`.
+- **Frontend e Proteção de Rascunho (`UnsavedChangesContext`):**
+  - Contexto global com `beforeunload` (fechar aba/F5) e interceptação via `<ConfirmDialog>` em cliques de navegação (`Sidebar`, `Header`, `GlobalSearch`) e troca de mês quando houver registros não salvos no rascunho.
+  - Relatórios PDF (A4 landscape, padrão `PDF_THEME` + 3 logos Grupo Serrana + preview no `FilePreviewModal`) e Excel (`.xlsx` com abas `Lançamento Mensal` e `Rateio por Setor`).
+  - Sincronização idempotente em `dbInit.ts` + migration `20261228000000_printing_costs`.

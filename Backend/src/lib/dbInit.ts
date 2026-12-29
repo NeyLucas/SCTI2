@@ -40,6 +40,11 @@ BEGIN
     EXCEPTION WHEN duplicate_object THEN NULL;
     END;
 
+    BEGIN
+        CREATE TYPE "PrintingRecordType" AS ENUM ('CONSUMPTION', 'COMANDA');
+    EXCEPTION WHEN duplicate_object THEN NULL;
+    END;
+
     -- 2. Colunas adicionadas em tabelas pré-existentes
     -- (Tabela Notebook foi descontinuada)
 
@@ -198,6 +203,67 @@ BEGIN
 
         CONSTRAINT "ContractCategory_pkey" PRIMARY KEY ("id")
     );
+
+    -- 9. Módulo de Impressões (Printer, PrintingMonthlyBatch, PrintingEntry)
+    CREATE TABLE IF NOT EXISTS "Printer" (
+        "id" TEXT NOT NULL,
+        "name" TEXT NOT NULL,
+        "serialNumber" TEXT NOT NULL,
+        "sector" TEXT NOT NULL,
+        "active" BOOLEAN NOT NULL DEFAULT true,
+        "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        "updatedAt" TIMESTAMP(3) NOT NULL,
+
+        CONSTRAINT "Printer_pkey" PRIMARY KEY ("id")
+    );
+
+    CREATE TABLE IF NOT EXISTS "PrintingMonthlyBatch" (
+        "id" TEXT NOT NULL,
+        "referenceMonth" TEXT NOT NULL,
+        "pageUnitPrice" DOUBLE PRECISION NOT NULL,
+        "notes" TEXT,
+        "totalPages" INTEGER NOT NULL DEFAULT 0,
+        "consumptionTotal" DOUBLE PRECISION NOT NULL DEFAULT 0,
+        "comandaTotal" DOUBLE PRECISION NOT NULL DEFAULT 0,
+        "grandTotal" DOUBLE PRECISION NOT NULL DEFAULT 0,
+        "createdById" TEXT,
+        "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        "updatedAt" TIMESTAMP(3) NOT NULL,
+
+        CONSTRAINT "PrintingMonthlyBatch_pkey" PRIMARY KEY ("id")
+    );
+
+    CREATE TABLE IF NOT EXISTS "PrintingEntry" (
+        "id" TEXT NOT NULL,
+        "batchId" TEXT NOT NULL,
+        "type" "PrintingRecordType" NOT NULL,
+        "printerId" TEXT,
+        "label" TEXT NOT NULL,
+        "sector" TEXT NOT NULL,
+        "serialNumber" TEXT,
+        "consumptionType" TEXT,
+        "previousReading" INTEGER,
+        "currentReading" INTEGER,
+        "consumption" INTEGER,
+        "unitPrice" DOUBLE PRECISION,
+        "amount" DOUBLE PRECISION NOT NULL,
+        "sortOrder" INTEGER NOT NULL DEFAULT 0,
+        "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+        CONSTRAINT "PrintingEntry_pkey" PRIMARY KEY ("id")
+    );
+
+    CREATE UNIQUE INDEX IF NOT EXISTS "Printer_serialNumber_key" ON "Printer"("serialNumber");
+    CREATE INDEX IF NOT EXISTS "Printer_active_idx" ON "Printer"("active");
+    CREATE INDEX IF NOT EXISTS "Printer_sector_idx" ON "Printer"("sector");
+
+    CREATE UNIQUE INDEX IF NOT EXISTS "PrintingMonthlyBatch_referenceMonth_key" ON "PrintingMonthlyBatch"("referenceMonth");
+    CREATE INDEX IF NOT EXISTS "PrintingMonthlyBatch_referenceMonth_idx" ON "PrintingMonthlyBatch"("referenceMonth");
+    CREATE INDEX IF NOT EXISTS "PrintingMonthlyBatch_createdAt_idx" ON "PrintingMonthlyBatch"("createdAt");
+
+    CREATE INDEX IF NOT EXISTS "PrintingEntry_batchId_idx" ON "PrintingEntry"("batchId");
+    CREATE INDEX IF NOT EXISTS "PrintingEntry_printerId_idx" ON "PrintingEntry"("printerId");
+    CREATE INDEX IF NOT EXISTS "PrintingEntry_type_idx" ON "PrintingEntry"("type");
     CREATE UNIQUE INDEX IF NOT EXISTS "ContractCategory_name_key" ON "ContractCategory"("name");
 
     -- 8.1 Tabelas Department e AccessProfile e colunas em User
@@ -428,6 +494,24 @@ BEGIN
        AND NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'Password_vaultId_fkey') THEN
         ALTER TABLE "Password" ADD CONSTRAINT "Password_vaultId_fkey" FOREIGN KEY ("vaultId") REFERENCES "PasswordVault"("id") ON DELETE CASCADE ON UPDATE CASCADE;
     END IF;
+
+    IF EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'User')
+       AND EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'PrintingMonthlyBatch')
+       AND NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'PrintingMonthlyBatch_createdById_fkey') THEN
+        ALTER TABLE "PrintingMonthlyBatch" ADD CONSTRAINT "PrintingMonthlyBatch_createdById_fkey" FOREIGN KEY ("createdById") REFERENCES "User"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+    END IF;
+
+    IF EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'PrintingEntry')
+       AND EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'PrintingMonthlyBatch')
+       AND NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'PrintingEntry_batchId_fkey') THEN
+        ALTER TABLE "PrintingEntry" ADD CONSTRAINT "PrintingEntry_batchId_fkey" FOREIGN KEY ("batchId") REFERENCES "PrintingMonthlyBatch"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+    END IF;
+
+    IF EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'PrintingEntry')
+       AND EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'Printer')
+       AND NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'PrintingEntry_printerId_fkey') THEN
+        ALTER TABLE "PrintingEntry" ADD CONSTRAINT "PrintingEntry_printerId_fkey" FOREIGN KEY ("printerId") REFERENCES "Printer"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+    END IF;
 END
 $scti_sync$;
 `;
@@ -498,6 +582,8 @@ function buildBaselinePermissions(
   base.messages = ['view'];
   base.reminders = ['view'];
   base.notices =
+    legacyRole === 'SUPERVISOR' ? ['view', 'create', 'edit', 'delete'] : ['view'];
+  base.printing =
     legacyRole === 'SUPERVISOR' ? ['view', 'create', 'edit', 'delete'] : ['view'];
 
   const legacyTasks = Array.isArray(base.tasks) ? base.tasks : [];
@@ -790,6 +876,15 @@ export async function ensureDatabaseSchema(prisma: PrismaClient): Promise<void> 
     await prisma.$executeRawUnsafe(IDEMPOTENT_SCHEMA_SYNC_SQL);
     await seedAndBackfillAccessControl(prisma);
     await seedAndBackfillPasswordVaults(prisma);
+    await prisma.appSetting.upsert({
+      where: { key: 'PRINTING_PAGE_PRICE' },
+      update: {},
+      create: {
+        key: 'PRINTING_PAGE_PRICE',
+        value: '0.03',
+        description: 'Valor padrão de custo por página impressa (R$)',
+      },
+    });
     console.log('✅ Schema do banco de dados verificado e sincronizado com sucesso.');
   } catch (error) {
     console.error('⚠️ Aviso ao verificar schema automático no startup:', error);

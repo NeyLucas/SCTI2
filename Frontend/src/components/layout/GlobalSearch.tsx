@@ -5,6 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import { useNavigate } from "react-router-dom";
 import { useAllPermissions } from "@/hooks/usePermissions";
+import { useUnsavedChanges } from "@/contexts/UnsavedChangesContext";
 import { SETTINGS_RESOURCES } from "@/lib/rbac";
 
 interface SearchResult {
@@ -22,6 +23,7 @@ const STATIC_ROUTES = [
   { id: 'menu-recados', type: 'page', path: 'Comunicação', title: 'Recados', link: '/recados', resource: 'messages', keywords: ['recados', 'mensagens', 'mural', 'bilhetes'] },
   { id: 'menu-tarefas', type: 'page', path: 'Menu Principal', title: 'Tarefas e Chamados', link: '/tarefas', resource: 'tasks', keywords: ['tarefas', 'chamados', 'tickets', 'suporte', 'atendimento', 'kanban'] },
   { id: 'menu-contratos', type: 'page', path: 'Menu Principal', title: 'Contratos', link: '/contratos', resource: 'contracts', keywords: ['contratos', 'fornecedores', 'mensalidade', 'anual', 'vigencia'] },
+  { id: 'menu-impressoes', type: 'page', path: 'Menu Principal', title: 'Impressões', link: '/impressoes', resource: 'printing', keywords: ['impressoes', 'impressoras', 'comandas', 'toner', 'paginas', 'custo', 'leitura'] },
   { id: 'menu-lembretes', type: 'page', path: 'Menu Principal', title: 'Lembretes', link: '/lembretes', resource: 'reminders', keywords: ['lembretes', 'agenda', 'anotacoes', 'post-it'] },
   { id: 'menu-wifi', type: 'page', path: 'Recursos', title: 'Wi-Fis', link: '/wifi', resource: 'wifis', keywords: ['wifi', 'wireless', 'internet', 'rede sem fio', 'roteador'] },
   { id: 'menu-senhas', type: 'page', path: 'Recursos', title: 'Senhas', link: '/senhas', resource: 'passwords', keywords: ['senhas', 'credenciais', 'logins', 'acessos'] },
@@ -45,6 +47,7 @@ export function GlobalSearch() {
   const wrapperRef = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();
   const { checkPermission } = useAllPermissions();
+  const { requestNavigation } = useUnsavedChanges();
 
   useEffect(() => {
     const timer = setTimeout(() => setDebouncedTerm(searchTerm), 500);
@@ -132,7 +135,7 @@ export function GlobalSearch() {
   const handleSelect = (link: string) => {
     setIsOpen(false);
     setSearchTerm("");
-    navigate(link);
+    requestNavigation(() => navigate(link));
   };
 
   return (

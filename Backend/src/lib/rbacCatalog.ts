@@ -6,6 +6,7 @@ export const ALLOWED_RESOURCE_ACTIONS: Record<string, string[]> = {
   reminders: ['view'],
   users: ['view', 'create', 'edit', 'delete'],
   contracts: ['view', 'create', 'edit', 'delete'],
+  printing: ['view', 'create', 'edit', 'delete'],
   inventory: ['view', 'create', 'edit', 'delete'],
   terms: ['view', 'attach_signed', 'edit', 'return', 'delete'],
   network: ['view', 'create', 'edit', 'delete'],

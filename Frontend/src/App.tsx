@@ -29,9 +29,11 @@ const Settings = lazyNamed(() => import('./pages/Settings'), 'Settings');
 const Profile = lazyNamed(() => import('./pages/Profile'), 'Profile');
 const Reminders = lazyNamed(() => import('./pages/Reminders'), 'Reminders');
 const Contracts = lazyNamed(() => import('./pages/Contracts'), 'Contracts');
+const PrintingCosts = lazyNamed(() => import('./pages/PrintingCosts'), 'PrintingCosts');
 
 import { SettingsProvider } from './contexts/SettingsContext';
 import { NotificationProvider } from './contexts/NotificationContext';
+import { UnsavedChangesProvider } from './contexts/UnsavedChangesContext';
 import { useAllPermissions } from './hooks/usePermissions';
 import { getFirstAllowedRoute, SETTINGS_RESOURCES } from './lib/rbac';
 
@@ -72,6 +74,7 @@ export default function App() {
         <SettingsProvider>
           <BrowserRouter>
             <NotificationProvider>
+              <UnsavedChangesProvider>
               <Suspense fallback={<RouteLoader />}>
                 <Routes>
                 <Route path="/login" element={<Login />} />
@@ -105,6 +108,7 @@ export default function App() {
                   <Route path="/conhecimento" element={<ProtectedRoute resource="knowledge"><Knowledge /></ProtectedRoute>} />
 
                   <Route path="/contratos" element={<ProtectedRoute resource="contracts"><Contracts /></ProtectedRoute>} />
+                  <Route path="/impressoes" element={<ProtectedRoute resource="printing"><PrintingCosts /></ProtectedRoute>} />
                   <Route path="/usuarios" element={<ProtectedRoute resource="users"><Users /></ProtectedRoute>} />
                   <Route path="/configuracoes" element={<ProtectedRoute resources={SETTINGS_RESOURCES}><Settings /></ProtectedRoute>} />
                   <Route path="/perfil" element={<Profile />} />
@@ -113,6 +117,7 @@ export default function App() {
                 </Route>
                 </Routes>
               </Suspense>
+              </UnsavedChangesProvider>
             </NotificationProvider>
           </BrowserRouter>
         </SettingsProvider>

@@ -7,6 +7,7 @@ import { getAvatarColor, getAvatarUrl } from "@/lib/utils";
 import { useNavigate } from "react-router-dom";
 import { useSettings } from "@/contexts/SettingsContext";
 import { useNotifications, AppNotification } from "@/contexts/NotificationContext";
+import { useUnsavedChanges } from "@/contexts/UnsavedChangesContext";
 import { formatDistanceToNow } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { 
@@ -33,12 +34,15 @@ export function Header({ onMenuClick }: HeaderProps) {
   const navigate = useNavigate();
   const { companyName } = useSettings();
   const { notifications, unreadCount, markAsRead, markAllAsRead } = useNotifications();
+  const { requestNavigation } = useUnsavedChanges();
   const { checkPermission, profile } = useAllPermissions();
   const canAccessSettings = SETTINGS_RESOURCES.some((res) => checkPermission(res, 'view'));
 
   const handleLogout = () => {
-    logout();
-    navigate("/login");
+    requestNavigation(() => {
+      logout();
+      navigate("/login");
+    });
   };
 
   const getNotificationIcon = (type: string) => {
@@ -54,7 +58,7 @@ export function Header({ onMenuClick }: HeaderProps) {
   const handleNotificationClick = (notif: AppNotification) => {
     markAsRead(notif.id);
     if (notif.link) {
-      navigate(notif.link);
+      requestNavigation(() => navigate(notif.link!));
     }
   };
   
@@ -109,7 +113,7 @@ export function Header({ onMenuClick }: HeaderProps) {
                     size="icon" 
                     className="h-6 w-6 text-muted-foreground hover:text-primary cursor-pointer" 
                     title="Configurações de Notificações" 
-                    onClick={() => navigate('/configuracoes')}
+                    onClick={() => requestNavigation(() => navigate('/configuracoes'))}
                   >
                     <SettingsIcon className="h-3.5 w-3.5" />
                   </Button>

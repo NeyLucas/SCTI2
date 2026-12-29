@@ -21,6 +21,7 @@ import {
   BellRing,
   FileCheck,
   Briefcase,
+  Printer,
 } from "lucide-react";
 
 export const ACTIONS = [
@@ -65,6 +66,7 @@ export const MODULE_GROUPS = [
       { id: "tasks", label: "Tarefas & Demandas", icon: LayoutList, actions: ["view", "create", "edit", "delete"] },
       { id: "users", label: "Usuários & Equipe", icon: Users, actions: ["view", "create", "edit", "delete"] },
       { id: "contracts", label: "Contratos de TI", icon: FileSignature, actions: ["view", "create", "edit", "delete"] },
+      { id: "printing", label: "Impressões", icon: Printer, actions: ["view", "create", "edit", "delete"] },
     ],
   },
   {
@@ -128,6 +130,7 @@ const LANDING_ROUTE_ORDER: Array<{ path: string; resource?: string; resources?: 
   { path: "/recados", resource: "messages" },
   { path: "/lembretes", resource: "reminders" },
   { path: "/contratos", resource: "contracts" },
+  { path: "/impressoes", resource: "printing" },
   { path: "/wifi", resource: "wifis" },
   { path: "/ips", resource: "network" },
   { path: "/links", resource: "links" },

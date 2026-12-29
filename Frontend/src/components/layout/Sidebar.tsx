@@ -1,11 +1,12 @@
 import { useState, useEffect } from "react";
-import { NavLink, useLocation } from "react-router-dom";
+import { NavLink, useLocation, useNavigate } from "react-router-dom";
 import { cn, getFileUrl } from "@/lib/utils";
-import { LayoutDashboard, MessageSquare, CheckSquare, Server, Library, Users, Settings, UserCircle, BellRing, PackageSearch, ChevronLeft, ChevronRight, Mountain, X, FileSignature, FileCheck } from "lucide-react";
+import { LayoutDashboard, MessageSquare, CheckSquare, Server, Library, Users, Settings, UserCircle, BellRing, PackageSearch, ChevronLeft, ChevronRight, Mountain, X, FileSignature, FileCheck, Printer } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
 import { useAllPermissions } from "@/hooks/usePermissions";
 import { SETTINGS_RESOURCES } from "@/lib/rbac";
 import { useSettings } from "@/contexts/SettingsContext";
+import { useUnsavedChanges } from "@/contexts/UnsavedChangesContext";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { messageService } from "@/services/messageService";
 import { taskService } from "@/services/taskService";
@@ -22,6 +23,7 @@ const NAV_ITEMS = [
   },
   { name: 'Tarefas', path: '/tarefas', icon: CheckSquare, resource: 'tasks' },
   { name: 'Contratos', path: '/contratos', icon: FileSignature, resource: 'contracts' },
+  { name: 'Impressões', path: '/impressoes', icon: Printer, resource: 'printing' },
   { name: 'Lembretes', path: '/lembretes', icon: BellRing, resource: 'reminders' },
   {
     name: 'Recursos', path: '/recursos', icon: Server,
@@ -62,9 +64,23 @@ export function Sidebar({ isMobileOpen = false, onMobileClose }: SidebarProps) {
   const [isCollapsed, setIsCollapsed] = useState(false);
   const [expandedMenus, setExpandedMenus] = useState<string[]>(NAV_ITEMS.map(i => i.name));
   const location = useLocation();
+  const navigate = useNavigate();
   const { checkPermission } = useAllPermissions();
   const { brandLogo } = useSettings();
+  const { isDirty, requestNavigation } = useUnsavedChanges();
   const queryClient = useQueryClient();
+
+  const handleNavClick = (e: React.MouseEvent, targetPath: string, expandIfCollapsed = false) => {
+    if (isDirty && targetPath !== location.pathname) {
+      e.preventDefault();
+      requestNavigation(() => {
+        if (expandIfCollapsed && isCollapsed) setIsCollapsed(false);
+        navigate(targetPath);
+      });
+      return;
+    }
+    if (expandIfCollapsed && isCollapsed) setIsCollapsed(false);
+  };
 
   const canViewMessages = checkPermission('messages', 'view');
   const canViewTasks = checkPermission('tasks', 'view');
@@ -261,9 +277,7 @@ export function Sidebar({ isMobileOpen = false, onMobileClose }: SidebarProps) {
                     isActive ? "text-white font-semibold" : "text-white/75 hover:bg-white/10 hover:text-white",
                     isCollapsed ? "justify-center" : "gap-3"
                   )}
-                  onClick={() => {
-                    if (isCollapsed) setIsCollapsed(false);
-                  }}
+                  onClick={(e) => handleNavClick(e, item.path, true)}
                 >
                   {({ isActive }) => (
                     <>
@@ -317,6 +331,7 @@ export function Sidebar({ isMobileOpen = false, onMobileClose }: SidebarProps) {
                           <NavLink
                             key={subItem.name}
                             to={subItem.path}
+                            onClick={(e) => handleNavClick(e, subItem.path)}
                             className={({ isActive }) => cn(
                               "relative flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-md text-xs transition-colors whitespace-nowrap",
                               isActive ? "text-white font-semibold" : "text-white/65 hover:bg-white/10 hover:text-white"
@@ -355,9 +370,7 @@ export function Sidebar({ isMobileOpen = false, onMobileClose }: SidebarProps) {
         <NavLink
           to="/perfil"
           title={isCollapsed ? "Meu Perfil" : undefined}
-          onClick={() => {
-            if (isCollapsed) setIsCollapsed(false);
-          }}
+          onClick={(e) => handleNavClick(e, '/perfil', true)}
           className={({ isActive }) => cn(
             "relative flex items-center px-3 py-2 rounded-lg text-sm font-medium transition-colors",
             isActive ? "text-white font-semibold" : "text-white/75 hover:bg-white/10 hover:text-white",

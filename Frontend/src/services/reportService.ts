@@ -16,6 +16,11 @@ import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { api } from "@/lib/api";
 import { Contract } from "./contractService";
+import {
+  PrintingMonthlyBatchDetail,
+  formatReferenceMonthLong,
+  formatUnitPrice,
+} from "./printingService";
 import { maskCurrency } from "@/lib/masks";
 
 // ============================================================================
@@ -2806,4 +2811,479 @@ export async function exportKnowledgeArticlePdf(article: {
     .slice(0, 60);
 
   doc.save(`Artigo_${safeTitle || "Base_Conhecimento"}.pdf`);
+}
+
+// ============================================================================
+// RELATÓRIO DE CUSTOS DE IMPRESSÃO E COMANDAS (PDF & EXCEL)
+// ============================================================================
+
+export interface ExportPrintingBatchParams {
+  batch: PrintingMonthlyBatchDetail;
+  currentUser?: { name: string; email?: string } | null;
+  format: "pdf" | "excel";
+  preview?: boolean;
+}
+
+export async function exportPrintingBatchReport(params: ExportPrintingBatchParams) {
+  const { batch, currentUser, format: exportFormat } = params;
+
+  const systemName = await getSystemName();
+  const monthLabel = formatReferenceMonthLong(batch.referenceMonth);
+  const title = `Custos de Impressão e Comandas — ${monthLabel}`;
+  const unitPriceLabel = formatUnitPrice(batch.pageUnitPrice);
+  const now = new Date();
+  const filenameBase = `Custos_Impressao_${batch.referenceMonth}`;
+
+  const filtersParts = [`Valor/página: ${unitPriceLabel}`];
+  if (batch.notes?.trim()) {
+    filtersParts.push(`Obs./NF: ${batch.notes.trim()}`);
+  }
+  const filtersSummary = filtersParts.join("  |  ");
+
+  if (exportFormat === "pdf") {
+    const { JsPDF, autoTable } = await loadPdfLibs();
+    const doc = new JsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
+    const logos = await getGroupLogosBase64();
+
+    let currentY = renderPdfHeader(
+      doc,
+      {
+        title,
+        currentUser,
+        filtersSummary,
+        totalRecords: batch.entries.length,
+      },
+      logos
+    );
+
+    currentY = renderKpiStrip(
+      doc,
+      [
+        {
+          label: "Total de Páginas",
+          value: batch.totalPages.toLocaleString("pt-BR"),
+          tone: "primary",
+        },
+        {
+          label: "Subtotal Impressões",
+          value: maskCurrency(batch.consumptionTotal),
+          tone: "neutral",
+        },
+        {
+          label: "Subtotal Comandas",
+          value: maskCurrency(batch.comandaTotal),
+          tone: "amber",
+        },
+        {
+          label: "Total do Mês",
+          value: maskCurrency(batch.grandTotal),
+          tone: "emerald",
+        },
+      ],
+      currentY
+    );
+
+    const tableCfg = getEditorialTableConfig();
+
+    const head = [
+      [
+        "Tipo",
+        "Impressora / Comanda",
+        "Setor",
+        "Nº Série",
+        "Tipo de Consumo",
+        "Leit. Anterior",
+        "Leit. Atual",
+        "Consumo",
+        "Valor",
+      ],
+    ];
+
+    const body = batch.entries.map((entry) => [
+      entry.type === "CONSUMPTION" ? "Consumo" : "Comanda",
+      entry.label,
+      entry.sector,
+      entry.type === "CONSUMPTION" ? entry.serialNumber || "—" : "—",
+      entry.type === "COMANDA" ? entry.consumptionType || "—" : "—",
+      entry.type === "CONSUMPTION" && entry.previousReading !== null && entry.previousReading !== undefined
+        ? entry.previousReading.toLocaleString("pt-BR")
+        : "—",
+      entry.type === "CONSUMPTION" && entry.currentReading !== null && entry.currentReading !== undefined
+        ? entry.currentReading.toLocaleString("pt-BR")
+        : "—",
+      entry.type === "CONSUMPTION" && entry.consumption !== null && entry.consumption !== undefined
+        ? entry.consumption.toLocaleString("pt-BR")
+        : "—",
+      maskCurrency(entry.amount),
+    ]);
+
+    const foot = [
+      [
+        "TOTAL DO MÊS",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        batch.totalPages.toLocaleString("pt-BR"),
+        maskCurrency(batch.grandTotal),
+      ],
+    ];
+
+    autoTable(doc, {
+      ...tableCfg,
+      startY: currentY,
+      head,
+      body:
+        body.length > 0
+          ? body
+          : [["Nenhum registro encontrado.", "", "", "", "", "", "", "", ""]],
+      foot: batch.entries.length > 0 ? foot : undefined,
+      styles: {
+        ...tableCfg.styles,
+        overflow: "linebreak",
+        cellPadding: { top: 2.2, bottom: 2.2, left: 2.2, right: 2.2 },
+        fontSize: 7.6,
+      },
+      headStyles: {
+        ...tableCfg.headStyles,
+        fontSize: 7.6,
+        cellPadding: { top: 2.6, bottom: 2.6, left: 2.2, right: 2.2 },
+      },
+      footStyles: {
+        fillColor: PDF_THEME.primarySoft,
+        textColor: PDF_THEME.ink,
+        fontStyle: "bold",
+        fontSize: 8.2,
+        cellPadding: { top: 2.8, bottom: 2.8, left: 2.2, right: 2.2 },
+      },
+      columnStyles: {
+        0: { cellWidth: 21, fontStyle: "bold" },
+        1: { cellWidth: 52, textColor: PDF_THEME.ink },
+        2: { cellWidth: 32 },
+        3: { cellWidth: 30, halign: "center" },
+        4: { cellWidth: 34 },
+        5: { cellWidth: 24, halign: "right" },
+        6: { cellWidth: 24, halign: "right" },
+        7: { cellWidth: 24, halign: "right" },
+        8: { cellWidth: 28, halign: "right", fontStyle: "bold", textColor: PDF_THEME.ink },
+      },
+      didParseCell: (data) => {
+        if (data.section === "head") {
+          if ([5, 6, 7, 8].includes(data.column.index)) data.cell.styles.halign = "right";
+          else if (data.column.index === 3) data.cell.styles.halign = "center";
+        }
+        if (data.section === "body" && data.column.index === 0) {
+          data.cell.styles.textColor =
+            data.cell.raw === "Consumo" ? PDF_THEME.primary : PDF_THEME.amber;
+        }
+        if (data.section === "foot") {
+          if ([7, 8].includes(data.column.index)) {
+            data.cell.styles.halign = "right";
+            data.cell.styles.textColor = PDF_THEME.primary;
+          }
+          if (data.column.index === 0) {
+            data.cell.styles.halign = "left";
+          }
+        }
+      },
+      margin: { left: 14, right: 14 },
+      tableWidth: 269,
+    });
+
+    // Tabela de Rateio por Setor
+    if (batch.sectorSummary && batch.sectorSummary.length > 0) {
+      let sectorY = (doc as any).lastAutoTable.finalY + 8;
+      const pageHeight = doc.internal.pageSize.getHeight();
+      if (sectorY > pageHeight - 45) {
+        doc.addPage();
+        sectorY = 20;
+      }
+
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(9.5);
+      doc.setTextColor(...PDF_THEME.ink);
+      doc.text("Rateio de Custos por Setor", 14, sectorY);
+      sectorY += 3;
+
+      const sectorHead = [["Setor", "Páginas", "Impressões", "Comandas", "Total", "Participação"]];
+      const sectorBody = batch.sectorSummary.map((s) => [
+        s.sector,
+        s.pages.toLocaleString("pt-BR"),
+        maskCurrency(s.consumptionTotal),
+        maskCurrency(s.comandaTotal),
+        maskCurrency(s.total),
+        `${s.sharePct.toFixed(1).replace(".", ",")}%`,
+      ]);
+      const sectorFoot = [
+        [
+          "TOTAL",
+          batch.totalPages.toLocaleString("pt-BR"),
+          maskCurrency(batch.consumptionTotal),
+          maskCurrency(batch.comandaTotal),
+          maskCurrency(batch.grandTotal),
+          "100,0%",
+        ],
+      ];
+
+      autoTable(doc, {
+        ...tableCfg,
+        startY: sectorY,
+        head: sectorHead,
+        body: sectorBody,
+        foot: sectorFoot,
+        styles: {
+          ...tableCfg.styles,
+          fontSize: 7.8,
+          cellPadding: { top: 2.2, bottom: 2.2, left: 2.5, right: 2.5 },
+        },
+        headStyles: {
+          ...tableCfg.headStyles,
+          fontSize: 7.6,
+        },
+        footStyles: {
+          fillColor: PDF_THEME.primarySoft,
+          textColor: PDF_THEME.ink,
+          fontStyle: "bold",
+          fontSize: 8,
+        },
+        columnStyles: {
+          0: { cellWidth: 85, fontStyle: "bold", textColor: PDF_THEME.ink },
+          1: { cellWidth: 32, halign: "right" },
+          2: { cellWidth: 38, halign: "right" },
+          3: { cellWidth: 38, halign: "right" },
+          4: { cellWidth: 42, halign: "right", fontStyle: "bold", textColor: PDF_THEME.primary },
+          5: { cellWidth: 34, halign: "right" },
+        },
+        didParseCell: (data) => {
+          if ((data.section === "head" || data.section === "foot") && data.column.index >= 1) {
+            data.cell.styles.halign = "right";
+          }
+          if (data.section === "foot" && data.column.index === 4) {
+            data.cell.styles.textColor = PDF_THEME.primary;
+          }
+        },
+        margin: { left: 14, right: 14 },
+        tableWidth: 269,
+      });
+    }
+
+    setupPdfFooter(doc, systemName);
+    const filename = `${filenameBase}.pdf`;
+    if (params.preview) {
+      const blob = doc.output("blob");
+      const blobUrl = URL.createObjectURL(blob);
+      return { blob, blobUrl, filename };
+    }
+    doc.save(filename);
+    return;
+  }
+
+  // EXCEL (.xlsx)
+  const ExcelJS = await loadExcelJS();
+  const workbook = new ExcelJS.Workbook();
+  workbook.creator = currentUser?.name || systemName;
+  workbook.created = now;
+
+  // Aba 1: Lançamento Mensal
+  const sheet = workbook.addWorksheet("Lançamento Mensal", {
+    views: [{ showGridLines: true }],
+  });
+
+  sheet.mergeCells("A1:I1");
+  const titleCell = sheet.getCell("A1");
+  titleCell.value = "GRUPO SERRANA - DEPARTAMENTO DE TECNOLOGIA DA INFORMAÇÃO";
+  titleCell.font = { name: "Arial", size: 12, bold: true, color: { argb: "FFFFFFFF" } };
+  titleCell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF2F2B8C" } };
+  titleCell.alignment = { vertical: "middle", horizontal: "center" };
+  sheet.getRow(1).height = 28;
+
+  sheet.mergeCells("A2:I2");
+  const subCell = sheet.getCell("A2");
+  subCell.value = `CUSTOS DE IMPRESSÃO E COMANDAS — ${monthLabel.toUpperCase()} (Emissão: ${format(now, "dd/MM/yyyy HH:mm")})`;
+  subCell.font = { name: "Arial", size: 10, bold: true, color: { argb: "FF334155" } };
+  subCell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFF1F5F9" } };
+  subCell.alignment = { vertical: "middle", horizontal: "center" };
+  sheet.getRow(2).height = 22;
+
+  sheet.mergeCells("A3:I3");
+  const metaCell = sheet.getCell("A3");
+  metaCell.value = `${filtersSummary}  |  Emitido por: ${currentUser?.name || "Operador"}`;
+  metaCell.font = { name: "Arial", size: 9, italic: true, color: { argb: "FF64748B" } };
+  sheet.getRow(3).height = 18;
+
+  const headerRow = sheet.getRow(5);
+  headerRow.values = [
+    "Tipo",
+    "Impressora / Comanda",
+    "Setor",
+    "Nº Série",
+    "Tipo de Consumo",
+    "Leitura Anterior",
+    "Leitura Atual",
+    "Consumo (págs.)",
+    "Valor (R$)",
+  ];
+  headerRow.font = { name: "Arial", size: 9.5, bold: true, color: { argb: "FF2F2B8C" } };
+  headerRow.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFF4F4FB" } };
+  headerRow.height = 22;
+  headerRow.alignment = { vertical: "middle", horizontal: "left" };
+  for (let col = 6; col <= 9; col++) {
+    headerRow.getCell(col).alignment = { vertical: "middle", horizontal: "right" };
+  }
+  headerRow.eachCell((cell) => {
+    cell.border = {
+      bottom: { style: "medium", color: { argb: "FF2F2B8C" } },
+      top: { style: "thin", color: { argb: "FFD8D6F2" } },
+    };
+  });
+
+  let rowIdx = 6;
+  for (const entry of batch.entries) {
+    const row = sheet.getRow(rowIdx);
+    row.values = [
+      entry.type === "CONSUMPTION" ? "Consumo" : "Comanda",
+      entry.label,
+      entry.sector,
+      entry.type === "CONSUMPTION" ? entry.serialNumber || "—" : "—",
+      entry.type === "COMANDA" ? entry.consumptionType || "—" : "—",
+      entry.type === "CONSUMPTION" && entry.previousReading !== null && entry.previousReading !== undefined
+        ? entry.previousReading
+        : "—",
+      entry.type === "CONSUMPTION" && entry.currentReading !== null && entry.currentReading !== undefined
+        ? entry.currentReading
+        : "—",
+      entry.type === "CONSUMPTION" && entry.consumption !== null && entry.consumption !== undefined
+        ? entry.consumption
+        : "—",
+      entry.amount,
+    ];
+    row.font = { name: "Arial", size: 9.5, color: { argb: "FF1E293B" } };
+    if (entry.type === "CONSUMPTION") {
+      row.getCell(6).numFmt = "#,##0";
+      row.getCell(7).numFmt = "#,##0";
+      row.getCell(8).numFmt = "#,##0";
+    }
+    row.getCell(9).numFmt = '"R$ "#,##0.00';
+    for (let col = 6; col <= 9; col++) {
+      row.getCell(col).alignment = { vertical: "middle", horizontal: "right" };
+    }
+    row.eachCell((cell) => {
+      cell.border = {
+        bottom: { style: "thin", color: { argb: "FFE2E8F0" } },
+      };
+    });
+    rowIdx++;
+  }
+
+  const totalRow = sheet.getRow(rowIdx);
+  totalRow.values = [
+    "TOTAL DO MÊS",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    batch.totalPages,
+    batch.grandTotal,
+  ];
+  totalRow.font = { name: "Arial", size: 10, bold: true, color: { argb: "FF0F172A" } };
+  totalRow.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFF4F4FB" } };
+  totalRow.height = 24;
+  totalRow.getCell(8).numFmt = "#,##0";
+  totalRow.getCell(8).alignment = { vertical: "middle", horizontal: "right" };
+  totalRow.getCell(9).numFmt = '"R$ "#,##0.00';
+  totalRow.getCell(9).alignment = { vertical: "middle", horizontal: "right" };
+  totalRow.getCell(9).font = { name: "Arial", size: 10, bold: true, color: { argb: "FF2F2B8C" } };
+
+  sheet.columns = [
+    { width: 14 },
+    { width: 32 },
+    { width: 22 },
+    { width: 22 },
+    { width: 24 },
+    { width: 16 },
+    { width: 16 },
+    { width: 16 },
+    { width: 18 },
+  ];
+
+  // Aba 2: Rateio por Setor
+  const sectorSheet = workbook.addWorksheet("Rateio por Setor", {
+    views: [{ showGridLines: true }],
+  });
+
+  sectorSheet.mergeCells("A1:F1");
+  const stTitle = sectorSheet.getCell("A1");
+  stTitle.value = `RATEIO DE CUSTOS POR SETOR — ${monthLabel.toUpperCase()}`;
+  stTitle.font = { name: "Arial", size: 11, bold: true, color: { argb: "FFFFFFFF" } };
+  stTitle.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF2F2B8C" } };
+  stTitle.alignment = { vertical: "middle", horizontal: "center" };
+  sectorSheet.getRow(1).height = 26;
+
+  const sHeader = sectorSheet.getRow(3);
+  sHeader.values = ["Setor", "Páginas", "Impressões (R$)", "Comandas (R$)", "Total (R$)", "Participação"];
+  sHeader.font = { name: "Arial", size: 9.5, bold: true, color: { argb: "FF2F2B8C" } };
+  sHeader.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFF4F4FB" } };
+  sHeader.height = 22;
+  for (let col = 2; col <= 6; col++) {
+    sHeader.getCell(col).alignment = { vertical: "middle", horizontal: "right" };
+  }
+
+  let sIdx = 4;
+  for (const s of batch.sectorSummary || []) {
+    const r = sectorSheet.getRow(sIdx);
+    r.values = [s.sector, s.pages, s.consumptionTotal, s.comandaTotal, s.total, s.sharePct / 100];
+    r.font = { name: "Arial", size: 9.5, color: { argb: "FF1E293B" } };
+    r.getCell(2).numFmt = "#,##0";
+    r.getCell(3).numFmt = '"R$ "#,##0.00';
+    r.getCell(4).numFmt = '"R$ "#,##0.00';
+    r.getCell(5).numFmt = '"R$ "#,##0.00';
+    r.getCell(6).numFmt = "0.0%";
+    for (let col = 2; col <= 6; col++) {
+      r.getCell(col).alignment = { vertical: "middle", horizontal: "right" };
+    }
+    r.eachCell((cell) => {
+      cell.border = { bottom: { style: "thin", color: { argb: "FFE2E8F0" } } };
+    });
+    sIdx++;
+  }
+
+  const sTotal = sectorSheet.getRow(sIdx);
+  sTotal.values = [
+    "TOTAL",
+    batch.totalPages,
+    batch.consumptionTotal,
+    batch.comandaTotal,
+    batch.grandTotal,
+    1,
+  ];
+  sTotal.font = { name: "Arial", size: 10, bold: true, color: { argb: "FF0F172A" } };
+  sTotal.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFF4F4FB" } };
+  sTotal.height = 24;
+  sTotal.getCell(2).numFmt = "#,##0";
+  sTotal.getCell(3).numFmt = '"R$ "#,##0.00';
+  sTotal.getCell(4).numFmt = '"R$ "#,##0.00';
+  sTotal.getCell(5).numFmt = '"R$ "#,##0.00';
+  sTotal.getCell(6).numFmt = "0.0%";
+  for (let col = 2; col <= 6; col++) {
+    sTotal.getCell(col).alignment = { vertical: "middle", horizontal: "right" };
+  }
+
+  sectorSheet.columns = [
+    { width: 30 },
+    { width: 14 },
+    { width: 18 },
+    { width: 18 },
+    { width: 18 },
+    { width: 14 },
+  ];
+
+  const buffer = await workbook.xlsx.writeBuffer();
+  const blob = new Blob([buffer], {
+    type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  });
+  triggerDownload(blob, `${filenameBase}.xlsx`);
 }
