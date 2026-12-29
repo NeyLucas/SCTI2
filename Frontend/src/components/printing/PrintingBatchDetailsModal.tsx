@@ -1,6 +1,6 @@
 import { format } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
-import { FileSpreadsheet, FileText, Loader2 } from 'lucide-react';
+import { ChevronDown, FileSpreadsheet, FileText, Loader2 } from 'lucide-react';
 import {
   Dialog,
   DialogContent,
@@ -9,6 +9,12 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import {
@@ -32,7 +38,10 @@ interface PrintingBatchDetailsModalProps {
   onOpenChange: (open: boolean) => void;
   batch: PrintingMonthlyBatchDetail | null;
   isLoading: boolean;
-  onExportPdf: (batch: PrintingMonthlyBatchDetail) => Promise<void>;
+  onExportPdf: (
+    batch: PrintingMonthlyBatchDetail,
+    options?: { includeSectorSummary?: boolean }
+  ) => Promise<void>;
   onExportExcel: (batch: PrintingMonthlyBatchDetail) => Promise<void>;
 }
 
@@ -44,9 +53,17 @@ export function PrintingBatchDetailsModal({
   onExportPdf,
   onExportExcel,
 }: PrintingBatchDetailsModalProps) {
-  const pdfAction = useAsyncAction(async (target: PrintingMonthlyBatchDetail) => {
-    await onExportPdf(target);
-  });
+  const pdfAction = useAsyncAction(
+    async ({
+      batch: target,
+      includeSectorSummary,
+    }: {
+      batch: PrintingMonthlyBatchDetail;
+      includeSectorSummary: boolean;
+    }) => {
+      await onExportPdf(target, { includeSectorSummary });
+    }
+  );
   const excelAction = useAsyncAction(async (target: PrintingMonthlyBatchDetail) => {
     await onExportExcel(target);
   });
@@ -68,16 +85,36 @@ export function PrintingBatchDetailsModal({
             </div>
             {batch && (
               <div className="flex items-center gap-2">
-                <Button
-                  size="sm"
-                  variant="outline"
-                  loading={pdfAction.isLoading}
-                  loadingText="Gerando..."
-                  onClick={() => pdfAction.execute(batch)}
-                >
-                  <FileText className="w-3.5 h-3.5 mr-1.5" />
-                  Visualizar PDF
-                </Button>
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      loading={pdfAction.isLoading}
+                      loadingText="Gerando..."
+                    >
+                      <FileText className="w-3.5 h-3.5 mr-1.5" />
+                      PDF
+                      <ChevronDown className="w-3.5 h-3.5 ml-1 opacity-60" />
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end">
+                    <DropdownMenuItem
+                      onClick={() =>
+                        pdfAction.execute({ batch, includeSectorSummary: true })
+                      }
+                    >
+                      Com rateio por setor
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      onClick={() =>
+                        pdfAction.execute({ batch, includeSectorSummary: false })
+                      }
+                    >
+                      Sem rateio por setor
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
                 <Button
                   size="sm"
                   variant="outline"

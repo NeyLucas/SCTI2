@@ -10,15 +10,9 @@ import {
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
 import { Lock } from 'lucide-react';
+import { PrinterCombobox } from './PrinterCombobox';
 import {
   PrinterItem,
   PrintingDraftEntry,
@@ -160,7 +154,10 @@ export function ConsumptionModal({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-[460px]">
+      <DialogContent
+        className="sm:max-w-[460px] overflow-visible"
+        onOpenAutoFocus={(e) => e.preventDefault()}
+      >
         <DialogHeader>
           <DialogTitle>
             {editingEntry ? 'Editar Consumo' : 'Adicionar Consumo'}
@@ -171,27 +168,13 @@ export function ConsumptionModal({
         </DialogHeader>
 
         <form onSubmit={handleSubmit} className="space-y-4">
-          <div className="space-y-1.5">
-            <Label className="text-xs font-medium">Impressora</Label>
-            <Select value={selectedPrinterId} onValueChange={handleSelectPrinter}>
-              <SelectTrigger>
-                <SelectValue
-                  placeholder={
-                    availablePrinters.length === 0
-                      ? 'Nenhuma impressora ativa disponível'
-                      : 'Selecione a impressora'
-                  }
-                />
-              </SelectTrigger>
-              <SelectContent>
-                {availablePrinters.map((p) => (
-                  <SelectItem key={p.id} value={p.id}>
-                    {p.name} — {p.serialNumber}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
+          <PrinterCombobox
+            id="cons-printer"
+            value={selectedPrinterId}
+            onChange={handleSelectPrinter}
+            printers={availablePrinters}
+            resetKey={`${open}-${editingEntry?.draftId || 'new'}`}
+          />
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="space-y-1.5">

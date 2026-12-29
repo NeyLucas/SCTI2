@@ -71,6 +71,7 @@ export interface ReportMetadata {
   currentUser?: { name: string; email?: string } | null;
   filtersSummary?: string;
   totalRecords: number;
+  headerSignatureLabel?: string;
 }
 
 export interface LogoImage {
@@ -265,21 +266,44 @@ function renderPdfHeader(
   doc.setTextColor(...PDF_THEME.ink);
   doc.text(meta.title, marginX + 4, titleBlockY + 9.6);
 
-  // Contador de registros discreto à direita na linha do título
-  const countText = `${meta.totalRecords} ${meta.totalRecords === 1 ? "registro" : "registros"}`;
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(8);
-  const countW = doc.getTextWidth(countText) + 6;
-  doc.setFillColor(...PDF_THEME.primarySoft);
-  doc.rect(pageWidth - marginX - countW, titleBlockY + 4, countW, 6.2, "F");
-  doc.setFillColor(...PDF_THEME.primary);
-  doc.rect(pageWidth - marginX - countW, titleBlockY + 4, 1, 6.2, "F");
-  doc.setTextColor(...PDF_THEME.primary);
-  doc.text(countText, pageWidth - marginX - countW / 2 + 0.5, titleBlockY + 8.1, {
-    align: "center",
-  });
+  let currentY: number;
 
-  let currentY = titleBlockY + 14;
+  if (meta.headerSignatureLabel) {
+    // Campo limpo de assinatura alinhado à direita, sem contador de registros
+    const sigWidth = 72;
+    const sigEndX = pageWidth - marginX;
+    const sigStartX = sigEndX - sigWidth;
+    const sigLineY = titleBlockY + 15.5;
+
+    doc.setDrawColor(...PDF_THEME.inkSecondary);
+    doc.setLineWidth(0.35);
+    doc.line(sigStartX, sigLineY, sigEndX, sigLineY);
+
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(8);
+    doc.setTextColor(...PDF_THEME.ink);
+    doc.text(meta.headerSignatureLabel, sigStartX + sigWidth / 2, sigLineY + 4.2, {
+      align: "center",
+    });
+
+    currentY = titleBlockY + 23.5;
+  } else {
+    // Contador de registros discreto à direita na linha do título
+    const countText = `${meta.totalRecords} ${meta.totalRecords === 1 ? "registro" : "registros"}`;
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(8);
+    const countW = doc.getTextWidth(countText) + 6;
+    doc.setFillColor(...PDF_THEME.primarySoft);
+    doc.rect(pageWidth - marginX - countW, titleBlockY + 4, countW, 6.2, "F");
+    doc.setFillColor(...PDF_THEME.primary);
+    doc.rect(pageWidth - marginX - countW, titleBlockY + 4, 1, 6.2, "F");
+    doc.setTextColor(...PDF_THEME.primary);
+    doc.text(countText, pageWidth - marginX - countW / 2 + 0.5, titleBlockY + 8.1, {
+      align: "center",
+    });
+
+    currentY = titleBlockY + 14;
+  }
 
   // Faixa de Filtros Aplicados (Editorial Callout sem borda pesada)
   if (meta.filtersSummary) {
@@ -2822,10 +2846,11 @@ export interface ExportPrintingBatchParams {
   currentUser?: { name: string; email?: string } | null;
   format: "pdf" | "excel";
   preview?: boolean;
+  includeSectorSummary?: boolean;
 }
 
 export async function exportPrintingBatchReport(params: ExportPrintingBatchParams) {
-  const { batch, currentUser, format: exportFormat } = params;
+  const { batch, currentUser, format: exportFormat, includeSectorSummary = true } = params;
 
   const systemName = await getSystemName();
   const monthLabel = formatReferenceMonthLong(batch.referenceMonth);
@@ -2852,6 +2877,7 @@ export async function exportPrintingBatchReport(params: ExportPrintingBatchParam
         currentUser,
         filtersSummary,
         totalRecords: batch.entries.length,
+        headerSignatureLabel: "Supervisor de TI",
       },
       logos
     );
@@ -2919,15 +2945,19 @@ export async function exportPrintingBatchReport(params: ExportPrintingBatchParam
 
     const foot = [
       [
-        "TOTAL DO MÊS",
-        "",
-        "",
-        "",
-        "",
-        "",
-        "",
-        batch.totalPages.toLocaleString("pt-BR"),
-        maskCurrency(batch.grandTotal),
+        {
+          content: "TOTAL DO MÊS",
+          colSpan: 7,
+          styles: { halign: "left" as const, textColor: PDF_THEME.ink },
+        },
+        {
+          content: batch.totalPages.toLocaleString("pt-BR"),
+          styles: { halign: "right" as const, textColor: PDF_THEME.primary },
+        },
+        {
+          content: maskCurrency(batch.grandTotal),
+          styles: { halign: "right" as const, textColor: PDF_THEME.primary },
+        },
       ],
     ];
 
@@ -2956,7 +2986,7 @@ export async function exportPrintingBatchReport(params: ExportPrintingBatchParam
         textColor: PDF_THEME.ink,
         fontStyle: "bold",
         fontSize: 8.2,
-        cellPadding: { top: 2.8, bottom: 2.8, left: 2.2, right: 2.2 },
+        cellPadding: { top: 2.3, bottom: 2.3, left: 2.2, right: 2.2 },
       },
       columnStyles: {
         0: { cellWidth: 21, fontStyle: "bold" },
@@ -2993,7 +3023,7 @@ export async function exportPrintingBatchReport(params: ExportPrintingBatchParam
     });
 
     // Tabela de Rateio por Setor
-    if (batch.sectorSummary && batch.sectorSummary.length > 0) {
+    if (includeSectorSummary && batch.sectorSummary && batch.sectorSummary.length > 0) {
       let sectorY = (doc as any).lastAutoTable.finalY + 8;
       const pageHeight = doc.internal.pageSize.getHeight();
       if (sectorY > pageHeight - 45) {

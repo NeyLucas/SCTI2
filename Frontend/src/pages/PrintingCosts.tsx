@@ -6,11 +6,13 @@ import { toast } from 'sonner';
 import {
   AlertCircle,
   Check,
+  ChevronDown,
   Edit,
   Eye,
   FileSpreadsheet,
   FileText,
   History,
+  Loader2,
   MoreVertical,
   Plus,
   Power,
@@ -442,13 +444,18 @@ export function PrintingCosts() {
     }
   };
 
-  const runBatchExport = async (batch: PrintingMonthlyBatchDetail, formatType: 'pdf' | 'excel') => {
+  const runBatchExport = async (
+    batch: PrintingMonthlyBatchDetail,
+    formatType: 'pdf' | 'excel',
+    options?: { includeSectorSummary?: boolean }
+  ) => {
     const { exportPrintingBatchReport } = await import('@/services/reportService');
     const result = await exportPrintingBatchReport({
       batch,
       currentUser: user ? { name: user.name, email: user.email } : null,
       format: formatType,
       preview: formatType === 'pdf',
+      includeSectorSummary: options?.includeSectorSummary ?? true,
     });
 
     if (formatType === 'pdf' && result) {
@@ -460,11 +467,15 @@ export function PrintingCosts() {
     }
   };
 
-  const handleExportFromRow = (batchId: string, formatType: 'pdf' | 'excel') => {
+  const handleExportFromRow = (
+    batchId: string,
+    formatType: 'pdf' | 'excel',
+    options?: { includeSectorSummary?: boolean }
+  ) => {
     return exportAction.run(`${batchId}-${formatType}`, async () => {
       try {
         const detail = await printingService.getBatchById(batchId);
-        await runBatchExport(detail, formatType);
+        await runBatchExport(detail, formatType, options);
       } catch (err: any) {
         toast.error(err?.response?.data?.error || 'Erro ao gerar relatório.');
       }
@@ -515,9 +526,9 @@ export function PrintingCosts() {
       {activeTab === 'launch' && canCreate && (
         <div className="space-y-4">
           {/* Barra superior de controle */}
-          <div className="bg-card border border-border rounded-lg p-3 flex flex-col lg:flex-row lg:items-end justify-between gap-3">
-            <div className="grid grid-cols-1 sm:grid-cols-[210px_minmax(220px,360px)] gap-3 flex-1">
-              <div className="space-y-1">
+          <div className="bg-card border border-border rounded-lg p-3 flex flex-col lg:flex-row lg:items-end gap-3">
+            <div className="flex flex-col sm:flex-row sm:items-end gap-2.5 shrink-0">
+              <div className="space-y-1 w-full sm:w-[210px]">
                 <Label htmlFor="launch-month" className="text-xs text-muted-foreground">
                   Mês de lançamento
                 </Label>
@@ -530,48 +541,57 @@ export function PrintingCosts() {
               </div>
 
               <div className="space-y-1">
-                <Label htmlFor="launch-notes" className="text-xs text-muted-foreground">
-                  Observação / Nº NF (opcional)
-                </Label>
-                <Input
-                  id="launch-notes"
-                  value={batchNotes}
-                  onChange={(e) => setBatchNotes(e.target.value)}
-                  placeholder="Ex.: NF 12450 — Fechamento mensal"
-                  maxLength={500}
-                  disabled={!selectedMonth || monthAlreadyExists}
-                  className="h-9 text-xs"
-                />
+                <span className="block text-xs font-medium text-muted-foreground">
+                  Adicionar registro
+                </span>
+                <div className="flex items-center gap-2">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    className="h-9 px-3"
+                    disabled={!canAddRows}
+                    onClick={() => {
+                      setEditingDraft(null);
+                      setConsumptionModalOpen(true);
+                    }}
+                  >
+                    <Printer className="w-3.5 h-3.5 mr-1.5" />
+                    Consumo
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    className="h-9 px-3"
+                    disabled={!canAddRows}
+                    onClick={() => {
+                      setEditingDraft(null);
+                      setComandaModalOpen(true);
+                    }}
+                  >
+                    <ReceiptText className="w-3.5 h-3.5 mr-1.5" />
+                    Comanda
+                  </Button>
+                </div>
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                disabled={!canAddRows}
-                onClick={() => {
-                  setEditingDraft(null);
-                  setConsumptionModalOpen(true);
-                }}
-              >
-                <Printer className="w-3.5 h-3.5 mr-1.5" />
-                Consumo
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                disabled={!canAddRows}
-                onClick={() => {
-                  setEditingDraft(null);
-                  setComandaModalOpen(true);
-                }}
-              >
-                <ReceiptText className="w-3.5 h-3.5 mr-1.5" />
-                Comanda
-              </Button>
+            <div className="hidden lg:block h-9 w-px bg-border shrink-0" aria-hidden="true" />
+
+            <div className="space-y-1 flex-1 min-w-[220px]">
+              <Label htmlFor="launch-notes" className="text-xs text-muted-foreground">
+                Observação / Nº NF (opcional)
+              </Label>
+              <Input
+                id="launch-notes"
+                value={batchNotes}
+                onChange={(e) => setBatchNotes(e.target.value)}
+                placeholder="Ex.: NF 12450 — Fechamento mensal"
+                maxLength={500}
+                disabled={!selectedMonth || monthAlreadyExists}
+                className="h-9 text-xs"
+              />
             </div>
           </div>
 
@@ -775,7 +795,7 @@ export function PrintingCosts() {
                     <TableHead className="text-right">Comandas</TableHead>
                     <TableHead className="text-right">Total do Mês</TableHead>
                     <TableHead>Salvo em</TableHead>
-                    <TableHead className="text-right w-[100px]">Ações</TableHead>
+                    <TableHead className="text-right w-[135px]">Ações</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -831,42 +851,78 @@ export function PrintingCosts() {
                           {format(new Date(batch.createdAt), 'dd/MM/yyyy', { locale: ptBR })}
                         </TableCell>
                         <TableCell className="text-right" onClick={(e) => e.stopPropagation()}>
-                          <DropdownMenu>
-                            <DropdownMenuTrigger asChild>
-                              <Button variant="ghost" size="icon" className="h-8 w-8">
-                                <MoreVertical className="w-4 h-4" />
-                              </Button>
-                            </DropdownMenuTrigger>
-                            <DropdownMenuContent align="end">
-                              <DropdownMenuItem onClick={() => openBatchDetails(batch.id)}>
-                                <Eye className="w-4 h-4 mr-2" />
-                                Visualizar
-                              </DropdownMenuItem>
-                              <DropdownMenuItem
-                                disabled={exportAction.isLoading(`${batch.id}-pdf`)}
-                                onClick={() => handleExportFromRow(batch.id, 'pdf')}
-                              >
-                                <FileText className="w-4 h-4 mr-2" />
-                                Visualizar PDF
-                              </DropdownMenuItem>
-                              <DropdownMenuItem
-                                disabled={exportAction.isLoading(`${batch.id}-excel`)}
-                                onClick={() => handleExportFromRow(batch.id, 'excel')}
-                              >
-                                <FileSpreadsheet className="w-4 h-4 mr-2" />
-                                Exportar Excel
-                              </DropdownMenuItem>
-                              {canDelete && (
-                                <DropdownMenuItem
-                                  className="text-destructive focus:text-destructive"
-                                  onClick={() => setBatchToDelete(batch)}
+                          <div className="inline-flex items-center justify-end gap-1">
+                            <DropdownMenu>
+                              <DropdownMenuTrigger asChild>
+                                <Button
+                                  type="button"
+                                  variant="outline"
+                                  size="sm"
+                                  className="h-7 px-2 text-xs gap-1"
+                                  disabled={exportAction.isLoading(`${batch.id}-pdf`)}
+                                  title="Exportar PDF"
                                 >
-                                  <Trash2 className="w-4 h-4 mr-2" />
-                                  Excluir mês
+                                  {exportAction.isLoading(`${batch.id}-pdf`) ? (
+                                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                  ) : (
+                                    <FileText className="w-3.5 h-3.5" />
+                                  )}
+                                  PDF
+                                  <ChevronDown className="w-3 h-3 opacity-60" />
+                                </Button>
+                              </DropdownMenuTrigger>
+                              <DropdownMenuContent align="end">
+                                <DropdownMenuItem
+                                  onClick={() =>
+                                    handleExportFromRow(batch.id, 'pdf', {
+                                      includeSectorSummary: true,
+                                    })
+                                  }
+                                >
+                                  Com rateio por setor
                                 </DropdownMenuItem>
-                              )}
-                            </DropdownMenuContent>
-                          </DropdownMenu>
+                                <DropdownMenuItem
+                                  onClick={() =>
+                                    handleExportFromRow(batch.id, 'pdf', {
+                                      includeSectorSummary: false,
+                                    })
+                                  }
+                                >
+                                  Sem rateio por setor
+                                </DropdownMenuItem>
+                              </DropdownMenuContent>
+                            </DropdownMenu>
+
+                            <DropdownMenu>
+                              <DropdownMenuTrigger asChild>
+                                <Button variant="ghost" size="icon" className="h-8 w-8">
+                                  <MoreVertical className="w-4 h-4" />
+                                </Button>
+                              </DropdownMenuTrigger>
+                              <DropdownMenuContent align="end">
+                                <DropdownMenuItem onClick={() => openBatchDetails(batch.id)}>
+                                  <Eye className="w-4 h-4 mr-2" />
+                                  Visualizar
+                                </DropdownMenuItem>
+                                <DropdownMenuItem
+                                  disabled={exportAction.isLoading(`${batch.id}-excel`)}
+                                  onClick={() => handleExportFromRow(batch.id, 'excel')}
+                                >
+                                  <FileSpreadsheet className="w-4 h-4 mr-2" />
+                                  Exportar Excel
+                                </DropdownMenuItem>
+                                {canDelete && (
+                                  <DropdownMenuItem
+                                    className="text-destructive focus:text-destructive"
+                                    onClick={() => setBatchToDelete(batch)}
+                                  >
+                                    <Trash2 className="w-4 h-4 mr-2" />
+                                    Excluir mês
+                                  </DropdownMenuItem>
+                                )}
+                              </DropdownMenuContent>
+                            </DropdownMenu>
+                          </div>
                         </TableCell>
                       </TableRow>
                     ))
@@ -891,17 +947,18 @@ export function PrintingCosts() {
       {/* ABA: IMPRESSORAS */}
       {activeTab === 'printers' && (
         <div className="space-y-4">
-          <div className="bg-card border border-border rounded-lg p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="flex flex-1 flex-col sm:flex-row items-stretch sm:items-center gap-2">
-              <div className="relative flex-1 max-w-sm">
-                <Search className="w-4 h-4 text-muted-foreground absolute left-2.5 top-2.5" />
-                <Input
-                  value={printerSearch}
-                  onChange={(e) => setPrinterSearch(e.target.value)}
-                  placeholder="Buscar por nome, série ou setor..."
-                  className="pl-8 h-9 text-xs"
-                />
-              </div>
+          <div className="bg-card border border-border rounded-lg p-3 flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+            <div className="relative flex-1 min-w-[220px]">
+              <Search className="w-4 h-4 text-muted-foreground absolute left-3 top-2.5" />
+              <Input
+                value={printerSearch}
+                onChange={(e) => setPrinterSearch(e.target.value)}
+                placeholder="Buscar por nome, série ou setor..."
+                className="pl-9 h-9 text-xs"
+              />
+            </div>
+
+            <div className="flex items-center gap-2 shrink-0">
               <Select
                 value={printerStatusFilter}
                 onValueChange={(v) => setPrinterStatusFilter(v as 'ALL' | 'ACTIVE' | 'INACTIVE')}
@@ -915,20 +972,22 @@ export function PrintingCosts() {
                   <SelectItem value="INACTIVE">Inativas</SelectItem>
                 </SelectContent>
               </Select>
-            </div>
 
-            {canEdit && (
-              <Button
-                size="sm"
-                onClick={() => {
-                  setEditingPrinter(null);
-                  setPrinterModalOpen(true);
-                }}
-              >
-                <Plus className="w-3.5 h-3.5 mr-1.5" />
-                Nova Impressora
-              </Button>
-            )}
+              {canEdit && (
+                <Button
+                  type="button"
+                  size="sm"
+                  className="h-9 px-3 shrink-0"
+                  onClick={() => {
+                    setEditingPrinter(null);
+                    setPrinterModalOpen(true);
+                  }}
+                >
+                  <Plus className="w-3.5 h-3.5 mr-1.5" />
+                  Nova Impressora
+                </Button>
+              )}
+            </div>
           </div>
 
           <div className="bg-card border border-border rounded-lg overflow-hidden">
@@ -1125,7 +1184,7 @@ export function PrintingCosts() {
         onOpenChange={setDetailsModalOpen}
         batch={selectedBatchDetail}
         isLoading={loadingBatchDetail}
-        onExportPdf={(batch) => runBatchExport(batch, 'pdf')}
+        onExportPdf={(batch, options) => runBatchExport(batch, 'pdf', options)}
         onExportExcel={(batch) => runBatchExport(batch, 'excel')}
       />
 
