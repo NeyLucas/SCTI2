@@ -51,7 +51,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { DetailsModal } from "@/components/ui/details-modal";
 import { AnimatedTabs } from "@/components/ui/animated-tabs";
-import { FilterChips, type FilterDefinition } from "@/components/ui/filter-grid";
+import { VaultSidebar } from "@/components/passwords/VaultSidebar";
 import { isValidUrl } from "@/lib/masks";
 import { useAllPermissions } from "@/hooks/usePermissions";
 import { useAsyncAction } from "@/hooks/useAsyncAction";
@@ -168,34 +168,6 @@ export function Passwords() {
   const activeVault = useMemo(
     () => vaults.find((v) => v.id === activeVaultId) || null,
     [vaults, activeVaultId]
-  );
-
-  const vaultFilters = useMemo<FilterDefinition<PasswordVault>[]>(
-    () =>
-      vaults.map((v) => ({
-        id: v.id,
-        label: v.name,
-        icon: v.isShared ? (
-          <Users className="w-3.5 h-3.5 shrink-0" />
-        ) : (
-          <LockIcon className="w-3.5 h-3.5 shrink-0" />
-        ),
-        match: (item) => item.id === v.id,
-      })),
-    [vaults]
-  );
-
-  const vaultCounts = useMemo(() => {
-    const counts: Record<string, number> = {};
-    for (const v of vaults) {
-      counts[v.id] = v._count?.passwords ?? 0;
-    }
-    return counts;
-  }, [vaults]);
-
-  const totalVaultPasswords = useMemo(
-    () => vaults.reduce((acc, v) => acc + (v._count?.passwords ?? 0), 0),
-    [vaults]
   );
 
   const myRole = activeVault?.myRole;
@@ -436,7 +408,7 @@ export function Passwords() {
   } = usePagination(filteredPasswords, 10);
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-500 max-w-6xl mx-auto">
+    <div className="space-y-6 animate-in fade-in duration-500 max-w-[1400px] mx-auto">
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight text-foreground">
@@ -497,41 +469,33 @@ export function Passwords() {
           </CardContent>
         </Card>
       ) : (
-        <>
-          {/* Seletor Inteligente de Cofres (sem fundo branco) */}
-          {activeVault && (
-            <div className="flex items-center justify-between gap-3 min-h-[40px]">
-              <div className="flex items-center gap-2.5 flex-wrap min-w-0">
-                {vaults.length >= 2 ? (
-                  <FilterChips
-                    filters={vaultFilters}
-                    active={activeVaultId}
-                    onSelect={handleSelectVault}
-                    counts={vaultCounts}
-                    total={totalVaultPasswords}
-                    label="Cofres disponíveis"
-                    variant="primary"
-                    animation="spring"
-                    layoutId="password-vault-chips"
-                  />
-                ) : (
-                  <Badge variant="outline" className="gap-1.5 py-1.5 px-3 text-xs font-semibold">
-                    {activeVault.isShared ? (
-                      <Users className="w-3.5 h-3.5 text-primary" />
-                    ) : (
-                      <LockIcon className="w-3.5 h-3.5 text-primary" />
-                    )}
-                    {activeVault.name}
-                  </Badge>
-                )}
+        <div className={vaults.length >= 2 ? "flex flex-col lg:flex-row items-start gap-4" : "space-y-4"}>
+          {vaults.length >= 2 ? (
+            <VaultSidebar
+              vaults={vaults}
+              activeVaultId={activeVaultId}
+              onSelect={handleSelectVault}
+            />
+          ) : (
+            activeVault && (
+              <div className="flex items-center gap-2">
+                <Badge variant="outline" className="gap-1.5 py-1.5 px-3 text-xs font-semibold">
+                  {activeVault.isShared ? (
+                    <Users className="w-3.5 h-3.5 text-primary" />
+                  ) : (
+                    <LockIcon className="w-3.5 h-3.5 text-primary" />
+                  )}
+                  {activeVault.name}
+                </Badge>
               </div>
-            </div>
+            )
           )}
 
+          <div className="flex-1 min-w-0 w-full space-y-4">
           {/* Barra de Filtros Avançados */}
           <div className="flex flex-col gap-3 bg-card p-3 rounded-lg border">
-            <div className="flex items-center gap-3">
-              <div className="relative flex-1">
+            <div className="flex flex-wrap sm:flex-nowrap items-center gap-2.5">
+              <div className="relative flex-1 min-w-[200px]">
                 <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
                 <Input
                   placeholder="Buscar por título, usuário ou URL..."
@@ -797,7 +761,8 @@ export function Passwords() {
               />
             </CardContent>
           </Card>
-        </>
+          </div>
+        </div>
       )}
 
       {/* Modal Criar / Editar Credencial */}
