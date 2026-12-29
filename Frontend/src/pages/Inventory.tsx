@@ -1,4 +1,4 @@
-import React, { useEffect, useState, Suspense } from 'react';
+import React, { useEffect, useMemo, useState, Suspense } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { atomicCache } from '@/lib/cacheUtils';
@@ -26,6 +26,7 @@ import { useAuth } from "@/store/useAuth";
 import type { FilterOptions } from "@/components/reports/ExportReportModal";
 import { DataTablePagination, usePagination } from "@/components/common/DataTablePagination";
 import { FilePreviewModal } from "@/components/common/FilePreviewModal";
+import { CategorySidebar, type CategorySidebarItem } from "@/components/common/CategorySidebar";
 import { RouteLoader } from "@/components/common/RouteLoader";
 import { lazyNamed } from "@/lib/lazyNamed";
 
@@ -264,6 +265,25 @@ export function Inventory() {
     return 0;
   });
 
+  const showCategorySidebar = categories.length >= 2;
+
+  const categorySidebarItems = useMemo<CategorySidebarItem[]>(() => {
+    const counts = new Map<string, number>();
+    for (const item of items) {
+      if (item.categoryId) {
+        counts.set(item.categoryId, (counts.get(item.categoryId) || 0) + 1);
+      }
+    }
+    return [
+      { id: 'ALL', label: 'Todas', count: items.length },
+      ...categories.map((c) => ({
+        id: c.id,
+        label: c.name,
+        count: counts.get(c.id) || 0,
+      })),
+    ];
+  }, [items, categories]);
+
   const {
     currentPage,
     setCurrentPage,
@@ -359,7 +379,7 @@ export function Inventory() {
   };
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-500 max-w-7xl mx-auto">
+    <div className="space-y-6 animate-in fade-in duration-500 max-w-[1400px] mx-auto">
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight flex items-center gap-2">
@@ -412,6 +432,18 @@ export function Inventory() {
         </div>
 
         <TabsContent value="inventory" className="space-y-4 m-0">
+          <div className={showCategorySidebar ? "flex flex-col lg:flex-row items-start gap-4" : "space-y-4"}>
+            {showCategorySidebar && (
+              <CategorySidebar
+                title="Categorias"
+                items={categorySidebarItems}
+                activeId={categoryFilter}
+                onSelect={setCategoryFilter}
+                ariaLabel="Categorias do estoque"
+              />
+            )}
+
+            <div className="flex-1 min-w-0 w-full space-y-4">
           {/* Filtros */}
           <div className="flex flex-col gap-3 bg-card p-3 rounded-lg border">
         <div className="flex items-center gap-3">
@@ -446,17 +478,19 @@ export function Inventory() {
 
         {showAdvancedFilters && (
           <div className="flex flex-wrap items-center gap-3 animate-in slide-in-from-top-2 pt-1">
-            <Select value={categoryFilter} onValueChange={setCategoryFilter}>
-              <SelectTrigger className="flex-1 min-w-[150px] h-9 text-xs">
-                <SelectValue placeholder="Categoria" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="ALL">Todas as Categorias</SelectItem>
-                {categories.map(c => (
-                  <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            {!showCategorySidebar && (
+              <Select value={categoryFilter} onValueChange={setCategoryFilter}>
+                <SelectTrigger className="flex-1 min-w-[150px] h-9 text-xs">
+                  <SelectValue placeholder="Categoria" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="ALL">Todas as Categorias</SelectItem>
+                  {categories.map(c => (
+                    <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            )}
             <Select value={availableFilter} onValueChange={setAvailableFilter}>
               <SelectTrigger className="flex-1 min-w-[120px] h-9 text-xs">
                 <SelectValue placeholder="Disponível" />
@@ -586,6 +620,8 @@ export function Inventory() {
           />
         </CardContent>
       </Card>
+            </div>
+          </div>
       </TabsContent>
 
       <TabsContent value="allocations" className="space-y-4 m-0">

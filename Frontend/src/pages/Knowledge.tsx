@@ -58,7 +58,7 @@ import {
 } from '@/services/knowledgeService';
 import { useSearchParams } from 'react-router-dom';
 import { motion, AnimatePresence } from 'motion/react';
-import { FilterChips, type FilterDefinition } from '@/components/ui/filter-grid';
+import { CategorySidebar, type CategorySidebarItem } from '@/components/common/CategorySidebar';
 import { usePermissions } from '@/hooks/usePermissions';
 import { useAsyncAction } from '@/hooks/useAsyncAction';
 import { lazyNamed } from '@/lib/lazyNamed';
@@ -535,17 +535,6 @@ export function Knowledge() {
     return categories.reduce((acc, cat) => acc + (cat._count?.articles || 0), 0);
   }, [categories]);
 
-  const categoryFilters = useMemo<FilterDefinition<any>[]>(() => {
-    return [
-      { id: 'ALL', label: 'Todos', match: () => true },
-      ...categories.map((c: any) => ({
-        id: c.id,
-        label: c.name,
-        match: (a: any) => a.categoryId === c.id,
-      })),
-    ];
-  }, [categories]);
-
   const categoryCounts = useMemo(() => {
     const counts: Record<string, number> = {
       ALL: totalArticlesCount || (Array.isArray(articles) ? articles.length : 0),
@@ -557,6 +546,19 @@ export function Knowledge() {
     }
     return counts;
   }, [categories, articles, totalArticlesCount]);
+
+  const showCategorySidebar = categories.length >= 2;
+
+  const categorySidebarItems = useMemo<CategorySidebarItem[]>(() => {
+    return [
+      { id: 'ALL', label: 'Todos', count: categoryCounts.ALL },
+      ...categories.map((c: any) => ({
+        id: c.id,
+        label: c.name,
+        count: categoryCounts[c.id] ?? 0,
+      })),
+    ];
+  }, [categories, categoryCounts]);
 
   const getArticleSnippet = (content?: string) => {
     if (!content) return '';
@@ -583,7 +585,7 @@ export function Knowledge() {
     Boolean(searchQuery) || selectedCategory !== 'ALL' || Boolean(selectedTag);
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-500 max-w-6xl mx-auto pb-12">
+    <div className="space-y-6 animate-in fade-in duration-500 max-w-[1400px] mx-auto pb-12">
       {/* Top Header Padrão SCTI */}
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
@@ -599,74 +601,74 @@ export function Knowledge() {
         )}
       </div>
 
-      {/* Barra de Busca e Categorias Padrão SCTI */}
-      <div className="flex flex-col gap-3 bg-card p-3 rounded-lg border">
-        <div className="relative flex-1">
-          <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-          <Input
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Pesquisar por erro, software, procedimento, tags ou comando..."
-            className="pl-9 w-full h-9 text-xs"
+      <div className={showCategorySidebar ? 'flex flex-col lg:flex-row items-start gap-4' : 'space-y-6'}>
+        {showCategorySidebar && (
+          <CategorySidebar
+            title="Categorias"
+            items={categorySidebarItems}
+            activeId={selectedCategory}
+            onSelect={(id) => setSelectedCategory(id)}
+            ariaLabel="Categorias de artigos"
           />
-          {searchQuery && (
-            <button
+        )}
+
+        <div className="flex-1 min-w-0 w-full space-y-5">
+      {/* Barra de Busca Padrão SCTI */}
+      <div className="flex flex-col gap-2.5 bg-card p-3 rounded-lg border">
+        <div className="flex items-center gap-2 sm:gap-3">
+          <div className="relative flex-1">
+            <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+            <Input
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Pesquisar por erro, software, procedimento, tags ou comando..."
+              className="pl-9 w-full h-9 text-xs"
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => setSearchQuery('')}
+                className="absolute right-2.5 top-2.5 text-muted-foreground hover:text-foreground"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            )}
+          </div>
+
+          {hasActiveFilters && (
+            <Button
               type="button"
-              onClick={() => setSearchQuery('')}
-              className="absolute right-2.5 top-2.5 text-muted-foreground hover:text-foreground"
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                setSearchQuery('');
+                setSelectedCategory('ALL');
+                setSelectedTag(null);
+              }}
+              className="h-9 text-xs text-muted-foreground hover:text-foreground shrink-0"
             >
-              <X className="w-4 h-4" />
-            </button>
+              Limpar filtros
+            </Button>
           )}
         </div>
 
-        {/* Lista dinâmica de categorias com FilterChips */}
-        <div className="pt-1">
-          <FilterChips
-            filters={categoryFilters}
-            active={selectedCategory}
-            onSelect={(id) => setSelectedCategory(id)}
-            counts={categoryCounts}
-            total={totalArticlesCount || articles?.length || 0}
-            label="Categorias de artigos"
-            actions={
-              <>
-                {selectedTag && (
-                  <div className="flex items-center gap-1.5">
-                    <span className="text-xs text-muted-foreground flex items-center gap-1">
-                      <Filter className="w-3 h-3" /> Tag:
-                    </span>
-                    <Badge variant="secondary" className="gap-1 pl-2 pr-1 py-0.5 text-xs">
-                      #{selectedTag}
-                      <button
-                        type="button"
-                        onClick={() => setSelectedTag(null)}
-                        className="hover:bg-muted-foreground/20 rounded-full p-0.5"
-                      >
-                        <X className="w-3 h-3" />
-                      </button>
-                    </Badge>
-                  </div>
-                )}
-                {hasActiveFilters && (
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => {
-                      setSearchQuery('');
-                      setSelectedCategory('ALL');
-                      setSelectedTag(null);
-                    }}
-                    className="h-7 text-xs text-muted-foreground hover:text-foreground"
-                  >
-                    Limpar filtros
-                  </Button>
-                )}
-              </>
-            }
-          />
-        </div>
+        {selectedTag && (
+          <div className="flex items-center gap-1.5">
+            <span className="text-xs text-muted-foreground flex items-center gap-1">
+              <Filter className="w-3 h-3" /> Tag:
+            </span>
+            <Badge variant="secondary" className="gap-1 pl-2 pr-1 py-0.5 text-xs">
+              #{selectedTag}
+              <button
+                type="button"
+                onClick={() => setSelectedTag(null)}
+                className="hover:bg-muted-foreground/20 rounded-full p-0.5"
+              >
+                <X className="w-3 h-3" />
+              </button>
+            </Badge>
+          </div>
+        )}
       </div>
 
       {/* Grid de Blocos Padrão SCTI */}
@@ -892,6 +894,8 @@ export function Knowledge() {
         />
       </>
       )}
+        </div>
+      </div>
 
       {/* Reader Modal (Dialog) Padrão SCTI */}
       <Dialog open={isReaderDialogOpen} onOpenChange={setIsReaderDialogOpen}>

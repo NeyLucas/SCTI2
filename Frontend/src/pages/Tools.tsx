@@ -61,7 +61,7 @@ import { useAsyncAction, useKeyedAsyncAction } from '@/hooks/useAsyncAction';
 import { isValidUrl } from '@/lib/masks';
 import { cn, downloadFile } from '@/lib/utils';
 import { motion, AnimatePresence } from 'motion/react';
-import { FilterChips, type FilterDefinition } from '@/components/ui/filter-grid';
+import { CategorySidebar, type CategorySidebarItem } from '@/components/common/CategorySidebar';
 
 export function Tools() {
   const queryClient = useQueryClient();
@@ -143,17 +143,6 @@ export function Tools() {
     paginatedItems: paginatedTools,
   } = usePagination(filteredTools, 12);
 
-  const categoryFilters = useMemo<FilterDefinition<InternalTool>[]>(() => {
-    return [
-      { id: 'ALL', label: 'Todos', match: () => true },
-      ...categories.map((c) => ({
-        id: c.id,
-        label: c.name,
-        match: (t: InternalTool) => t.categoryId === c.id,
-      })),
-    ];
-  }, [categories]);
-
   const categoryCounts = useMemo(() => {
     const counts: Record<string, number> = {
       ALL: Array.isArray(tools) ? tools.length : 0,
@@ -165,6 +154,19 @@ export function Tools() {
     }
     return counts;
   }, [tools, categories]);
+
+  const showCategorySidebar = categories.length >= 2;
+
+  const categorySidebarItems = useMemo<CategorySidebarItem[]>(() => {
+    return [
+      { id: 'ALL', label: 'Todos', count: categoryCounts.ALL },
+      ...categories.map((c) => ({
+        id: c.id,
+        label: c.name,
+        count: categoryCounts[c.id] ?? 0,
+      })),
+    ];
+  }, [categories, categoryCounts]);
 
   // Mutations
   const createMutation = useMutation({
@@ -408,7 +410,7 @@ export function Tools() {
     Boolean(search) || selectedCategory !== 'ALL' || favoriteOnly;
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-500 max-w-6xl mx-auto pb-12">
+    <div className="space-y-6 animate-in fade-in duration-500 max-w-[1400px] mx-auto pb-12">
       {/* Top Header Padrão SCTI */}
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
@@ -476,7 +478,19 @@ export function Tools() {
         </div>
       </div>
 
-      {/* Barra de Busca e Categorias Padrão SCTI */}
+      <div className={showCategorySidebar ? 'flex flex-col lg:flex-row items-start gap-4' : 'space-y-6'}>
+        {showCategorySidebar && (
+          <CategorySidebar
+            title="Categorias"
+            items={categorySidebarItems}
+            activeId={selectedCategory}
+            onSelect={(id) => setSelectedCategory(id)}
+            ariaLabel="Categorias de ferramentas"
+          />
+        )}
+
+        <div className="flex-1 min-w-0 w-full space-y-5">
+      {/* Barra de Busca Padrão SCTI */}
       <div className="flex flex-col gap-3 bg-card p-3 rounded-lg border">
         <div className="flex items-center gap-2 sm:gap-3">
           <div className="relative flex-1">
@@ -511,41 +525,28 @@ export function Tools() {
             <Star className={cn('w-3.5 h-3.5', favoriteOnly && 'fill-current')} />
             <span className="hidden sm:inline">Favoritos</span>
           </Button>
-        </div>
 
-        {/* Lista dinâmica de categorias com FilterChips */}
-        <div className="pt-1">
-          <FilterChips
-            filters={categoryFilters}
-            active={selectedCategory}
-            onSelect={(id) => setSelectedCategory(id)}
-            counts={categoryCounts}
-            total={Array.isArray(tools) ? tools.length : 0}
-            label="Categorias de ferramentas"
-            actions={
-              hasActiveFilters && (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => {
-                    setSearch('');
-                    setSelectedCategory('ALL');
-                    setFavoriteOnly(false);
-                  }}
-                  className="h-7 text-xs text-muted-foreground hover:text-foreground"
-                >
-                  Limpar filtros
-                </Button>
-              )
-            }
-          />
+          {hasActiveFilters && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                setSearch('');
+                setSelectedCategory('ALL');
+                setFavoriteOnly(false);
+              }}
+              className="h-9 text-xs text-muted-foreground hover:text-foreground shrink-0"
+            >
+              Limpar filtros
+            </Button>
+          )}
         </div>
       </div>
 
       {/* Grid de Blocos Padrão SCTI */}
       {isLoading ? (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+        <div className={showCategorySidebar ? 'grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4' : 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4'}>
           {[...Array(8)].map((_, i) => (
             <div
               key={i}
@@ -583,7 +584,7 @@ export function Tools() {
         </div>
       ) : (
         <div className="space-y-4">
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+          <div className={showCategorySidebar ? 'grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4' : 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4'}>
             <AnimatePresence mode="popLayout" initial={false}>
               {paginatedTools.map((tool) => {
                 const hasFile = !!tool.fileUrl;
@@ -813,6 +814,8 @@ export function Tools() {
           />
         </div>
       )}
+        </div>
+      </div>
 
       {/* Modal de Detalhes Padrão SCTI (DetailsModal com as props corretas: isOpen, onClose, details) */}
       {viewingTool && (
